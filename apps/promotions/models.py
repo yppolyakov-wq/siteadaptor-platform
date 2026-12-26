@@ -19,6 +19,7 @@ from django.utils.translation import gettext_lazy as _
 from apps.core.models import I18nMixin, OwnStructureMixin, SoftDeleteMixin, TimestampedModel
 
 _CENTS = Decimal("0.01")
+MAX_DISCOUNT_PERCENT = 100  # 34-CR: больше — цена ниже нуля; проверяют форма акции и импорт
 
 
 class Customer(TimestampedModel):

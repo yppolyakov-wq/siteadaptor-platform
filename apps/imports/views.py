@@ -264,12 +264,9 @@ def import_preview(request, pk):
         )
         return redirect("imports:status", pk=job.pk)
 
-    error_rows = job.rows.filter(status="error")[:50]
-    return render(
-        request,
-        "imports/import_preview.html",
-        {"job": job, "error_rows": error_rows, "nav": "imports"},
-    )
+    if job.status in ("running", "completed"):  # 34-CR: иначе страница вечно ждала бы превью
+        return redirect("imports:status", pk=job.pk)
+    return render(request, "imports/import_preview.html", {"job": job, "nav": "imports"})
 
 
 @login_required

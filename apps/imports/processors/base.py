@@ -117,6 +117,11 @@ class BaseProcessor:
         """Вернуть список ошибок для строки. Пустой список — строка валидна."""
         raise NotImplementedError
 
+    def rows_to_lock(self, data: dict, *, update_existing: bool, match_field: str) -> tuple:
+        """Что строка изменит из того, что двигает продажа: (акции, [(товар, вариант)]) — для
+        `lock_for_sale` на всю пачку (34-CR): файл идёт в своём порядке, корзина — по ключу."""
+        return [], []
+
     def create_or_update(self, data: dict, *, update_existing: bool, match_field: str = "sku"):
         """Создать или обновить объект по данным строки. Вернуть объект.
 

@@ -97,6 +97,17 @@ class ProductProcessor(BaseProcessor):
 
         return errors + count_errors(data, _COUNTS)
 
+    def _existing(self, data, match_field):
+        """Товар, который обновит строка, — по полю синхронизации (по умолчанию sku)."""
+        name = cell_text(_uncsv(data.get("name_de")))
+        if match_field == "name_de" and name:
+            return Product.objects.filter(name__de=name).first()
+        sku = cell_text(_uncsv(data.get("sku")))
+        return Product.objects.filter(sku=sku).first() if sku else None
+
+    def rows_to_lock(self, data, *, update_existing, match_field):
+        return [], [(self._existing(data, match_field), None)] if update_existing else []
+
     def create_or_update(self, data: dict, *, update_existing: bool, match_field: str = "sku"):
         data = {key: _uncsv(value) for key, value in data.items()}
         name = {}
@@ -159,12 +170,7 @@ class ProductProcessor(BaseProcessor):
             fields["bulky"] = _parse_bool(data.get("bulky"), default=False)
 
         if update_existing:
-            # Поле синхронизации: по нему ищем существующий товар.
-            existing = None
-            if match_field == "name_de" and name.get("de"):
-                existing = Product.objects.filter(name__de=name["de"]).first()
-            elif sku:  # по умолчанию — sku
-                existing = Product.objects.filter(sku=sku).first()
+            existing = self._existing(data, match_field)
             if existing is not None:
                 # 33h3: gtin, brand, … попадают в fields только при значении в файле
                 fields = sent_fields(fields, data, {"category": "category_slug"})
@@ -236,6 +242,25 @@ class ProductVariantProcessor(BaseProcessor):
             errors.append("price is not a valid number")
         return errors + count_errors(data, _COUNTS)
 
+    def _existing(self, product, label, size, color):
+        variant = None
+        if size or color:
+            variant = ProductVariant.objects.filter(product=product, size=size, color=color).first()
+        if variant is None:
+            # Фолбэк по label (в т.ч. по собранному из осей) — вариант мог быть
+            # заведён до появления осей; upsert вместо дубля.
+            probe_label = label or ProductVariant(size=size, color=color).axis_label()
+            if probe_label:
+                variant = ProductVariant.objects.filter(product=product, label=probe_label).first()
+        return variant
+
+    def rows_to_lock(self, data, *, update_existing, match_field):
+        product = _find_parent_product(data)
+        if product is None:
+            return [], []
+        axes = [cell_text(data.get(key)) for key in ("label", "size", "color")]
+        return [], [(product, self._existing(product, *axes))]
+
     def create_or_update(self, data: dict, *, update_existing: bool, match_field: str = "label"):
         product = _find_parent_product(data)
         if product is None:  # validate уже отсеял; страховка на гонку
@@ -253,15 +278,7 @@ class ProductVariantProcessor(BaseProcessor):
             "is_active": _parse_bool(data.get("is_active"), default=True),
         }
 
-        variant = None
-        if size or color:
-            variant = ProductVariant.objects.filter(product=product, size=size, color=color).first()
-        if variant is None:
-            # Фолбэк по label (в т.ч. по собранному из осей) — вариант мог быть
-            # заведён до появления осей; upsert вместо дубля.
-            probe_label = label or ProductVariant(size=size, color=color).axis_label()
-            if probe_label:
-                variant = ProductVariant.objects.filter(product=product, label=probe_label).first()
+        variant = self._existing(product, label, size, color)
         if variant is None:
             variant = ProductVariant(product=product)
         else:  # 33h3: нет колонки — поле варианта прежнее

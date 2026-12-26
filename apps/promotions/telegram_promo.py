@@ -15,7 +15,7 @@ import logging
 import re
 import secrets
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from contextvars import ContextVar
 
 from django.conf import settings
@@ -35,6 +35,7 @@ RATE_LIMIT = 30  # черновиков на чат в час
 SUBMIT_TTL = 10 * 60  # 34f: повтор той же веб-формы (второй тап, «Назад») — прежняя акция
 SUBMIT_WAIT = 5  # сек: повтор ждёт, пока первая отправка сохраняет фото
 SUBMIT_STEP = 0.25
+SUBMIT_WAITER_TTL = SUBMIT_WAIT + 5  # убитый воркер не держит место ждущего
 SUBMIT_PREFIX = "web."  # точки в токенах черновиков нет — метки не пересекаются
 TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{16}$")
 # H-7a: ph — «📷 Foto hinzufügen» (следующие фото — в этот черновик), px — убрать фото.
@@ -326,23 +327,36 @@ def new_submit_key() -> str:
     return secrets.token_urlsafe(12)
 
 
+def _photo_digest(photo) -> str:
+    """Содержимое, а не размер (34-CR): телефон называет каждое фото «image.jpg»."""
+    digest = hashlib.sha256()
+    for chunk in photo.chunks():
+        digest.update(chunk)
+    photo.seek(0)
+    return digest.hexdigest()
+
+
 def submit_token(post, files) -> str:
-    """Метка отправки: ключ страницы + отпечаток полей и фото (имя и размер). Те же данные — та же метка,
+    """Метка отправки: ключ страницы + отпечаток полей и фото. Те же данные — та же метка,
     любая правка после «Назад» — другая. Пусто — ключа нет (страница открыта до выката)."""
     if not TOKEN_RE.fullmatch(post.get("submit_key", "")):
         return ""
     fields = sorted((k, v) for k, v in post.lists() if k != "csrfmiddlewaretoken")
-    photos = sorted((k, [(f.name, f.size) for f in v]) for k, v in files.lists())
+    photos = sorted((k, [(f.name, _photo_digest(f)) for f in v]) for k, v in files.lists())
     raw = json.dumps([fields, photos])
     return SUBMIT_PREFIX + hashlib.sha256(raw.encode()).hexdigest()
 
 
 def claim_submit(schema: str, token: str) -> str:
     """Захват отправки → `"mine"` (публикуем и закрываем `settle`/`release`), `"busy"` (первая ещё идёт),
-    `""` (без замка: нет ключа, кэш лежит) либо pk акции, которую эта же форма уже создала."""
+    `""` (без замка: нет ключа, кэш лежит) либо pk акции, которую эта же форма уже создала.
+
+    Ждёт итога первой отправки один запрос на бизнес (34-CR): воркеров три на все бизнесы. Остальным
+    повторам — сразу `"busy"`."""
     if not token:
         return ""
     deadline = time.monotonic() + SUBMIT_WAIT
+    waiter, waiting = f"{SUBMIT_PREFIX}wait:{schema}", False
     try:
         while True:
             if claim(schema, token):
@@ -350,12 +364,17 @@ def claim_submit(schema: str, token: str) -> str:
             value = done_value(schema, token)
             if value and value != "pending":
                 return value if _exists(value) else ""  # акцию удалили — обычная отправка
-            if time.monotonic() > deadline:
+            waiting = waiting or cache.add(waiter, 1, SUBMIT_WAITER_TTL)
+            if not waiting or time.monotonic() > deadline:
                 return "busy"
             time.sleep(SUBMIT_STEP)
     except Exception as exc:  # noqa: BLE001 — Redis; без трейсбэка (замок test_sec_a_token_leak)
         logger.warning("quick promo submit without lock: %s", type(exc).__name__)
         return ""
+    finally:
+        if waiting:
+            with suppress(Exception):  # Redis лёг — место освободит срок
+                cache.delete(waiter)
 
 
 def sent_before(schema: str, token: str) -> str | None:

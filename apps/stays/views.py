@@ -568,6 +568,8 @@ def stay_action(request, pk):
         room_taken = False
         try:
             with transaction.atomic():
+                # Номер — раньше брони (как перетаскивание, 34-CR) и раньше опций (34d2)
+                services.lock_units(booking, target_unit)
                 # Гости/заметка — ДО move_stay: перерасчёт (Kurtaxe по adults) увидит
                 # свежие значения.
                 booking.adults = adults
@@ -591,7 +593,6 @@ def stay_action(request, pk):
                         str(e.get("id", "")) for e in (booking.extras or []) if isinstance(e, dict)
                     ]
                     if sorted(e["id"] for e in new_snap) != sorted(old_ids):
-                        services.lock_units(booking, target_unit)  # 34d2: номер раньше опций
                         # MX-2e: убранные трекер-опции вернуть, добавленные — провести.
                         option_trackers.sync_options(
                             booking.extras, new_snap, kind="stay", deal=booking

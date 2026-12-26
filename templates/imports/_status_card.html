@@ -43,4 +43,5 @@
   {% if job.error_summary %}
   <pre class="mt-4 text-xs text-red-600 whitespace-pre-wrap">{{ job.error_summary }}</pre>
   {% endif %}
+  {% if job.status == "completed" %}<div class="mt-6">{% include "imports/_error_rows.html" %}</div>{% endif %}
 </div>

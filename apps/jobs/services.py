@@ -183,6 +183,12 @@ def set_lines(job, lines, *, vat_rate=None, small_business=False) -> Job:
     return job
 
 
+def lock_lines(job) -> None:
+    """Товары сметы под блокировкой, в порядке продажи. Кто принимает смету с промокодом, зовёт
+    раньше кода (34-CR): код везде берут последним, после товаров."""
+    lock_for_sale(targets=job.lines.values_list("product_id", "variant_id"))
+
+
 def commit_stock(job) -> None:
     """G11/VF-13: списать остаток за расходники сметы (Teile) — один раз.
 
@@ -205,7 +211,7 @@ def commit_stock(job) -> None:
         if locked.stock_committed:
             return
         lines = list(locked.lines.all())
-        lock_for_sale(targets=[(line.product_id, line.variant_id) for line in lines])
+        lock_lines(locked)
         for line in lines:
             if line.variant_id:
                 row = ProductVariant.objects.select_for_update(no_key=True).get(pk=line.variant_id)
@@ -311,13 +317,14 @@ def _resync_reserved_stock(job) -> None:
     """
     from apps.core import status_registry
 
-    desc = status_registry.resolve("job", job.status)
-    if desc is None or desc.role != "active" or not job.stock_committed:
-        return
     with transaction.atomic():
         # 34d2: возврат старого и списание нового берут разные товары — сначала сделка, потом
         # все её товары разом, в общем порядке с продажей
         locked = Job.objects.select_for_update().get(pk=job.pk)
+        # 34-CR: решает строка базы — смету могли отменить, пока страница была открыта
+        desc = status_registry.resolve("job", locked.status)
+        if desc is None or desc.role != "active" or not locked.stock_committed:
+            return
         moved = _reserve_movements(locked).values_list("product_id", "variant_id")
         lines = locked.lines.values_list("product_id", "variant_id")
         lock_for_sale(targets=[*moved, *lines])

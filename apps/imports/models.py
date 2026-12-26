@@ -30,6 +30,10 @@ class ImportJob(TimestampedModel):
     class Meta:
         ordering = ["-created_at"]
 
+    def first_error_rows(self):
+        """Строки с отказом для превью и итога — первые 50, остальные видны числом."""
+        return self.rows.filter(status="error")[:50]
+
     def __str__(self):
         return f"Import {self.resource_type} [{self.status}]"
 

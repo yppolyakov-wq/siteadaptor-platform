@@ -12,6 +12,7 @@ from django.db import transaction
 from django_tenants.utils import schema_context
 
 from apps.core.jobs import idempotent_task
+from apps.core.sale_locks import lock_for_sale
 
 from .models import ImportJob, ImportRow
 from .processors import get_processor
@@ -74,6 +75,16 @@ def _write_row(processor, row, job, *, update_existing, match_field) -> bool:
     if getattr(obj, "import_i18n_lagged", False):
         row.errors = [I18N_LAGGED]
     return True
+
+
+def _lock_batch(processor, batch, job, **how) -> None:
+    """Строки пачки, которые двигает и продажа, — до записи и в её порядке (34-CR)."""
+    promo_ids, targets = [], []
+    for row in batch:
+        promos, goods = processor.rows_to_lock(apply_mapping(row.raw, job.column_mapping), **how)
+        promo_ids += promos
+        targets += goods
+    lock_for_sale(promo_ids, targets)
 
 
 @idempotent_task()
@@ -145,6 +156,13 @@ def run_import(dedupe_key=None, schema_name=None, job_id=None):
             for start in range(0, len(ok_rows), BATCH_SIZE):
                 batch = ok_rows[start : start + BATCH_SIZE]
                 with transaction.atomic():
+                    _lock_batch(
+                        processor,
+                        batch,
+                        job,
+                        update_existing=update_existing,
+                        match_field=match_field,
+                    )
                     written = sum(
                         _write_row(
                             processor,

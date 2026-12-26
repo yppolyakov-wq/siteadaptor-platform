@@ -472,7 +472,9 @@ def booking_action(request, pk):
         from apps.core import option_trackers
 
         try:
-            option_trackers.sync_options(booking.extras, new_snap, kind="booking", deal=booking)
+            if not option_trackers.change_options(booking, new_snap, kind="booking"):
+                messages.error(request, _("This step is not possible in the current status."))
+                return redirect(back)
         except option_trackers.PoolFull as exc:
             messages.error(
                 request,
@@ -486,8 +488,6 @@ def booking_action(request, pk):
                 _("„%(label)s“ ist leider nicht mehr verfügbar.") % {"label": exc.label},
             )
             return redirect(back)
-        booking.extras = new_snap
-        booking.save(update_fields=["extras", "updated_at"])
         messages.success(request, _("Booking updated."))
         if (
             booking.payment_state in (Booking.PAYMENT_PAID, Booking.PAYMENT_DEPOSIT)

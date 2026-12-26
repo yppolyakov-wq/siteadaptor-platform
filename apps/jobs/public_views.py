@@ -727,6 +727,7 @@ def angebot(request, token):
                     ):
                         messages.error(request, _("Zu viele Versuche. Bitte gleich noch einmal."))
                         return redirect("storefront-angebot", token=token)
+                    services.lock_lines(job)  # 34-CR: товары раньше промокода
                     try:
                         with transaction.atomic():
                             discount, voucher = spend_voucher(code, int(job.gross * 100))

@@ -17,6 +17,7 @@ from django.db import transaction
 from django_tenants.utils import get_tenant_model, schema_context
 
 from apps.catalog import price_list
+from apps.core.sale_locks import lock_for_sale
 
 HEADER_WORDS = ("artikel", "art", "sku", "art.-nr.")
 
@@ -45,6 +46,9 @@ class Command(BaseCommand):
             rows = rows[1:]  # строка заголовков
         errors = 0
         with schema_context(tenant.schema_name), transaction.atomic():
+            lock_for_sale(
+                targets=[pair for row in rows for pair in price_list.rows_to_lock(row[0])]
+            )
             for n, row in enumerate(rows, 1):
                 code, size, price, action = (list(row) + ["", "", "", ""])[:4]
                 try:

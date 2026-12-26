@@ -56,3 +56,14 @@ def lock_for_sale(promo_ids=(), targets=()) -> None:
                 .select_for_update(no_key=True)
                 .values_list("pk", flat=True)
             )
+
+
+def update_in_order(rows, **values) -> int:
+    """Массовый `UPDATE` товаров — в том же порядке, что продажа (34-CR).
+
+    Сам `UPDATE` берёт строки в порядке таблицы и встречался с корзиной. → сколько строк записано."""
+    from django.db import transaction
+
+    with transaction.atomic():
+        pks = rows.order_by("pk").select_for_update(no_key=True).values_list("pk", flat=True)
+        return rows.model._base_manager.filter(pk__in=list(pks)).update(**values)

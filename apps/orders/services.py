@@ -83,7 +83,7 @@ def _check_not_request_only(products):
             raise RequestOnly(title=str(product), pk=product.pk)
 
 
-def _add_gift(order, subtotal):
+def _add_gift(order, subtotal, presents):
     """KA-12 PR-4: строка-подарок 0 € (лимит кампании + склад) — в savepoint: кончился
     подарок между корзиной и заказом — заказ уходит без него, а не падает."""
     from apps.inventory.services import record_movement
@@ -91,7 +91,7 @@ def _add_gift(order, subtotal):
     from apps.promotions.price_layer import claim_units
     from apps.promotions.services import OutOfStock as PromoSoldOut
 
-    gift, _next, _missing = gifts.pick(subtotal)
+    gift, _next, _missing = gifts.pick(subtotal, among=presents)
     if gift is None:
         return None
     product = gift.product
@@ -778,7 +778,7 @@ def create_order(
         total += unit_price * qty
     # KA-12 PR-4: «Gratis-Artikel ab Bestellwert» — та же функция, что корзина (`gifts.pick`).
     if with_gift:
-        _add_gift(order, total)
+        _add_gift(order, total, presents)
     # Промокод (A4): скидка на сумму товаров+комбо (до доставки). Гашение под
     # блокировкой (redeem_voucher) — анти-двойное-списание; сбой → без скидки.
     discount = Decimal("0")

@@ -6,7 +6,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
 
 from apps.catalog.models import Product
-from apps.promotions.models import Promotion
+from apps.promotions.models import MAX_DISCOUNT_PERCENT, Promotion
 
 from .base import (
     MAX_COUNT,
@@ -25,7 +25,8 @@ _COUNTS = {
     "discount_percent": MAX_SMALL_COUNT,
     "available_quantity": MAX_COUNT,
     "max_per_customer": MAX_SMALL_COUNT,
-    "reservation_ttl_hours": MAX_COUNT,
+    # 34-CR: срок резерва прибавляют к дате — огромное число роняло страницу акции
+    "reservation_ttl_hours": MAX_SMALL_COUNT,
 }
 
 
@@ -53,11 +54,24 @@ class PromotionProcessor(BaseProcessor):
         if not cell_text(data.get("title_de")):
             errors.append("title_de is required")
 
-        errors += count_errors(data, _COUNTS)
+        counts = count_errors(data, _COUNTS)
+        errors += counts
+        if not counts and (parse_count(data.get("discount_percent")) or 0) > MAX_DISCOUNT_PERCENT:
+            errors.append(f"discount_percent must be between 0 and {MAX_DISCOUNT_PERCENT}")
         for key in ("price_override", "compare_at_price"):
             if data.get(key) not in (None, "") and _parse_decimal(data.get(key)) is None:
                 errors.append(f"{key} is not a valid number")
         return errors
+
+    def _existing(self, data, match_field):
+        title = cell_text(data.get("title_de"))
+        if match_field != "title_de" or not title:
+            return None
+        return Promotion.objects.filter(title__de=title).first()
+
+    def rows_to_lock(self, data, *, update_existing, match_field):
+        existing = self._existing(data, match_field) if update_existing else None
+        return [existing.pk] if existing is not None else [], []
 
     def create_or_update(self, data: dict, *, update_existing: bool, match_field: str = "title_de"):
         title = {}
@@ -99,8 +113,8 @@ class PromotionProcessor(BaseProcessor):
             "ends_at": _parse_dt(data.get("ends_at")),
         }
 
-        if update_existing and match_field == "title_de" and title.get("de"):
-            existing = Promotion.objects.filter(title__de=title["de"]).first()
+        if update_existing:
+            existing = self._existing(data, match_field)
             if existing is not None:
                 # 33h3: нет колонки — поле акции прежнее (остаток, сроки, цены, …)
                 fields = sent_fields(fields, data, {"product": "product_sku"})

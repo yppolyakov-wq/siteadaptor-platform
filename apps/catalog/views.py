@@ -22,6 +22,7 @@ from apps.core.csv_safe import csv_safe
 from apps.core.form_fields import RELOAD, resolve_shared
 from apps.core.i18n_input import apply_i18n_overlay, extra_locales, i18n_inputs_for
 from apps.core.richtext import clean_input
+from apps.core.sale_locks import update_in_order
 from apps.inventory.services import log_catalog_change
 
 from . import form_flags, writers
@@ -1127,7 +1128,7 @@ def category_delete(request, pk):
 
         if strategy == "reparent":
             Category.objects.filter(parent=category).update(parent=category.parent)
-            Product.objects.filter(category=category).update(category=None)
+            update_in_order(Product.objects.filter(category=category), category=None)
             category.delete()
             move_category_blocks(category.slug, None)  # FB-27 R7
             messages.success(
@@ -1136,7 +1137,7 @@ def category_delete(request, pk):
             return redirect("catalog:category-list")
 
         if strategy == "cascade":
-            Product.objects.filter(category__in=branch).update(category=None)
+            update_in_order(Product.objects.filter(category__in=branch), category=None)
             Category.objects.filter(pk__in=[c.pk for c in branch]).delete()  # bulk soft-delete
             # Ревью FB-29.2c: своя схема и места показа баннеров уходят и у каждой
             # категории ветки — иначе новая категория с тем же адресом получила бы их.

@@ -131,12 +131,43 @@ def pool_usage(extra, date_from, date_to, *, exclude=None) -> int:
     return used
 
 
-def _movement_ref(kind, deal, extra_id) -> str:
+def _movement_ref(kind, deal, extra_id, turn=1) -> str:
     """Ключ идемпотентности движения опции. Составной "<kind>:<deal>:<extra>" из
-    двух UUID не влезает в varchar(64) source_ref → детерминированный md5 (32)."""
+    двух UUID не влезает в varchar(64) source_ref → детерминированный md5 (32).
+
+    34-CR: `turn` — который раз опцию продают ЭТОЙ сделке. Убрали и добавили снова — это новое
+    списание; под прежним ключом оно считалось повтором, и опция уходила без списания."""
     import hashlib
 
-    return hashlib.md5(f"option:{kind}:{deal.pk}:{extra_id}".encode()).hexdigest()
+    ref = hashlib.md5(f"option:{kind}:{deal.pk}:{extra_id}".encode()).hexdigest()
+    return ref if turn == 1 else f"{ref}:{turn}"
+
+
+def _turns(kind, deal, option_ids) -> tuple[list, dict]:
+    """Движения опций сделки по разам продажи → (непогашенные продажи, свободные ключи).
+
+    Непогашенная — продажа без возврата под тем же ключом. Свободный ключ (опция → ключ) есть
+    только у опции, которая сейчас не списана: им и пойдёт следующая продажа."""
+    from apps.inventory.models import StockMovement
+
+    unreturned, free = [], {}
+    refs = {_movement_ref(kind, deal, pk): pk for pk in option_ids}
+    turn = 1
+    while refs:
+        moves = {}
+        for move in StockMovement.objects.filter(source="option", source_ref__in=refs):
+            moves[move.source_ref, move.kind] = move
+        returned = []
+        for ref, pk in refs.items():
+            if (ref, "sale") not in moves:
+                free[pk] = ref
+            elif (ref, "return") in moves:
+                returned.append(pk)
+            else:
+                unreturned.append(moves[ref, "sale"])
+        turn += 1
+        refs = {_movement_ref(kind, deal, pk, turn): pk for pk in returned}
+    return unreturned, free
 
 
 def _stock_qty(extra, kind, deal) -> int:
@@ -160,7 +191,12 @@ def _commit_stock_option(extra, kind, deal):
     if extra.product_id is None:
         return
     qty = _stock_qty(extra, kind, deal)
-    product = Product.objects.select_for_update(no_key=True).get(pk=extra.product_id)
+    product = Product.objects.select_for_update(no_key=True).filter(pk=extra.product_id).first()
+    ref = _turns(kind, deal, [str(extra.pk)])[1].get(str(extra.pk))
+    if ref is None:  # уже списана этой сделкой — повторный вызов
+        return
+    if product is None:  # товар в архиве
+        raise OptionOutOfStock(extra.label)
     if product.stock_quantity is not None and product.stock_quantity < qty:
         raise OptionOutOfStock(extra.label)
     movement = record_movement(
@@ -168,7 +204,7 @@ def _commit_stock_option(extra, kind, deal):
         kind="sale",
         delta=-qty,
         source="option",
-        source_ref=_movement_ref(kind, deal, extra.pk),
+        source_ref=ref,
         note=getattr(deal, "reference_code", "") or "",
     )
     if movement is not None and product.stock_quantity is not None:
@@ -180,22 +216,16 @@ def _commit_stock_option(extra, kind, deal):
 
 
 def _sold_options(kind, deal, option_ids) -> list:
-    """Что списали опции сделки: [(source_ref, product_id, qty)] — по SALE-движениям.
+    """Что списали и ещё не вернули опции сделки: [(source_ref, product_id, qty)] — по SALE-движениям.
 
     v2: |delta| — точный qty, переживает смену consume_qty/дат после продажи.
     UX-D D6.1 (ревью): товар — из того же движения, а не из текущей настройки опции: доп
     правится и после продаж (смена Lagerartikel/учёта/удаление допа), и возврат уходил бы
     не в тот товар или терялся вовсе."""
-    from apps.inventory.models import StockMovement
-
-    refs = [_movement_ref(kind, deal, extra_id) for extra_id in option_ids]
-    rows = StockMovement.objects.filter(source="option", source_ref__in=refs, kind="sale")
+    sales, _free = _turns(kind, deal, option_ids)
     return [
-        (ref, product_id, abs(int(delta)))
-        for ref, product_id, delta in rows.order_by("created_at").values_list(
-            "source_ref", "product_id", "delta"
-        )
-        if delta
+        (sale.source_ref, sale.product_id, abs(sale.delta))
+        for sale in sorted(sales, key=lambda sale: sale.created_at)
     ]
 
 
@@ -203,11 +233,11 @@ def _release_stock_option(ref, product_id, qty, deal):
     """Вернуть Вещь stock-опции по её sale-движению (`_sold_options`). Идемпотентно:
     restore-движение по тому же source_ref; дубль (None) счётчик не двигает. Без
     sale-движения возврата нет — иначе смена трекера опции после продажи несправедливо
-    доливала бы склад."""
+    доливала бы склад. Товар в архиве пополняется тоже (34-CR): его остаток вернут вместе с ним."""
     from apps.catalog.models import Product
     from apps.inventory.services import has_lots, record_movement, restore_fefo
 
-    product = Product.objects.filter(pk=product_id).first()
+    product = Product.all_objects.filter(pk=product_id).first()
     if product is None:
         return
     movement = record_movement(
@@ -219,7 +249,7 @@ def _release_stock_option(ref, product_id, qty, deal):
         note=getattr(deal, "reference_code", "") or "",
     )
     if movement is not None and product.stock_quantity is not None:
-        Product.objects.filter(pk=product.pk, stock_quantity__isnull=False).update(
+        Product.all_objects.filter(pk=product.pk, stock_quantity__isnull=False).update(
             stock_quantity=F("stock_quantity") + qty
         )
         if has_lots(product, None):
@@ -281,6 +311,18 @@ def commit_options(snap, *, kind, deal):
                 _commit_stock_option(extra, kind, deal)
 
 
+def lock_sold(*deals):
+    """Товары, которые вернёт отмена нескольких сделок сразу (билет и его номер), — одним
+    захватом: по сделке за раз они шли бы мимо общего порядка. `deals` — пары (вид, сделка)."""
+    lock_for_sale(
+        targets=[
+            (product_id, None)
+            for kind, deal in deals
+            for _ref, product_id, _qty in _sold_options(kind, deal, _snap_option_ids(deal.extras))
+        ]
+    )
+
+
 def release_options(kind, deal, snap=None):
     """Вернуть stock-опции при отмене сделки. Идемпотентно (двойной вызов из
     builtin-хука и зеркала кастом-статусов безопасен). Пул отдельного возврата
@@ -316,3 +358,17 @@ def sync_options(old_snap, new_snap, *, kind, deal):
             release_options(kind, deal, snap=removed)
         if added:
             commit_options(added, kind=kind, deal=deal)
+
+
+def change_options(deal, new_snap, *, kind) -> bool:
+    """Правка состава из кабинета: склад и снимок сделки — одной транзакцией, от строки в базе
+    (34-CR). Страница могла открыться до отмены или до правки в другой вкладке. False — статус
+    сделки с тех пор другой, ничего не изменено. Отказ трекера — исключением, как в `sync_options`."""
+    with transaction.atomic():
+        saved = type(deal).objects.select_for_update(no_key=True).get(pk=deal.pk)
+        if saved.status != deal.status:
+            return False
+        sync_options(saved.extras, new_snap, kind=kind, deal=saved)
+        deal.extras = new_snap
+        deal.save(update_fields=["extras", "updated_at"])
+    return True

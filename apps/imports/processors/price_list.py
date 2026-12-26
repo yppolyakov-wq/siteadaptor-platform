@@ -29,5 +29,8 @@ class PriceListProcessor(BaseProcessor):
             return [str(exc)]
         return []
 
+    def rows_to_lock(self, data, *, update_existing, match_field):
+        return [], price_list.rows_to_lock(_row(data)[0])
+
     def create_or_update(self, data: dict, *, update_existing: bool, match_field: str = "sku"):
         return price_list.apply_row(*_row(data)).product

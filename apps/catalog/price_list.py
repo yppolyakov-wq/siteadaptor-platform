@@ -130,6 +130,14 @@ def check_row(code, size, price, action):
     return product, action, grams, amount, match
 
 
+def rows_to_lock(code) -> list:
+    """Что может изменить строка: товар и все его фасовки — пары для `lock_for_sale` (34-CR)."""
+    product = find_product(code)
+    if product is None:
+        return []
+    return [(product, None), *((product, variant) for variant in product.variants.all())]
+
+
 def apply_row(code, size, price, action) -> Change:
     """Применить строку (вызывать внутри транзакции)."""
     product, action, grams, amount, match = check_row(code, size, price, action)
