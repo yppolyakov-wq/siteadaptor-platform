@@ -104,6 +104,8 @@ def test_new_csrf_token_is_still_the_same_form(send):
 
 def test_used_suggestion_does_not_turn_the_repeat_into_an_error(send):
     """Первая отправка гасит подсказку дня: повтор получал «Vorschlag ist nicht mehr aktuell»."""
+    send.tenant.site_config = {**send.tenant.site_config, "lots_enabled": True}
+    send.tenant.save()
     _product, lot = _mhd_lot()
     form = {"vorschlag": f"mhd:{lot.pk}", "new_price": "", "old_price": "", "percent": "50"}
     send(**form)
@@ -229,12 +231,14 @@ def test_broken_photo_frees_the_same_form(send, monkeypatch):
     _goes_to(send({"photo": [_png()]}), Promotion.objects.get())
 
 
-def test_failed_save_frees_the_same_form(send, monkeypatch):
+@pytest.mark.parametrize("step", ["save_photos", "publish_built"])
+def test_failed_save_frees_the_same_form(send, monkeypatch, step):
+    """Хранилище фото или база: повтор публикует, а не отвечает «Wird gerade gespeichert …»."""
     with monkeypatch.context() as m:
-        m.setattr(quick, "publish_built", mock.Mock(side_effect=RuntimeError("boom")))
+        m.setattr(quick, step, mock.Mock(side_effect=RuntimeError("boom")))
         with pytest.raises(RuntimeError):
-            send()
-    _goes_to(send(), Promotion.objects.get())
+            send({"photo": [_png()]})
+    _goes_to(send({"photo": [_png()]}), Promotion.objects.get())
 
 
 # --- Redis, старая страница, сроки ----------------------------------------------------------

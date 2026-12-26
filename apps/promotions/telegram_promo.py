@@ -9,6 +9,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import re
 import secrets
@@ -30,6 +32,10 @@ DONE_TTL = 7 * 24 * 3600
 CLAIM_TTL = 180  # «pending» живёт коротко: упавший воркер не запирает черновик на неделю
 ALBUM_TTL = 10 * 60
 RATE_LIMIT = 30  # черновиков на чат в час
+SUBMIT_TTL = 10 * 60  # 34f: повтор той же веб-формы (второй тап, «Назад») — прежняя акция
+SUBMIT_WAIT = 5  # сек: повтор ждёт, пока первая отправка сохраняет фото
+SUBMIT_STEP = 0.25
+SUBMIT_PREFIX = "web."  # точки в токенах черновиков нет — метки не пересекаются
 TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{16}$")
 # H-7a: ph — «📷 Foto hinzufügen» (следующие фото — в этот черновик), px — убрать фото.
 # H-7d: wh — «📍 Wo erscheint sie?» после публикации (токен → pk акции из mark_done).
@@ -230,8 +236,13 @@ def load_for_web(tenant, token: str) -> dict | None:
     return draft
 
 
+def _keep_for(token: str) -> int:
+    """Сколько помнить судьбу: веб-форму — 10 минут, черновик Telegram — неделю."""
+    return SUBMIT_TTL if token.startswith(SUBMIT_PREFIX) else DONE_TTL
+
+
 def mark_done(schema: str, token: str, pk) -> None:
-    cache.set(_done_key(schema, token), str(pk), DONE_TTL)
+    cache.set(_done_key(schema, token), str(pk), _keep_for(token))
 
 
 def claim(schema: str, token: str) -> bool:
@@ -257,7 +268,7 @@ def claim(schema: str, token: str) -> bool:
 
 def note_attempt(schema: str, token: str, pk) -> None:
     """33b3: до записи акции — её pk; живёт дольше «pending», иначе повтор о ней не узнает."""
-    cache.set(_attempt_key(schema, token), str(pk), DONE_TTL)
+    cache.set(_attempt_key(schema, token), str(pk), _keep_for(token))
 
 
 def settle(schema: str, token: str, saved_pk=None) -> bool:
@@ -291,16 +302,71 @@ def done_value(schema: str, token: str):
 
 def confirmed_pk(schema: str, token: str) -> str | None:
     """33-BR: черновик снят после ✅, а веб-форма с его токеном ещё открыта → pk акции, если она есть."""
-    from .models import Promotion
-
     value = done_value(schema, token) if TOKEN_RE.match(token or "") else None
     if not value or value == "pending":
         return None
-    return value if Promotion.objects.filter(pk=value).exists() else None
+    return value if _exists(value) else None
+
+
+def _exists(pk) -> bool:
+    from .models import Promotion
+
+    return Promotion.objects.filter(pk=pk).exists()
 
 
 def release(schema: str, token: str) -> None:
     cache.delete(_done_key(schema, token))
+
+
+# --- 34f: та же веб-форма ещё раз ----------------------------------------------------------
+
+
+def new_submit_key() -> str:
+    """Ключ открытой страницы быстрой акции (скрытое поле `submit_key`)."""
+    return secrets.token_urlsafe(12)
+
+
+def submit_token(post, files) -> str:
+    """Метка отправки: ключ страницы + отпечаток полей и фото (имя и размер). Те же данные — та же метка,
+    любая правка после «Назад» — другая. Пусто — ключа нет (страница открыта до выката)."""
+    if not TOKEN_RE.fullmatch(post.get("submit_key", "")):
+        return ""
+    fields = sorted((k, v) for k, v in post.lists() if k != "csrfmiddlewaretoken")
+    photos = sorted((k, [(f.name, f.size) for f in v]) for k, v in files.lists())
+    raw = json.dumps([fields, photos])
+    return SUBMIT_PREFIX + hashlib.sha256(raw.encode()).hexdigest()
+
+
+def claim_submit(schema: str, token: str) -> str:
+    """Захват отправки → `"mine"` (публикуем и закрываем `settle`/`release`), `"busy"` (первая ещё идёт),
+    `""` (без замка: нет ключа, кэш лежит) либо pk акции, которую эта же форма уже создала."""
+    if not token:
+        return ""
+    deadline = time.monotonic() + SUBMIT_WAIT
+    try:
+        while True:
+            if claim(schema, token):
+                return "mine"
+            value = done_value(schema, token)
+            if value and value != "pending":
+                return value if _exists(value) else ""  # акцию удалили — обычная отправка
+            if time.monotonic() > deadline:
+                return "busy"
+            time.sleep(SUBMIT_STEP)
+    except Exception as exc:  # noqa: BLE001 — Redis; без трейсбэка (замок test_sec_a_token_leak)
+        logger.warning("quick promo submit without lock: %s", type(exc).__name__)
+        return ""
+
+
+def sent_before(schema: str, token: str) -> str | None:
+    """pk акции, которую эта же форма уже создала. Для отказа формы: повтор мог устареть сам — первая
+    отправка погасила подсказку дня."""
+    try:
+        value = done_value(schema, token) if token else None
+        return value if value and value != "pending" and _exists(value) else None
+    except Exception as exc:  # noqa: BLE001 — Redis: отказ формы важнее
+        logger.warning("quick promo submit not checked: %s", type(exc).__name__)
+        return None
 
 
 # --- черновик из сообщения ----------------------------------------------------------------
