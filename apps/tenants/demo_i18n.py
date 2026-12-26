@@ -617,8 +617,13 @@ def translate_tenant_content(tenant, locales) -> None:
     except ImportError:
         return
     for coll in Collection.objects.all():
-        if _fill_overlay(coll, "name", "name_i18n", locales):
-            coll.save(update_fields=["name_i18n"])
+        filled = [
+            f"{f}_i18n"
+            for f in ("name", "description")
+            if _fill_overlay(coll, f, f"{f}_i18n", locales)
+        ]
+        if filled:
+            coll.save(update_fields=filled)
 
 
 def _translate_side_models(locales) -> None:

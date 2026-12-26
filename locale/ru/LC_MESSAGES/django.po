@@ -42960,3 +42960,9 @@ msgstr "Внимание: запись теперь заканчивается �
 #, python-format
 msgid "Der Termin endet jetzt um %(t)s Uhr."
 msgstr "Запись теперь заканчивается в %(t)s."
+
+msgid "Preise"
+msgstr "Цены"
+
+msgid "Stempelkarte"
+msgstr "Штамп-карта"

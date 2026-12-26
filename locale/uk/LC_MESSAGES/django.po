@@ -42947,3 +42947,9 @@ msgstr "Увага: запис тепер закінчується поза ро
 #, python-format
 msgid "Der Termin endet jetzt um %(t)s Uhr."
 msgstr "Запис тепер закінчується о %(t)s."
+
+msgid "Preise"
+msgstr "Ціни"
+
+msgid "Stempelkarte"
+msgstr "Штамп-картка"

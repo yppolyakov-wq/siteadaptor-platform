@@ -42523,3 +42523,9 @@ msgstr "Note: the appointment now ends outside working hours."
 #, python-format
 msgid "Der Termin endet jetzt um %(t)s Uhr."
 msgstr "The appointment now ends at %(t)s."
+
+msgid "Preise"
+msgstr "Prices"
+
+msgid "Stempelkarte"
+msgstr "Stamp card"

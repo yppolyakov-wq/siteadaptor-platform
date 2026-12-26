@@ -42610,3 +42610,9 @@ msgstr "Hinweis: Der Termin endet jetzt außerhalb der Arbeitszeit."
 #, python-format
 msgid "Der Termin endet jetzt um %(t)s Uhr."
 msgstr "Der Termin endet jetzt um %(t)s Uhr."
+
+msgid "Preise"
+msgstr "Preise"
+
+msgid "Stempelkarte"
+msgstr "Stempelkarte"

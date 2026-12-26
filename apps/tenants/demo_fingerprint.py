@@ -39,7 +39,7 @@ def _strings(value, out: set[str]) -> None:
             _strings(item, out)
 
 
-_OPTIONAL = ("featured",)
+_OPTIONAL = ("featured", "link_team")
 
 
 def _payload(kit) -> object:

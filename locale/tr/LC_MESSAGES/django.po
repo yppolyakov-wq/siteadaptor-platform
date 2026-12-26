@@ -42670,3 +42670,9 @@ msgstr "Not: Randevu artık çalışma saatleri dışında bitiyor."
 #, python-format
 msgid "Der Termin endet jetzt um %(t)s Uhr."
 msgstr "Randevu artık saat %(t)s'de bitiyor."
+
+msgid "Preise"
+msgstr "Fiyatlar"
+
+msgid "Stempelkarte"
+msgstr "Damga kartı"

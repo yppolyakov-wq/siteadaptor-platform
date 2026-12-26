@@ -634,21 +634,23 @@ def test_apply_friseur_kit_booking_services():
 
     tenant = TenantFactory(schema_name="public", slug="fr", name="FR", business_type="other")
     assert demo_kits.apply_kit(tenant, "friseur") is True
-    assert Service.objects.filter(is_active=True).count() == 6
-    assert Service.objects.filter(name="Färben", price_cents=6900, duration_minutes=90).exists()
+    assert Service.objects.filter(is_active=True).count() == 16  # FB-34.50.5: прайс «Preisliste»
+    assert Service.objects.filter(
+        name="Ansatz färben", price_cents=4800, duration_minutes=75
+    ).exists()
     # A3: богатая карточка — у услуг есть описание и фото
-    faerben = Service.objects.get(name="Färben")
+    faerben = Service.objects.get(name="Ansatz färben")
     assert faerben.description and faerben.image_url
-    assert Resource.objects.filter(is_active=True).count() == 2  # 2 Stühle
+    assert Resource.objects.filter(is_active=True).count() == 3  # 3 Stühle
     # A3: профили мастеров — должность, био, фото у staff-ресурсов
-    lea = Resource.objects.get(name="Lea")
-    assert lea.title and lea.bio and lea.photo_url
+    mara = Resource.objects.get(name="Mara")
+    assert mara.title and mara.bio and mara.photo_url
     assert Booking.objects.filter(status=Booking.STATUS_CONFIRMED).exists()  # seed_records
     # A3/G9b Mehrfachkarte: тарифы + одна выданная карта
     from apps.booking.models import Pass, PassPlan
 
     assert PassPlan.objects.filter(is_active=True).count() == 2
-    waschen = Service.objects.get(name="Waschen & Föhnen")
+    waschen = Service.objects.get(name="Waschen und föhnen")
     assert PassPlan.objects.filter(credits=10, service=waschen).exists()  # привязка к услуге
     assert Pass.objects.filter(credits_total=10).exists()  # выдана клиенту
     for m in ("booking", "loyalty", "orders", "customer_account"):
@@ -660,11 +662,11 @@ def test_apply_friseur_kit_booking_services():
     # P6 «ценовой слой»: happy-hours-акция на услугу (второй проход сидера) +
     # обычная товарная акция; модуль promotions включён.
     assert tenant.is_module_active("promotions")
-    herren = Service.objects.get(name="Haarschnitt Herren")
-    happy = Promotion.objects.get(service=herren)
+    trocken = Service.objects.get(name="Trocken schneiden")
+    happy = Promotion.objects.get(service=trocken)
     assert happy.status == "active" and happy.available_quantity == 20
-    assert happy.target_rules == {"weekdays": [0, 1, 2], "hour_from": 10, "hour_to": 14}
-    assert happy.new_price == Decimal("20.00")
+    assert happy.target_rules == {"weekdays": [1, 2], "hour_from": 10, "hour_to": 14}
+    assert happy.new_price == Decimal("24.00")
     assert Promotion.objects.filter(product__isnull=False, status="active").exists()
 
 
@@ -938,14 +940,13 @@ def test_friseur_kit_seeds_service_i18n_overlays():
 
     demo_kits.apply_kit(_tenant(), "friseur")
     # Курируемый двуязычный оверлей кита сохранён (DL-2 не перезаписывает en).
-    svc = Service.objects.get(name="Haarschnitt Damen")
+    svc = Service.objects.get(name="Waschen, schneiden, föhnen")
     # DL-3: курируемый en сохранён (не перезаписан), рядом дозаполнены ru/uk/tr.
-    assert svc.name_i18n.get("en") == "Women's haircut"
-    assert svc.description_i18n.get("en", "").startswith("Wash, cut")
+    assert svc.name_i18n.get("en") == "Wash, cut, blow-dry"
+    assert svc.description_i18n.get("en", "").startswith("With advice")
     # DL-2: услуги, что были только на DE, теперь тоже переведены из словаря.
-    plain = Service.objects.get(name="Waschen & Föhnen")
-    assert plain.name_i18n.get("en") == "Wash & blow-dry" or plain.name_i18n.get("en")
-    assert plain.name_i18n.get("en") != "Waschen & Föhnen"
+    plain = Service.objects.get(name="Waschen und föhnen")
+    assert plain.name_i18n.get("en") == "Wash and blow-dry"
 
 
 def test_hotel_kit_translates_rate_plans_and_house_rules():

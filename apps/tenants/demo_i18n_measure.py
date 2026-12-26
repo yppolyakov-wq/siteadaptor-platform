@@ -188,6 +188,8 @@ def _collect_models(kit, c: Collector, kk: str) -> None:
     for i, coll in enumerate(kit.collections or []):
         if isinstance(coll, (tuple, list)) and coll:
             c.add("collections", coll[0], f"{kk}:collections[{i}]")
+            if len(coll) > 1 and isinstance(coll[1], dict):
+                c.add("collections", coll[1].get("text"), f"{kk}:collections[{i}].text")
 
 
 def _collect_gaps(kit, c: Collector, kk: str) -> None:

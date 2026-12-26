@@ -597,6 +597,10 @@ _MENU_LABEL_ANCHORS = (
     _("Wochenangebote"),
     _("Hausmacher-Wochen"),
     _("Dauertiefpreis"),
+    # FB-34.50.5: меню демо «Preisliste»
+    _("Preise"),
+    _("Stempelkarte"),
+    _("Pflegeprodukte"),
     _("Anti-Food-Waste"),
     _("Räumung"),
     # Аудит 2026-08-06: размещение ретрита в меню (номера/места в общей комнате).

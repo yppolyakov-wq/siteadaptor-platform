@@ -8,7 +8,6 @@ from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
-from django.contrib.messages import get_messages
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.http import QueryDict
@@ -149,7 +148,8 @@ def test_refusal_keeps_what_was_typed(salon):
     for typed in ("Katrin Vogel", "0151 555", "k@example.com", "nur 3 cm"):
         assert typed in html
     assert 'value="on" class="mt-0.5 rounded border-gray-300" checked' in html
-    assert [m.tags for m in get_messages(request)] == ["error"] or 'role="alert"' in html
+    # каждое сообщение объявляется, а рамка с фокусом названа
+    assert '<p role="alert">' in html and 'role="group" aria-label="' in html
     # другое время не подставлено молча: без выбора отправить нельзя
     assert "nicht mehr frei" in html
     assert "start" not in _hidden(html) and 'type="submit" class="sp-button"' not in html
