@@ -93,7 +93,7 @@
 счётчик сами и рядом пишут леджер):
 
 1. `apps/inventory/services.py::apply_manual_movement` — рука, закупка, производство, списание партии.
-2. `apps/orders/services.py::_reserve_stock` (списание при создании заказа; леджер пишет `create_order` позже в той же atomic).
+2. `apps/orders/services.py::_reserve_stock` (списание при создании заказа; леджер пишет `create_order` позже в той же atomic). Строки до списания берёт `apps/core/sale_locks.py::lock_for_sale` (34d1).
 3. `apps/orders/state_machine.py::_restore_stock`, `apps/orders/returns.py::_restock`, `apps/orders/editing.py::_move_stock`.
 4. `apps/jobs/services.py::commit_stock` / `apps/jobs/services.py::release_stock` (смета Handwerker).
 5. `apps/promotions/services.py::hold_product_stock` / `apps/promotions/services.py::release_product_stock`.

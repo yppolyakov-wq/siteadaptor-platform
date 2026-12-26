@@ -16,6 +16,7 @@ from decimal import Decimal
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.sale_locks import lock_for_sale
 from apps.inventory.services import record_movement
 from apps.promotions.models import Customer
 
@@ -196,21 +197,20 @@ def _slot_day(slot):
 def _reserve_stock(norm):
     """Атомарно списать остаток по позициям (R3, паттерн anti-oversell).
 
-    Блокируем строку товара/варианта (select_for_update), проверяем и списываем.
+    Строки уже взяты `lock_for_sale` (34d1); здесь — перечитать под блокировкой и списать.
     null = без учёта (не трогаем). Вызывается внутри транзакции create_order;
     при нехватке бросает OutOfStock → заказ не создаётся (откат).
     """
     from apps.catalog.models import Product, ProductVariant
 
-    # Стабильный порядок блокировок — меньше шанс дедлока при конкуренции.
     for product, variant, qty, _options in sorted(
         norm, key=lambda i: str(i[1].pk if i[1] else i[0].pk)
     ):
         if variant is not None:
-            row = ProductVariant.objects.select_for_update().get(pk=variant.pk)
+            row = ProductVariant.objects.select_for_update(no_key=True).get(pk=variant.pk)
             title = f"{product} · {variant.label}"
         else:
-            row = Product.objects.select_for_update().get(pk=product.pk)
+            row = Product.objects.select_for_update(no_key=True).get(pk=product.pk)
             title = str(product)
         if row.stock_quantity is None:
             continue  # без учёта остатка
@@ -475,9 +475,10 @@ def create_order(
     # (_restore_promo_limits) и аналитика (deal_counts) читают его без правок.
     # custom_lines не трогаем (promotions.purchase кладёт маркер сам).
     line_discounts: dict[int, tuple] = {}  # строка → (акция или None, ступень, цена базы)
+    claim_totals: dict = {}
     if apply_promotions and norm:
         from apps.promotions.line_price import line_price, product_units
-        from apps.promotions.price_layer import claim_units, product_promo_map, promo_line_price
+        from apps.promotions.price_layer import product_promo_map, promo_line_price
         from apps.promotions.quantity_deals import deal_map
 
         promo_by_product = product_promo_map({p.pk for p, _v, _q, _o in norm})
@@ -487,7 +488,6 @@ def create_order(
         # Лимит кампании — скидочными штуками; склад — по сумме подстрок.
         deals = deal_map({p.pk for p, _v, _q, _o in norm})
         units = product_units((p, q) for p, _v, q, _o in norm)
-        claim_totals: dict = {}
         expanded, split_texts = [], []
         spent: Counter = Counter()
         for (product, variant, qty, options), text in zip(norm, texts, strict=True):
@@ -531,13 +531,30 @@ def create_order(
             eligibility.check(
                 [promo for promo, _qty in claim_totals.values()], email=email, phone=phone
             )
-        for promo, total_qty in claim_totals.values():
-            claim_units(promo, total_qty)
     # R3: атомарное списание; OutOfStock → откат, заказа нет. Custom-строки с
     # привязкой к товару резервируют сток тем же путём (цена всё равно из строки).
     custom_reserve = [
         (p, v, q, []) for _t, _u, q, p, v, _m, _r, _ps in custom_norm if p is not None
     ]
+    # KA-12 PR-4 (ревью): подарок — только корзине витрины: покупка по акции, Anprobe и прочие
+    # пути его не показывали — он не должен приходить к ним молча.
+    with_gift = with_gift and apply_promotions and source_channel not in ("quote", "offer")
+    # 34d1: все строки заказа — в общем порядке и до первого списания. Какой подарок выпадет,
+    # решит сумма, поэтому берём все возможные.
+    presents = []
+    if with_gift:
+        from apps.promotions import gifts
+
+        presents = gifts.possible()
+    lock_for_sale(
+        [*claim_totals, *(g.pk for g in presents)],
+        [(p, v) for p, v, _q, _o in norm + custom_reserve] + [(g.product, None) for g in presents],
+    )
+    if claim_totals:
+        from apps.promotions.price_layer import claim_units
+
+        for promo, total_qty in claim_totals.values():
+            claim_units(promo, total_qty)
     delivery = fulfillment == Order.FULFILLMENT_DELIVERY
     if delivery:
         pickup_slot = None  # KA-W1: окно самовывоза у доставки не бывает
@@ -760,9 +777,7 @@ def create_order(
             )
         total += unit_price * qty
     # KA-12 PR-4: «Gratis-Artikel ab Bestellwert» — та же функция, что корзина (`gifts.pick`).
-    # Только корзина витрины (ревью PR-4): покупка по акции, Anprobe и прочие пути
-    # подарок в корзине не видели — он не должен приходить к ним молча.
-    if with_gift and apply_promotions and source_channel not in ("quote", "offer"):
+    if with_gift:
         _add_gift(order, total)
     # Промокод (A4): скидка на сумму товаров+комбо (до доставки). Гашение под
     # блокировкой (redeem_voucher) — анти-двойное-списание; сбой → без скидки.

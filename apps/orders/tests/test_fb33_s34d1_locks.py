@@ -20,6 +20,7 @@ from django.utils import timezone
 
 from apps.catalog.models import ProductVariant
 from apps.catalog.tests.factories import ProductFactory
+from apps.core.sale_locks import lock_for_sale
 from apps.inventory.models import StockMovement
 from apps.orders import editing, returns, services
 from apps.orders.models import Order, OrderItem
@@ -83,10 +84,17 @@ def _gift(product, **kw):
     return _promo(product, discount_percent=None, metadata={"gift_min_order": "5.00"}, **kw)
 
 
-def _race(*sides):
-    """Обе стороны — одновременно, каждая в своей связи. → ошибки (пусто — обе прошли)."""
+@pytest.fixture(params=["left", "right"])
+def race(request):
+    """Гонка в обоих порядках: кто взял первую строку раньше, решает не планировщик."""
+    return lambda *sides: _run(sides if request.param == "left" else sides[::-1])
+
+
+def _run(sides):
+    """Обе стороны в своих связях; вторая начинает, когда первая уже держит строку. → ошибки
+    (пусто — обе прошли)."""
     meet = threading.Barrier(len(sides))
-    errors, first = [], {}
+    errors, first, started = [], {}, threading.Event()
 
     def run(n, call):
         def wrapper(execute, sql, params, many, context):
@@ -94,6 +102,7 @@ def _race(*sides):
             kind = _locked(sql)
             if kind and n not in first and context["cursor"].rowcount:
                 first[n] = kind
+                started.set()
                 try:
                     meet.wait(MEET)
                 except threading.BrokenBarrierError:
@@ -106,11 +115,13 @@ def _race(*sides):
         except Exception as exc:  # noqa: BLE001 — ошибка потока — в проверку
             errors.append(exc)
         finally:
+            started.set()
             connections.close_all()
 
     threads = [threading.Thread(target=run, args=(n, call)) for n, call in enumerate(sides)]
     for t in threads:
         t.start()
+        started.wait(WAIT)
     for t in threads:
         t.join(WAIT)
     assert not any(t.is_alive() for t in threads), "сторона зависла"
@@ -152,39 +163,39 @@ def _limit(promo):
 # --- Гонки ---------------------------------------------------------------------
 
 
-def test_purchase_and_cancel_of_the_same_promotion():
+def test_purchase_and_cancel_of_the_same_promotion(race):
     product = _product(LOW)
     promo = _promo(product)
     order = promos.purchase(promo, quantity=2, name="A")
-    assert _race(_purchase(promo), _cancel(order)) == []
+    assert race(_purchase(promo), _cancel(order)) == []
     assert (_stock(product), _limit(promo)) == (9, 9)
 
 
-def test_purchase_and_position_edit():
+def test_purchase_and_position_edit(race):
     product = _product(LOW)
     promo = _promo(product)
     order = promos.purchase(promo, quantity=3, name="A")
     item = order.items.get()
     edit = lambda: editing.set_item_qty(Order.objects.get(pk=order.pk), item.pk, 1)  # noqa: E731
-    assert _race(_purchase(promo), edit) == []
+    assert race(_purchase(promo), edit) == []
     assert (_stock(product), _limit(promo)) == (8, 8)
 
 
-def test_two_carts_with_two_promotions_in_different_order():
+def test_two_carts_with_two_promotions_in_different_order(race):
     a, b = _product(LOW), _product(HIGH)
     pa, pb = _promo(a), _promo(b)
-    assert _race(_buy((a, 1), (b, 1)), _buy((b, 1), (a, 1))) == []
+    assert race(_buy((a, 1), (b, 1)), _buy((b, 1), (a, 1))) == []
     assert [_stock(a), _stock(b), _limit(pa), _limit(pb)] == [8, 8, 8, 8]
 
 
 @pytest.mark.parametrize("dst", ["cancelled", "returned"])
-@pytest.mark.parametrize("with_variant", [False, True])
-def test_buying_and_restocking_two_goods(dst, with_variant):
+@pytest.mark.parametrize("variant_pk", [None, HIGH, LOW])
+def test_buying_and_restocking_two_goods(race, dst, variant_pk):
     """Строки заказа — в порядке корзины, обратном порядку блокировок покупки."""
-    a = _product(LOW)
-    if with_variant:
+    a = _product(HIGH if variant_pk == LOW else LOW)
+    if variant_pk:
         b = ProductVariant.objects.create(
-            id=HIGH, product=_product(uuid.uuid4(), None), label="M", stock_quantity=10
+            id=variant_pk, product=_product(uuid.uuid4(), None), label="M", stock_quantity=10
         )
         order = services.create_order(items=[(b.product, b, 2), (a, 2)], name="A")
     else:
@@ -192,11 +203,11 @@ def test_buying_and_restocking_two_goods(dst, with_variant):
         order = services.create_order(items=[(b, 2), (a, 2)], name="A")
     if dst == "returned":
         Order.objects.filter(pk=order.pk).update(status="picked_up")
-    assert _race(_buy((a, 1), (b, 1)), _cancel(order, dst)) == []
+    assert race(_buy((a, 1), (b, 1)), _cancel(order, dst)) == []
     assert (_stock(a), _stock(b)) == (9, 9)
 
 
-def test_buying_and_returning_two_goods():
+def test_buying_and_returning_two_goods(race):
     a, b = _product(LOW), _product(HIGH)
     order = services.create_order(items=[(b, 2), (a, 2)], name="A")
     Order.objects.filter(pk=order.pk).update(status="picked_up")
@@ -206,38 +217,38 @@ def test_buying_and_returning_two_goods():
     ]
     assert [i.product_id for i in order.items.all()] == [HIGH, LOW]
     give_back = lambda: returns.return_goods(order, lines)  # noqa: E731
-    assert _race(_buy((a, 1), (b, 1)), give_back) == []
+    assert race(_buy((a, 1), (b, 1)), give_back) == []
     assert (_stock(a), _stock(b)) == (8, 8)
 
 
 @pytest.mark.parametrize("limit", [None, 10])
-def test_gift_and_buying_the_gift_product(limit):
+def test_gift_and_buying_the_gift_product(race, limit):
     """Подарок выпадает последним: его товар брали после товара корзины, покупатель — раньше."""
     present, bread = _product(LOW), _product(HIGH)
     gift = _gift(present, limit=limit)
-    assert _race(_buy((bread, 1), with_gift=True), _buy((present, 1), (bread, 1))) == []
+    assert race(_buy((bread, 1), with_gift=True), _buy((present, 1), (bread, 1))) == []
     assert (_stock(present), _stock(bread)) == (8, 8)
     assert _limit(gift) == (None if limit is None else 9)
     assert OrderItem.objects.filter(promotion=gift).count() == 1
 
 
-def test_gift_limit_and_promotion_in_the_cart():
+def test_gift_limit_and_promotion_in_the_cart(race):
     """Лимит подарка брали после товаров — акция после товара."""
     present, bread = _product(LOW), _product(HIGH)
     gift, promo = _gift(present, pk=LOW), _promo(bread, pk=HIGH)
     order = services.create_order(items=[(bread, 1)], name="A", with_gift=True)
     assert order.items.count() == 2
-    assert _race(_buy((bread, 1), with_gift=True), _cancel(order)) == []
+    assert race(_buy((bread, 1), with_gift=True), _cancel(order)) == []
     assert (_stock(present), _stock(bread), _limit(gift), _limit(promo)) == (9, 9, 9, 9)
 
 
 @pytest.mark.parametrize("limit", [None, 10])
-def test_purchase_and_reservation_cancel(limit):
+def test_purchase_and_reservation_cancel(race, limit):
     product = _product(LOW)
     promo = _promo(product, limit=limit, auto_confirm=True)
     res = promos.reserve(promo, name="R", quantity=2)
     assert _stock(product) == 8
-    assert _race(_purchase(promo), lambda: promos.cancel(res)) == []
+    assert race(_purchase(promo), lambda: promos.cancel(res)) == []
     assert _stock(product) == 9
     assert _limit(promo) == (None if limit is None else 9)
 
@@ -340,11 +351,18 @@ def test_a_foreign_insert_does_not_block_the_sale(name):
 
 
 def _lock_kinds(call) -> list[str]:
-    with CaptureQueriesContext(
-        connection,
-    ) as ctx:
+    """Какие строки взяты, по порядку. Запрос, не нашедший строк, ничего не запер."""
+    kinds = []
+
+    def wrapper(execute, sql, params, many, context):
+        result = execute(sql, params, many, context)
+        if (kind := _locked(sql)) and context["cursor"].rowcount:
+            kinds.append(kind)
+        return result
+
+    with connection.execute_wrapper(wrapper):
         call()
-    return [kind for q in ctx.captured_queries if (kind := _locked(q["sql"]))]
+    return kinds
 
 
 @pytest.mark.parametrize("name", FLOWS)
@@ -364,3 +382,39 @@ def test_unlimited_promotion_is_not_locked():
     assert order.items.get().promotion_id == promo.pk
     assert "promo" not in _lock_kinds(_buy((product, 1)))
     assert "promo" not in _lock_kinds(_purchase(promo))
+
+
+# --- Сам помощник ------------------------------------------------------------------
+
+
+def _helper_sql(*args, **kw) -> list[str]:
+    with transaction.atomic(), CaptureQueriesContext(connection) as ctx:
+        lock_for_sale(*args, **kw)
+    return [q["sql"] for q in ctx.captured_queries if q["sql"].startswith("SELECT")]
+
+
+def test_helper_takes_each_kind_once_sorted_by_key():
+    a, b = _product(LOW), _product(HIGH)
+    promo = _promo(a)
+    variant = ProductVariant.objects.create(product=b, label="M", stock_quantity=1)
+    sql = _helper_sql([str(promo.pk), promo.pk], [(b, None), (a.pk, None), (a, None), (b, variant)])
+    assert [_locked(s) for s in sql] == ["promo", "product", "variant"]
+    by_key = re.compile(r'^SELECT "\w+"\."id" .* ORDER BY (1|"\w+"\."id") ASC FOR NO KEY UPDATE$')
+    assert all(by_key.match(s) for s in sql), sql
+
+
+def test_helper_asks_nothing_for_free_lines():
+    assert _helper_sql([], [(None, None)]) == []
+
+
+def test_helper_locks_soft_deleted_rows():
+    product = _product(LOW)
+    promo = _promo(product)
+    product.delete()
+    promo.delete()
+
+    def call():
+        with transaction.atomic():
+            lock_for_sale([promo.pk], [(product.pk, None)])
+
+    assert _lock_kinds(call) == ["promo", "product"]
