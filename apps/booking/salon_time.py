@@ -6,7 +6,7 @@ from datetime import timedelta
 from django.http import QueryDict
 from django.utils import timezone
 
-from . import availability, price_menu, pricing
+from . import availability, next_free, price_menu, pricing
 from .models import Service
 
 #: Ступени: (ключ, минут меньше чем). У другого салона будут 45 и 75 минут — они попадают в среднюю
@@ -57,6 +57,7 @@ def _steps(rows) -> list[dict]:
         low = min(r["minutes"] for r in own)
         high = max(r["minutes_to"] or r["minutes"] for r in own)
         priced = [r["cents"] for r in own if r["cents"]]
+        cheapest = min(own, key=lambda r: r["cents"])["service"]
         out.append(
             {
                 "key": key,
@@ -65,6 +66,7 @@ def _steps(rows) -> list[dict]:
                 "minutes_to": high if high != low else 0,
                 "circles": circles(low),
                 "price": min(priced) / 100 if len(priced) == len(own) else None,
+                "per_person": cheapest.pricing_mode == "per_person",
                 "from": len(set(priced)) > 1 or any(r["from"] for r in own),
             }
         )
@@ -113,10 +115,8 @@ def home(tenant, asked="", *, tail="") -> dict | None:
 
 def _with_free(rows, tenant) -> list[dict]:
     """Ближайшее время каждой услуги и цена на его день — подпись и ссылка из одного значения."""
-    timed = [r for r in rows if not r["request"]]
-    found = availability.earliest_by_service(
-        availability.next_free_map([r["service"] for r in timed], tenant=tenant)
-    )
+    # тот же расклад (и та же минутная копия), что у мастеров и других страниц
+    found = availability.earliest_by_service(next_free.current(tenant))
     today, out = timezone.localdate(), []
     for r in rows:
         start = None if r["request"] else found.get(r["service"].pk)
@@ -162,7 +162,7 @@ def page(sections, tenant, params, *, tail="", with_times=True) -> dict:
             {**s, "selected": s["key"] == chosen, "href": price_menu.link(params, zeit=s["key"])}
             for s in steps
         ]
-        if len(steps) > 1
+        if len(steps) > 1 or chosen  # отбор из адреса всегда можно снять
         else [],
         "all": price_menu.link(params, zeit=""),
         "chosen": chosen,

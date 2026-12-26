@@ -42849,8 +42849,8 @@ msgstr "Create a voucher"
 msgid "Zeit für dich"
 msgstr "Time for you"
 
-msgid "Je größer die Karte, desto länger dauert die Behandlung."
-msgstr "The bigger the card, the longer the treatment."
+msgid "Suchen Sie sich aus, was in Ihre Zeit passt."
+msgstr "Pick what fits into your time."
 
 msgid "Nach Dauer"
 msgstr "By duration"

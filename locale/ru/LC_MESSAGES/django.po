@@ -43290,8 +43290,8 @@ msgstr "Оформить сертификат"
 msgid "Zeit für dich"
 msgstr "Время для тебя"
 
-msgid "Je größer die Karte, desto länger dauert die Behandlung."
-msgstr "Чем больше карточка, тем дольше процедура."
+msgid "Suchen Sie sich aus, was in Ihre Zeit passt."
+msgstr "Выберите то, что поместится в ваше время."
 
 msgid "Nach Dauer"
 msgstr "По длительности"

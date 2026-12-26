@@ -1766,7 +1766,7 @@ def wer_frei(request):
         board = salon_team.fresh(site.get("team"), request.tenant, with_times=allowed)
     cards = []
     if sitetemplates.layout_of(shown) == "salon_auszeit":
-        cards = salon_time.fresh(request.tenant, with_times=allowed)
+        cards = salon_time.fresh(request.tenant, with_times=allowed, tail=_flow_qs(request, False))
     if allowed and sitetemplates.layout_of(shown) == "salon_heute" and today_free.on_home(shown):
         menu_board = today_free.board(request.tenant, QueryDict())
     today = timezone.localdate()

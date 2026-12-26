@@ -43277,8 +43277,8 @@ msgstr "Оформити сертифікат"
 msgid "Zeit für dich"
 msgstr "Час для тебе"
 
-msgid "Je größer die Karte, desto länger dauert die Behandlung."
-msgstr "Що більша картка, то довша процедура."
+msgid "Suchen Sie sich aus, was in Ihre Zeit passt."
+msgstr "Оберіть те, що вміститься у ваш час."
 
 msgid "Nach Dauer"
 msgstr "За тривалістю"

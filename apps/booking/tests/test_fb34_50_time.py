@@ -6,12 +6,15 @@ from types import SimpleNamespace
 
 import pytest
 from django.contrib.sessions.middleware import SessionMiddleware
+from django.db import connection
+from django.template.loader import render_to_string
 from django.test import RequestFactory
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone, translation
 
 from apps.booking import public_views as booking_views
-from apps.booking import salon_time
-from apps.booking.models import Resource, ServiceSeasonRate, ServiceVariant
+from apps.booking import salon_start, salon_time
+from apps.booking.models import Resource, Service, ServiceSeasonRate, ServiceVariant
 from apps.booking.tests.test_services import _rule, _service
 from apps.promotions import public_views
 from apps.tenants import sitetemplates
@@ -164,7 +167,7 @@ def test_variants_say_from(salon, menu):
         service=menu[0], name="Mit Maske", price_delta_cents=1000, duration_delta_minutes=10
     )
     card = _list(salon).split("Kurz frisch</a>")[1].split("</li>")[0]
-    assert "39 €" in card and "ab" in card
+    assert "39 €" in card and "<small>ab</small>" in card
 
 
 def test_gift_is_offered_only_when_it_can_be_bought(salon, menu, monkeypatch):
@@ -207,3 +210,72 @@ def test_time_demo_stands_in_this_design():
     kit = demo_kits.KITS["feineweile"]
     for photo in {s[4] for s in kit.services if len(s) > 4 and s[4]}:
         assert f"`{photo}.webp`" in sources, photo
+
+
+def test_menu_sections_open_their_services(salon, menu):
+    """На странице услуг нет разделов-якорей: раздел меню ведёт на отбор по подборке."""
+    from apps.collections.models import Collection
+
+    group = Collection.objects.create(name="Gesicht", slug="gesicht", is_active=True)
+    group.services.add(menu[1])
+    html = render_to_string(
+        "storefront/salon_preise/_menue.html",
+        {"price_menu": salon_start.menu(salon), "storefront_layout": KEY, "s": {"label": "x"}},
+    )
+    assert "?kollektion=gesicht" in html and "#preise-" not in html
+    assert _names(_list(salon, "?kollektion=gesicht")) == ["Honig"]
+
+
+def test_steps_lead_to_the_list_when_home_has_no_services_block(salon, menu):
+    assert 'href="?zeit=lang#sa-passt"' in _home(salon)
+    config = salon.site_config
+    for row in config["sections"]:
+        if row["key"] == "services":
+            row["enabled"] = False
+    salon.site_config = config
+    salon.save()
+    html = _home(Tenant.objects.get(pk=salon.pk))
+    assert 'href="/termin/?zeit=lang"' in html
+
+
+def test_cached_home_keeps_no_foreign_portal_mark(salon, menu):
+    """Метка из Referer одного гостя не попадает на страницу, которую кэш отдаёт всем."""
+    request = RequestFactory().get("/", HTTP_REFERER="http://testserver/termin/?ch=portal&cl=5")
+    SessionMiddleware(lambda r: None).process_request(request)
+    request.user = SimpleNamespace(is_authenticated=False)
+    request.tenant = salon
+    assert "ch=portal" not in _html(public_views.storefront_home(request))
+
+
+def test_list_keeps_portal_mark_and_embed(salon, menu):
+    links = re.findall(r'href="([^"]*zeit=lang[^"]*)"', _list(salon, "?embed=1&ch=portal&cl=5"))
+    assert links and all("embed=1" in x and "ch=portal" in x for x in links)
+
+
+def test_requests_and_prices_per_person(salon, menu):
+    Service.objects.filter(pk=menu[0].pk).update(pricing_mode="per_person")
+    _service(name="Brautkopf", duration_minutes=60, primary_action="request")
+    salon.is_module_active = lambda name: name in ("booking", "jobs")
+    step = _home(salon).split("?zeit=kurz")[1].split("</a>")[0]
+    assert "39 € pro Person" in step
+    html = _list(salon)
+    assert "Brautkopf" not in _names(html) and "Auf Anfrage" in html
+
+
+def test_number_of_queries_does_not_grow(salon, menu):
+    def count(view, path):
+        with CaptureQueriesContext(connection) as seen:
+            _get(view, salon, path)
+        return len(seen)
+
+    pages = (
+        (public_views.storefront_home, "/"),
+        (booking_views.termin_index, "/termin/"),
+        (booking_views.wer_frei, "/termin/frei/"),
+    )
+    for view, path in pages:
+        count(view, path)
+    before = [count(*p) for p in pages]
+    for n in range(8):
+        _service(name=f"Noch {n}", duration_minutes=30 + n * 10, price_cents=3000 + n)
+    assert [count(*p) for p in pages] == before

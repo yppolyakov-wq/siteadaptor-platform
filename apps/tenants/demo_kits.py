@@ -25631,7 +25631,7 @@ def _time_kit() -> DemoKit:
         opening_hours={**{d: ("10:00", "19:00") for d in range(1, 5)}, 5: sat},
         services=_TIME_SERVICES,
         collections=_TIME_COLLECTIONS,
-        section_layouts={},
+        section_layouts={"services": {"preset": "cols3"}},
         resources=[
             {
                 "name": name,

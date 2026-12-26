@@ -42996,8 +42996,8 @@ msgstr "Hediye çeki hazırla"
 msgid "Zeit für dich"
 msgstr "Sana zaman"
 
-msgid "Je größer die Karte, desto länger dauert die Behandlung."
-msgstr "Kart ne kadar büyükse bakım o kadar uzun."
+msgid "Suchen Sie sich aus, was in Ihre Zeit passt."
+msgstr "Vaktinize uyanı seçin."
 
 msgid "Nach Dauer"
 msgstr "Süreye göre"

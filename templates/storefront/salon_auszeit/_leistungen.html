@@ -6,7 +6,7 @@
   {% if intro or is_preview %}<p class="sp-lead whitespace-pre-line" data-edit="section_intros.services">{{ intro }}</p>{% endif %}
   <ul role="list" class="sa-main sa-main-{{ sa.chosen.rows|length }}">{% for r in sa.chosen.rows %}{% include "storefront/salon_auszeit/_karte.html" with spaeter=True %}{% endfor %}</ul>
   {% if sa.rest %}<div class="sa-rest">{% for s in sa.rest %}<div class="sa-side">
-    <div class="sa-side-head"><h3>{% if s.shorter %}{% trans "Weniger Zeit?" %}{% else %}{% trans "Lieber länger?" %}{% endif %}</h3>{% include "storefront/salon_auszeit/_minuten.html" with r=s %}</div>
+    <div class="sa-side-head"><h3>{% if s.shorter %}{% trans "Weniger Zeit?" %}{% else %}{% trans "Lieber länger?" %}{% endif %}<span class="sr-only"> {{ s.minutes }}{% if s.minutes_to %}–{{ s.minutes_to }}{% endif %} {% trans "Min." %}</span></h3>{% include "storefront/salon_auszeit/_minuten.html" with r=s %}</div>
     <ul role="list">{% for r in s.rows %}<li><a href="{% url 'storefront-service-detail' r.service.pk %}{{ r.query }}" class="sa-row">{% if r.photo %}<img src="{{ r.photo }}" alt="" width="64" height="64" loading="lazy">{% endif %}<strong{% if r.name_lang %} lang="{{ r.name_lang }}"{% endif %}>{{ r.name }}</strong><span class="sa-row-price">{% include "storefront/salon_auszeit/_preis.html" %}</span></a></li>{% endfor %}</ul>
     {% if s.more > 0 %}<a href="{{ list_url }}?zeit={{ s.key }}{{ sa.tail }}" rel="nofollow" class="sp-remove">{% blocktrans count n=s.more %}{{ n }} weitere Behandlung{% plural %}{{ n }} weitere Behandlungen{% endblocktrans %}</a>{% endif %}
   </div>{% endfor %}</div>{% endif %}

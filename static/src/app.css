@@ -3066,10 +3066,10 @@ a.st-time:hover, a.st-pill:hover, a.st-chip:hover { box-shadow: inset 0 0 0 2px 
 .sa-start { container-type: inline-size; margin-bottom: 4.5rem; padding: 1.25rem; border-radius: 40px; background: var(--sp-pick); color: var(--sp-ink); }
 .sa-head { min-width: 0; }
 .sa-for { display: inline-flex; flex-wrap: wrap; gap: 4px; max-width: 100%; margin-bottom: 1.5rem; padding: 5px; border-radius: 34px; background: var(--sp-paper); }
-.sa-for > * { display: inline-flex; align-items: center; min-height: 48px; padding: .375rem 1.375rem; border-radius: 28px; color: var(--sp-ink); font-weight: 600; }
-.sa-for > [aria-current] { background: var(--accent, #0a5670); color: var(--accent-ink, #fff); }
+.sa-for li > * { display: inline-flex; align-items: center; min-height: 48px; padding: .375rem 1.375rem; border-radius: 28px; color: var(--sp-ink); font-weight: 600; }
+.sa-for [aria-current] { background: var(--accent, #0a5670); color: var(--accent-ink, #fff); }
 .sa-for a:hover { text-decoration: underline; text-underline-offset: 4px; }
-.sa-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.75rem, 1fr)); gap: 8px; max-width: 40rem; margin-top: 1.75rem; }
+.sa-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(7.5rem, 30%), 1fr)); gap: 8px; max-width: 40rem; margin-top: 1.75rem; }
 .sa-step { display: flex; flex-direction: column; justify-content: space-between; gap: .375rem; height: 100%; min-height: 7.25rem; padding: .875rem; border-radius: 26px; background: var(--sp-paper); color: var(--sp-ink); line-height: 1.25; }
 .sa-step strong { font-family: var(--font-head); font-size: 1.75rem; line-height: 1.05; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .sa-step small { font-size: .875rem; }
@@ -3083,7 +3083,7 @@ a.st-time:hover, a.st-pill:hover, a.st-chip:hover { box-shadow: inset 0 0 0 2px 
 .sa-bar .sp-button { flex: 1; justify-content: center; }
 .sa-bar { display: flex; gap: 10px; }
 .sa-gift-button { background: #ffcdb5; color: #0c3442; }
-.sa-fits { scroll-margin-top: 7rem; }
+.sa-fits { scroll-margin-top: 1rem; }
 .sa-min { display: inline-flex; align-items: center; gap: .5rem; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .sa-min .sa-dots { color: var(--sp-link); }
 .sa-card { position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: 34px; background: var(--sp-soft); color: var(--sp-ink); }
@@ -3110,7 +3110,8 @@ a.st-time:hover, a.st-pill:hover, a.st-chip:hover { box-shadow: inset 0 0 0 2px 
 .sa-row img { flex: none; width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
 .sa-row strong { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; hyphens: auto; }
 .sa-row:hover strong { text-decoration: underline; text-underline-offset: 4px; }
-.sa-row-price { font-weight: 600; text-align: end; }
+.sa-row-price { max-width: 45%; font-weight: 600; text-align: end; overflow-wrap: anywhere; }
+:is(.sa-side .sp-remove, .sa-card .sp-badge) { color: var(--sp-ink); }
 .sa-row-price small { font-weight: 400; }
 .sa-gift { display: grid; gap: 2rem; padding: 1.75rem 1.375rem; border-radius: 40px; background: var(--sa-gift); color: var(--sp-ink); }
 .sa-gift .sp-button { margin-top: 1.25rem; }
@@ -3125,8 +3126,11 @@ a.st-time:hover, a.st-pill:hover, a.st-chip:hover { box-shadow: inset 0 0 0 2px 
 .sa-filter a[aria-current] { background: var(--accent, #0a5670); color: var(--accent-ink, #fff); }
 .sa-filter a[aria-current] .sa-dots { color: inherit; }
 .sa-ask ul { display: grid; gap: 1.5rem; }
+.sa-ask .sa-about { display: block; }
 .sa-ask h3 { font-size: 1.25rem; font-weight: 700; }
 :is(.sa-start, .sa-fits, .sa-card, .sa-gift, .sa-tools, .sa-ask) a:focus-visible { outline: 3px solid var(--sp-link); outline-offset: 2px; }
+/* выбранное видно и там, где акцент близок к фону соседей */
+:is(.sa-step, .sa-filter a, .sa-for li > *)[aria-current] { box-shadow: inset 0 0 0 2px var(--sp-link); }
 /* телефон: короткая процедура — низкая карточка, фото сбоку */
 .sa-grid .sa-kurz:not(.sa-plain) { flex-direction: row; }
 .sa-grid .sa-kurz .sa-photo { width: 28%; aspect-ratio: auto; }
@@ -3168,8 +3172,9 @@ a.st-time:hover, a.st-pill:hover, a.st-chip:hover { box-shadow: inset 0 0 0 2px 
 }
 @media (forced-colors: active) {
   .sa-dots i { forced-color-adjust: none; color: CanvasText; }
-  :is(.sa-step, .sa-chip, .sa-filter a, .sa-for > *, .sa-card, .sa-side) { border: 1px solid ButtonText; }
-  :is(.sa-step, .sa-filter a, .sa-for > *)[aria-current] { outline: 3px solid Highlight; outline-offset: -3px; }
+  .sa-clock svg { stroke: CanvasText; }
+  :is(.sa-step, .sa-chip, .sa-filter a, .sa-for li > *, .sa-card, .sa-side) { border: 1px solid ButtonText; }
+  :is(.sa-step, .sa-filter a, .sa-for li > *)[aria-current]:not(:focus-visible) { outline: 3px solid Highlight; outline-offset: -3px; }
 }
 
 /* M21.10: разметка страниц сайта и правовых текстов (редактор «Seiten»). Только классы

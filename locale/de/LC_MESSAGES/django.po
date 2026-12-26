@@ -42936,8 +42936,8 @@ msgstr "Gutschein gestalten"
 msgid "Zeit für dich"
 msgstr "Zeit für dich"
 
-msgid "Je größer die Karte, desto länger dauert die Behandlung."
-msgstr "Je größer die Karte, desto länger dauert die Behandlung."
+msgid "Suchen Sie sich aus, was in Ihre Zeit passt."
+msgstr "Suchen Sie sich aus, was in Ihre Zeit passt."
 
 msgid "Nach Dauer"
 msgstr "Nach Dauer"

@@ -813,6 +813,14 @@ def _drop_empty_faq(blocks: list, page_key, site, context=None, raw=None) -> lis
     ]
 
 
+def _salon_tail(request) -> str:
+    """Метка портала для ссылок главной. Адрес без параметров лежит в кэше страниц: метка из
+    Referer одного гостя ушла бы в ссылки всем."""
+    from apps.booking.public_views import _flow_qs
+
+    return _flow_qs(request, False) if request.GET else ""
+
+
 def _salon_layout(context, *only) -> bool:
     from apps.tenants.sitetemplates import SALON_LAYOUTS
 
@@ -836,11 +844,7 @@ def salon_prices(context, site):
         active = booking_active(request.tenant)
         data = None
         if active:
-            from apps.booking.public_views import _flow_qs
-
-            data = salon_start.context(
-                request, tail=_flow_qs(request, False), with_start=with_start
-            )
+            data = salon_start.context(request, tail=_salon_tail(request), with_start=with_start)
         request._salon_prices = data
     return request._salon_prices
 
@@ -911,10 +915,9 @@ def salon_heute(context, site):
     if not _salon_heute(context, site):
         return None
     from apps.booking import today_free
-    from apps.booking.public_views import _flow_qs
 
     request = context["request"]
-    tail = _flow_qs(request, False)
+    tail = _salon_tail(request)
     asked = any(request.GET.get(name) for name in ("tag", "slot", "zeiten"))
     return {"heute": today_free.page(request, tail=tail) if asked else None, "tail": tail}
 
@@ -942,16 +945,19 @@ def salon_auszeit(context, site):
     if not _salon_layout(context, "salon_auszeit"):
         return None
     from apps.booking import salon_time
-    from apps.booking.public_views import _flow_qs
     from apps.core.storefront_state import booking_active
 
     request = context["request"]
     if not hasattr(request, "_salon_auszeit"):
-        asked, tail = request.GET.get("zeit", ""), _flow_qs(request, False)
+        asked, tail = request.GET.get("zeit", ""), _salon_tail(request)
         active = booking_active(request.tenant)
-        request._salon_auszeit = (
-            salon_time.home(request.tenant, asked, tail=tail) if active else None
-        )
+        data = salon_time.home(request.tenant, asked, tail=tail) if active else None
+        if data:  # блока услуг в нашем виде нет — ступени ведут на страницу услуг
+            data["inline"] = any(
+                s.get("key") == "services" and s.get("enabled") and not s.get("style")
+                for s in site.get("sections") or []
+            )
+        request._salon_auszeit = data
     return request._salon_auszeit
 
 
