@@ -77,14 +77,6 @@ class TicketSM(StateMachine):
 
             enqueue_ticket_email(instance, t.dst)
 
-        # B1.4: отмена → вернуть использование промокода/Gutschein (однократно —
-        # FSM не даёт второй переход в cancelled).
-        if t.dst == "cancelled" and getattr(instance, "voucher_code", ""):
-            from apps.promotions.services import unredeem_voucher, voucher_return_cents
-
-            # B1.5: balance-сертификату возвращается и списанная сумма (снимок).
-            unredeem_voucher(instance.voucher_code, amount_cents=voucher_return_cents(instance))
-
         # MX-0: отмена → освободить companion-бронь проживания. Раньше это делали
         # только два вьюха-хелпера — отмена с единой доски оставляла койку занятой.
         if t.dst == "cancelled" and getattr(instance, "stay_booking_id", None):
@@ -98,6 +90,14 @@ class TicketSM(StateMachine):
             from apps.core import option_trackers
 
             option_trackers.release_options("ticket", instance)
+
+        # B1.4: отмена → вернуть использование промокода/Gutschein (однократно —
+        # FSM не даёт второй переход в cancelled). После склада (34d2): заказ берёт товар раньше кода.
+        if t.dst == "cancelled" and getattr(instance, "voucher_code", ""):
+            from apps.promotions.services import unredeem_voucher, voucher_return_cents
+
+            # B1.5: balance-сертификату возвращается и списанная сумма (снимок).
+            unredeem_voucher(instance.voucher_code, amount_cents=voucher_return_cents(instance))
 
         # R10e: отмена билета → стоп будущих списаний рассрочки (без авто-возврата;
         # уже оплаченные доли возвращает владелец вручную в кабинете).

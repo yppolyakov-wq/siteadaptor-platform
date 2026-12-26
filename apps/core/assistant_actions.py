@@ -800,13 +800,17 @@ def apply(request, job: str, entry: dict, post) -> dict:
 
 
 def _lock_targets(pairs: list[tuple[str, str]]) -> dict:
-    """Строки целей изменений: по виду ОДНИМ запросом, по pk, FOR UPDATE (после Tenant)."""
+    """Строки целей изменений: по виду ОДНИМ запросом, по pk (после Tenant).
+
+    NO KEY (34d2): полный FOR UPDATE ждал бы проверку ссылок на товар в COMMIT продажи, а она —
+    этот пакет: продажа вариантов строку самого товара не берёт."""
     out = {}
     for kind in ("product", "category", "service"):
         pks = sorted({pk for k, pk in pairs if k == kind and pk})
         if not pks:
             continue
-        for obj in _manager(kind).filter(pk__in=pks).order_by("pk").select_for_update():
+        rows = _manager(kind).filter(pk__in=pks).order_by("pk")
+        for obj in rows.select_for_update(no_key=True):
             out[(kind, str(obj.pk))] = obj
     return out
 
@@ -1254,12 +1258,9 @@ def _undo_change(spec: ActionSpec, item: dict, obj, out: dict) -> dict:
 
 def undo(request, job: str) -> dict:
     """«Rückgängig»: обратный порядок, по снимку; → отчёт. ApplyError(expired|forbidden|busy)."""
-    from apps.booking.models import Service
-    from apps.catalog.models import Category, Product
     from apps.core.audit import audit_event
     from apps.core.models import AssistantChange
 
-    models = {"product": Product.all_objects, "category": Category.all_objects}
     try:
         with transaction.atomic():
             _lock_tenant(request.tenant)
@@ -1279,14 +1280,7 @@ def undo(request, job: str) -> dict:
                 if spec is None or not allowed(request, spec)[0]:
                     raise ApplyError("forbidden")
             rows = list(change.items or [])
-            locked = {}
-            for kind in ("product", "category", "service"):
-                pks = [r["pk"] for r in rows if r.get("kind") == kind]
-                if not pks:
-                    continue
-                manager = models.get(kind) or Service.objects
-                for obj in manager.filter(pk__in=pks).order_by("pk").select_for_update():
-                    locked[(kind, str(obj.pk))] = obj
+            locked = _lock_targets([(r.get("kind"), r["pk"]) for r in rows])
             results = [
                 _undo_item(r, locked.get((r["kind"], r["pk"])), request.tenant)
                 for r in reversed(rows)

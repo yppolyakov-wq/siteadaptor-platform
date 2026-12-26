@@ -203,7 +203,7 @@
 | `richtext.py` | SR-3: ограниченный rich-text для описаний (визуальный редактор кабинета). | 20 | 7 | aggregator, booking, catalog, events, imports, publishing |
 | `role_templates.py` | KA-12 E6.7f: шаблоны ролей (Rollenvorlagen) — именованные наборы прав по архетипу. | 3 | 0 |  |
 | `roles.py` | Роли пользователя в тенанте (M6 / master-plan §7, шов multi-user). | 18 | 9 | catalog, community, crm, documents, events, finance |
-| `sale_locks.py` | FB-33 34d1: один порядок блокировок при продаже — акции → товары → варианты (→ партии). | 4 | 1 | orders |
+| `sale_locks.py` | FB-33 34d1: один порядок блокировок при продаже — акции → товары → варианты (→ партии). | 7 | 3 | inventory, jobs, orders |
 | `sales_export.py` | KA-12 E2.2: CSV продаж — заказы, брони номеров, записи, билеты, заявки. | 1 | 0 |  |
 | `sales_page.py` | Единая страница продаж «Verkäufe» — вкладки по kind + виды (2026-08-03). | 12 | 5 | booking, jobs, orders, stays, tenants |
 | `schema_migrations.py` | Какие миграции не применены в схеме (T-10, 2026-10-20). | 2 | 1 | tenants |

@@ -30,6 +30,8 @@ from django.apps import apps as django_apps
 from django.db import transaction
 from django.db.models import F
 
+from apps.core.sale_locks import lock_for_sale
+
 
 class PoolFull(Exception):
     """Пул опции исчерпан в окне исполнения сделки."""
@@ -158,7 +160,7 @@ def _commit_stock_option(extra, kind, deal):
     if extra.product_id is None:
         return
     qty = _stock_qty(extra, kind, deal)
-    product = Product.objects.select_for_update().get(pk=extra.product_id)
+    product = Product.objects.select_for_update(no_key=True).get(pk=extra.product_id)
     if product.stock_quantity is not None and product.stock_quantity < qty:
         raise OptionOutOfStock(extra.label)
     movement = record_movement(
@@ -177,32 +179,34 @@ def _commit_stock_option(extra, kind, deal):
             consume_fefo(product, None, qty=qty)
 
 
-def _release_stock_option(extra_id, product_id, kind, deal, label=""):
-    """Вернуть Вещь stock-опции. Идемпотентно: restore-движение по тому же
-    source_ref; дубль (None) счётчик не двигает. Возврат ТОЛЬКО при
-    существующем sale-движении — иначе смена трекера опции после продажи
-    несправедливо доливала бы склад."""
-    from apps.catalog.models import Product
-    from apps.inventory.models import StockMovement
-    from apps.inventory.services import record_movement
+def _sold_options(kind, deal, option_ids) -> list:
+    """Что списали опции сделки: [(source_ref, product_id, qty)] — по SALE-движениям.
 
-    ref = _movement_ref(kind, deal, extra_id)
-    # v2: возврат читает |delta| SALE-движения — точный qty, переживает смену
-    # consume_qty/дат после продажи (возвращаем ровно списанное).
-    # UX-D D6.1 (ревью): товар — из того же sale-движения, а не из текущей настройки
-    # опции: доп теперь правится после продаж (смена Lagerartikel/учёта/удаление допа),
-    # и возврат уходил бы не в тот товар или терялся вовсе.
-    sale = (
-        StockMovement.objects.filter(source="option", source_ref=ref, kind="sale")
-        .values_list("delta", "product_id")
-        .first()
-    )
-    if sale is None:
-        return
-    sold, product_id = sale
-    qty = abs(int(sold))
-    if qty <= 0:
-        return
+    v2: |delta| — точный qty, переживает смену consume_qty/дат после продажи.
+    UX-D D6.1 (ревью): товар — из того же движения, а не из текущей настройки опции: доп
+    правится и после продаж (смена Lagerartikel/учёта/удаление допа), и возврат уходил бы
+    не в тот товар или терялся вовсе."""
+    from apps.inventory.models import StockMovement
+
+    refs = [_movement_ref(kind, deal, extra_id) for extra_id in option_ids]
+    rows = StockMovement.objects.filter(source="option", source_ref__in=refs, kind="sale")
+    return [
+        (ref, product_id, abs(int(delta)))
+        for ref, product_id, delta in rows.order_by("created_at").values_list(
+            "source_ref", "product_id", "delta"
+        )
+        if delta
+    ]
+
+
+def _release_stock_option(ref, product_id, qty, deal):
+    """Вернуть Вещь stock-опции по её sale-движению (`_sold_options`). Идемпотентно:
+    restore-движение по тому же source_ref; дубль (None) счётчик не двигает. Без
+    sale-движения возврата нет — иначе смена трекера опции после продажи несправедливо
+    доливала бы склад."""
+    from apps.catalog.models import Product
+    from apps.inventory.services import has_lots, record_movement, restore_fefo
+
     product = Product.objects.filter(pk=product_id).first()
     if product is None:
         return
@@ -215,8 +219,6 @@ def _release_stock_option(extra_id, product_id, kind, deal, label=""):
         note=getattr(deal, "reference_code", "") or "",
     )
     if movement is not None and product.stock_quantity is not None:
-        from apps.inventory.services import has_lots, restore_fefo
-
         Product.objects.filter(pk=product.pk, stock_quantity__isnull=False).update(
             stock_quantity=F("stock_quantity") + qty
         )
@@ -235,8 +237,22 @@ def _tracked_extras(option_ids):
         Extra.objects.filter(pk__in=list(option_ids))
         .exclude(tracker="")
         .order_by("pk")
-        .select_for_update()
+        .select_for_update(no_key=True)
     )
+
+
+def lock_options(snap, *, promo_ids=(), goods=()):
+    """34d2: взять строки складских опций в общем порядке — акции, опции, товары. → живые опции
+    с трекером.
+
+    Товары — все сразу и по своему ключу: по ключу опции они шли бы вразнобой с покупкой в магазине.
+    `goods` — товары, которые вызывающий двинет сверх опций (возврат убранных). Отдельно зовут те,
+    кто дальше берёт промокод (`booking.book`, `stays.book_stay`): он — после товаров."""
+    lock_for_sale(promo_ids)
+    tracked = _tracked_extras(_snap_option_ids(snap))
+    stock = [(e.product_id, None) for e in tracked if e.tracker == "stock"]
+    lock_for_sale(targets=[*stock, *((pk, None) for pk in goods)])
+    return tracked
 
 
 def commit_options(snap, *, kind, deal):
@@ -251,7 +267,7 @@ def commit_options(snap, *, kind, deal):
     if not ids:
         return
     with transaction.atomic():
-        tracked = _tracked_extras(ids)
+        tracked = lock_options(snap)
         if not tracked:
             return
         date_from, date_to = window_for(kind, deal)
@@ -273,21 +289,30 @@ def release_options(kind, deal, snap=None):
     ids = _snap_option_ids(rows)
     if not ids:
         return
+    # UX-D D6.1 (ревью): по снимку сделки, без фильтра по текущему трекеру —
+    # возвращается ровно то, что списало sale-движение (его нет — no-op).
+    sold = _sold_options(kind, deal, ids)
+    if not sold:
+        return
     with transaction.atomic():
-        # UX-D D6.1 (ревью): по снимку сделки, без фильтра по текущему трекеру —
-        # возвращается ровно то, что списало sale-движение (его нет — no-op).
-        for extra_id in sorted(ids):
-            _release_stock_option(extra_id, None, kind, deal)
+        lock_for_sale(targets=[(product_id, None) for _ref, product_id, _qty in sold])
+        for ref, product_id, qty in sold:
+            _release_stock_option(ref, product_id, qty, deal)
 
 
 def sync_options(old_snap, new_snap, *, kind, deal):
     """MX-3-правка состава: убранные опции вернуть, добавленные — провести
-    (с enforcement'ом). Пересечение не трогаем."""
+    (с enforcement'ом). Пересечение не трогаем. Одна транзакция (34d2): отказ добавленной
+    опции оставляет убранную проданной — снимок сделки ведь не изменился."""
     old_ids = _snap_option_ids(old_snap)
     new_ids = _snap_option_ids(new_snap)
     removed = [e for e in (old_snap or []) if str(e.get("id")) in (old_ids - new_ids)]
     added = [e for e in (new_snap or []) if str(e.get("id")) in (new_ids - old_ids)]
-    if removed:
-        release_options(kind, deal, snap=removed)
-    if added:
-        commit_options(added, kind=kind, deal=deal)
+    with transaction.atomic():
+        if removed and added:
+            sold = _sold_options(kind, deal, _snap_option_ids(removed))
+            lock_options(added, goods=[product_id for _ref, product_id, _qty in sold])
+        if removed:
+            release_options(kind, deal, snap=removed)
+        if added:
+            commit_options(added, kind=kind, deal=deal)

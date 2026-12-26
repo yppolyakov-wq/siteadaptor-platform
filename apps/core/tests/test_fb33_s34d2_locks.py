@@ -285,17 +285,18 @@ def test_cancelled_booking_with_two_options_and_buying(race, meet_at):
     assert (_stock(a), _stock(b)) == (9, 9)
 
 
-def test_changed_options_and_buying(race, meet_at):
+@pytest.mark.parametrize("gone", [HIGH, LOW])
+def test_changed_options_and_buying(race, meet_at, gone):
     """Правка состава: возврат убранного, потом списание добавленного."""
     meet_at(GOODS)
     a, b = _product(LOW), _product(HIGH)
-    old, new = _option(b), _option(a)
+    old, new = (_option(b), _option(a)) if gone == HIGH else (_option(a), _option(b))
     booking = _deal("booking", old)()
     change = lambda: option_trackers.sync_options(  # noqa: E731
         _snap(old), _snap(new), kind="booking", deal=booking
     )
     assert race(_buy((a, 1), (b, 1)), change) == []
-    assert (_stock(a), _stock(b)) == (8, 9)
+    assert (_stock(a), _stock(b)) == ((8, 9) if gone == HIGH else (9, 8))
 
 
 def test_changed_options_and_a_new_booking(race, meet_at):

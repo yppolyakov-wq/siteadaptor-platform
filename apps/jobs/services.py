@@ -12,6 +12,7 @@ from decimal import Decimal
 
 from django.db import transaction
 
+from apps.core.sale_locks import lock_for_sale
 from apps.promotions.models import Customer
 
 from .models import Job, JobLine
@@ -203,13 +204,15 @@ def commit_stock(job) -> None:
         locked = Job.objects.select_for_update().get(pk=job.pk)
         if locked.stock_committed:
             return
-        for line in locked.lines.all():
+        lines = list(locked.lines.all())
+        lock_for_sale(targets=[(line.product_id, line.variant_id) for line in lines])
+        for line in lines:
             if line.variant_id:
-                row = ProductVariant.objects.select_for_update().get(pk=line.variant_id)
+                row = ProductVariant.objects.select_for_update(no_key=True).get(pk=line.variant_id)
                 prod, var = row.product, row
             elif line.product_id:
                 # all_objects: списываем и со снятого с витрины (soft-deleted) товара.
-                row = Product.all_objects.select_for_update().get(pk=line.product_id)
+                row = Product.all_objects.select_for_update(no_key=True).get(pk=line.product_id)
                 prod, var = row, None
             else:
                 continue  # свободная строка (Arbeit) — склад не трогаем
@@ -240,6 +243,13 @@ def commit_stock(job) -> None:
     job.stock_committed = True
 
 
+def _reserve_movements(job):
+    """Списания резерва сметы по леджеру — по ним идёт возврат."""
+    from apps.inventory.models import StockMovement
+
+    return StockMovement.objects.filter(source="job", kind="commit", note=job.reference_code)
+
+
 def release_stock(job) -> None:
     """VF-13: вернуть зарезервированное по смете при отмене (Storno/Abgelehnt).
 
@@ -255,16 +265,14 @@ def release_stock(job) -> None:
     from django.db.models import F
 
     from apps.catalog.models import Product, ProductVariant
-    from apps.inventory.models import StockMovement
     from apps.inventory.services import record_movement, restore_fefo
 
     with transaction.atomic():
         locked = Job.objects.select_for_update().get(pk=job.pk)
         if not locked.stock_committed:
             return
-        movements = StockMovement.objects.filter(
-            source="job", kind="commit", note=locked.reference_code
-        )
+        movements = list(_reserve_movements(locked))
+        lock_for_sale(targets=[(mv.product_id, mv.variant_id) for mv in movements])
         for mv in movements:
             qty = -mv.delta
             if qty <= 0:
@@ -307,6 +315,12 @@ def _resync_reserved_stock(job) -> None:
     if desc is None or desc.role != "active" or not job.stock_committed:
         return
     with transaction.atomic():
+        # 34d2: возврат старого и списание нового берут разные товары — сначала сделка, потом
+        # все её товары разом, в общем порядке с продажей
+        locked = Job.objects.select_for_update().get(pk=job.pk)
+        moved = _reserve_movements(locked).values_list("product_id", "variant_id")
+        lines = locked.lines.values_list("product_id", "variant_id")
+        lock_for_sale(targets=[*moved, *lines])
         release_stock(job)
         commit_stock(job)
 
