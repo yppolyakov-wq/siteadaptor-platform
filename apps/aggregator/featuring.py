@@ -85,7 +85,7 @@ def start_feature_checkout(
     from apps.billing.views import stripe_failed
 
     days_raw = request.POST.get("days", "")
-    plan = billing_featured.get_plan(int(days_raw)) if days_raw.isdigit() else None
+    plan = billing_featured.get_plan(int(days_raw)) if days_raw.isdecimal() else None
     if not billing_featured.is_enabled() or plan is None:
         messages.error(request, _("Empfehlung ist derzeit nicht verfügbar."))
         return redirect(feature_page_url)

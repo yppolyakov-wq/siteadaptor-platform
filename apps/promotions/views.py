@@ -1326,7 +1326,7 @@ def promotion_feature_checkout(request, pk):
 
     promo = get_object_or_404(Promotion, pk=pk)
     days_raw = request.POST.get("days", "")
-    plan = billing_featured.get_plan(int(days_raw)) if days_raw.isdigit() else None
+    plan = billing_featured.get_plan(int(days_raw)) if days_raw.isdecimal() else None
     if not billing_featured.is_enabled() or plan is None:
         messages.error(request, _("Empfehlung ist derzeit nicht verfügbar."))
         return redirect("promotions:promotion-feature", pk=pk)

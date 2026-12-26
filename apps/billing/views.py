@@ -34,6 +34,13 @@ STATUS_LABELS = {
     CANCELED: gettext_lazy("Beendet"),
 }
 
+#: 34-Z: Stripe ответил отказом (клиент удалён, ключ, права) — повтор через пару минут не поможет.
+_STRIPE_REFUSALS = (
+    stripe.error.InvalidRequestError,
+    stripe.error.AuthenticationError,
+    stripe.error.PermissionError,
+)
+
 
 @login_required
 def billing(request):
@@ -62,7 +69,8 @@ def stripe_failed(request, exc, to="billing"):
             type(exc).__name__,
             getattr(exc, "code", None) or "-",
         )
-    if getattr(exc, "answered", False):  # Stripe ответил, но платить негде: повтор не поможет
+    # Stripe ответил, но платить негде: повтор не поможет
+    if getattr(exc, "answered", False) or isinstance(exc, _STRIPE_REFUSALS):
         text = _("Die Zahlung lässt sich gerade nicht öffnen. Bitte schreiben Sie uns.")
     else:
         text = _(

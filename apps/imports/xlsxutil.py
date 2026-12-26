@@ -74,10 +74,11 @@ def read_rows(django_file):
             return
         headers: list[str] | None = None
         for cells in ws.iter_rows():
-            row = [_value(cell) for cell in cells]
             if headers is None:
-                headers = [str(_cell(c)).strip() for c in row]
+                # 34-Z: имя колонки — ровно как в `read_headers`, без `_value`: по нему сопоставляют
+                headers = [str(_cell(cell.value)).strip() for cell in cells]
                 continue
+            row = [_value(cell) for cell in cells]
             # пропускаем полностью пустые строки (xlsx часто тянет хвост)
             if all(c is None or (isinstance(c, str) and not c.strip()) for c in row):
                 continue
