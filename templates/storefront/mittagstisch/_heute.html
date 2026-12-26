@@ -1,0 +1,14 @@
+{% load i18n siteui %}{% comment %}Раскрытый день: фото, что в блюде, время, кнопка. Вход: week, day, r, p, show_labels.{% endcomment %}<article class="mi-card" aria-labelledby="mi-heute">
+  {% if p.primary_image.url %}<div class="mi-card-photo"><img src="{{ p.primary_image.url }}" alt="{{ p.primary_image.alt|default:"" }}" fetchpriority="high"></div>{% endif %}
+  <div class="mi-card-text">
+    <h2 class="mi-dow" id="mi-heute"><span class="mi-dow-name">{{ day.date|date:"D" }}</span> <span class="mi-date">{{ day.date|date:"j. F" }}</span>{% if week.today %} <span class="mi-now">{% trans "Heute" %}</span>{% endif %}</h2>
+    {% if p.description_text %}<p{% if r.desc_lang %} lang="{{ r.desc_lang }}"{% endif %}>{{ p.description_text|striptags|truncatechars:140 }}</p>{% endif %}
+    <p class="mi-marks">{% include "storefront/speisekarte/_marks.html" %}</p>
+    {% for a in day.also %}<p class="mi-also">{% trans "oder" %} <a href="{{ a.product.get_absolute_url }}{% if day.times %}?tag={{ day.date|date:'Y-m-d' }}{% endif %}"{% if a.lang %} lang="{{ a.lang }}"{% endif %}>{{ a.product }}</a>{% if not a.product.price_on_request %} <span class="lf-num">{% if a.varies %}{% trans "from" %} {% endif %}{{ a.price|floatformat:2 }} {{ a.product.currency|cursym }}</span>{% endif %} {% include "storefront/speisekarte/_marks.html" with r=a p=a.product %}</p>{% endfor %}
+    {% if storefront_orders_enabled and day.order and not p.price_on_request %}
+    {% if day.quick %}{% include "storefront/mittagstisch/_bestellen.html" with times=day.times later=day.later %}
+    {% else %}<p class="mi-go"><a href="{{ p.get_absolute_url }}{% if day.times %}?tag={{ day.date|date:'Y-m-d' }}{% endif %}" class="lf-btn">{% trans "Auswählen und bestellen" %}</a></p>{% endif %}
+    {% elif day.sold_out %}<p class="mi-over">{% trans "Für diesen Tag ausverkauft." %}</p>
+    {% else %}<p class="mi-go"><a href="{{ p.get_absolute_url }}" class="lf-btn">{% trans "Zum Gericht" %}</a></p>{% endif %}
+  </div>
+</article>

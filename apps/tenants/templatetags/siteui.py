@@ -1840,6 +1840,98 @@ def delivery_start(context):
     return memo[0]
 
 
+@register.simple_tag(takes_context=True)
+def lunch_week(context):
+    """FB-34.60.9: рабочая неделя «Mittagstisch» (`catalog/lunch_week.py`), один раз на запрос;
+    None — блюд по дням или часов работы нет."""
+    request = context.get("request")
+    if request is None:
+        return None
+    memo = getattr(request, "_lunch_week", None)
+    if memo is None:
+        from apps.catalog import lunch_week as weeks
+        from apps.orders import pickup_choice
+
+        def read():
+            return weeks.week(
+                request.tenant, chosen=pickup_choice.current(request), table=_at_table(request)
+            )
+
+        memo = (_menu_part(read),)
+        request._lunch_week = memo
+    return memo[0]
+
+
+def _at_table(request) -> bool:
+    session = getattr(request, "session", None)
+    return bool(session is not None and session.get("table"))
+
+
+@register.simple_tag(takes_context=True)
+def lunch_times(context, product):
+    """FB-34.60.9.4: день и время самовывоза на странице блюда (`lunch_week.times_for`); None —
+    выбирать нечего. Пустые дни у бизнеса с доставкой — тоже None: заказать всё равно можно."""
+    from apps.catalog import lunch_week as weeks
+    from apps.orders import pickup_choice, shipping
+
+    request = context["request"]
+
+    def read():
+        found = weeks.times_for(
+            request.tenant,
+            product,
+            day=weeks.parse_day(request.GET.get("tag")),
+            chosen=pickup_choice.current(request),
+            table=_at_table(request),
+        )
+        if found and not found["days"]:
+            if any(m.kind != "pickup" for m in shipping.methods(request.tenant)):
+                return None
+        return found
+
+    memo = request.__dict__.setdefault("_lunch_times", {})
+    if product.pk not in memo:
+        memo[product.pk] = _menu_part(read)
+    return memo[product.pk]
+
+
+@register.simple_tag(takes_context=True)
+def lunch_others(context, product, when):
+    """FB-34.60.9.4: другие дни недели под блюдом (`lunch_week.other_days`)."""
+    from apps.catalog import lunch_week as weeks
+
+    return weeks.other_days(lunch_week(context), product, when["day"] if when else None)
+
+
+@register.simple_tag(takes_context=True)
+def lunch_rest(context, sections):
+    """FB-34.60.9.4: разделы под неделей (`lunch_week.without_week`)."""
+    from apps.catalog import lunch_week as weeks
+
+    return weeks.without_week(lunch_week(context), sections)
+
+
+@register.simple_tag(takes_context=True)
+def lunch_daily(context, products):
+    """FB-34.60.9: «Immer da» — столько блюд, сколько владелец выбрал карточек секции."""
+    from apps.catalog import lunch_week as weeks
+
+    tenant = context["request"].tenant
+    return _menu_part(lambda: weeks.daily(tenant, len(products)), [])
+
+
+@register.simple_tag(takes_context=True)
+def stamp_card(context):
+    """FB-34.60.9: действующая карта штампов для главной или None."""
+    from apps.core import modules
+    from apps.loyalty.models import LoyaltyProgram
+
+    tenant = context["request"].tenant
+    if not modules.is_module_active(tenant, "loyalty"):
+        return None
+    return _menu_part(lambda: LoyaltyProgram.objects.filter(is_active=True).first())
+
+
 @register.simple_tag
 def size_rings(product):
     """FB-34.60.7a: размеры «N cm» кольцами вокруг фото (`menu_card.rings`)."""

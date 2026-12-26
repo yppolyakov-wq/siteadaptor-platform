@@ -1,0 +1,14 @@
+<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
+(function () {
+  document.querySelectorAll("[data-mi-form]").forEach(function (form) {
+    var label = form.querySelector("[data-mi-label]");
+    function paint() {
+      var on = form.querySelector("[name=pickup_slot]:checked");
+      if (label && on) label.textContent = label.dataset.text.replace("{time}", on.dataset.time);
+    }
+    form.addEventListener("change", paint);
+    window.addEventListener("pageshow", paint); // «назад» возвращает прежний выбор
+    paint();
+  });
+})();
+</script>

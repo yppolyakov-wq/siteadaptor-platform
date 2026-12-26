@@ -9,7 +9,7 @@
       <a href="#sf-menu-open" data-sf-menu-close role="button" aria-label="{% trans "Menü schließen" %}" class="w-11 h-11 rounded-full bg-gray-100 grid place-items-center hover:bg-gray-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
     </div>
     <div data-sf-menu-scroll class="flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col">
-    <nav aria-label="{% trans "Bereiche" %}" class="flex-[1_0_auto] px-2 pb-4">
+    {% if storefront_layout == "mittagstisch" %}{% include "storefront/mittagstisch/_menue.html" %}{% endif %}<nav aria-label="{% trans "Bereiche" %}" class="flex-[1_0_auto] px-2 pb-4">
       <ul class="flex flex-col gap-0.5">
         {% for s in storefront_menu %}
         <li data-sf-menu-item="{{ s.label }}">

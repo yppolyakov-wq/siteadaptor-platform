@@ -1,0 +1,17 @@
+{% extends "storefront/lieferung/bestellen.html" %}
+{% load i18n siteui %}
+{% comment %}FB-34.60.9.4: «Wochenkarte» — рабочая неделя строками, под ней остальные разделы меню. Нет недели (часов, блюд по дням) —
+обычный «Bestellen». С отбором и поиском сервер отдаёт `bestellen.html` (`promotions/public_views.py::products`).{% endcomment %}
+
+{% block listing_grid %}{% lunch_week as week %}{% if week and menu_sheets.0 %}
+{% menu_labels_active as show_labels %}{% price_groups_from page.items as price_groups %}{% lunch_rest menu_sheets.0 as sections %}
+<div data-sf-section="catalog" data-mi-week>
+  {% if catalog_show_filters and menu_filters %}<ul role="list" class="lf-only" aria-label="{% trans 'Nur zeigen' %}">{% for f in menu_filters %}<li><a href="{{ request.path }}{% if f.qs %}?{{ f.qs }}{% endif %}"><span class="lf-box" aria-hidden="true"></span>{{ f.label }}</a></li>{% endfor %}</ul>{% endif %}
+  <ol role="list" class="mi-wrows">{% for d in week.days %}{% include "storefront/mittagstisch/_wochentag.html" %}{% endfor %}</ol>
+  {% for s in sections %}<section class="mi-sec" aria-labelledby="{{ s.anchor }}"><h2 class="mi-h2" id="{{ s.anchor }}"{% if s.lang %} lang="{{ s.lang }}"{% endif %}>{{ s.name }}</h2>
+    <ul role="list" class="{% if s.rows_only %}lf-rows{% else %}lf-tiles{% endif %}">{% for r in s.rows %}{% include "storefront/lieferung/_kachel.html" with p=r.product %}{% endfor %}</ul></section>{% endfor %}
+  {% if show_labels %}<div id="karte-legende" class="lf-legends"><p>{% trans "Bei einer starken Allergie sprechen Sie uns bitte vor dem Bestellen an." %}</p>{% include "storefront/speisekarte/_legende.html" %}</div>{% endif %}
+  {% if menu_pdf_available %}<p class="mt-4"><a href="{% url 'storefront-speisekarte-pdf' %}" target="_blank" rel="noopener" class="lf-link">{% trans "Karte als PDF" %}<span class="sr-only"> ({% trans "neuer Tab" %})</span></a></p>{% endif %}
+</div>
+{% else %}{{ block.super }}{% endif %}
+{% endblock %}

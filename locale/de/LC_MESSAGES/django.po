@@ -42885,6 +42885,104 @@ msgstr "Gegart"
 msgid "„%(item)s“ gibt es am %(day)s nicht. Eine Bestellung gilt für einen Tag – bitte bestellen Sie es getrennt."
 msgstr "„%(item)s“ gibt es am %(day)s nicht. Eine Bestellung gilt für einen Tag – bitte bestellen Sie es getrennt."
 
+#, python-format
+msgid "Am %(weekday)s gibt es %(dish)s"
+msgstr "Am %(weekday)s gibt es %(dish)s"
+
+#, python-format
+msgid "bis %(time)s"
+msgstr "bis %(time)s"
+
+msgid "oder bis es aus ist"
+msgstr "oder bis es aus ist"
+
+msgid "Auswählen und bestellen"
+msgstr "Auswählen und bestellen"
+
+msgid "Für diesen Tag ausverkauft."
+msgstr "Für diesen Tag ausverkauft."
+
+msgid "Für {time} Uhr bestellen"
+msgstr "Für {time} Uhr bestellen"
+
+msgid "Ganze Wochenkarte"
+msgstr "Ganze Wochenkarte"
+
+msgid "Hier essen"
+msgstr "Hier essen"
+
+msgid "Mitnehmen"
+msgstr "Mitnehmen"
+
+msgid "Immer da"
+msgstr "Immer da"
+
+msgid "oder"
+msgstr "oder"
+
+msgid "Bestellen"
+msgstr "Bestellen"
+
+msgid "Stempelkarte ansehen"
+msgstr "Stempelkarte ansehen"
+
+#, python-format
+msgid "%(n)s Stempel sammeln, dann gibt es: %(reward)s"
+msgstr "%(n)s Stempel sammeln, dann gibt es: %(reward)s"
+
+msgid "Vorbestellen"
+msgstr "Vorbestellen"
+
+#, python-format
+msgid "%(dish)s für %(day)s vorbestellen"
+msgstr "%(dish)s für %(day)s vorbestellen"
+
+#, python-format
+msgid "Später, bis %(time)s Uhr"
+msgstr "Später, bis %(time)s Uhr"
+
+msgid "Zum Gericht"
+msgstr "Zum Gericht"
+
+msgid "ohne Tagesgericht"
+msgstr "ohne Tagesgericht"
+
+msgid "ausverkauft"
+msgstr "ausverkauft"
+
+msgid "vorbei"
+msgstr "vorbei"
+
+msgid "Für wechselnde Mittagsgerichte: die Woche auf einen Blick, Petrol, Minze und Kurkuma."
+msgstr "Für wechselnde Mittagsgerichte: die Woche auf einen Blick, Petrol, Minze und Kurkuma."
+
+msgid "Woche → Immer da → Stempelkarte und Büro → Anfahrt"
+msgstr "Woche → Immer da → Stempelkarte und Büro → Anfahrt"
+
+#, python-format
+msgid "%(dish)s bestellen"
+msgstr "%(dish)s bestellen"
+
+#, python-format
+msgid "Abholen am %(day)s um"
+msgstr "Abholen am %(day)s um"
+
+#, python-format
+msgid "Am %(day)s geht es nicht mehr. Das ist der nächste freie Tag."
+msgstr "Am %(day)s geht es nicht mehr. Das ist der nächste freie Tag."
+
+msgid "Lieber an einem anderen Tag?"
+msgstr "Lieber an einem anderen Tag?"
+
+msgid "Wochenkarte"
+msgstr "Wochenkarte"
+
+msgid "Zurzeit ist keine Abholzeit frei."
+msgstr "Zurzeit ist keine Abholzeit frei."
+
+msgid "Diese Woche"
+msgstr "Diese Woche"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

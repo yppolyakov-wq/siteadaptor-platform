@@ -2103,7 +2103,7 @@ def product_list(request, slug=None):
     # (выбор посетителя, своя композиция раздела) остаётся прежней страницей.
     # FB-34.60.6c: у «Lieferung» — «Bestellen»: разделы плитками и корзина рядом.
     is_menu_card = (
-        sitetemplates.layout_of(cfg) in ("speisekarte", "lieferung")
+        sitetemplates.layout_of(cfg) in ("speisekarte", *sitetemplates.ORDER_LAYOUTS)
         and str(cfg["catalog_layout"]["preset"]).startswith("preisliste")
         and cat_style in ("", "preisliste")
     )
@@ -2282,7 +2282,7 @@ def product_list(request, slug=None):
         from apps.catalog import menu_card
         from apps.tenants.templatetags.siteui import price_groups_from
 
-        if sitetemplates.layout_of(cfg) == "lieferung":
+        if sitetemplates.layout_of(cfg) in sitetemplates.ORDER_LAYOUTS:
             template = "storefront/lieferung/bestellen.html"
             menu_sheets = [menu_card.tiles(price_groups_from(page.items))]
         else:
@@ -2300,6 +2300,10 @@ def product_list(request, slug=None):
     )
     if theke:
         template = "storefront/theke/listing.html"
+    elif menu_sheets and sitetemplates.layout_of(cfg) == "mittagstisch":
+        # FB-34.60.9.4: неделя строками; с отбором, поиском или разделом — обычные разделы меню
+        if not (category or any_facet_active or q or "cursor" in request.GET):
+            template = "storefront/mittagstisch/woche.html"
     return render(
         request,
         template,
@@ -2622,7 +2626,7 @@ def product_detail(request, pk=None, pslug=None, cslug=None):
     if (theke or sitetemplates.is_shop_page(_cfg)) and product.category_id:
         related = _fill_related(product, related, limit, anywhere=theke)
     layout = sitetemplates.layout_of(sitetemplates.layout_config(request, _cfg))
-    if layout == "lieferung" and product.category_id:
+    if layout in sitetemplates.ORDER_LAYOUTS and product.category_id:
         from apps.catalog import menu_card
 
         related = attach_promos(menu_card.goes_with(product, min(limit, 6))) or related

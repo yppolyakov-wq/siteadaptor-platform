@@ -43240,6 +43240,104 @@ msgstr "Приготовлено"
 msgid "„%(item)s“ gibt es am %(day)s nicht. Eine Bestellung gilt für einen Tag – bitte bestellen Sie es getrennt."
 msgstr "«%(item)s» %(day)s не готовят. Один заказ — на один день, закажите это блюдо отдельно."
 
+#, python-format
+msgid "Am %(weekday)s gibt es %(dish)s"
+msgstr "%(weekday)s: %(dish)s"
+
+#, python-format
+msgid "bis %(time)s"
+msgstr "до %(time)s"
+
+msgid "oder bis es aus ist"
+msgstr "или пока не закончится"
+
+msgid "Auswählen und bestellen"
+msgstr "Выбрать и заказать"
+
+msgid "Für diesen Tag ausverkauft."
+msgstr "На этот день уже закончилось."
+
+msgid "Für {time} Uhr bestellen"
+msgstr "Заказать на {time}"
+
+msgid "Ganze Wochenkarte"
+msgstr "Всё меню недели"
+
+msgid "Hier essen"
+msgstr "Съесть здесь"
+
+msgid "Mitnehmen"
+msgstr "С собой"
+
+msgid "Immer da"
+msgstr "Есть всегда"
+
+msgid "oder"
+msgstr "или"
+
+msgid "Bestellen"
+msgstr "Заказать"
+
+msgid "Stempelkarte ansehen"
+msgstr "Посмотреть карту штампов"
+
+#, python-format
+msgid "%(n)s Stempel sammeln, dann gibt es: %(reward)s"
+msgstr "Соберите %(n)s штампов и получите: %(reward)s"
+
+msgid "Vorbestellen"
+msgstr "Заказать заранее"
+
+#, python-format
+msgid "%(dish)s für %(day)s vorbestellen"
+msgstr "Заказать заранее: %(dish)s, %(day)s"
+
+#, python-format
+msgid "Später, bis %(time)s Uhr"
+msgstr "Позже, до %(time)s"
+
+msgid "Zum Gericht"
+msgstr "К блюду"
+
+msgid "ohne Tagesgericht"
+msgstr "без блюда дня"
+
+msgid "ausverkauft"
+msgstr "закончилось"
+
+msgid "vorbei"
+msgstr "прошло"
+
+msgid "Für wechselnde Mittagsgerichte: die Woche auf einen Blick, Petrol, Minze und Kurkuma."
+msgstr "Для обедов, которые меняются каждый день: вся неделя сразу, петроль, мята и куркума."
+
+msgid "Woche → Immer da → Stempelkarte und Büro → Anfahrt"
+msgstr "Неделя → Есть всегда → Штампы и офис → Как добраться"
+
+#, python-format
+msgid "%(dish)s bestellen"
+msgstr "Заказать: %(dish)s"
+
+#, python-format
+msgid "Abholen am %(day)s um"
+msgstr "Забрать %(day)s в"
+
+#, python-format
+msgid "Am %(day)s geht es nicht mehr. Das ist der nächste freie Tag."
+msgstr "На %(day)s уже нельзя. Это ближайший свободный день."
+
+msgid "Lieber an einem anderen Tag?"
+msgstr "Лучше в другой день?"
+
+msgid "Wochenkarte"
+msgstr "Меню недели"
+
+msgid "Zurzeit ist keine Abholzeit frei."
+msgstr "Сейчас нет свободного времени для самовывоза."
+
+msgid "Diese Woche"
+msgstr "На этой неделе"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

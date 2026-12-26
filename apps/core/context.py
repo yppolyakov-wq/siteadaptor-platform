@@ -455,7 +455,9 @@ def modules_nav(request):
     hero_enabled = any(s["key"] == "hero" and s["enabled"] for s in cfg["sections"])
     hero_preload = cfg["hero_image"] if hero_enabled else ""
     layout = (cfg.get("design") or {}).get("layout")
-    if layout == "speisekarte" or layout == "lieferung" and cfg.get("hero_style") == "split":
+    if layout == "speisekarte" or (
+        layout in sitetemplates.ORDER_LAYOUTS and cfg.get("hero_style") == "split"
+    ):
         hero_preload = ""  # первый экран — фото блюда дня: оно само в HTML с высоким приоритетом
     # S3: «обложка» раздела — интро/hero над лендингом архетипа (по текущему
     # url_name). Рендерится один раз в _base.html, поверх любого лендинга.
@@ -591,7 +593,7 @@ def modules_nav(request):
         # FB-34.20.4: у дизайнов ресторана кнопка шапки ведёт сразу к столу, если он есть онлайн
         if (cfg.get("design") or {}).get("layout") in (
             "speisekarte",
-            "lieferung",
+            *sitetemplates.ORDER_LAYOUTS,
         ) and modules.is_module_active(tenant, "booking"):
             from django.utils.translation import gettext
 
@@ -766,6 +768,9 @@ def modules_nav(request):
         "storefront_look": (cfg.get("design") or {}).get("look", ""),
         # FB-34.20: устройство страниц (body data-sf-layout) — от темы не зависит; "" = прежние.
         "storefront_layout": (cfg.get("design") or {}).get("layout", ""),
+        # FB-34.60.9: корзина, касса и форма блюда «Lieferung» — общие для устройств с заказом
+        "storefront_order_layout": (cfg.get("design") or {}).get("layout", "")
+        in sitetemplates.ORDER_LAYOUTS,
         "storefront_shop_page": sitetemplates.is_shop_page(cfg),
         # FB-34.26: время и сумма в шапке «Theke» — считает только её шаблон
         "storefront_tk_head": lambda: theke_page.head(request, _cart_count(request)),

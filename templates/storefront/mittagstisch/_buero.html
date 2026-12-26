@@ -1,0 +1,8 @@
+{% load i18n siteui %}{% comment %}Две карточки: карта штампов (если программа действует) и блок «CTA» владельца — «Mittag fürs Büro». Квадраты пустые: сколько
+штампов у гостя, видит только он сам.{% endcomment %}{% stamp_card as card %}<div data-reveal class="mi-pair{% if not card %} mi-one{% endif %}">
+  {% if card %}<section class="mi-box mi-box-sun"><h2 class="mi-h2">{{ card.label_localized }}</h2><p>{% blocktrans with n=card.stamps_required reward=card.reward_localized %}{{ n }} Stempel sammeln, dann gibt es: {{ reward }}{% endblocktrans %}</p>
+    {% if card.stamps_required <= 12 %}<p class="mi-stamps" aria-hidden="true">{% for _ in ""|ljust:card.stamps_required %}<span></span>{% endfor %}</p>{% endif %}
+    <p class="mi-box-foot"><a href="{% url 'storefront-loyalty' %}" class="lf-btn">{% trans "Stempelkarte ansehen" %}</a></p></section>{% endif %}
+  <section class="mi-box">{% if site.cta.title %}<h2 class="mi-h2" data-edit="cta.title">{{ site.cta.title }}</h2>{% endif %}{% if site.cta.text %}<p class="whitespace-pre-line" data-edit="cta.text">{{ site.cta.text }}</p>{% endif %}
+    {% if site.cta.button_label and site.cta.button_url %}<p class="mi-box-foot"><a href="{{ site.cta.button_url|safe_href }}" class="lf-btn mi-paper">{{ site.cta.button_label }}</a></p>{% endif %}</section>
+</div>

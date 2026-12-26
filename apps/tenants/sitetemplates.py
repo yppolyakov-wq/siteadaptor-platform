@@ -706,6 +706,29 @@ LOOK_FAMILIES = [
         "highlight": "#a9dfe4",
         "theme": "",
     },
+    # FB-34.60.9: обеды «Mittagstisch» — петроль на белом, поля светлой мяты, «сегодня» — куркума.
+    {
+        "key": "mittagstisch",
+        "label": _("Mittagstisch"),
+        "description_de": _(
+            "Für wechselnde Mittagsgerichte: die Woche auf einen Blick, Petrol, Minze und Kurkuma."
+        ),
+        "font": "bricolage",
+        "typography": {"weight_head": 700, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 20,
+            "card_shadow": False,
+            "card_bg": "#ffffff",
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "layout": "mittagstisch",
+        "accent": "#0b5d5f",
+        "highlight": "#ffc02e",
+        "theme": "",
+    },
 ]
 
 #: FB-34: дизайны с магазинной страницей товара и корзины (`templates/storefront/katalog/`):
@@ -1187,6 +1210,10 @@ def look_accent(business_type, family_key) -> str:
     return accents[idx]
 
 
+#: Устройства с заказом: корзина, касса и форма блюда у них общие (`storefront/lieferung/`).
+ORDER_LAYOUTS = ("lieferung", "mittagstisch")
+
+
 def layout_keys() -> frozenset:
     """FB-34.20: устройства страниц — ровно те, что объявили сборки (`BUNDLES[…]["layout"]`)."""
     return frozenset(b["layout"] for b in BUNDLES if b.get("layout"))
@@ -1589,6 +1616,7 @@ COMPOSITIONS = {
     "theke": _("Tag und Uhrzeit → Theke → Tüte"),
     "speisekarte": _("Gericht des Tages → Karte → Tisch → Anfahrt"),
     "lieferung": _("Postleitzahl → Bereiche → Beliebt → Liefergebiet"),
+    "mittagstisch": _("Woche → Immer da → Stempelkarte und Büro → Anfahrt"),
 }
 
 
@@ -2523,6 +2551,42 @@ def _delivery_theme(key: str) -> dict:
 
 
 BUNDLES += [_delivery_theme(key) for key in ("burger", "sushi", "falafel")]
+BUNDLES += [
+    {
+        # FB-34.60.9, дизайн D «Mittagstisch» (владелец, 2026-12-25): главное — блюдо дня и время.
+        "key": "mittagstisch",
+        "label": _("Mittagstisch"),
+        "description_de": _(
+            "Für wechselnde Mittagsgerichte: die Woche auf einen Blick, Petrol, Minze und Kurkuma."
+        ),
+        "recommended_for": ("restaurant",),
+        "look": "mittagstisch",
+        "layout": "mittagstisch",
+        "composition": "mittagstisch",
+        "config": {
+            "hero_style": "split",
+            "nav_style": "panel",
+            "hero_widget": "none",
+            "catalog_layout": {"preset": "preisliste"},
+            "sections_on": ("hero", "products", "cta", "about", "contact"),
+            "sections_off": (
+                "archetypes",
+                "usp_bar",
+                "categories",
+                "promotions",
+                "gallery",
+                "team",
+                "before_after",
+                "process",
+                "testimonials",
+                "reviews",
+                "trust",
+            ),
+            "sections_order": ("hero", "products", "cta", "about", "contact"),
+            "section_styles": {"products": "", "cta": ""},
+        },
+    },
+]
 
 _BUNDLE_BY_KEY = {b["key"]: b for b in BUNDLES}
 

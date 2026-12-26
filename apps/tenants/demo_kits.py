@@ -24848,6 +24848,16 @@ def _kuechen_kits() -> list[DemoKit]:
 KITS.update({kit.key: kit for kit in _kuechen_kits()})
 
 
+def _mittag_kits() -> list[DemoKit]:
+    """FB-34.60.9: обеденная кухня «Rasoi» — витрина дизайна «Mittagstisch»."""
+    from .demo_mittag import rasoi_kit
+
+    return [rasoi_kit(DemoKit)]
+
+
+KITS.update({kit.key: kit for kit in _mittag_kits()})
+
+
 #: Бюджет ширины строки меню в пикселях. Контейнер шапки — `max-w-7xl`, и на меню
 #: приходится ~788 px на широком экране (замер 1280/1440/1920), но на 1024 px
 #: остаётся заметно меньше. Берём с запасом, чтобы `fitNav` не уводил хвост в

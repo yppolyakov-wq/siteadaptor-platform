@@ -1,0 +1,9 @@
+{% load i18n siteui %}{% comment %}FB-34.60.9.4: день и время самовывоза в форме блюда (`lunch_week.times_for`). Другой день — ссылка, работает без скриптов.
+Вход: lunch_when, product.{% endcomment %}{% if lunch_when.days %}{% if lunch_when.asked %}<p class="mi-alert" role="status">{% blocktrans with day=lunch_when.asked|date:"D, d.m." %}Am {{ day }} geht es nicht mehr. Das ist der nächste freie Tag.{% endblocktrans %}</p>{% endif %}
+  {% table_party_choices as parties %}{% if parties %}<p class="mi-seg"><b>{% trans "Mitnehmen" %}</b><a href="{% url 'storefront-tisch' %}">{% trans "Hier essen" %}</a></p>{% endif %}
+  <fieldset data-mi-when><legend>{% blocktrans with day=lunch_when.day|date:"D, d.m." %}Abholen am {{ day }} um{% endblocktrans %}</legend>
+    {% if lunch_when.days|length > 1 %}<ul role="list" class="mi-days">{% for d in lunch_when.days %}<li><a href="?tag={{ d.date|date:'Y-m-d' }}#kaufen" rel="nofollow"{% if d.on %} aria-current="true"{% endif %}>{{ d.date|date:"D, d.m." }}</a></li>{% endfor %}</ul>{% endif %}
+    <div class="mi-times">{% for t in lunch_when.times %}{% include "storefront/mittagstisch/_zeit.html" %}{% endfor %}</div>
+    {% if lunch_when.later %}{% with last=lunch_when.later|last %}<details{% for t in lunch_when.later %}{% if t.chosen %} open{% endif %}{% endfor %}><summary>{% blocktrans with time=last.at|time:"H:i" %}Später, bis {{ time }} Uhr{% endblocktrans %}</summary><div class="mi-times">{% for t in lunch_when.later %}{% include "storefront/mittagstisch/_zeit.html" %}{% endfor %}</div></details>{% endwith %}{% endif %}
+  </fieldset>
+{% endif %}

@@ -42945,6 +42945,104 @@ msgstr "Pişmiş"
 msgid "„%(item)s“ gibt es am %(day)s nicht. Eine Bestellung gilt für einen Tag – bitte bestellen Sie es getrennt."
 msgstr "“%(item)s” %(day)s günü yok. Bir sipariş tek bir gün içindir – lütfen ayrı sipariş verin."
 
+#, python-format
+msgid "Am %(weekday)s gibt es %(dish)s"
+msgstr "%(weekday)s: %(dish)s"
+
+#, python-format
+msgid "bis %(time)s"
+msgstr "%(time)s kadar"
+
+msgid "oder bis es aus ist"
+msgstr "ya da bitene kadar"
+
+msgid "Auswählen und bestellen"
+msgstr "Seç ve sipariş ver"
+
+msgid "Für diesen Tag ausverkauft."
+msgstr "Bu gün için tükendi."
+
+msgid "Für {time} Uhr bestellen"
+msgstr "Saat {time} için sipariş ver"
+
+msgid "Ganze Wochenkarte"
+msgstr "Haftalık menünün tamamı"
+
+msgid "Hier essen"
+msgstr "Burada ye"
+
+msgid "Mitnehmen"
+msgstr "Paket"
+
+msgid "Immer da"
+msgstr "Her gün var"
+
+msgid "oder"
+msgstr "veya"
+
+msgid "Bestellen"
+msgstr "Sipariş ver"
+
+msgid "Stempelkarte ansehen"
+msgstr "Damga kartını gör"
+
+#, python-format
+msgid "%(n)s Stempel sammeln, dann gibt es: %(reward)s"
+msgstr "%(n)s damga topla, kazan: %(reward)s"
+
+msgid "Vorbestellen"
+msgstr "Ön sipariş"
+
+#, python-format
+msgid "%(dish)s für %(day)s vorbestellen"
+msgstr "%(day)s için %(dish)s ön siparişi"
+
+#, python-format
+msgid "Später, bis %(time)s Uhr"
+msgstr "Daha geç, %(time)s saatine kadar"
+
+msgid "Zum Gericht"
+msgstr "Yemeğe git"
+
+msgid "ohne Tagesgericht"
+msgstr "günün yemeği yok"
+
+msgid "ausverkauft"
+msgstr "tükendi"
+
+msgid "vorbei"
+msgstr "geçti"
+
+msgid "Für wechselnde Mittagsgerichte: die Woche auf einen Blick, Petrol, Minze und Kurkuma."
+msgstr "Değişen öğle yemekleri için: bir bakışta hafta, petrol, nane ve zerdeçal."
+
+msgid "Woche → Immer da → Stempelkarte und Büro → Anfahrt"
+msgstr "Hafta → Her gün var → Damga kartı ve ofis → Yol tarifi"
+
+#, python-format
+msgid "%(dish)s bestellen"
+msgstr "%(dish)s sipariş et"
+
+#, python-format
+msgid "Abholen am %(day)s um"
+msgstr "%(day)s günü teslim alma saati"
+
+#, python-format
+msgid "Am %(day)s geht es nicht mehr. Das ist der nächste freie Tag."
+msgstr "%(day)s artık mümkün değil. En yakın uygun gün bu."
+
+msgid "Lieber an einem anderen Tag?"
+msgstr "Başka bir gün mü olsun?"
+
+msgid "Wochenkarte"
+msgstr "Haftanın menüsü"
+
+msgid "Zurzeit ist keine Abholzeit frei."
+msgstr "Şu anda boş teslim alma saati yok."
+
+msgid "Diese Woche"
+msgstr "Bu hafta"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

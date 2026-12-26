@@ -1,0 +1,20 @@
+{% load i18n siteui %}{% comment %}FB-34.60.9: первый экран «Mittagstisch» — блюдо дня заголовком и рабочая неделя столбцами, один день раскрыт
+(`catalog/lunch_week.py`). Нет блюд по дням — обычный баннер владельца. Без JS время выбирается и заказ уходит в корзину.{% endcomment %}
+{% lunch_week as week %}{% menu_labels_active as show_labels %}{% if week %}{% with day=week.open %}{% with p=day.dish.product r=day.dish %}
+<section class="mi-start" data-hero-split data-mi-start>
+  <div class="mi-head">
+    <div class="min-w-0"><h1 class="mi-title">{% lang_name p as named %}{% if week.today %}{% blocktrans with dish=named %}Heute gibt es {{ dish }}{% endblocktrans %}{% else %}{% blocktrans with dish=named weekday=day.date|date:"l" %}Am {{ weekday }} gibt es {{ dish }}{% endblocktrans %}{% endif %}</h1>
+    {% if lead.text %}<p class="mi-intro whitespace-pre-line"{% if not lead.from_banner and "hero" not in sample_wrapped %} data-edit="hero_text"{% endif %}>{{ lead.text }}</p>{% endif %}</div>
+    <ul role="list" class="mi-facts">{% if not p.price_on_request %}{% if storefront_orders_active or site.menu_show_prices != False %}<li><b>{% if r.varies %}{% trans "from" %} {% endif %}{{ r.price|floatformat:2 }} {{ p.currency|cursym }}</b> <span>{% trans "Tagesgericht" %}</span></li>{% endif %}{% endif %}<li><b>{% blocktrans with time=week.until %}bis {{ time }}{% endblocktrans %}</b> <span>{% trans "oder bis es aus ist" %}</span></li></ul>
+  </div>
+  <ul role="list" class="mi-week">{% for d in week.days %}{% if d is day %}<li class="mi-open">{% include "storefront/mittagstisch/_heute.html" %}</li>{% else %}<li class="mi-day{% if d.state == "past" %} mi-past{% endif %}">{% include "storefront/mittagstisch/_tag.html" with r=d.dish p=d.dish.product %}</li>{% endif %}{% endfor %}</ul>
+  {% if show_labels %}<p class="mi-note"><a href="{% url 'storefront-products' %}#karte-legende" class="lf-link">{% trans "Was die Buchstaben bedeuten" %}</a></p>{% endif %}
+</section>
+{% include "storefront/mittagstisch/_zeit_script.html" %}
+{% endwith %}{% endwith %}{% else %}
+<section class="mi-start mi-plain" data-hero-split>
+  <div class="min-w-0"><h1 class="mi-title"{% if not lead.from_banner %} data-edit="hero_title"{% endif %}>{{ lead.title|default:request.tenant.name }}</h1>
+  {% if lead.text %}<p class="mi-intro whitespace-pre-line"{% if not lead.from_banner and "hero" not in sample_wrapped %} data-edit="hero_text"{% endif %}>{{ lead.text }}</p>{% endif %}
+  <div class="mi-actions">{% include "storefront/sections/_hero_cta.html" with cta_label=lead.button_label cta_href=lead.href %}</div></div>
+  {% if lead.image %}<div class="mi-photo"><img src="{{ lead.image }}" alt="" fetchpriority="high"{% if not lead.from_banner %} data-sf-media-slot="hero"{% endif %}></div>{% endif %}
+</section>{% endif %}

@@ -1,0 +1,1 @@
+{% load i18n %}<label class="mi-time{% if t.full %} mi-full{% endif %}"><input type="radio" name="pickup_slot" value="{{ t.iso }}" data-time="{{ t.at|time:'H:i' }}" required{% if t.chosen %} checked{% endif %}{% if t.full %} disabled{% endif %}><span>{{ t.at|time:"H:i" }}{% if t.full %} <small>{% trans "voll" %}</small>{% endif %}</span></label>

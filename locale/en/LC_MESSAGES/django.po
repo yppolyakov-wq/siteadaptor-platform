@@ -42798,6 +42798,104 @@ msgstr "Cooked"
 msgid "„%(item)s“ gibt es am %(day)s nicht. Eine Bestellung gilt für einen Tag – bitte bestellen Sie es getrennt."
 msgstr "“%(item)s” is not available on %(day)s. One order is for one day – please order it separately."
 
+#, python-format
+msgid "Am %(weekday)s gibt es %(dish)s"
+msgstr "On %(weekday)s: %(dish)s"
+
+#, python-format
+msgid "bis %(time)s"
+msgstr "until %(time)s"
+
+msgid "oder bis es aus ist"
+msgstr "or until it’s gone"
+
+msgid "Auswählen und bestellen"
+msgstr "Choose and order"
+
+msgid "Für diesen Tag ausverkauft."
+msgstr "Sold out for this day."
+
+msgid "Für {time} Uhr bestellen"
+msgstr "Order for {time}"
+
+msgid "Ganze Wochenkarte"
+msgstr "Full weekly menu"
+
+msgid "Hier essen"
+msgstr "Eat here"
+
+msgid "Mitnehmen"
+msgstr "Take away"
+
+msgid "Immer da"
+msgstr "Always on"
+
+msgid "oder"
+msgstr "or"
+
+msgid "Bestellen"
+msgstr "Order"
+
+msgid "Stempelkarte ansehen"
+msgstr "See the stamp card"
+
+#, python-format
+msgid "%(n)s Stempel sammeln, dann gibt es: %(reward)s"
+msgstr "Collect %(n)s stamps and get: %(reward)s"
+
+msgid "Vorbestellen"
+msgstr "Pre-order"
+
+#, python-format
+msgid "%(dish)s für %(day)s vorbestellen"
+msgstr "Pre-order %(dish)s for %(day)s"
+
+#, python-format
+msgid "Später, bis %(time)s Uhr"
+msgstr "Later, until %(time)s"
+
+msgid "Zum Gericht"
+msgstr "View dish"
+
+msgid "ohne Tagesgericht"
+msgstr "no dish of the day"
+
+msgid "ausverkauft"
+msgstr "sold out"
+
+msgid "vorbei"
+msgstr "over"
+
+msgid "Für wechselnde Mittagsgerichte: die Woche auf einen Blick, Petrol, Minze und Kurkuma."
+msgstr "For changing lunch dishes: the week at a glance, petrol, mint and turmeric."
+
+msgid "Woche → Immer da → Stempelkarte und Büro → Anfahrt"
+msgstr "Week → Always on → Stamp card and office → Directions"
+
+#, python-format
+msgid "%(dish)s bestellen"
+msgstr "Order %(dish)s"
+
+#, python-format
+msgid "Abholen am %(day)s um"
+msgstr "Pick up on %(day)s at"
+
+#, python-format
+msgid "Am %(day)s geht es nicht mehr. Das ist der nächste freie Tag."
+msgstr "%(day)s is no longer possible. This is the next free day."
+
+msgid "Lieber an einem anderen Tag?"
+msgstr "Rather on another day?"
+
+msgid "Wochenkarte"
+msgstr "The week’s menu"
+
+msgid "Zurzeit ist keine Abholzeit frei."
+msgstr "There is no pickup time available right now."
+
+msgid "Diese Woche"
+msgstr "This week"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"
