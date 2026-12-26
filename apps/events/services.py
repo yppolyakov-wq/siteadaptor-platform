@@ -251,6 +251,11 @@ def book_ticket(
     # MX-2e: трекеры опций билета (пул/склад) — в той же atomic, что билет.
     from apps.core import option_trackers
 
+    if stay_unit_id and ticket.extras and _retreat_dates(event):
+        from apps.stays.models import StayUnit
+
+        # 34d2: номер — раньше складских опций, как у брони номера; проверки — ниже, на месте
+        StayUnit.objects.select_for_update().filter(pk=stay_unit_id).first()
     option_trackers.commit_options(ticket.extras, kind="ticket", deal=ticket)
     # R5: привязать проживание (выбранный тип номера) — внутри той же транзакции.
     if stay_unit_id:
@@ -373,8 +378,15 @@ def release_linked_stay(ticket) -> None:
     письмо об отмене того же заказа. Идемпотентно: уже отменённая — no-op."""
     booking = ticket.stay_booking
     if booking and booking.status in (booking.STATUS_PENDING, booking.STATUS_CONFIRMED):
+        from apps.core import option_trackers
+
         booking.status = booking.STATUS_CANCELLED
-        booking.save(update_fields=["status", "updated_at"])
+        with transaction.atomic():
+            booking.save(update_fields=["status", "updated_at"])
+            # 34-CR: складские опции проживания возвращаются тоже; товары билета — тем же захватом,
+            # их вернёт вызывающий следом
+            option_trackers.lock_sold(("stay", booking), ("ticket", ticket))
+            option_trackers.release_options("stay", booking)
 
 
 def accommodation_quote(event, stay_unit_id) -> int:

@@ -36,14 +36,6 @@ class BookingSM(StateMachine):
 
             return_units(instance.promotion_id, 1)
 
-        # B1.4: отмена → вернуть использование промокода/Gutschein (однократно —
-        # FSM не даёт второй переход в cancelled).
-        if t.dst == "cancelled" and getattr(instance, "voucher_code", ""):
-            from apps.promotions.services import unredeem_voucher, voucher_return_cents
-
-            # B1.5: balance-сертификату возвращается и списанная сумма (снимок).
-            unredeem_voucher(instance.voucher_code, amount_cents=voucher_return_cents(instance))
-
         # MX-2e: отмена возвращает stock-опции записи (идемпотентно; зеркало —
         # status_effects.restore_stock_for).
         if t.dst == "cancelled":
@@ -54,6 +46,14 @@ class BookingSM(StateMachine):
             from apps.finance.advance import cancel_unpaid_for_deal
 
             cancel_unpaid_for_deal("booking", instance)
+
+        # B1.4: отмена → вернуть использование промокода/Gutschein (однократно —
+        # FSM не даёт второй переход в cancelled). После склада (34d2): заказ берёт товар раньше кода.
+        if t.dst == "cancelled" and getattr(instance, "voucher_code", ""):
+            from apps.promotions.services import unredeem_voucher, voucher_return_cents
+
+            # B1.5: balance-сертификату возвращается и списанная сумма (снимок).
+            unredeem_voucher(instance.voucher_code, amount_cents=voucher_return_cents(instance))
 
         # Услуга выполнена (G10) → выручка в журнал (идемпотентно по source_ref).
         # KA-H7: ставка — снимок записи (§ 19 → 0), визит по карте пишет только

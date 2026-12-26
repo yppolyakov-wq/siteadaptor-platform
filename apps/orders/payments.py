@@ -166,11 +166,12 @@ def _late_refund_open(order, tenant=None, *, statuses=None) -> bool:
       оплату, значит возврат не прошёл;
     - любой СВОЙ статус роли cancelled (в т. ч. «ohne Erstattung») и `returned` — только при
       ФАКТЕ сбоя возврата (`refunds.refund_failure_open`: письмо владельцу о сбое новее
-      последнего возврата по книге). Иначе правка своих статусов задним числом (роль →
+      последнего возврата по книге) либо (34-AR) при отметке «вернуть» (`LATE_SOURCE`): деньги
+      пришли уже к отменённому, а процесс убит до возврата — письма о сбое нет. Иначе правка своих статусов задним числом (роль →
       cancelled, снятие «ohne Erstattung») вернула бы заказ, оставленный бизнесу.
     `tenant` — если уже прочитан (иначе по схеме); `statuses` — набор ролей cancelled, уже
     прочитанный за проход (`tasks._late_refunds_due`, ревью D3, круг 3): тенант не ищется."""
-    from apps.core import refunds, status_registry
+    from apps.core import payment_holds, refunds, status_registry
 
     from .models import Order
 
@@ -188,7 +189,10 @@ def _late_refund_open(order, tenant=None, *, statuses=None) -> bool:
         statuses = status_registry.cancelled_statuses_for("order", tenant)
     if order.status not in statuses:
         return False
-    return refunds.refund_failure_open("order", order)
+    return (
+        refunds.refund_failure_open("order", order)
+        or payment_holds.late_rows("order", order).exists()
+    )
 
 
 def refund_open(order) -> bool:
@@ -196,7 +200,7 @@ def refund_open(order) -> bool:
     не прошёл ИЛИ (FB-33 D4a) у заказа есть платёж Stripe помимо главного с открытым
     остатком — второй платёж, возврат которого не состоялся (у заказа второй платёж
     всегда возвращается). +1 запрос, только у онлайн-заказа."""
-    from apps.core import folio
+    from apps.core import folio, payment_holds
 
     from .models import Order
 
@@ -204,6 +208,10 @@ def refund_open(order) -> bool:
         return True
     if order.payment_method != Order.METHOD_STRIPE or not order.stripe_payment_intent:
         return False
+    if order.payment_state == Order.PAYMENT_REFUNDED and payment_holds.late_refund_pending(
+        "order", order
+    ):
+        return True  # 34b3: «возвращено» записано, а Stripe не подтвердил (процесс убит)
     return folio.open_card_rows("order", order, exclude_intent=order.stripe_payment_intent).exists()
 
 
@@ -644,7 +652,7 @@ def mark_order_paid(
     from django.db import transaction
     from django_tenants.utils import schema_context
 
-    from apps.core import payment_holds
+    from apps.core import payment_holds, status_registry
     from apps.core.fsm import IllegalTransition
 
     from .models import Order
@@ -662,7 +670,8 @@ def mark_order_paid(
             if order is None:
                 return False
             # FB-33 D3: отмена — по роли (свой статус бизнеса с ролью cancelled — тоже)
-            cancelled_codes = _cancelled_statuses()
+            tenant = _schema_tenant()
+            cancelled_codes = _cancelled_statuses(tenant)
             cancelled = order.status in cancelled_codes
             # Новые деньги: заказ ещё не оплачен ИЛИ к отменённому пришёл платёж, которого
             # нет в книге (второй/гоночный). Ревью B2-3: refunded НЕотменённого заказа
@@ -675,6 +684,10 @@ def mark_order_paid(
             # повтор главного intent не дубль, ревью H1).
             # FB-33 D3: решение и строка — общими `is_extra_payment`/`record_extra_payment`
             # (как у записи, номера, билета); у заказа — только неотменённый.
+            # 34b2: новые деньги у отменённого заказа — отметка «вернуть» в той же транзакции
+            late = newly_paid and order.status in status_registry.cancelled_statuses_for(
+                "order", tenant
+            )
             extra = not cancelled and payment_holds.is_extra_payment(
                 "order", order, payment_intent, newly_paid=newly_paid
             )
@@ -714,7 +727,12 @@ def mark_order_paid(
                         "order %s: online payment after a manual 'paid' — kept, see overpayment",
                         order.pk,
                     )
-                folio.record_online("order", order, intent=payment_intent)
+                folio.record_online(
+                    "order",
+                    order,
+                    intent=payment_intent,
+                    source=payment_holds.LATE_SOURCE if late else "webhook",
+                )
             if fields:
                 fields.append("updated_at")
                 order.save(update_fields=fields)
@@ -724,17 +742,23 @@ def mark_order_paid(
         # Сбой возврата не роняет вебхук (Stripe не должен получить 500 за принятую
         # оплату): пометка «Rückerstattung offen» в карточке, повтор — `retry_late_refunds`.
         # сбой не роняет вебхук (письмо владельцу), повтор — beat `retry_late_refunds`
-        payment_holds.settle_late_safely("order", order, newly_paid=newly_paid)
+        # 34b2: повтор доделывает прерванное — по отметке `LATE_SOURCE` строки этого платежа
+        late = late or folio.has_payment(
+            "order", order, payment_intent, source=payment_holds.LATE_SOURCE
+        )
+        payment_holds.settle_late_safely(
+            "order",
+            order,
+            newly_paid=newly_paid or payment_holds.late_refund_pending("order", order),
+        )
         if extra:
             # FB-33 D4a: второй платёж — назад сразу; сбой не роняет вебхук (пометка в
             # карточке и письмо, повтор — `retry_late_refunds`).
             payment_holds.settle_extra_safely("order", order, intent=payment_intent)
         order.refresh_from_db(fields=["payment_state"])
-        if newly_paid and _late_refund_open(order):
+        if late and _late_refund_open(order):
             logger.error("order %s: late payment on a cancelled order is not refunded", order.pk)
-        elif (
-            newly_paid and order.payment_state == Order.PAYMENT_REFUNDED and not refund_open(order)
-        ):
+        elif late and order.payment_state == Order.PAYMENT_REFUNDED and not refund_open(order):
             # FB-33 25d: поздняя оплата этого вебхука вернулась клиенту целиком — владельцу
             # письмо (одно на заказ); повтор вебхука `newly_paid` не даёт. Вторая строка не
             # подтверждена (Stripe не ответил) — «Rückerstattung offen», письмо «нечего

@@ -19,7 +19,7 @@
    - Listen to: **Events on your account**
    - События: `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
      `checkout.session.async_payment_failed`, `invoice.payment_failed`,
-     `customer.subscription.updated`, `customer.subscription.deleted`
+     `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`
    - Add endpoint → скопировать **Signing secret** (`whsec_...`).
 
 ## 2. В `.env.prod` на сервере (НЕ коммитить)
@@ -95,12 +95,44 @@ STRIPE_WEBHOOK_SECRET=whsec_...
 - **Версия API эндпоинтов вебхука (FB-33 26a, ops владельца):** Developers → Webhooks → эндпоинт →
   «API version» — вписать сюда для обоих эндпоинтов (платформа и Connected accounts): `…` (не сверено).
   В коде `api_version` не закреплён; с `2025-03-31.basil` `current_period_end` подписки живёт в
-  `items.data[]` — код читает оба формата (`apps/billing/webhooks.py::_period_end`), активная подписка
+  `items.data[]` — код читает оба формата (`apps/billing/subscription_sync.py::_period`), активная подписка
   без даты — WARNING в логе, `subscription_ends_at` не трогается. Увидели WARNING — сверить версию здесь.
 - Вебхук-эндпоинт живёт на основном домене (public-схема), не на субдомене:
   `https://siteadaptor.de/stripe/webhook/`. Должен быть доступен по HTTPS (Caddy).
 - **Live:** создать Product/Price в Live mode, затем `STRIPE_LIVE_MODE=True`,
   `STRIPE_LIVE_SECRET_KEY=sk_live_...`, live `STRIPE_PRICE_ID`, live
   `STRIPE_WEBHOOK_SECRET`.
-- Идемпотентность: повторные вебхуки с тем же `event.id` игнорируются; смена
+- **Статус подписки решает ответ Stripe (FB-33 34b):** событие — только повод спросить, статус и дату берём из подписок
+  клиента на сейчас (`apps/billing/subscription_sync.py::sync`). Ключу `sk_…` нужно право читать подписки; без него
+  события получают 503, статусы не меняются, в журнале ERROR.
+- **«Неудачные доставки» 409 и 503 — это нормально:** при оплате приходит 3–5 событий сразу, первое пишет статус, остальные
+  Stripe повторит сам. 503 — ещё и «Stripe не ответил нам». В live повторы идут до 3 суток; в тестовом режиме — три раза за
+  несколько часов, дальше — Resend вручную.
+- **Живое событие при `STRIPE_LIVE_MODE=False` — 503 и ERROR** (платёж не теряется: поправить настройку, Stripe повторит);
+  тестовое при `True` — 200 без записи.
+- **ERROR о ключе или режиме чинить в тот же день:** если адрес отвечает ошибками несколько дней подряд, Stripe его отключает
+  (Developers → Webhooks, статус «disabled»), и пропущенные события сам уже не повторит. После починки — включить адрес и
+  дослать события кнопкой Resend (доступна 15 дней).
+- **Бизнес «просрочен» перед закрытием:** суточный проход спрашивает Stripe; платит — снова `active`, не ответил — сегодня не закрываем.
+- **Продление не оплачено (FB-33 34b3):** бизнес закрывается через `BILLING_UNPAID_GRACE_DAYS` (14) дней от начала неоплаченного
+  периода; `BILLING_GRACE_DAYS` (7) — только пробный период. 14 — столько Stripe повторяет списание по умолчанию (умные повторы:
+  до 8 раз за 2 недели). Меняете расписание в Stripe (Billing → Revenue recovery → Retries) — поменяйте и настройку. О неоплате
+  бизнесу пишем мы (34b4, ниже); «Send emails when card payments fail» в Stripe (там же, Emails) оставить выключенным — иначе
+  бизнес получит два разных письма об одном.
+- **Письма о неоплате (FB-33 34b4):** одно сразу и одно за 3 дня до закрытия, на `owner_email`, языком бизнеса; в кабинете — плашка с
+  тем же днём (`apps/billing/closing.py`). Не ушло — журнал, ERROR «not delivered»; суточный проход пробует снова,
+  на нынешний адрес и с новым днём.
+- **Без письма не закрываем (FB-33 34-BR):** бизнес закрывается за неоплату, только когда почта приняла письмо с днём закрытия, и не раньше 3 дней после.
+  Не уходит или адреса нет — сайт открыт, а вам — письмо (один раз на случай; журнал — `subscription.unwarned`).
+- **Кнопка «Jetzt bezahlen» / «Neues Abo starten» (FB-33 34-BR):** спрашивает Stripe: подписка не закрыта (`past_due`, `unpaid`, `incomplete`, `paused`) → портал; все
+  закончились → новая. В портале должны быть включены счета и смена карты. **Включить:** Settings → Checkout and Payment Links → «Limit customers to one
+  subscription» (`docs.stripe.com/payments/checkout/limit-subscriptions`) — иначе две заранее открытые вкладки оплаты дадут две подписки.
+  **При переходе на live** очистить тестовые `cus_…` у бизнесов (`Tenant.stripe_customer_id`): live-ключ их не знает, и заплатить будет нельзя.
+- **Бизнес отменил подписку сам (FB-33 34b4):** статус `canceled`, сайт открыт `BILLING_CANCELED_GRACE_DAYS` (7) дней после оплаченного
+  срока, без писем. «Сам» — это `cancellation_details.reason = cancellation_requested`: **и ваша отмена в Dashboard тоже** (Stripe их не
+  различает). Отмена самим Stripe после неудачных списаний (`payment_failed`) — неоплата, 14 дней.
+- **«Оплачен», а срок прошёл:** если у Stripe нет живой подписки, на адрес платформы (`SUPPORT_NOTIFY_EMAIL`, иначе
+  `PLATFORM_CONTACT_EMAIL`) приходит письмо со списком — один раз на бизнес и срок. Статус не меняется, решает владелец
+  платформы. Весь список — админка, журнал, действие `subscription.unconfirmed`.
+- Идемпотентность: событие отмечается обработанным после успеха, повтор того же `event.id` игнорируется; смена
   статуса идёт через SubscriptionSM (повтор статуса — no-op).

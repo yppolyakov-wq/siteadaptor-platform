@@ -31,6 +31,7 @@ REPO = "yppolyakov-wq/siteadaptor-platform"
 DEADLINE = 100  # секунд на весь сбор; таймаут хука в `.claude/settings.json` — 120
 FAILED = -1  # код `_git`, когда git не ответил: не путать с честной 1 у `merge-base --is-ancestor`
 CI_UNKNOWN = ("unknown", "")  # спрашивали и не узнали; None — не спрашивали
+FULL_CI = "верхушка из одних документов: полный прогон даёт коммит файла `.github/full-ci/<ветка>.txt` (34a)"
 STALE = "fetch не удался — сверка по старым origin/*"
 _ASK = re.compile(r"«своди»")
 _TAIL = 600_000
@@ -114,10 +115,11 @@ def problems(state: dict) -> list[str]:
     ci = tuple(state.get("ci") or ())
     if ci == CI_UNKNOWN:
         out.append(
-            f"CI не узнать (gh/сеть) — сверь: gh api 'repos/{REPO}/actions/runs?head_sha=<sha>'"
+            f"CI не узнать (gh/сеть) — сверь: gh api 'repos/{REPO}/actions/workflows/ci.yml/runs?head_sha=<sha>'"
         )
     elif ci and ci != ("completed", "success"):
-        out.append(f"CI на верхушке не зелёный: {ci[0]} {ci[1] or ''}".strip())
+        hint = f" — {FULL_CI}" if ci[0] == "нет прогона" else ""
+        out.append(f"CI на верхушке не зелёный: {ci[0]} {ci[1] or ''}".strip() + hint)
     close = state.get("close")
     if close is None:
         out.append("список закрытия не прочитан (scripts/stack_close.py)")

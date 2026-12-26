@@ -7,14 +7,14 @@
 from apps.catalog import price_list
 from apps.catalog.models import Product
 
-from .base import BaseProcessor
+from .base import BaseProcessor, cell_text
 
 
 def _row(data: dict):
     return (
-        str(data.get("sku") or ""),
-        str(data.get("size") or ""),
-        str(data.get("price") or ""),
+        cell_text(data.get("sku")),
+        cell_text(data.get("size")),
+        data.get("price"),  # как есть: число Excel однозначно, текст «1.200» — нет (34g)
         str(data.get("action") or ""),
     )
 
@@ -28,6 +28,9 @@ class PriceListProcessor(BaseProcessor):
         except price_list.PriceListError as exc:
             return [str(exc)]
         return []
+
+    def rows_to_lock(self, data, *, update_existing, match_field):
+        return [], price_list.rows_to_lock(_row(data)[0])
 
     def create_or_update(self, data: dict, *, update_existing: bool, match_field: str = "sku"):
         return price_list.apply_row(*_row(data)).product

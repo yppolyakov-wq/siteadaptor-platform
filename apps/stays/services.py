@@ -456,6 +456,11 @@ def book_stay(
     lodging_cents = room_cents - auto_discount_cents + extras_engine.total_cents(extras_snap)
     # Скидки не суммируются (2026-10-30): проживание с авто-скидкой (G4/Lücken/акция)
     # уже снижено — код без `combinable` действует только на услуги.
+    from apps.core import option_trackers
+
+    if voucher_code:
+        # 34d2: промокод — после товаров опций, как в заказе; иначе встречная блокировка
+        option_trackers.lock_options(extras_snap)
     discount_cents, voucher_code_snap, voucher_paid = _apply_voucher(
         voucher_code,
         lodging_cents,
@@ -513,8 +518,6 @@ def book_stay(
         on_confirmed("stay", booking)
     # MX-2e: трекеры опций — пул проверяется, склад списывается; исключение
     # откатывает всю бронь (паттерн OutOfStock).
-    from apps.core import option_trackers
-
     option_trackers.commit_options(extras_snap, kind="stay", deal=booking)
     # письмо «Anfrage erhalten» — Notification в этой же транзакции (E3)
     from .notifications import enqueue_stay_email
@@ -615,6 +618,16 @@ def add_season_rate(unit, *, label, start_date, end_date, price_cents):
     )
 
 
+def lock_units(booking, unit=None) -> dict:
+    """Строки юнитов брони (и целевого) под блокировкой, в порядке pk: {pk: StayUnit}.
+
+    34d2: номер берётся РАНЬШЕ складских опций — так идёт новая бронь (`book_stay`)."""
+    ids = {booking.unit_id}
+    if unit is not None:
+        ids.add(unit.pk)
+    return {u.pk: u for u in StayUnit.objects.select_for_update().filter(id__in=ids).order_by("id")}
+
+
 @transaction.atomic
 def move_stay(booking, *, arrival, departure, unit=None, reprice=True):
     """Перенос брони на новый диапазон (и опц. в другой юнит) с той же
@@ -634,12 +647,7 @@ def move_stay(booking, *, arrival, departure, unit=None, reprice=True):
         today = timezone.localdate()
         if arrival > today or departure < today:
             raise GuestCheckedInMove()
-    ids = {booking.unit_id}
-    if unit is not None:
-        ids.add(unit.pk)
-    locked = {
-        u.pk: u for u in StayUnit.objects.select_for_update().filter(id__in=ids).order_by("id")
-    }
+    locked = lock_units(booking, unit)
     dest = locked[unit.pk] if unit is not None else locked[booking.unit_id]
     if (departure - arrival).days < dest.min_nights:
         raise MinStay()

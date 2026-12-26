@@ -22,6 +22,9 @@ from django.utils.translation import gettext as _
 OWNER_PRICES_KEY = "prices_by_owner"
 
 _SIZE_RE = re.compile(r"^\s*(\d+(?:[.,]\d+)?)\s*(g|gr|kg|ml|l)?\.?\s*$", re.I)
+# «1.000 g» — тысяча или один. «2,500 kg» и «0,500 l» — обычная запись, они понятны.
+_UNCLEAR_SIZE = re.compile(r"\s*[1-9]\d{0,2}[.,]\d{3}\s*(?:(?:gr?|ml)\.?)?\s*$", re.I)
+_MAX_GRAMS = 10_000_000  # столбец content_amount — numeric(10, 3)
 # Синонимы действий: файл пишут руками на разных языках.
 _ACTIONS = {
     "": "",
@@ -69,10 +72,10 @@ def parse_size(raw):
 
 
 def parse_price(raw) -> Decimal:
-    from apps.core.money import parse_amount
+    from apps.core.money import MAX_FORM_AMOUNT, parse_cell_amount
 
     try:
-        amount = parse_amount(str(raw or ""))
+        amount = parse_cell_amount(raw, max_value=MAX_FORM_AMOUNT)
     except ValueError as exc:
         raise PriceListError(_("Preis „%(p)s“ nicht lesbar.") % {"p": raw}) from exc
     if amount is None or amount <= 0:
@@ -118,16 +121,28 @@ def check_row(code, size, price, action):
     if action == "delete":
         return product, action, None, None, None
     grams = parse_size(size)
-    if grams is None:
+    if _UNCLEAR_SIZE.match(size):  # 34g: «1.000 g» — кило или грамм, решает название фасовки
+        match = next((v for v in product.variants.all() if size.strip() in (v.label, v.size)), None)
+        grams = None if match is None or action == "only" else grams
+    else:
+        match = next((v for v in product.variants.all() if _variant_grams(v) == grams), None)
+    if grams is None or not 0 < grams < _MAX_GRAMS:
         raise PriceListError(_("Packung „%(s)s“ nicht lesbar (z. B. 100 g).") % {"s": size})
     amount = parse_price(price)
-    match = next((v for v in product.variants.all() if _variant_grams(v) == grams), None)
     if action == "" and match is None:
         packs = ", ".join(v.label for v in product.variants.all()) or "—"
         raise PriceListError(
             _("Packung %(s)s gibt es nicht (vorhanden: %(packs)s).") % {"s": size, "packs": packs}
         )
     return product, action, grams, amount, match
+
+
+def rows_to_lock(code) -> list:
+    """Что может изменить строка: товар и все его фасовки — пары для `lock_for_sale` (34-CR)."""
+    product = find_product(code)
+    if product is None:
+        return []
+    return [(product, None), *((product, variant) for variant in product.variants.all())]
 
 
 def apply_row(code, size, price, action) -> Change:

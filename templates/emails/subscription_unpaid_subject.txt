@@ -1,0 +1,1 @@
+{% load i18n %}{% autoescape off %}{% with day=day|date:"d.m.Y" %}{% if last %}{% blocktrans %}Erinnerung: Bitte bezahlen Sie Ihr Abo vor dem {{ day }}{% endblocktrans %}{% else %}{% trans "Die Zahlung für Ihr Abo ist nicht eingegangen" %}{% endif %}{% endwith %}{% endautoescape %}

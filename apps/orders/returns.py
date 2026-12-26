@@ -16,6 +16,8 @@ from decimal import ROUND_HALF_UP, Decimal
 from django.db import transaction
 from django.db.models import F
 
+from apps.core.sale_locks import lock_for_sale
+
 from .models import Order, OrderItem
 
 RETURNABLE_STATUSES = (Order.STATUS_PICKED_UP, Order.STATUS_SHIPPED)
@@ -91,6 +93,9 @@ def return_goods(order, lines: list[Line]) -> tuple[GoodsResult, int, int]:
             return GoodsResult.NOT_RETURNABLE, 0, 0
         items = {str(i.pk): i for i in OrderItem.objects.filter(order=locked)}
         factor = _paid_factor(locked, items.values())
+        # 34d1: товары — в общем порядке, а не в порядке строк формы
+        back = [items[ln.item_pk] for ln in lines if ln.restock and ln.item_pk in items]
+        lock_for_sale(targets=[(i.product_id, i.variant_id) for i in back])
         nominal = Decimal("0")
         pieces = 0
         for ln in lines:

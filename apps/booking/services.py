@@ -311,6 +311,11 @@ def book(
 
     # B1.2: скидка на полную стоимость (услуга + Extras); снимок кода/суммы.
     base_cents = int(price_cents or 0) + sum(int(e.get("price_cents", 0)) for e in (extras or []))
+    from apps.core import option_trackers
+
+    if voucher_code:
+        # 34d2: промокод — после акции и товаров опций, как в заказе; иначе встречная блокировка
+        option_trackers.lock_options(extras, promo_ids=[promotion.pk] if promotion else [])
     # Скидки не суммируются (2026-10-30): цена услуги по акции уже снижена — код без
     # `combinable` действует только на Extras.
     discount_cents, voucher_snap, voucher_paid = _apply_voucher(
@@ -377,8 +382,6 @@ def book(
         on_confirmed("booking", booking)
     # MX-2e: трекеры опций записи (пул/склад) — в той же atomic; book_many
     # проходит здесь же (extras несёт только первая бронь группы).
-    from apps.core import option_trackers
-
     option_trackers.commit_options(booking.extras, kind="booking", deal=booking)
     # письмо «заявка принята» — Notification в этой же транзакции (D3c)
     if notify:

@@ -22,6 +22,7 @@ from django.db import transaction
 from django.utils.translation import gettext as _
 
 from apps.core import status_registry
+from apps.core.sale_locks import lock_for_sale
 
 from . import preorder
 from .models import Order, OrderItem
@@ -58,9 +59,9 @@ def _tracked_row(product, variant):
     from apps.catalog.models import Product, ProductVariant
 
     if variant is not None:
-        row = ProductVariant.objects.select_for_update().get(pk=variant.pk)
+        row = ProductVariant.objects.select_for_update(no_key=True).get(pk=variant.pk)
     elif product is not None:
-        row = Product.objects.select_for_update().get(pk=product.pk)
+        row = Product.objects.select_for_update(no_key=True).get(pk=product.pk)
     else:
         return None
     return row if row.stock_quantity is not None else None
@@ -156,6 +157,9 @@ def set_item_qty(order, item_pk, qty: int, tenant=None):
             _("Diese Position gehört zu einer Mengenaktion – bitte entfernen und neu hinzufügen.")
         )
     delta = item.qty - qty  # положительная разница = возвращаем на склад
+    if delta:  # 34d1: сначала акция, потом товар — как покупка
+        promo_id = _item_promo_id(item)
+        lock_for_sale([promo_id] if promo_id else [], [(item.product_id, item.variant_id)])
     _move_stock(
         product=item.product,
         variant=item.variant,

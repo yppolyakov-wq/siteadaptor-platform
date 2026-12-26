@@ -6,6 +6,7 @@ dedupe); picked_up/shipped пишут выручку (finance).
 """
 
 from apps.core.fsm import PaymentRequired, StateMachine, Transition
+from apps.core.sale_locks import lock_for_sale
 
 
 class OrderSM(StateMachine):
@@ -141,7 +142,11 @@ def _restore_stock(instance):
     from apps.inventory.services import record_movement
 
     with transaction.atomic():
-        for item in instance.items.all():
+        items = list(instance.items.all())
+        per_promo = _promo_units(items)
+        # 34d1: сначала акции, потом товары — как покупка; ниже — в порядке строк заказа
+        lock_for_sale(per_promo, [(i.product_id, i.variant_id) for i in items])
+        for item in items:
             # KA-12 WR-8: штуки, уже прошедшие поштучный возврат (`returned_qty`), второй
             # раз на склад не идут — ни годные (уже вернули), ни повреждённые (не возвращаем).
             qty = item.qty - (item.returned_qty or 0)
@@ -173,22 +178,26 @@ def _restore_stock(instance):
         # {"promo": id} в modifiers custom-строки). Единственная точка возврата:
         # сюда приходят и встроенный FSM, и зеркало кастом-статусов
         # (status_effects.restore_stock_for("order") зовёт этот же _restore_stock).
-        _restore_promo_limits(instance)
+        _restore_promo_limits(per_promo)
 
 
-def _restore_promo_limits(instance):
-    from django.db.models import F
-
-    from apps.promotions.models import Promotion
-    from apps.promotions.services import notify_waitlist_available
-
+def _promo_units(items) -> dict:
+    """{id акции: штук} по маркерам {"promo": id} позиций."""
     per_promo = {}
-    for item in instance.items.all():
+    for item in items:
         for mod in item.modifiers or []:
             promo_id = isinstance(mod, dict) and mod.get("promo")
             if promo_id:
                 per_promo[promo_id] = per_promo.get(promo_id, 0) + item.qty
+    return per_promo
+
+
+def _restore_promo_limits(per_promo):
+    from django.db.models import F
+
     from apps.aggregator.stock_sync import touch_promotion
+    from apps.promotions.models import Promotion
+    from apps.promotions.services import notify_waitlist_available
 
     for promo_id, qty in per_promo.items():
         Promotion.objects.filter(id=promo_id, available_quantity__isnull=False).update(

@@ -1,0 +1,23 @@
+{% load i18n %}{# Строки, которые импорт не взял: превью и итог (34-CR). Контекст: job. #}
+{% with error_rows=job.first_error_rows %}{% if error_rows %}
+<h2 class="font-medium mb-3">{% trans "Rows with errors" %}</h2>
+<div class="ui-card overflow-hidden mb-6">
+  <table class="ui-table">
+    <thead>
+      <tr>
+        <th scope="col">{% trans "Line" %}</th>
+        <th scope="col">{% trans "Errors" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in error_rows %}
+      <tr data-error-row>
+        <td>{{ row.line_no }}</td>
+        <td class="text-red-600">{{ row.errors|join:"; " }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if job.error_rows > error_rows|length %}<p class="px-4 py-2 text-xs text-gray-500">{{ error_rows|length }} / {{ job.error_rows }}</p>{% endif %}
+</div>
+{% endif %}{% endwith %}

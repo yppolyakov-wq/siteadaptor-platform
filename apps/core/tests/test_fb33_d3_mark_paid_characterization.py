@@ -6,6 +6,9 @@
 статус сделки, `payment_state`, главный intent, строки книги, письма (ключи дедупа), вызовы
 возврата Stripe, записи выручки и возвращаемое значение.
 
+FB-33 34b2: строка поздней оплаты отменённой сделки несёт `source="late"` (отметка «вернуть») —
+в снимках изменилось только это поле.
+
 Сеть: `connect.refund` подменён в каждом сценарии; Stripe не зовётся.
 """
 
@@ -446,7 +449,7 @@ EXPECTED = {
         "payment_state": "refunded",
         "intent": "pi_late",
         "due_cleared": True,
-        "rows": [("pi_late", 1000, 1000, "webhook", "full", "stripe")],
+        "rows": [("pi_late", 1000, 1000, "late", "full", "stripe")],
         "mails": [("order:<pk>:late_refunded:owner", "order_late_refunded_owner")],  # 25d
         "revenue": [],
         "refunds": [("pi_late", None, "refund:<key:pi_late>")],
@@ -458,7 +461,7 @@ EXPECTED = {
         "payment_state": "refunded",
         "intent": "pi_late",
         "due_cleared": True,
-        "rows": [("pi_late", 1000, 1000, "webhook", "full", "stripe")],
+        "rows": [("pi_late", 1000, 1000, "late", "full", "stripe")],
         "mails": [],
         "revenue": [],
         "refunds": [],
@@ -470,7 +473,7 @@ EXPECTED = {
         "payment_state": "paid",
         "intent": "pi_late",
         "due_cleared": True,
-        "rows": [("pi_late", 1000, 0, "webhook", "full", "stripe")],
+        "rows": [("pi_late", 1000, 0, "late", "full", "stripe")],
         "mails": [("refund-failed:<schema>:order:<pk>:cancel:0:<ts>", "refund_failed_owner")],
         "revenue": [],
         "refunds": [("pi_late", None, "refund:<key:pi_late>")],
@@ -482,7 +485,7 @@ EXPECTED = {
         "payment_state": "paid",
         "intent": "pi_late",
         "due_cleared": True,
-        "rows": [("pi_late", 1000, 0, "webhook", "full", "stripe")],
+        "rows": [("pi_late", 1000, 0, "late", "full", "stripe")],
         "mails": [
             ("refund-failed:<schema>:order:<pk>:cancel:late-<key:pi_late>", "refund_failed_owner")
         ],
@@ -574,7 +577,7 @@ EXPECTED = {
         "intent": "pi_main",
         "due_cleared": True,
         "rows": [
-            ("pi_late", 1000, 1000, "webhook", "full", "stripe"),
+            ("pi_late", 1000, 1000, "late", "full", "stripe"),
             ("pi_main", 1000, 1000, "webhook", "full", "stripe"),
         ],
         "mails": [("order:<pk>:late_refunded:owner", "order_late_refunded_owner")],  # 25d
@@ -669,7 +672,7 @@ EXPECTED = {
         "payment_state": "refunded",
         "intent": "pi_late",
         "due_cleared": True,
-        "rows": [("pi_late", 5000, 5000, "webhook", "full", "stripe")],
+        "rows": [("pi_late", 5000, 5000, "late", "full", "stripe")],
         "mails": [],
         "revenue": [],
         "refunds": [("pi_late", None, "refund:<key:pi_late>")],
@@ -681,7 +684,7 @@ EXPECTED = {
         "payment_state": "refunded",
         "intent": "pi_late",
         "due_cleared": True,
-        "rows": [("pi_late", 5000, 5000, "webhook", "full", "stripe")],
+        "rows": [("pi_late", 5000, 5000, "late", "full", "stripe")],
         "mails": [],
         "revenue": [],
         "refunds": [],
@@ -693,7 +696,7 @@ EXPECTED = {
         "payment_state": "paid",
         "intent": "pi_late",
         "due_cleared": True,
-        "rows": [("pi_late", 5000, 0, "webhook", "full", "stripe")],
+        "rows": [("pi_late", 5000, 0, "late", "full", "stripe")],
         "mails": [("refund-failed:<schema>:booking:<pk>:cancel:0:<ts>", "refund_failed_owner")],
         "revenue": [],
         "refunds": [("pi_late", None, "refund:<key:pi_late>")],
@@ -705,7 +708,7 @@ EXPECTED = {
         "payment_state": "paid",
         "intent": "pi_late",
         "due_cleared": True,
-        "rows": [("pi_late", 5000, 0, "webhook", "full", "stripe")],
+        "rows": [("pi_late", 5000, 0, "late", "full", "stripe")],
         "mails": [
             ("refund-failed:<schema>:booking:<pk>:cancel:late-<key:pi_late>", "refund_failed_owner")
         ],
@@ -894,7 +897,7 @@ EXPECTED = {
         "payment_state": "refunded",
         "intent": "pi_late",
         "due_cleared": True,
-        "rows": [("pi_late", 16000, 16000, "webhook", "full", "stripe")],
+        "rows": [("pi_late", 16000, 16000, "late", "full", "stripe")],
         "mails": [],
         "revenue": [],
         "refunds": [("pi_late", None, "refund:<key:pi_late>")],
@@ -906,7 +909,7 @@ EXPECTED = {
         "payment_state": "refunded",
         "intent": "pi_late",
         "due_cleared": True,
-        "rows": [("pi_late", 16000, 16000, "webhook", "full", "stripe")],
+        "rows": [("pi_late", 16000, 16000, "late", "full", "stripe")],
         "mails": [],
         "revenue": [],
         "refunds": [],
@@ -918,7 +921,7 @@ EXPECTED = {
         "payment_state": "paid",
         "intent": "pi_late",
         "due_cleared": True,
-        "rows": [("pi_late", 16000, 0, "webhook", "full", "stripe")],
+        "rows": [("pi_late", 16000, 0, "late", "full", "stripe")],
         "mails": [("refund-failed:<schema>:stay:<pk>:cancel:0:<ts>", "refund_failed_owner")],
         "revenue": [],
         "refunds": [("pi_late", None, "refund:<key:pi_late>")],
@@ -930,7 +933,7 @@ EXPECTED = {
         "payment_state": "paid",
         "intent": "pi_late",
         "due_cleared": True,
-        "rows": [("pi_late", 16000, 0, "webhook", "full", "stripe")],
+        "rows": [("pi_late", 16000, 0, "late", "full", "stripe")],
         "mails": [
             ("refund-failed:<schema>:stay:<pk>:cancel:late-<key:pi_late>", "refund_failed_owner")
         ],
@@ -1119,7 +1122,7 @@ EXPECTED = {
         "payment_state": "refunded",
         "intent": "pi_late",
         "due_cleared": True,
-        "rows": [("pi_late", 5000, 5000, "webhook", "full", "stripe")],
+        "rows": [("pi_late", 5000, 5000, "late", "full", "stripe")],
         "mails": [],
         "revenue": [],
         "refunds": [("pi_late", None, "refund:<key:pi_late>")],
@@ -1131,7 +1134,7 @@ EXPECTED = {
         "payment_state": "refunded",
         "intent": "pi_late",
         "due_cleared": True,
-        "rows": [("pi_late", 5000, 5000, "webhook", "full", "stripe")],
+        "rows": [("pi_late", 5000, 5000, "late", "full", "stripe")],
         "mails": [],
         "revenue": [],
         "refunds": [],
@@ -1143,7 +1146,7 @@ EXPECTED = {
         "payment_state": "paid",
         "intent": "pi_late",
         "due_cleared": True,
-        "rows": [("pi_late", 5000, 0, "webhook", "full", "stripe")],
+        "rows": [("pi_late", 5000, 0, "late", "full", "stripe")],
         "mails": [("refund-failed:<schema>:ticket:<pk>:cancel:0:<ts>", "refund_failed_owner")],
         "revenue": [],
         "refunds": [("pi_late", None, "refund:<key:pi_late>")],
@@ -1155,7 +1158,7 @@ EXPECTED = {
         "payment_state": "paid",
         "intent": "pi_late",
         "due_cleared": True,
-        "rows": [("pi_late", 5000, 0, "webhook", "full", "stripe")],
+        "rows": [("pi_late", 5000, 0, "late", "full", "stripe")],
         "mails": [
             ("refund-failed:<schema>:ticket:<pk>:cancel:late-<key:pi_late>", "refund_failed_owner")
         ],

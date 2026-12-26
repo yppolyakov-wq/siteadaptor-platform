@@ -488,7 +488,9 @@ def ticket_action(request, pk, tid):
             entity_id=str(ticket.event_id),
         )
         try:
-            option_trackers.sync_options(ticket.extras, new_snap, kind="ticket", deal=ticket)
+            if not option_trackers.change_options(ticket, new_snap, kind="ticket"):
+                messages.error(request, _("This step is not possible in the current status."))
+                return redirect("events:detail", pk=pk)
         except option_trackers.PoolFull as exc:
             messages.error(
                 request,
@@ -502,8 +504,6 @@ def ticket_action(request, pk, tid):
                 _("„%(label)s“ ist leider nicht mehr verfügbar.") % {"label": exc.label},
             )
             return redirect("events:detail", pk=pk)
-        ticket.extras = new_snap
-        ticket.save(update_fields=["extras", "updated_at"])
         messages.success(request, _("Ticket updated."))
         if ticket.payment_state == Ticket.PAYMENT_PAID and ticket.total_cents != old_total:
             diff = (ticket.total_cents - old_total) / 100
@@ -1223,6 +1223,7 @@ def event_feature(request, pk):
 
     from apps.aggregator import featuring
     from apps.aggregator.models import AggregatorListing
+    from apps.aggregator.tasks import _event_group_ref
 
     event = get_object_or_404(Event, pk=pk)
     listable = event.is_published and not has_started(event)  # FB-33 26c
@@ -1239,6 +1240,7 @@ def event_feature(request, pk):
         back_url=reverse("events:detail", args=[event.pk]),
         checkout_url=reverse("events:feature-checkout", args=[event.pk]),
         nav="events",
+        group_ref=_event_group_ref(event),
     )
 
 

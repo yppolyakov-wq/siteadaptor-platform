@@ -64,12 +64,23 @@ def _candidates():
     return out
 
 
-def pick(subtotal) -> tuple:
+def possible() -> list:
+    """Подарки, которые сейчас может получить заказ, при любой сумме (34d1: их строки
+    запираются до того, как сумма известна)."""
+    return [promo for _limit, promo in _candidates()]
+
+
+def pick(subtotal, among=None) -> tuple:
     """→ (подарок | None, ближайший следующий подарок | None, сколько не хватает | None).
-    При нескольких достигнутых — с самым высоким порогом (самый «дорогой» бонус)."""
+    При нескольких достигнутых — с самым высоким порогом (самый «дорогой» бонус).
+    `among` — только из этих акций: заказ выбирает из тех, чьи строки уже запер (34-CR), и подарок,
+    включённый секундой позже, достаётся следующему заказу."""
     subtotal = Decimal(str(subtotal or 0))
     reached, upcoming = None, None
+    allowed = None if among is None else {promo.pk for promo in among}
     for limit, promo in _candidates():
+        if allowed is not None and promo.pk not in allowed:
+            continue
         if limit <= subtotal:
             reached = promo
         elif upcoming is None:
