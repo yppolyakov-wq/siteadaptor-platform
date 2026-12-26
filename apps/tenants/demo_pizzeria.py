@@ -342,7 +342,7 @@ def pizzeria_kit(kit_cls):
                 ],
             }
         ],
-        section_data={"products": {"limit": 4}},
+        section_limits={"products": 4},
         section_titles={"categories": "Unsere Karte", "products": "Gern bestellt"},
         cta={
             "title": "Abend zu zweit",

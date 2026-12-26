@@ -330,6 +330,8 @@ class DemoKit:
     # LB-4d-3: оси «ЧТО» встроенного списка главной {section_key: {"sort": "newest",
     # "only": …}} — те же, что владелец задаёт в строке Студии (normalize чистит).
     section_data: dict = field(default_factory=dict)
+    # {"products": 4} — число карточек секции главной; нет ключа — общее умолчание
+    section_limits: dict = field(default_factory=dict)
     # ST-2: пресеты страниц page_presets [(host, preset_id), …] — info/cart.
     page_presets: list = field(default_factory=list)
     # Фидбэк 2026-08-26: C-блоки КОНКРЕТНОЙ страницы — {host: [(key, data), …]}.
@@ -24991,11 +24993,11 @@ def _kit_sections(kit: DemoKit) -> list[dict]:
         rows_cap = kit.section_rows.get(s["key"])
         if rows_cap:
             s["rows"] = rows_cap  # MEN-24c: кап строк прайс-вида (normalize клампит)
+        if s["key"] in kit.section_limits:
+            s["limit"] = kit.section_limits[s["key"]]
         what = kit.section_data.get(s["key"])
         if what:
             s["data"] = dict(what)  # LB-4d-3: «Neu im Sortiment» — новинки, а не избранное
-            if "limit" in what:
-                s["limit"] = s["data"].pop("limit")  # число карточек — ключ самой секции
         lay = kit.section_layouts.get(s["key"])
         if lay:
             s["layout"] = dict(lay)  # фидбэк 2026-08-27: число колонок секции
