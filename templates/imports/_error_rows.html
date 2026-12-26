@@ -2,18 +2,18 @@
 {% with error_rows=job.first_error_rows %}{% if error_rows %}
 <h2 class="font-medium mb-3">{% trans "Rows with errors" %}</h2>
 <div class="ui-card overflow-hidden mb-6">
-  <table class="w-full text-sm">
-    <thead class="bg-gray-50 text-gray-500 text-left">
+  <table class="ui-table">
+    <thead>
       <tr>
-        <th scope="col" class="px-4 py-2">{% trans "Line" %}</th>
-        <th scope="col" class="px-4 py-2">{% trans "Errors" %}</th>
+        <th scope="col">{% trans "Line" %}</th>
+        <th scope="col">{% trans "Errors" %}</th>
       </tr>
     </thead>
     <tbody>
       {% for row in error_rows %}
-      <tr data-error-row class="border-t border-gray-100">
-        <td class="px-4 py-2">{{ row.line_no }}</td>
-        <td class="px-4 py-2 text-red-600">{{ row.errors|join:"; " }}</td>
+      <tr data-error-row>
+        <td>{{ row.line_no }}</td>
+        <td class="text-red-600">{{ row.errors|join:"; " }}</td>
       </tr>
       {% endfor %}
     </tbody>
