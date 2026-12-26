@@ -355,3 +355,30 @@ def test_cart_queries_do_not_grow_with_promo_rows():
 
     count(1)  # прогрев
     assert count(4) == count(1)
+
+
+def test_shop_wide_promo_reads_prices_without_a_query_per_good():
+    """Акция на весь магазин: фильтр и снимок цен — одно число запросов при любом каталоге."""
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    from apps.catalog.facets import lowest_paid
+    from apps.catalog.models import Product
+    from apps.promotions.price_layer import product_promo_map
+
+    _sale(None, "0.00", price_override=None, discount_percent=50, whole_shop=True)
+
+    def queries():
+        with CaptureQueriesContext(connection) as seen:
+            prices = lowest_paid(Product.objects.all())
+        return len(seen), prices
+
+    one = _good("10.00")
+    first, prices = queries()
+    assert prices == {one.pk: D("5.00")}
+    for _n in range(5):
+        _good("10.00")
+    assert queries()[0] == first
+    pks = list(Product.objects.values_list("pk", flat=True))
+    full, light = product_promo_map(pks), product_promo_map(pks, light=True)
+    assert {k: v.new_price for k, v in full.items()} == {k: v.new_price for k, v in light.items()}

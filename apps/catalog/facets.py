@@ -76,7 +76,7 @@ def sale_prices(items) -> dict:
     корзина не снижает; размер со своей ценой — тоже, это решает вызывающий."""
     from apps.promotions.price_layer import product_promo_map
 
-    promos = product_promo_map(items.values_list("pk", flat=True))
+    promos = product_promo_map(items.values_list("pk", flat=True), light=True)
     if not promos:
         return {}
     request = set(
@@ -318,7 +318,7 @@ class CatalogFacets(FacetProvider):
         такой фильтр показывал бы «всё» и был бы чипом-обманкой."""
         from apps.promotions.price_layer import product_promo_map
 
-        return list(product_promo_map(items.values_list("pk", flat=True)).keys())
+        return list(product_promo_map(items.values_list("pk", flat=True), light=True))
 
     @staticmethod
     def _rated_ids(items, min_rating):

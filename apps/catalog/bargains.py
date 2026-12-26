@@ -108,9 +108,9 @@ def few_left(limit: int = FEW_ITEMS) -> list:
         .exclude(variants__is_active=True)
         .exclude(sold_out_until__gte=timezone.localdate())
         .select_related("category")
-        .order_by("stock_quantity", "-created_at")[: limit * 3]
+        .order_by("stock_quantity", "-created_at")[:limit]
     )
-    shown = [p for p in rows if p.in_stock][:limit]
+    shown = list(rows)
     if len(shown) < limit:
         return []
     for p in attach_promos(shown):

@@ -259,7 +259,7 @@ def scope_copy(promo, product):
     return clone
 
 
-def product_promo_map(product_ids, *, now=None, timeless_only=False):
+def product_promo_map(product_ids, *, now=None, timeless_only=False, light=False):
     """P6: bulk-версия для карточек листинга — {product_id: Promotion} одним
     запросом (без N+1 на странице каталога).
 
@@ -269,7 +269,9 @@ def product_promo_map(product_ids, *, now=None, timeless_only=False):
     не знает часовых окон): акции с правилами туда не уходят вовсе.
 
     KA-12 PR-1: + акции на категорию (с подкатегориями) и на весь магазин — копией
-    с этим товаром; правило конфликта прежнее: лучшая цена клиенту, без суммирования."""
+    с этим товаром; правило конфликта прежнее: лучшая цена клиенту, без суммирования.
+    `light` — нужны только цены (фильтр, счётчик по всему каталогу): у товара акции области
+    загружены лишь раздел и цена, показывать такую акцию нельзя."""
     now = now or timezone.now()
     product_ids = list(product_ids)
     out = {}
@@ -303,7 +305,8 @@ def product_promo_map(product_ids, *, now=None, timeless_only=False):
         return out
     from apps.catalog.models import Product
 
-    products = list(Product.objects.filter(pk__in=product_ids))
+    goods = Product.objects.filter(pk__in=product_ids)
+    products = list(goods.only("category", "base_price") if light else goods)
     chains = _category_chains(products) if any(p.category_id for p in scoped) else {}
     for product in products:
         for promo in scoped:
