@@ -1,6 +1,7 @@
 """FB-34.50.40 (владелец, 2026-12-25): к мастеру без отметки «Online buchbar» на сайте не
 записаться — ни «кем угодно», ни прямой ссылкой; кабинет записывает к нему как раньше."""
 
+from contextlib import nullcontext
 from datetime import timedelta
 from types import SimpleNamespace
 
@@ -109,3 +110,53 @@ def test_team_of_the_service_keeps_the_master(shop):
     request = _request("get", "/", {})
     rich = public_views._service_rich_context(request, shop.service, request.tenant)
     assert {r.pk for r in rich["resources"]} == {shop.inside.pk, shop.online.pk}
+
+
+# --- отчёт до обновления сервера (только чтение) -------------------------------------------
+
+
+@pytest.fixture
+def report(monkeypatch):
+    """Бизнес один и живёт в public тестовой базы."""
+    from io import StringIO
+
+    from django.core.management import call_command
+
+    from apps.core.management.commands import booking_online_report as cmd
+
+    TenantFactory(schema_name="t_report", name="Salon Eins", business_type="friseur")
+    monkeypatch.setattr(cmd, "schema_context", lambda name: nullcontext())
+
+    def run(**opts):
+        out = StringIO()
+        call_command("booking_online_report", stdout=out, **opts)
+        return out.getvalue()
+
+    return run
+
+
+def test_report_names_services_that_close(shop, report):
+    import json
+
+    assert "меньше мастеров" in report() and "ЗАКРОЕТСЯ" not in report()
+    shop.service.resources.set([shop.inside])
+    row = json.loads(report(json=True))["rows"][0]
+    assert [c["service"] for c in row["closed"]] == [shop.service.name] and not row["fewer"]
+    assert row["closed"][0]["not_online"] == [shop.inside.name] and row["booking_on"]
+    # отчёт и сайт считают одинаково
+    assert availability.service_pool(shop.service) == []
+    # выключенный мастер ничего не закрывает: его и раньше не предлагали
+    shop.service.resources.set([shop.inside, shop.online])
+    shop.inside.is_active = False
+    shop.inside.save()
+    assert json.loads(report(json=True))["rows"] == []
+
+
+def test_report_does_not_hide_a_broken_schema(shop, report, monkeypatch):
+    from django.core.management.base import CommandError
+
+    from apps.core.management.commands import booking_online_report as cmd
+
+    monkeypatch.setattr(cmd, "report_for", lambda tenant: 1 / 0)
+    with pytest.raises(CommandError, match="t_report"):
+        report()

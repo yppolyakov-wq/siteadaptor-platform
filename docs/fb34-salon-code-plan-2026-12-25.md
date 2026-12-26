@@ -211,3 +211,15 @@ Leistungen», а не теряется; услуга в двух подборк�
 
 > **Дополнение 2026-12-25 — .40.** Владелец разрешил окном: мастер без «Online buchbar» не записывается через сайт нигде
 > (не только в новом показе). Правило — `availability.service_pool`; кабинет и перенос своей записи — как раньше.
+>
+> **До обновления сервера (владелец):** кого это коснётся — отчёт только на чтение. После `git pull origin main`, но ДО
+> `./scripts/deploy.sh single` (файл подкладывается в прежний образ):
+>
+> ```bash
+> docker compose --env-file .env.prod -f docker-compose.prod.yml --profile single run --rm --no-deps \
+>   -v "$PWD/apps/core/management/commands/booking_online_report.py:/app/apps/core/management/commands/booking_online_report.py:ro" \
+>   web python manage.py booking_online_report
+> ```
+>
+> «ЗАКРОЕТСЯ» — услуга совсем перестанет записывать через сайт, «меньше мастеров» — запись останется у остальных. Нужна
+> запись — до обновления поставить мастеру «Online buchbar». После обновления — та же команда через `exec -T web`.
