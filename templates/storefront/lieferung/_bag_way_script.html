@@ -1,7 +1,7 @@
 {% comment %}FB-34.60.6c: выбор гостя рядом с корзиной (`_bag_way.html`) — после корзины, индекс знает только браузер.{% endcomment %}<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
 (function () {
   {% include "storefront/_zone_pick.html" %}
-  var way = document.querySelector("[data-lf-way]"), say = way.dataset, couriers = JSON.parse(say.couriers);
+  var way = document.querySelector("[data-lf-way]"), say = way.dataset, every = JSON.parse(say.couriers), couriers = every;
   var side = document.querySelector("[data-lf-side]");
   {% include "storefront/lieferung/_find.html" %}
   function put(el, text) { if (el && el.textContent !== text) el.textContent = text; }
@@ -9,7 +9,8 @@
     var bag = side.querySelector("[data-tk-bag]"), start = readStart();
     var goods = +bag.dataset.goods, row = bag.querySelector("[data-lf-way-row]"), hint = "", min = 0, fee = "", text = "";
     if (start && say.pickup && start.key === say.pickup) { text = say.self; min = +say.pickupMin; }
-    else if (start && start.plz && couriers.length) {
+    // считаем только выбранного курьера: пакетную службу и ушедший способ знает корзина
+    else if (start && start.plz && (couriers = every.filter(function (c) { return c.key === start.key; })).length) {
       var f = find(start.plz);
       if (f.known && !f.hit) text = fill(say.none, { plz: start.plz });
       if (f.hit) {

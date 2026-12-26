@@ -12,7 +12,7 @@
   {% if catalog_intro and not current_category or is_preview %}<p class="lf-intro" data-edit="catalog_intro">{{ catalog_intro }}</p>{% endif %}
   {% rich_block category_description css="lf-intro" %}
   {% if has_combos %}<a href="{% url 'storefront-combos' %}" class="lf-link">{{ combos_teaser_label }} <span aria-hidden="true">→</span></a>{% endif %}
-  </div>{% delivery_start as start %}{% if start and menu_sheets.0 %}{% include "storefront/lieferung/_bag_way.html" %}{% endif %}
+  </div>{% delivery_start as start %}{% if start and menu_sheets.0 and not request.session.table %}{% include "storefront/lieferung/_bag_way.html" %}{% endif %}
 </div>
 {% endblock %}
 
@@ -42,7 +42,7 @@
     {% if show_labels %}<div id="karte-legende" class="lf-legends"><p>{% trans "Bei einer starken Allergie sprechen Sie uns bitte vor dem Bestellen an." %}</p>{% include "storefront/speisekarte/_legende.html" %}</div>{% endif %}
     {% if menu_pdf_available %}<p class="mt-4"><a href="{% url 'storefront-speisekarte-pdf' %}" target="_blank" rel="noopener" class="lf-link">{% trans "Karte als PDF" %}<span class="sr-only"> ({% trans "neuer Tab" %})</span></a></p>{% endif %}
   </div>
-  {% if bag %}{% delivery_start as start %}<aside class="lf-side" aria-label="{% trans "Warenkorb" %}" data-lf-side>{% include "storefront/lieferung/_bag.html" with bag_lines=bag.bag_lines bag_more=bag.bag_more bag_discount=bag.bag_discount bag_currency=bag.bag_currency bag_total_text=bag.bag_total_text bag_goods_cents=bag.bag_goods_cents %}</aside>{% if start %}{% include "storefront/lieferung/_bag_way_script.html" %}{% endif %}{% endif %}
+  {% if bag %}{% delivery_start as start %}<aside class="lf-side" aria-label="{% trans "Warenkorb" %}" data-lf-side>{% include "storefront/lieferung/_bag.html" with bag_lines=bag.bag_lines bag_more=bag.bag_more bag_discount=bag.bag_discount bag_currency=bag.bag_currency bag_total_text=bag.bag_total_text bag_goods_cents=bag.bag_goods_cents %}</aside>{% if start and not request.session.table %}{% include "storefront/lieferung/_bag_way_script.html" %}{% endif %}{% endif %}
 </div>
 {% if bag %}<div class="lf-bar" data-tk-bar data-buybar{% if not bag.bag_count %} hidden{% endif %}><a href="{% url 'storefront-cart' %}" class="lf-btn"><span>{% trans "Warenkorb" %}</span><span class="lf-num" data-tk-total>{{ bag.bag_total_text }}</span></a></div>
 {% include "storefront/theke/_script.html" with bag_look="lieferung" %}{% endif %}

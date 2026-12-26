@@ -1,0 +1,35 @@
+{% load i18n siteui attribution %}{% comment %}FB-34.60.7a: размер плитками, добавки кнопками, сумма на кнопке. Поля и адрес — как у `_add_to_cart_form.html`, одиночные
+добавки — `mod-<группа>` (`modifiers.posted_ids`). Без скриптов работают сами радио и галочки. Вход: product.{% endcomment %}<form method="post" action="{% url 'storefront-cart-add' %}" class="js-add-form lf-form" data-tk-buy data-price-url="{% url 'storefront-cart-price' %}" data-sum="{% trans "Summe" %}">
+  {% csrf_token %}{% portal_attribution_fields %}<input type="hidden" name="product" value="{{ product.pk }}">
+  {% if product.has_variants %}<fieldset><legend>{% trans "Welche Größe?" %} {% include "storefront/_required_mark.html" %}</legend><div class="lf-sizes">
+    {% size_choices product as sizes %}{% for s in sizes %}{% with v=s.variant %}<label class="lf-pick"><input type="radio" name="variant" value="{{ v.pk }}" required data-sku="{% firstof v.sku product.sku %}"{% if s.chosen %} checked{% endif %}{% if not v.in_stock %} disabled{% endif %}><span><b>{{ v.label_localized }}</b> <span class="lf-num">{% if s.old %}<span class="sr-only">{% trans "Aktionspreis" %} </span>{% endif %}{{ s.price|floatformat:2 }} {{ product.currency|cursym }}{% if s.old %} <span class="sr-only">{% trans "statt" %} </span><s>{{ s.old }}</s>{% endif %}</span>{% with gp=s.per %}{% if gp %} <small class="lf-num">{{ gp.0 }} {{ product.currency|cursym }}/{{ gp.1 }}</small>{% endif %}{% endwith %}{% if not v.in_stock %} <small>{% trans "sold out" %}</small>{% endif %}</span></label>{% endwith %}{% endfor %}
+  </div></fieldset>{% endif %}
+  {% if product.has_modifiers %}{% for g in product.modifier_groups_active %}<fieldset><legend>{{ g.name_localized }}{% if g.is_required %} {% include "storefront/_required_mark.html" %}{% if g.is_multi %} <span class="lf-muted">{% blocktrans with n=g.min_select %}(mind. {{ n }}){% endblocktrans %}</span>{% endif %}{% endif %}</legend><div class="lf-extras">
+    {% if not g.is_multi and not g.is_required %}<label class="lf-pick"><input type="radio" name="mod-{{ g.pk }}" value="" checked><span>{% trans "none" %}</span></label>{% endif %}
+    {% for o in g.active_options %}<label class="lf-pick"><input type="{% if g.is_multi %}checkbox{% else %}radio{% endif %}" name="{% if g.is_multi %}mod{% else %}mod-{{ g.pk }}{% endif %}" value="{{ o.pk }}"{% if g.is_required and not g.is_multi %} required{% endif %}><span>{{ o.label_localized }}{% if o.price_delta %} <span class="lf-num">{% if o.price_delta > 0 %}+{% endif %}{{ o.price_delta }} {{ product.currency|cursym }}</span>{% endif %}</span></label>{% endfor %}
+  </div></fieldset>{% endfor %}{% endif %}
+  {% if product.inscription_max %}<div data-inscription><label class="lf-label" for="insc-{{ product.pk }}">{% trans "Aufschrift (optional)" %}</label><input type="text" id="insc-{{ product.pk }}" name="inscription" pattern=".{0,{{ product.inscription_max }}}" title="{% blocktrans with n=product.inscription_max %}Höchstens {{ n }} Zeichen.{% endblocktrans %}" autocomplete="off" aria-describedby="insc-hint-{{ product.pk }}" class="lf-input"><p id="insc-hint-{{ product.pk }}" class="lf-muted">{% blocktrans with n=product.inscription_max %}Höchstens {{ n }} Zeichen.{% endblocktrans %}</p></div>{% endif %}
+  <div class="lf-buy"><div class="lf-step"><button type="button" data-tk-q="-1" aria-label="{% trans "eins weniger" %}" hidden>−</button><input type="number" name="qty" value="1" min="1" max="50" inputmode="numeric" aria-label="{% trans "Quantity" %}"><button type="button" data-tk-q="1" aria-label="{% trans "eins mehr" %}" hidden>+</button></div><button type="submit" class="lf-btn"><span>{% trans "In den Warenkorb" %}</span><span class="lf-num" data-tk-price></span></button></div>
+  {% if product.quantity_discounts %}{% with offers=product.quantity_offers %}{% if offers %}<ul role="list" class="text-sm" data-quantity-tiers>{% for t in offers %}<li>{{ t.label }}{% if t.price is not None %} · {{ t.price|floatformat:2 }} {{ product.currency|cursym }} / {% trans "Stück" %}{% if t.grundpreis %} <span class="lf-muted">({{ t.grundpreis.0 }} {{ product.currency|cursym }} / {{ t.grundpreis.1 }})</span>{% endif %}{% endif %}</li>{% endfor %}</ul>{% endif %}{% endwith %}{% endif %}
+  <span class="sr-only" role="status" data-tk-say></span>
+</form>
+{% include "storefront/_buy_sum_script.html" %}
+<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
+(function () {
+  var form = document.querySelector("[data-tk-buy]");
+  function paint() {
+    var on = form.querySelector("input[name=variant]:checked");
+    if (!on) return;
+    document.querySelectorAll("[data-lf-ring]").forEach(function (r) {
+      var hit = r.dataset.lfRing === on.value;
+      r.toggleAttribute("data-on", hit);
+      if (hit) document.querySelector("[data-lf-pizza]").style.width = r.dataset.pct + "%";
+    });
+    var art = document.querySelector("[data-artno]");
+    if (art) { art.hidden = !on.dataset.sku; art.querySelector("[data-artno-value]").textContent = on.dataset.sku; }
+  }
+  form.addEventListener("change", paint);
+  window.addEventListener("pageshow", paint); // «назад» возвращает прежний выбор
+  paint();
+})();
+</script>

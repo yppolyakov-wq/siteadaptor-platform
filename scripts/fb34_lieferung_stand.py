@@ -20,6 +20,7 @@ import standlib as sl
 QUOTES = Path(tempfile.gettempdir()) / "fb34_lieferung_quotes.json"
 HOME = "/?preview=1&bundle=lieferung"
 MENU = "/sortiment/?preview=1&bundle=lieferung"
+DISH = "/sortiment/vorspeisen/pizza-probe/?preview=1&bundle=lieferung"
 CODES = ("42651", "42653", "42655", "42699", "50667", "29221", "42 651", "4265")
 ZONES = [
     {"plz": "42651, 42653", "fee_cents": 990, "free_cents": 5000, "min_cents": 1500},
@@ -51,12 +52,42 @@ def setup() -> None:
         courier = ShippingMethod.objects.create(
             kind="courier", fee_cents=390, min_order_cents=1000, zones=ZONES
         )
+        _pizza()
         out = {}
         for code in CODES:
             digits = code.replace(" ", "")
             out[code] = shipping.quote(courier, 0, digits) if len(digits) == 5 else None
     QUOTES.write_text(json.dumps(out))
     print("READY", QUOTES)
+
+
+def _pizza() -> None:
+    """Блюдо с размерами «N cm» и добавками: у демо такого пока нет."""
+    from decimal import Decimal
+
+    from apps.catalog.models import ModifierGroup, ModifierOption, Product, ProductVariant
+
+    seen = Product.objects.filter(category__slug="vorspeisen").exclude(images=[]).first()
+    pizza, _new = Product.objects.update_or_create(
+        slug="pizza-probe",
+        defaults={
+            "name": {"de": "Margherita"},
+            "description": {"de": "Tomaten, Mozzarella und frisches Basilikum."},
+            "category": seen.category,
+            "base_price": Decimal("8.50"),
+            "images": seen.images,
+            "is_active": True,
+        },
+    )
+    pizza.variants.all().delete()
+    pizza.modifier_groups.all().delete()
+    for at, (label, price) in enumerate((("26 cm", "8.50"), ("32 cm", "9.90"), ("40 cm", "13.90"))):
+        ProductVariant.objects.create(
+            product=pizza, label=label, price=Decimal(price), sort_order=at
+        )
+    group = ModifierGroup.objects.create(product=pizza, name="Was soll noch drauf?", max_select=6)
+    for label, price in (("Oliven", "1.20"), ("Champignons", "1.00"), ("Salami", "1.50")):
+        ModifierOption.objects.create(group=group, label=label, price_delta=Decimal(price))
 
 
 def euro(cents: int) -> str:
@@ -105,7 +136,7 @@ def _cart(rep, page, tag, quotes) -> None:
 def _menu(rep, page, tag) -> None:
     """Корзина рядом: «+» у блюда и «−» в корзине меняют сумму без перехода, фокус остаётся."""
     before = page.inner_text("[data-tk-bag] [data-tk-total]")
-    page.locator(".lf-dish .js-add-form button").nth(1).click()
+    page.locator(".lf-dish [data-tk-form] button").nth(1).click()
     changed = "t => document.querySelector('[data-tk-bag] [data-tk-total]').textContent !== t"
     page.wait_for_function(changed, arg=before)
     total = page.inner_text("[data-tk-bag] [data-tk-total]")
@@ -117,9 +148,33 @@ def _menu(rep, page, tag) -> None:
     rep.check(
         page.evaluate("document.activeElement.id") == name, f"{tag}: фокус на «+»", code="focus"
     )
+    qty = more.locator("xpath=ancestor::div[contains(@class, 'lf-step')]").locator("> .lf-num")
+    old = int("".join(ch for ch in qty.inner_text() if ch.isdigit()))
+    page.evaluate(
+        "id => { for (let i = 0; i < 3; i++) document.getElementById(id).click(); }", name
+    )
+    page.wait_for_timeout(1500)
+    new = int("".join(ch for ch in qty.inner_text() if ch.isdigit()))
+    rep.check(new == old + 3, f"{tag}: три «+» подряд — {old} → {new}", code="queue")
     total = page.inner_text("[data-tk-bag] [data-tk-total]")
     page.goto(sl.BASE_URL + "/warenkorb/")
     rep.check(total in page.inner_text("main"), f"{tag}: в корзине та же сумма {total}", code="sum")
+
+
+def _dish(rep, page, tag, out, w, lang) -> None:
+    """Блюдо: кольцо следует за размером, сумма на кнопке — та же, что ляжет в корзину."""
+    page.locator("input[name=variant]").nth(1).check(force=True)
+    page.locator("input[name=mod]").first.check(force=True)
+    page.wait_for_function(
+        "document.querySelector('[data-tk-price]').textContent.includes('11,10')"
+    )
+    ring = page.locator("[data-lf-ring][data-on]").inner_text()
+    rep.check(ring == "32 cm", f"{tag}: кольцо {ring}", code="ring")
+    sl.shot(page, out, f"gericht_{w}_{lang}")
+    with page.expect_response("**/warenkorb/add/"):  # счётчик уже не ноль: корзина с прошлых шагов
+        page.click(".lf-form button[type=submit]")
+    page.goto(sl.BASE_URL + "/warenkorb/")
+    rep.check("11,10" in page.inner_text("main"), f"{tag}: в корзине 11,10", code="sum")
 
 
 def main(out: str) -> None:
@@ -158,6 +213,14 @@ def main(out: str) -> None:
             sl.shot(page, out, f"bestellen_{w}_{lang}_{'js' if js else 'nojs'}")
             if js and w >= 1024:
                 _menu(rep, page, tag)
+            page.goto(sl.BASE_URL + DISH)
+            sl.settle(page, js, rep)
+            over = sl.overflow(page)
+            rep.check(over <= 0, f"{tag}: блюдо без гор. скролла ({over}px)", code="overflow")
+            for scope in (".lf-form", "[data-sf-section=product_related]"):
+                sl.a11y_check(rep, page, f"{tag} блюдо {scope}", scope=scope, minimum=24)
+            if js:
+                _dish(rep, page, tag, out, w, lang)
             rep.check(not page.js_errors, f"{tag}: без ошибок JS ({page.js_errors[:2]})")
             page.context.close()
     rep.finish()

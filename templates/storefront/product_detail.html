@@ -3,12 +3,12 @@
 {% block title %}{{ product }} — {{ request.tenant.name }}{% endblock %}
 {% block meta_description %}{{ product.description_text|striptags|default:product|truncatechars:160 }}{% endblock %}
 
-{% block detail_back %}{% if theke %}{% if product.category %}<a href="{% url 'storefront-category' product.category.slug %}" class="tk-link">‹ {{ product.category }}</a>{% else %}<a href="{% url 'storefront-products' %}" class="tk-link">‹ {% trans "Our products" %}</a>{% endif %}{% elif storefront_shop_page %}{% include "storefront/katalog/_crumbs.html" %}{% else %}<a href="{% url 'storefront-products' %}" class="text-sm text-gray-500 hover:underline">← {% if storefront_layout == "speisekarte" %}{% trans "Speisekarte" %}{% else %}{% trans "Our products" %}{% endif %}</a>{% endif %}{% endblock %}
+{% block detail_back %}{% if theke %}{% if product.category %}<a href="{% url 'storefront-category' product.category.slug %}" class="tk-link">‹ {{ product.category }}</a>{% else %}<a href="{% url 'storefront-products' %}" class="tk-link">‹ {% trans "Our products" %}</a>{% endif %}{% elif storefront_shop_page %}{% include "storefront/katalog/_crumbs.html" %}{% else %}<a href="{% url 'storefront-products' %}" class="text-sm text-gray-500 hover:underline">← {% if storefront_layout == "speisekarte" or storefront_layout == "lieferung" %}{% trans "Speisekarte" %}{% else %}{% trans "Our products" %}{% endif %}</a>{% endif %}{% endblock %}
 
 {% block detail_gallery %}
   {% comment %}В превью редактора рендерим партиал и для photoless-товара — у него своя
   пустая ветка с плиткой «＋ Добавить фото». На публичной без фото — статичный плейсхолдер.{% endcomment %}
-  {% if product.images or is_preview %}
+  {% if storefront_layout == "lieferung" %}{% size_rings product as rings %}{% endif %}{% if rings %}{% include "storefront/lieferung/_ringe.html" %}{% elif product.images or is_preview %}
     {% include "storefront/_media_gallery.html" with images=product.images alt=product edit_model="product" edit_pk=product.pk %}
   {% else %}
     <div class="aspect-square bg-gray-100 rounded-2xl flex items-center justify-center text-gray-300" aria-hidden="true">
@@ -155,7 +155,7 @@
       </form>
     </details>
   {% endif %}{% endif %}
-  {% if 'instore' not in product_detail_hidden and storefront_look != 'katalog' and not theke and storefront_layout != "speisekarte" %}<div data-sf-section="product_instore"><p class="mt-6 text-sm text-gray-500">
+  {% if 'instore' not in product_detail_hidden and storefront_look != 'katalog' and not theke and storefront_layout != "speisekarte" and storefront_layout != "lieferung" %}<div data-sf-section="product_instore"><p class="mt-6 text-sm text-gray-500">
     {% trans "Available in store." %}
     {% if request.tenant.opening_hours %}<br>{{ request.tenant.opening_hours_localized|linebreaksbr }}{% endif %}
   </p>
@@ -203,7 +203,7 @@
 {% endblock %}
 
 {% block detail_wide %}
-{% if theke and tk_related and 'related' not in product_detail_hidden %}{% include "storefront/theke/_related.html" %}{% elif 'related' not in product_detail_hidden and related %}
+{% if theke and tk_related and 'related' not in product_detail_hidden %}{% include "storefront/theke/_related.html" %}{% elif storefront_layout == "lieferung" and 'related' not in product_detail_hidden and related %}{% include "storefront/lieferung/_dazu.html" %}{% elif 'related' not in product_detail_hidden and related %}
 <div class="mt-12" data-sf-section="product_related">
   <h2 class="text-xl font-bold mb-4">{% if storefront_shop_page or storefront_layout == "speisekarte" %}{% trans "Passt dazu" %}{% else %}{% trans "More from this category" %}{% endif %}</h2>
   {% if related_strip %}

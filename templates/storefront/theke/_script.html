@@ -36,7 +36,9 @@
       if (to) to.focus();
     }
   }
+  var steps = {};
   function show(d, quiet) {
+    steps = d.steps || {};
     all("[data-tk-bag]").forEach(function (el) {
       var box = document.createElement("div");
       box.innerHTML = d.bag;
@@ -58,7 +60,7 @@
     return fetch(url, opt).then(function (r) { return r.json(); }).finally(function () { clearTimeout(timer); });
   }
   function bag() { return ask(URL, { headers: head }).then(function (d) { if (!d.ok) throw 0; return d; }); }
-  function refresh(quiet) { return bag().then(function (d) { show(d, quiet); }, function () {}); }
+  function refresh(quiet) { return bag().then(function (d) { show(d, quiet); }, function () { warn(T.failed); }); }
   // Ответа нет — неизвестно, лёг ли товар: не шлём второй раз, а показываем, что в пакете на сервере
   function check() {
     return bag().then(function (d) { show(d, true); warn(T.failed); }, function () { location.assign(CART); });
@@ -67,8 +69,13 @@
     var form = e.target.closest("form[data-tk-form]");
     if (!form) return;
     e.preventDefault();
+    var id = e.submitter && e.submitter.id;
     later(function () {
+      // пакет мог приехать новым, пока клик ждал очереди: шлём живую форму с нынешним числом
+      if (id) { var now = document.getElementById(id); if (!now) return; form = now.form; }
       if (form.hidden) return;
+      var s = form.elements.product && steps[form.elements.product.value];
+      if (s && !s.more) return warn(T.limit);
       if (form.querySelector('[aria-disabled="true"]')) return warn(T.limit);
       return ask(form.action, { method: "POST", body: new FormData(form), headers: head }).then(function (d) {
         if (d.ok && d.bag) return show(d);

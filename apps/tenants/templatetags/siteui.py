@@ -1840,6 +1840,30 @@ def delivery_start(context):
     return memo[0]
 
 
+@register.simple_tag
+def size_rings(product):
+    """FB-34.60.7a: размеры «N cm» кольцами вокруг фото (`menu_card.rings`)."""
+    from apps.catalog import menu_card
+
+    return _menu_part(lambda: menu_card.rings(product), [])
+
+
+@register.simple_tag
+def dish_rows(products):
+    """FB-34.60.7a: «Passt dazu» плитками меню (`menu_card.dishes`)."""
+    from apps.catalog import menu_card
+
+    return menu_card.dishes(products)
+
+
+@register.simple_tag
+def size_choices(product):
+    """FB-34.60.7a: варианты блюда плитками (`menu_card.size_choices`)."""
+    from apps.catalog import menu_card
+
+    return menu_card.size_choices(product)
+
+
 @register.simple_tag(takes_context=True)
 def order_bag(context):
     """FB-34.60.6c: корзина рядом с меню «Lieferung» (`orders/bag.py`); None — заказов нет."""

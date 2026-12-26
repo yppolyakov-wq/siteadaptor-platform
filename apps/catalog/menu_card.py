@@ -3,6 +3,7 @@
 Только раскладка уже выбранной выдачи каталога: товары, цены и акции приходят готовыми
 (`prefetch_cards` + `attach_promos`), своих запросов модуль не делает."""
 
+import re
 from decimal import Decimal
 
 from django.utils.formats import number_format
@@ -139,10 +140,107 @@ def tiles(groups) -> list[dict]:
         photos = sum(1 for p in items if p.primary_image)
         drinks = all(_volumes(p) for p in items)
         section["rows_only"] = drinks or len(items) < TILES_MIN or photos * 2 < len(items)
+        for row in section["rows"]:
+            row["sizes"] = _priced_by_amount(row["product"])
         section["big"] = big and not section["rows_only"]
         big = big and section["rows_only"]
         out.append(section)
     return out
+
+
+#: Кольца размеров: «26 cm» в подписи варианта; больше четырёх колец на фото не прочесть.
+_CM = re.compile(r"(\d{1,3}(?:[.,]\d)?)\s*cm\b", re.IGNORECASE)
+RINGS_MAX = 4
+
+
+def _cm(label: str):
+    found = _CM.search(label or "")
+    return (Decimal(found[1].replace(",", ".")), found[0]) if found else None
+
+
+def rings(product) -> list[dict]:
+    """Размеры пиццы кольцами вокруг фото: [{pk, label, pct, chosen}] от меньшего к большему.
+    Пусто — фото нет, размер один или хотя бы у одного варианта он не в сантиметрах."""
+    variants = list(product.active_variants) if product.has_variants else []
+    sizes = [(_cm(v.label_localized) or _cm(v.label), v) for v in variants]
+    if not product.primary_image or not 2 <= len(sizes) <= RINGS_MAX:
+        return []
+    if any(size is None or not size[0] for size, _v in sizes):
+        return []
+    if len({size[0] for size, _v in sizes}) != len(sizes):
+        return []
+    big = max(size[0] for size, _v in sizes)
+    first = first_variant(product)
+    return [
+        {
+            "pk": str(v.pk),
+            "label": size[1],
+            "pct": int(size[0] * 100 / big),
+            "chosen": first is not None and v.pk == first.pk,
+        }
+        for size, v in sorted(sizes, key=lambda pair: pair[0][0])
+    ]
+
+
+def first_variant(product):
+    """Что отмечено, пока гость не выбрал: первый вариант, который есть."""
+    return next((v for v in product.active_variants if v.in_stock), None)
+
+
+def size_choices(product) -> list[dict]:
+    """Варианты для выбора плитками: цена — та, что возьмёт корзина (акция действует и на размер)."""
+    _with_prices([product])
+    first = first_variant(product)
+    out = []
+    for v in product.active_variants:
+        price = _price(product, v)
+        own = price == v.price_value
+        amount = v.content_amount or product.content_amount
+        out.append(
+            {
+                "variant": v,
+                "price": price,
+                "old": None if own else v.price_value,
+                "per": v.grundpreis if own else grundpreis(price, product.unit, amount),
+                "chosen": first is not None and v.pk == first.pk,
+            }
+        )
+    return out
+
+
+def _priced_by_amount(product) -> list[dict]:
+    """Объёмы с ценой за литр или кило (PAngV): «ab 4,90 €» без них не показывает цену за единицу."""
+    if product.price_on_request or not product.unit or not product.has_variants:
+        return []
+    choices = size_choices(product)
+    return choices if any(c["per"] for c in choices) else []
+
+
+def goes_with(product, limit: int) -> list:
+    """«Passt dazu» у доставки: к пицце — напиток и десерт, а не ещё пиццы. По блюду из каждого
+    другого раздела по кругу, порядок разделов — как в меню."""
+    from itertools import chain, zip_longest
+
+    from .models import Product
+    from .prefetch import prefetch_cards
+
+    found = (
+        Product.objects.filter(is_active=True, category__isnull=False)
+        .exclude(category=product.category_id)
+        .select_related("category")
+        .order_by("category__sort_order", "category_id", "-is_featured", "created_at")[: limit * 10]
+    )
+    by_section: dict = {}
+    for dish in prefetch_cards(found):
+        if dish.in_stock and dish.is_on_menu_today and not dish.price_on_request:
+            by_section.setdefault(dish.category_id, []).append(dish)
+    row = [d for d in chain.from_iterable(zip_longest(*by_section.values())) if d is not None]
+    return row[:limit]
+
+
+def dishes(products) -> list[dict]:
+    """Строки плиток вне меню («Passt dazu»)."""
+    return [{**_row(p), "sizes": _priced_by_amount(p)} for p in _with_prices(products)]
 
 
 # --- главная и панель меню (FB-34.20.3) -------------------------------------------------------

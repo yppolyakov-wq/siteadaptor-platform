@@ -51,9 +51,10 @@ def test_menu_is_tiles_with_the_cart_beside():
     assert 'data-tk-bar data-buybar><a href="/warenkorb/"' in page
     # с выбором — ссылка на блюдо (работает и без скрипта), без выбора — форма корзины
     assert f'<a href="{sized.get_absolute_url()}" data-quick-url=' in page
-    assert page.count('class="js-add-form"') == 3
-    form = page[page.index('class="js-add-form"') :].split("</form>")[0]
-    assert "data-tk-form" not in form  # оба сразу положили бы блюдо дважды
+    assert "6,80" in page and "34,00" in page and "30,00" in page  # напиток: цена за литр у объёма
+    # «+» идёт через очередь корзины; второй обработчик положил бы блюдо дважды
+    assert 'class="js-add-form"' not in page
+    assert page.count('action="/warenkorb/add/" data-tk-form') == 3
 
 
 def test_rows_for_drinks_few_dishes_and_no_photos():
@@ -107,3 +108,11 @@ def test_speisekarte_keeps_the_printed_card():
     _menu()
     page = _page(bundle="speisekarte")
     assert "data-speisekarte" in page and "lf-" not in page
+
+
+def test_delivery_hint_counts_before_the_code():
+    dish = _dish("Pizza", _category("Pizza"), "52.00")
+    request = _cart_req({f"{dish.pk}:": 1})
+    summed = {**public_views.cart_sum(request), "discount": Decimal("5.00")}
+    ctx = bag.context(request, summed, look="lieferung")
+    assert ctx["bag_goods_cents"] == 5200 and ctx["bag_total_text"].startswith("47,00")

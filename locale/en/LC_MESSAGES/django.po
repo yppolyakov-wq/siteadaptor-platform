@@ -42760,3 +42760,9 @@ msgstr "Your order"
 
 msgid "Zur Kasse"
 msgstr "Checkout"
+
+msgid "Welche Größe?"
+msgstr "Which size?"
+
+msgid "Größen im Vergleich"
+msgstr "Sizes compared"

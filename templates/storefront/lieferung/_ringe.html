@@ -1,0 +1,7 @@
+{% load i18n %}{% comment %}FB-34.60.7a: фото блюда размером с выбранный вариант, остальные размеры — кольцами. Вход: rings (`menu_card.rings`), product.
+Рисунок — для глаз: выбор и названия размеров стоят в форме.{% endcomment %}<figure class="lf-rings-box" data-lf-rings>
+  <div class="lf-rings">{% for r in rings %}{% if r.chosen %}<img src="{{ product.primary_image.url }}" alt="{{ product }}" class="js-media-main" data-lf-pizza style="width: {{ r.pct }}%" fetchpriority="high">{% endif %}{% endfor %}
+    {% for r in rings %}<span class="lf-ring" data-lf-ring="{{ r.pk }}" data-pct="{{ r.pct }}"{% if r.chosen %} data-on{% endif %} style="width: {{ r.pct }}%" aria-hidden="true"><b>{{ r.label }}</b></span>{% endfor %}
+  </div>
+  <figcaption class="lf-muted">{% trans "Größen im Vergleich" %}: {% for r in rings %}{{ r.label }}{% if not forloop.last %}, {% endif %}{% endfor %}</figcaption>
+</figure>{% if is_preview or product.images|length > 1 %}<div class="mt-4">{% include "storefront/_media_gallery.html" with images=product.images alt=product edit_model="product" edit_pk=product.pk %}</div>{% endif %}

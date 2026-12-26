@@ -42847,3 +42847,9 @@ msgstr "Ihre Bestellung"
 
 msgid "Zur Kasse"
 msgstr "Zur Kasse"
+
+msgid "Welche Größe?"
+msgstr "Welche Größe?"
+
+msgid "Größen im Vergleich"
+msgstr "Größen im Vergleich"

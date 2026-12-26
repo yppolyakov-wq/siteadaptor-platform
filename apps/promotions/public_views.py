@@ -2621,6 +2621,11 @@ def product_detail(request, pk=None, pslug=None, cslug=None):
     theke = (_cfg.get("design") or {}).get("look") == "theke"
     if (theke or sitetemplates.is_shop_page(_cfg)) and product.category_id:
         related = _fill_related(product, related, limit, anywhere=theke)
+    layout = sitetemplates.layout_of(sitetemplates.layout_config(request, _cfg))
+    if layout == "lieferung" and product.category_id:
+        from apps.catalog import menu_card
+
+        related = attach_promos(menu_card.goes_with(product, limit)) or related
     related_grid = siteconfig.grid_class_string(related_layout)
     # DL-16.6 (D4): «Automatisch» — похожих больше, чем колонок ряда → лента
     # [data-sf-slider]; в пределах ряда — сетка. «Slider» (scroll) отдаёт ленту движок

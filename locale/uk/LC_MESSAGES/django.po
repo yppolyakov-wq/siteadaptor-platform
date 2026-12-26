@@ -43189,3 +43189,9 @@ msgstr "Ваше замовлення"
 
 msgid "Zur Kasse"
 msgstr "Оформити"
+
+msgid "Welche Größe?"
+msgstr "Який розмір?"
+
+msgid "Größen im Vergleich"
+msgstr "Розміри в порівнянні"

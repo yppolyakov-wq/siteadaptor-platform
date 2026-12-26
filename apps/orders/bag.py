@@ -98,5 +98,6 @@ def context(request, summed: dict, *, slot=None, look="theke") -> dict:
         "bag_steps": steps(summed["rows"]),
         "bag_slot": slot,
         "bag_say": f"{name}: {said}, {text}" if count else empty,
-        "bag_goods_cents": int(total * 100),
+        # до промокода: от этой суммы корзина считает «бесплатно от» и минимум
+        "bag_goods_cents": int(summed["total"] * 100),
     }

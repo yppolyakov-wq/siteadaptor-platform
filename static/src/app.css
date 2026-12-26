@@ -3193,6 +3193,7 @@ html:not(.dark) [data-sf-layout="lieferung"][data-stu-page="home"] header[data-s
 .lf-dish-price { font-size: 1.125rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .lf-dish-old { font-size: .875rem; font-weight: 400; color: var(--lf-muted); }
 .lf-dish-per { font-size: .875rem; color: var(--lf-muted); }
+.lf-amounts li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .5rem; }
 .lf-dish-out { font-weight: 700; }
 .lf-rows .lf-dish { grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 1rem; align-items: center; }
 .lf-rows .lf-dish-foot { display: contents; }
@@ -3235,6 +3236,43 @@ html:not(.dark) [data-sf-layout="lieferung"][data-stu-page="home"] header[data-s
   .lf-section-rows { grid-column: auto; }
   .lf-bar { display: none; }
 }
+/* блюдо: размеры кольцами, выбор плитками (FB-34.60.7a) */
+[data-sf-layout="lieferung"] #kaufen h1 { font-size: clamp(2.25rem, 4.4vw, 3.5rem); line-height: 1.08; letter-spacing: 0; overflow-wrap: anywhere; hyphens: auto; }
+[data-sf-layout="lieferung"] [data-sf-section="product_info"] > div { border: 0; border-radius: 18px; background: var(--lf-sky); color: inherit; }
+.lf-rings-box { display: grid; gap: .75rem; }
+.lf-rings { position: relative; aspect-ratio: 1; margin: 0; padding: 0; border: 28px solid var(--lf-sky); border-radius: 32px; background: var(--lf-sky); }
+.lf-rings img, .lf-ring { position: absolute; left: 50%; top: 50%; aspect-ratio: 1; height: auto; border-radius: 50%; transform: translate(-50%, -50%); }
+.lf-rings img { object-fit: cover; }
+.lf-ring { border: 2px dashed var(--lf-red); pointer-events: none; }
+.lf-ring[data-on] { border-color: transparent; }
+.lf-ring b { position: absolute; left: 50%; top: 0; padding: .125rem .75rem; border-radius: 999px; background: var(--lf-paper); color: var(--lf-red); white-space: nowrap; transform: translate(-50%, -50%); }
+/* соседние размеры близко: подписи по очереди сверху и снизу */
+.lf-ring:nth-of-type(even) b { top: 100%; }
+.lf-ring[data-on] b { background: var(--accent, #c8291d); color: var(--accent-ink, #fff); }
+.lf-form { display: grid; gap: 1.5rem; margin-top: 1.5rem; }
+.lf-form fieldset { min-width: 0; }
+.lf-form legend { margin-bottom: .625rem; font-size: 1.1875rem; font-weight: 700; }
+.lf-sizes { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); gap: .625rem; }
+.lf-extras { display: flex; flex-wrap: wrap; gap: .5rem; }
+.lf-pick { position: relative; display: flex; min-width: 0; cursor: pointer; }
+.lf-pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: inherit; }
+.lf-pick > span { flex: 1; min-height: 48px; padding: .75rem 1.125rem; border-radius: 14px; background: var(--lf-sky); overflow-wrap: anywhere; }
+.lf-sizes .lf-pick > span { display: grid; align-content: center; justify-items: center; gap: .125rem; padding: .75rem .5rem; border-radius: 18px; text-align: center; }
+.lf-pick input:checked + span { background: var(--accent, #c8291d); color: var(--accent-ink, #fff); }
+.lf-pick input[type="checkbox"]:checked + span::before { content: "✓ " / ""; }
+.lf-pick input:focus-visible + span { outline: 2px solid var(--lf-ink); outline-offset: 2px; }
+.lf-pick input:disabled + span { opacity: .55; cursor: not-allowed; }
+.lf-buy { display: flex; flex-wrap: wrap; gap: .75rem; }
+.lf-buy .lf-btn { flex: 1 1 14rem; gap: .5rem; min-height: 56px; }
+.lf-step input { width: 3rem; height: 44px; border: 0; border-radius: 10px; background: transparent; color: inherit; text-align: center; font-weight: 700; appearance: textfield; -moz-appearance: textfield; }
+.lf-step input::-webkit-inner-spin-button { appearance: none; }
+.lf-step input:focus-visible { outline: 2px solid var(--lf-ink); outline-offset: 2px; }
+.lf-step [hidden] { display: none; }
+.lf-tiles-six { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.lf-tiles-six .lf-dish-photo > div { aspect-ratio: 1; }
+@media (min-width: 768px) { .lf-tiles-six { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .lf-tiles.lf-tiles-six { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+@media (forced-colors: active) { .lf-pick input:checked + span { outline: 2px solid CanvasText; outline-offset: -2px; } }
 [class^="lf-"] a:focus-visible, .lf-btn:focus-visible, .lf-link:focus-visible, .lf-plus:focus-visible { outline: 2px solid var(--lf-ink); outline-offset: 2px; }
 @media (forced-colors: active) { .lf-seg input:checked + span { outline: 2px solid CanvasText; outline-offset: -2px; } .lf-btn, .lf-plus { border: 1px solid ButtonText; } }
 

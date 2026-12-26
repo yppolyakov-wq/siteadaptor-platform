@@ -42907,3 +42907,9 @@ msgstr "Siparişiniz"
 
 msgid "Zur Kasse"
 msgstr "Ödemeye geç"
+
+msgid "Welche Größe?"
+msgstr "Hangi boy?"
+
+msgid "Größen im Vergleich"
+msgstr "Boyların karşılaştırması"
