@@ -37,6 +37,8 @@ _DATE = re.compile(r"\b\d{2}\.\d{2}\.\d{4}\b")
 # «bis 29.10.» — короткая дата карточки акции. Акции фикстуры живут «сейчас + N дней»,
 # поэтому без маски эталон ломался со сменой календарной даты (не разметки).
 _SHORT_DATE = re.compile(r"\b\d{2}\.\d{2}\.(?!\d)")
+# Отсчёт до даты следующего года показывает год (`countdown.py`): в конце декабря «bis <date>».
+_COUNTDOWN_YEAR = re.compile(r'(data-countdown="<iso>"[^>]*>bis )<date>')
 _CSRF = re.compile(r'name="csrfmiddlewaretoken" value="[^"]+"')
 
 
@@ -50,6 +52,7 @@ def _normalize(html: str) -> str:
     html = _UUID.sub("<uuid>", html)
     html = _ISO.sub("<iso>", html)
     html = _DATE.sub("<date>", html)
+    html = _COUNTDOWN_YEAR.sub(r"\1<dm>", html)
     html = _SHORT_DATE.sub("<dm>", html)
     html = _TIME.sub("<time>", html)
     return re.sub(r"\s+", " ", html).strip()
