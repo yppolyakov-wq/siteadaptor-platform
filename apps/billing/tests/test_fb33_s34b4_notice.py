@@ -332,7 +332,8 @@ def test_day_in_the_letter_is_berlin(clock):
 
     late = datetime(2026, 12, 31, 23, 30, tzinfo=UTC) - timedelta(days=14)
     tenant = _tenant(PAST_DUE, subscription_ends_at=late)
-    assert closing.closes_on(tenant) == date(2027, 1, 1)
+    # «сейчас» задано: от сегодняшнего дня срок сдвинула бы отсрочка после письма (`WARNED_DAYS`)
+    assert closing.closes_on(tenant, late) == date(2027, 1, 1)
 
 
 def test_daily_task_calls_the_reminder(monkeypatch, clock):
