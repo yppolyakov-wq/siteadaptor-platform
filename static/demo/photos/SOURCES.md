@@ -107,6 +107,7 @@ license=cc0,pdm) и Wikimedia Commons (haswbstatement CC0/Public domain);
 - `pizza-salami.webp` — https://www.rawpixel.com/image/5928294/pizza-salami-grass — CC0 1.0 (rawpixel)
 - `pizza-vegetables.webp` — https://www.flickr.com/photos/41284017@N08/51667267962 — Public Domain Mark (flickr, автор: USDAgov)
 - `pork-schnitzel.webp` — https://commons.wikimedia.org/w/index.php?curid=15095979 — CC0 1.0 (wikimedia, автор: Brücke-Osteuropa)
+- `schnitzel-zitrone.webp` — обрезка `pork-schnitzel.webp` (тот же источник, CC0 1.0): без края тарелки с чужим именем
 - `potatoes.webp` — https://commons.wikimedia.org/w/index.php?curid=55891248 — CC0 1.0 (wikimedia, автор: Aurus Sy)
 - `pretzel.webp` — https://commons.wikimedia.org/w/index.php?curid=24501386 — CC0 1.0 (wikimedia, автор: Vinchenzo8)
 - `red-wine.webp` — https://stocksnap.io/photo/red-wine-3T4TRK0WXS — CC0 1.0 (stocksnap, автор: Jamie Street)
@@ -793,3 +794,37 @@ Slots ohne ehrliches Foto behalten den thematischen SVG-Platzhalter.
 - `gg-buegeleisen.webp` — https://www.rawpixel.com/image/8809317/photo-image-public-domain-product — CC0 1.0 — свой кадр (тонировка) демо `bargain_shop`
 - `gg-handruehrer.webp` — https://www.rawpixel.com/image/5941460/free-public-domain-cc0-photo — CC0 1.0 — свой кадр (тонировка) демо `bargain_shop`
 - `gg-collegeblock.webp` — https://www.rawpixel.com/image/5908233/image-paper-book-public-domain — CC0 1.0 — свой кадр (обрезка) демо `bargain_shop`
+
+### Дополнение (FB-34.60.8, 2026-12-26) — бургерная, суши, фалафель
+
+Лицензии сверены по API Wikimedia Commons 2026-12-23 (`docs/design/fb34-restaurant/themen/*/fotos/QUELLEN.md`); здесь — кадры (обрезка); исходные файлы — в ветке макетов `claude/fb34-restaurant-mockups`.
+
+- `burger-cheeseburger.webp` — https://commons.wikimedia.org/wiki/File:Cheeseburger_with_lettuce_2.jpg — CC0 1.0 — обрезка
+- `burger-cheddar-speck.webp` — https://commons.wikimedia.org/wiki/File:Food_burger_004_homemade_with_cheddar_and_bacon.jpg — CC0 1.0 — обрезка
+- `burger-knusperhuhn.webp` — https://commons.wikimedia.org/wiki/File:Fried_Sandwich_(Unsplash).jpg — CC0 1.0 — обрезка
+- `burger-rotkohl.webp` — https://commons.wikimedia.org/wiki/File:Fritter_with_rosemary_chips_-_Honest_Burgers_2023-11-27.jpg — CC0 1.0 — обрезка
+- `burger-spiegelei.webp` — https://commons.wikimedia.org/wiki/File:Food_burger_001_beef_with_fried_egg_and_bacon.jpg — CC0 1.0 — обрезка
+- `burger-rucola.webp` — https://commons.wikimedia.org/wiki/File:Cheeseburger_and_fries_2.jpg — CC0 1.0 — обрезка
+- `burger-menue-teller.webp` — https://commons.wikimedia.org/wiki/File:Cheeseburger_with_fries_-_Massachusetts.jpg — CC0 1.0 — обрезка
+- `burger-pommes.webp` — https://commons.wikimedia.org/wiki/File:Bowl_of_fries.jpg — CC0 1.0 — обрезка
+- `burger-pommes-gewellt.webp` — https://commons.wikimedia.org/wiki/File:Cheeseburger_and_Fries.jpg — CC0 1.0 — обрезка
+- `burger-zwiebelringe.webp` — https://commons.wikimedia.org/wiki/File:Beer_Battered_Onion_Rings_-_RV90_-_20241107-133409.jpg — CC0 1.0 — обрезка
+- `burger-limonade.webp` — https://commons.wikimedia.org/wiki/File:Home_made_Lemonade_-_Potatoast_2026-03-03.jpg — CC0 1.0 — обрезка
+- `sushi-box-20.webp` — https://commons.wikimedia.org/wiki/File:Mixed_Selection_Menu_20_Pieces_-_Sakura_Sushi_&_Bento_2025-06-04.jpg — CC0 1.0 — обрезка
+- `sushi-platte.webp` — https://commons.wikimedia.org/wiki/File:Sushi_Plate_in_Organic_Sushi_Prague_4.jpg — CC0 1.0 — обрезка
+- `sushi-sashimi.webp` — https://commons.wikimedia.org/wiki/File:Mixed_Sashimi_-_Taro_2025-10-24.jpg — CC0 1.0 — обрезка
+- `sushi-gyoza-schwein.webp` — https://commons.wikimedia.org/wiki/File:Pork_gyoza_-_Massachusetts.jpg — CC0 1.0 — обрезка
+- `sushi-gyoza-garnele.webp` — https://commons.wikimedia.org/wiki/File:Fried_gyoza_-_Cambridge,_MA.jpg — CC0 1.0 — обрезка
+- `sushi-miso-tofu.webp` — https://commons.wikimedia.org/wiki/File:A_bowl_of_miso_soup.jpg — CC0 1.0 — обрезка
+- `sushi-miso-kraeuter.webp` — https://commons.wikimedia.org/wiki/File:Miso_soup_overhead.jpg — CC0 1.0 — обрезка
+- `sushi-edamame.webp` — https://commons.wikimedia.org/wiki/File:Edamame_-_Massachusetts.jpg — CC0 1.0 — обрезка
+- `sushi-rolle.webp` — https://commons.wikimedia.org/wiki/File:Long_sushi_roll.jpg — CC0 1.0 — обрезка
+- `falafel-im-brot.webp` — https://commons.wikimedia.org/wiki/File:Falafel_and_samun_sandwich_Erbil,_the_Kurdistan_Region_DSF4363.jpg — CC0 1.0 — обрезка
+- `falafel-gemuese.webp` — https://commons.wikimedia.org/wiki/File:Falafel_in_Istanbul,_Türkiye.jpg — CC0 1.0 — обрезка
+- `falafel-zwoelf.webp` — https://commons.wikimedia.org/wiki/File:Falafel_1.JPG — CC0 1.0 — обрезка
+- `falafel-doener.webp` — https://commons.wikimedia.org/wiki/File:Kebab_berlinois1.jpg — CC0 1.0 — обрезка
+- `falafel-hummus.webp` — https://commons.wikimedia.org/wiki/File:Houmous.jpg — CC0 1.0 — обрезка
+- `falafel-hummus-tonschale.webp` — https://commons.wikimedia.org/wiki/File:Homemade_hummus_and_pitta_-_Long_Man_Inn_2024-12-18.jpg — CC0 1.0 — обрезка
+- `burger-rosa-zwiebel.webp` — https://commons.wikimedia.org/wiki/File:Gourmet_Hamburger_(Unsplash).jpg — CC0 1.0 — фон вырезан, сам бургер не менялся
+- `falafel-teller.webp` — https://commons.wikimedia.org/wiki/File:Falafel_-_Sheppy's_2025-07-27.jpg — CC0 1.0 — обрезка по тарелке
+- `sushi-lachs-dreierlei.webp` — https://commons.wikimedia.org/wiki/File:%E7%84%BC%E3%81%8D%E3%82%B5%E3%83%BC%E3%83%A2%E3%83%B3%E3%80%81%E3%82%B5%E3%83%BC%E3%83%A2%E3%83%B3%E3%80%81%E3%81%A8%E3%82%8D%E3%82%B5%E3%83%BC%E3%83%A2%E3%83%B3.jpg — CC0 1.0 — тарелка вырезана, нигири расставлены шире, сами не менялись

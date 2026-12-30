@@ -42900,6 +42900,187 @@ msgstr[1] "%(n)s шт. в магазине"
 msgstr[2] "%(n)s шт. в магазине"
 msgstr[3] "%(n)s шт. в магазине"
 
+msgid "Wie eine gedruckte Karte: weißes Blatt, Lindgrün, klassische Schrift."
+msgstr "Как печатное меню: белый лист, липово-зелёный цвет, классический шрифт."
+
+msgid "Gericht des Tages → Karte → Tisch → Anfahrt"
+msgstr "Блюдо дня → Меню → Стол → Как добраться"
+
+msgid "Aufbau der Seiten"
+msgstr "Устройство страниц"
+
+msgid "Karte als PDF"
+msgstr "Меню в PDF"
+
+msgid "Allergene"
+msgstr "Аллергены"
+
+msgid "Zusatzstoffe"
+msgstr "Добавки"
+
+msgid "Bei einer starken Allergie sprechen Sie uns bitte vor dem Bestellen an."
+msgstr "Если у вас сильная аллергия, пожалуйста, скажите нам до заказа."
+
+msgid "Tageskarte"
+msgstr "Меню дня"
+
+msgid "Ganze Karte lesen"
+msgstr "Всё меню"
+
+msgid "A bis N: Allergene"
+msgstr "A–N: аллергены"
+
+msgid "Tisch für heute"
+msgstr "Стол на сегодня"
+
+msgid "Anderen Tag wählen"
+msgstr "Выбрать другой день"
+
+msgid "Noch frei:"
+msgstr "Свободно:"
+
+msgid "Heute ist online kein Tisch mehr frei."
+msgstr "На сегодня свободных столов онлайн больше нет."
+
+msgid "Speisekarte öffnen"
+msgstr "Открыть меню"
+
+msgid "Heute auf der Tageskarte"
+msgstr "Сегодня в меню дня"
+
+#, python-format
+msgid "Heute gibt es %(dish)s"
+msgstr "Сегодня: %(dish)s"
+
+#, python-format
+msgid "heute %(n)s Gericht"
+msgid_plural "heute %(n)s Gerichte"
+msgstr[0] "сегодня %(n)s блюдо"
+msgstr[1] "сегодня %(n)s блюда"
+msgstr[2] "сегодня %(n)s блюд"
+msgstr[3] "сегодня %(n)s блюд"
+
+#, python-format
+msgid "%(n)s Person"
+msgid_plural "%(n)s Personen"
+msgstr[0] "%(n)s человек"
+msgstr[1] "%(n)s человека"
+msgstr[2] "%(n)s человек"
+msgstr[3] "%(n)s человек"
+
+msgid "Weitere Gerichte auf der Karte"
+msgstr "Другие блюда меню"
+
+msgid "Davor auf der Karte"
+msgstr "Предыдущее в меню"
+
+msgid "Danach auf der Karte"
+msgstr "Следующее в меню"
+
+msgid "Ohne Konto."
+msgstr "Без регистрации."
+
+msgid "Wie viele Gäste?"
+msgstr "Сколько гостей?"
+
+msgid "Welcher Tag?"
+msgstr "Какой день?"
+
+msgid "Um wie viel Uhr?"
+msgstr "В какое время?"
+
+#, python-format
+msgid "Mehr als %(n)s? Rufen Sie uns bitte an:"
+msgstr "Больше %(n)s? Позвоните нам:"
+
+msgid "nichts frei"
+msgstr "нет мест"
+
+msgid "Frühere Tage"
+msgstr "Предыдущие дни"
+
+msgid "Spätere Tage"
+msgstr "Следующие дни"
+
+msgid "Mittags"
+msgstr "Днём"
+
+msgid "Abends"
+msgstr "Вечером"
+
+msgid "Dürfen wir etwas vorbereiten?"
+msgstr "Что подготовить к вашему приходу?"
+
+msgid "Wer kommt?"
+msgstr "Кто придёт?"
+
+msgid "Kinderstuhl"
+msgstr "Детский стул"
+
+msgid "Hund kommt mit"
+msgstr "Придём с собакой"
+
+msgid "Platz für Rollstuhl"
+msgstr "Место для инвалидной коляски"
+
+#, python-format
+msgid "Der Tisch gehört Ihnen bis %(t)s Uhr."
+msgstr "Стол ваш до %(t)s."
+
+msgid "Mit E-Mail-Adresse bekommen Sie eine Bestätigung."
+msgstr "Укажите почту, и мы пришлём подтверждение."
+
+msgid "Wählen Sie noch eine Uhrzeit."
+msgstr "Осталось выбрать время."
+
+msgid "erhältlich"
+msgstr "есть"
+
+msgid "nicht erhältlich"
+msgstr "нет"
+
+msgid "Was die Buchstaben bedeuten"
+msgstr "Что значат буквы"
+
+msgid "Die Zeiten konnten nicht geladen werden."
+msgstr "Не удалось загрузить время."
+
+#, python-format
+msgid "%(n)s Gericht"
+msgid_plural "%(n)s Gerichte"
+msgstr[0] "%(n)s блюдо"
+msgstr[1] "%(n)s блюда"
+msgstr[2] "%(n)s блюд"
+msgstr[3] "%(n)s блюд"
+
+#: FB-34.20.4
+#, python-format
+msgid "Bitte kürzen: höchstens %(n)s Zeichen."
+msgstr "Сократите, пожалуйста: не больше %(n)s символов."
+
+#: FB-34.20.4
+msgid "Das Formular folgt."
+msgstr "Дальше — форма."
+
+#: FB-34.20.5
+#, python-format
+msgid "%(section)s auf der Speisekarte von %(name)s."
+msgstr "%(section)s в меню «%(name)s»."
+
+#: FB-34.20.5
+#, python-format
+msgid "Speisekarte von %(name)s online lesen."
+msgstr "Меню «%(name)s» онлайн."
+
+#: FB-34.20.5
+#, python-format
+msgid "Tisch bei %(name)s online reservieren: Tag und Uhrzeit wählen, ohne Konto."
+msgstr "Бронь столика в «%(name)s» онлайн: выберите день и время, без аккаунта."
+
+#: FB-34.20.5
+msgid "Ihre Reservierung wird gerade gespeichert. Einen Moment."
+msgstr "Ваша бронь сохраняется. Одну минуту."
+
 msgid "Klassik"
 msgstr "Классика"
 
@@ -43011,6 +43192,152 @@ msgstr "Аутлет"
 #, python-format
 msgid "Sie sparen %(eur)s %(c)s"
 msgstr "Вы экономите %(eur)s %(c)s"
+
+msgid "Preis je nach Postleitzahl"
+msgstr "Цена зависит от индекса"
+
+msgid "Der Lieferpreis hängt von Ihrer Postleitzahl ab."
+msgstr "Цена доставки зависит от вашего индекса."
+
+msgid "Lieferung nach {plz}: {fee}."
+msgstr "Доставка в {plz}: {fee}."
+
+msgid "Ab {free} kostenlos."
+msgstr "Бесплатно от {free}."
+
+msgid "Mindestbestellwert {min}."
+msgstr "Минимальный заказ {min}."
+
+msgid "Mindestbestellwert {min}, es fehlen noch {gap}."
+msgstr "Минимальный заказ {min}, не хватает {gap}."
+
+msgid "Nach {plz} liefern wir leider nicht."
+msgstr "В {plz} мы, к сожалению, не доставляем."
+
+msgid "Liefergebiete und Preise"
+msgstr "Зоны доставки и цены"
+
+msgid "Übrige Orte"
+msgstr "Остальные места"
+
+#, python-format
+msgid "Die Lieferung nach %(plz)s kostet jetzt %(fee)s €. Bitte prüfen Sie den Betrag und bestellen Sie noch einmal."
+msgstr "Доставка в %(plz)s теперь стоит %(fee)s €. Проверьте сумму и оформите заказ ещё раз."
+
+msgid "Bezahlt wird bei der Lieferung."
+msgstr "Оплата при доставке."
+
+msgid "nicht möglich"
+msgstr "недоступна"
+
+msgid "Bitte geben Sie Ihre vollständige Postleitzahl ein, dann sehen Sie den genauen Lieferpreis."
+msgstr "Введите индекс полностью, и вы увидите точную цену доставки."
+
+msgid "Lieferdienst"
+msgstr "Служба доставки"
+
+msgid "Für Lieferdienste: Tomatenrot und Hellblau, kräftige Überschriften, runde Fotos."
+msgstr "Для служб доставки: томатно-красный и светло-голубой, крупные заголовки, круглые фото."
+
+msgid "Postleitzahl → Bereiche → Beliebt → Liefergebiet"
+msgstr "Индекс → Разделы → Популярное → Зона доставки"
+
+msgid "Liefern"
+msgstr "Доставка"
+
+msgid "Selbst abholen"
+msgstr "Самовывоз"
+
+msgid "Ihre Postleitzahl"
+msgstr "Ваш индекс"
+
+msgid "Jetzt bestellen"
+msgstr "Заказать"
+
+msgid "Hierhin liefern wir"
+msgstr "Куда мы доставляем"
+
+msgid "Zum Abholen bestellen"
+msgstr "Заказать на самовывоз"
+
+msgid "keiner"
+msgstr "нет"
+
+msgid "je nach Ort"
+msgstr "зависит от места"
+
+msgid "Wie möchten Sie Ihr Essen bekommen?"
+msgstr "Как вы хотите получить заказ?"
+
+#, python-format
+msgid "%(name)s: in den Warenkorb"
+msgstr "%(name)s: в корзину"
+
+msgid "Ihre Bestellung ist noch leer."
+msgstr "В заказе пока ничего нет."
+
+msgid "Das hat nicht geklappt. Bitte prüfen Sie Ihre Bestellung."
+msgstr "Не получилось. Проверьте, пожалуйста, ваш заказ."
+
+#, python-format
+msgid "%(name)s: einmal weniger"
+msgstr "%(name)s: на одну меньше"
+
+#, python-format
+msgid "%(name)s: einmal mehr"
+msgstr "%(name)s: ещё одну"
+
+#, python-format
+msgid "%(name)s: entfernen"
+msgstr "%(name)s: убрать"
+
+msgid "Lieferung nach {plz}"
+msgstr "Доставка в {plz}"
+
+msgid "Noch {gap} bis zum Mindestbestellwert von {min}."
+msgstr "До минимальной суммы {min} не хватает {gap}."
+
+msgid "Noch {gap}, dann liefern wir kostenlos."
+msgstr "Ещё {gap} — и доставим бесплатно."
+
+msgid "Ihre Bestellung"
+msgstr "Ваш заказ"
+
+msgid "Zur Kasse"
+msgstr "Оформить"
+
+msgid "Welche Größe?"
+msgstr "Какой размер?"
+
+msgid "Größen im Vergleich"
+msgstr "Размеры в сравнении"
+
+msgid "Fast geschafft"
+msgstr "Почти готово"
+
+msgid "Burger"
+msgstr "Бургеры"
+
+msgid "Cheddargelb und Himbeere, große Schrift und freigestellte Fotos."
+msgstr "Жёлтый чеддер и малина, крупный шрифт, фото без фона."
+
+msgid "Sushi"
+msgstr "Суши"
+
+msgid "Helles Grau, Schwarz und Lachs; ruhig, mit runden Knöpfen."
+msgstr "Светло-серый, чёрный и лососевый; спокойно, круглые кнопки."
+
+msgid "Falafel und Kebab"
+msgstr "Фалафель и кебаб"
+
+msgid "Türkis und Aubergine, kräftige Schrift, runde Fotos."
+msgstr "Бирюза и баклажан, крупный шрифт, круглые фото."
+
+msgid "Roh"
+msgstr "Сырое"
+
+msgid "Gegart"
+msgstr "Приготовлено"
 
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"

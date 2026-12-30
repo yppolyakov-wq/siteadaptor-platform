@@ -114,7 +114,7 @@ def test_wordmark_is_decoration_and_skips_long_names(name, there):
 def _marke_css() -> str:
     css = (Path(__file__).resolve().parents[3] / "static/src/app.css").read_text(encoding="utf-8")
     start = css.index("дизайн «Marke»")
-    return css[start : css.index("/* M21.10: разметка страниц", start)]
+    return css[start : css.index("/* FB-34", start)]  # до следующего дизайна
 
 
 def test_staggered_home_grid_only_in_the_bundle_layout():

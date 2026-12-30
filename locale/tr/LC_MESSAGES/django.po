@@ -42611,6 +42611,181 @@ msgid_plural "%(n)s Stück im Laden"
 msgstr[0] "Mağazada %(n)s adet"
 msgstr[1] "Mağazada %(n)s adet"
 
+msgid "Wie eine gedruckte Karte: weißes Blatt, Lindgrün, klassische Schrift."
+msgstr "Basılı menü gibi: beyaz sayfa, ıhlamur yeşili, klasik yazı."
+
+msgid "Gericht des Tages → Karte → Tisch → Anfahrt"
+msgstr "Günün yemeği → Menü → Masa → Yol tarifi"
+
+msgid "Aufbau der Seiten"
+msgstr "Sayfa düzeni"
+
+msgid "Karte als PDF"
+msgstr "Menü (PDF)"
+
+msgid "Allergene"
+msgstr "Alerjenler"
+
+msgid "Zusatzstoffe"
+msgstr "Katkı maddeleri"
+
+msgid "Bei einer starken Allergie sprechen Sie uns bitte vor dem Bestellen an."
+msgstr "Ciddi bir alerjiniz varsa lütfen sipariş vermeden önce bizimle konuşun."
+
+msgid "Tageskarte"
+msgstr "Günün menüsü"
+
+msgid "Ganze Karte lesen"
+msgstr "Tüm menüyü gör"
+
+msgid "A bis N: Allergene"
+msgstr "A–N: alerjenler"
+
+msgid "Tisch für heute"
+msgstr "Bugün için masa"
+
+msgid "Anderen Tag wählen"
+msgstr "Başka gün seç"
+
+msgid "Noch frei:"
+msgstr "Boş saatler:"
+
+msgid "Heute ist online kein Tisch mehr frei."
+msgstr "Bugün için internetten boş masa kalmadı."
+
+msgid "Speisekarte öffnen"
+msgstr "Menüyü aç"
+
+msgid "Heute auf der Tageskarte"
+msgstr "Bugünün menüsünde"
+
+#, python-format
+msgid "Heute gibt es %(dish)s"
+msgstr "Bugün: %(dish)s"
+
+#, python-format
+msgid "heute %(n)s Gericht"
+msgid_plural "heute %(n)s Gerichte"
+msgstr[0] "bugün %(n)s yemek"
+msgstr[1] "bugün %(n)s yemek"
+
+#, python-format
+msgid "%(n)s Person"
+msgid_plural "%(n)s Personen"
+msgstr[0] "%(n)s kişi"
+msgstr[1] "%(n)s kişi"
+
+msgid "Weitere Gerichte auf der Karte"
+msgstr "Menüdeki diğer yemekler"
+
+msgid "Davor auf der Karte"
+msgstr "Menüde önceki"
+
+msgid "Danach auf der Karte"
+msgstr "Menüde sonraki"
+
+msgid "Ohne Konto."
+msgstr "Hesap gerekmez."
+
+msgid "Wie viele Gäste?"
+msgstr "Kaç kişi?"
+
+msgid "Welcher Tag?"
+msgstr "Hangi gün?"
+
+msgid "Um wie viel Uhr?"
+msgstr "Saat kaçta?"
+
+#, python-format
+msgid "Mehr als %(n)s? Rufen Sie uns bitte an:"
+msgstr "%(n)s kişiden fazla mı? Lütfen bizi arayın:"
+
+msgid "nichts frei"
+msgstr "boş yer yok"
+
+msgid "Frühere Tage"
+msgstr "Önceki günler"
+
+msgid "Spätere Tage"
+msgstr "Sonraki günler"
+
+msgid "Mittags"
+msgstr "Öğlen"
+
+msgid "Abends"
+msgstr "Akşam"
+
+msgid "Dürfen wir etwas vorbereiten?"
+msgstr "Bir şey hazırlayalım mı?"
+
+msgid "Wer kommt?"
+msgstr "Kim geliyor?"
+
+msgid "Kinderstuhl"
+msgstr "Mama sandalyesi"
+
+msgid "Hund kommt mit"
+msgstr "Köpeğimiz de geliyor"
+
+msgid "Platz für Rollstuhl"
+msgstr "Tekerlekli sandalye için yer"
+
+#, python-format
+msgid "Der Tisch gehört Ihnen bis %(t)s Uhr."
+msgstr "Masa saat %(t)s'e kadar sizindir."
+
+msgid "Mit E-Mail-Adresse bekommen Sie eine Bestätigung."
+msgstr "E-posta adresi bırakırsanız onay göndeririz."
+
+msgid "Wählen Sie noch eine Uhrzeit."
+msgstr "Şimdi bir saat seçin."
+
+msgid "erhältlich"
+msgstr "var"
+
+msgid "nicht erhältlich"
+msgstr "yok"
+
+msgid "Was die Buchstaben bedeuten"
+msgstr "Harfler ne anlama geliyor"
+
+msgid "Die Zeiten konnten nicht geladen werden."
+msgstr "Saatler yüklenemedi."
+
+#, python-format
+msgid "%(n)s Gericht"
+msgid_plural "%(n)s Gerichte"
+msgstr[0] "%(n)s yemek"
+msgstr[1] "%(n)s yemek"
+
+#: FB-34.20.4
+#, python-format
+msgid "Bitte kürzen: höchstens %(n)s Zeichen."
+msgstr "Lütfen kısaltın: en fazla %(n)s karakter."
+
+#: FB-34.20.4
+msgid "Das Formular folgt."
+msgstr "Form aşağıda."
+
+#: FB-34.20.5
+#, python-format
+msgid "%(section)s auf der Speisekarte von %(name)s."
+msgstr "%(name)s menüsünde %(section)s."
+
+#: FB-34.20.5
+#, python-format
+msgid "Speisekarte von %(name)s online lesen."
+msgstr "%(name)s menüsünü çevrimiçi okuyun."
+
+#: FB-34.20.5
+#, python-format
+msgid "Tisch bei %(name)s online reservieren: Tag und Uhrzeit wählen, ohne Konto."
+msgstr "%(name)s için çevrimiçi masa ayırtın: gün ve saat seçin, hesap gerekmez."
+
+#: FB-34.20.5
+msgid "Ihre Reservierung wird gerade gespeichert. Einen Moment."
+msgstr "Rezervasyonunuz kaydediliyor. Bir dakika."
+
 msgid "Klassik"
 msgstr "Klasik"
 
@@ -42722,6 +42897,152 @@ msgstr "Outlet"
 #, python-format
 msgid "Sie sparen %(eur)s %(c)s"
 msgstr "%(eur)s %(c)s tasarruf ediyorsunuz"
+
+msgid "Preis je nach Postleitzahl"
+msgstr "Fiyat posta koduna göre değişir"
+
+msgid "Der Lieferpreis hängt von Ihrer Postleitzahl ab."
+msgstr "Teslimat ücreti posta kodunuza bağlıdır."
+
+msgid "Lieferung nach {plz}: {fee}."
+msgstr "{plz} bölgesine teslimat: {fee}."
+
+msgid "Ab {free} kostenlos."
+msgstr "{free} ve üzeri ücretsiz."
+
+msgid "Mindestbestellwert {min}."
+msgstr "Minimum sipariş tutarı {min}."
+
+msgid "Mindestbestellwert {min}, es fehlen noch {gap}."
+msgstr "Minimum sipariş tutarı {min}, {gap} eksik."
+
+msgid "Nach {plz} liefern wir leider nicht."
+msgstr "Maalesef {plz} bölgesine teslimat yapmıyoruz."
+
+msgid "Liefergebiete und Preise"
+msgstr "Teslimat bölgeleri ve fiyatlar"
+
+msgid "Übrige Orte"
+msgstr "Diğer yerler"
+
+#, python-format
+msgid "Die Lieferung nach %(plz)s kostet jetzt %(fee)s €. Bitte prüfen Sie den Betrag und bestellen Sie noch einmal."
+msgstr "%(plz)s bölgesine teslimat artık %(fee)s €. Lütfen tutarı kontrol edip yeniden sipariş verin."
+
+msgid "Bezahlt wird bei der Lieferung."
+msgstr "Ödeme teslimat sırasında yapılır."
+
+msgid "nicht möglich"
+msgstr "mümkün değil"
+
+msgid "Bitte geben Sie Ihre vollständige Postleitzahl ein, dann sehen Sie den genauen Lieferpreis."
+msgstr "Kesin teslimat ücretini görmek için lütfen posta kodunuzu eksiksiz girin."
+
+msgid "Lieferdienst"
+msgstr "Teslimat servisi"
+
+msgid "Für Lieferdienste: Tomatenrot und Hellblau, kräftige Überschriften, runde Fotos."
+msgstr "Teslimat servisleri için: domates kırmızısı ve açık mavi, güçlü başlıklar, yuvarlak fotoğraflar."
+
+msgid "Postleitzahl → Bereiche → Beliebt → Liefergebiet"
+msgstr "Posta kodu → Bölümler → Popüler → Teslimat bölgesi"
+
+msgid "Liefern"
+msgstr "Teslimat"
+
+msgid "Selbst abholen"
+msgstr "Gel-al"
+
+msgid "Ihre Postleitzahl"
+msgstr "Posta kodunuz"
+
+msgid "Jetzt bestellen"
+msgstr "Şimdi sipariş ver"
+
+msgid "Hierhin liefern wir"
+msgstr "Teslimat bölgelerimiz"
+
+msgid "Zum Abholen bestellen"
+msgstr "Gel-al siparişi ver"
+
+msgid "keiner"
+msgstr "yok"
+
+msgid "je nach Ort"
+msgstr "bölgeye göre"
+
+msgid "Wie möchten Sie Ihr Essen bekommen?"
+msgstr "Yemeğinizi nasıl almak istersiniz?"
+
+#, python-format
+msgid "%(name)s: in den Warenkorb"
+msgstr "%(name)s: sepete ekle"
+
+msgid "Ihre Bestellung ist noch leer."
+msgstr "Siparişiniz henüz boş."
+
+msgid "Das hat nicht geklappt. Bitte prüfen Sie Ihre Bestellung."
+msgstr "Bu işe yaramadı. Lütfen siparişinizi kontrol edin."
+
+#, python-format
+msgid "%(name)s: einmal weniger"
+msgstr "%(name)s: bir azalt"
+
+#, python-format
+msgid "%(name)s: einmal mehr"
+msgstr "%(name)s: bir artır"
+
+#, python-format
+msgid "%(name)s: entfernen"
+msgstr "%(name)s: kaldır"
+
+msgid "Lieferung nach {plz}"
+msgstr "{plz} bölgesine teslimat"
+
+msgid "Noch {gap} bis zum Mindestbestellwert von {min}."
+msgstr "{min} minimum sipariş tutarına {gap} kaldı."
+
+msgid "Noch {gap}, dann liefern wir kostenlos."
+msgstr "{gap} daha ekleyin, teslimat ücretsiz olsun."
+
+msgid "Ihre Bestellung"
+msgstr "Siparişiniz"
+
+msgid "Zur Kasse"
+msgstr "Ödemeye geç"
+
+msgid "Welche Größe?"
+msgstr "Hangi boy?"
+
+msgid "Größen im Vergleich"
+msgstr "Boyların karşılaştırması"
+
+msgid "Fast geschafft"
+msgstr "Neredeyse tamam"
+
+msgid "Burger"
+msgstr "Burger"
+
+msgid "Cheddargelb und Himbeere, große Schrift und freigestellte Fotos."
+msgstr "Çedar sarısı ve ahududu, büyük yazı ve arka plansız fotoğraflar."
+
+msgid "Sushi"
+msgstr "Suşi"
+
+msgid "Helles Grau, Schwarz und Lachs; ruhig, mit runden Knöpfen."
+msgstr "Açık gri, siyah ve somon; sakin, yuvarlak düğmeli."
+
+msgid "Falafel und Kebab"
+msgstr "Falafel ve kebap"
+
+msgid "Türkis und Aubergine, kräftige Schrift, runde Fotos."
+msgstr "Turkuaz ve patlıcan moru, güçlü yazı, yuvarlak fotoğraflar."
+
+msgid "Roh"
+msgstr "Çiğ"
+
+msgid "Gegart"
+msgstr "Pişmiş"
 
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"

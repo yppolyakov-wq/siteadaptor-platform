@@ -1875,6 +1875,211 @@ def allergen_legend(groups):
         return []
 
 
+def _menu_part(read, empty=None):
+    """Кусок карты или панели меню: сбой не роняет страницу, но виден в журнале. Внутри
+    чужой транзакции — под точкой сохранения, иначе упал бы следующий запрос страницы."""
+    from django.db import connection, transaction
+
+    try:
+        if connection.in_atomic_block:
+            with transaction.atomic():
+                return read()
+        return read()
+    except Exception:  # noqa: BLE001 — панель есть на каждой странице
+        logger.exception("menu card part failed: %s", getattr(read, "__qualname__", read))
+        return empty
+
+
+@register.simple_tag(takes_context=True)
+def menu_today(context):
+    """FB-34.20.3: «Tageskarte» сегодня (`menu_card.today`); на запрос считается один раз —
+    её показывают и главная, и панель меню. В выходной день карты дня нет."""
+    request = context.get("request")
+    memo = getattr(request, "_menu_today", None)
+    if memo is None:
+        from apps.catalog import menu_card
+
+        memo = (None if _closed_today(request) else _menu_part(menu_card.today),)
+        if request is not None:
+            request._menu_today = memo
+    return memo[0]
+
+
+def _closed_today(request) -> bool:
+    """Ruhetag по часам работы бизнеса; часы не заданы — не знаем, значит открыто."""
+    from django.utils import timezone
+
+    from apps.tenants import openinghours
+
+    hours = getattr(getattr(request, "tenant", None), "opening_hours_structured", None)
+    return openinghours.open_on(hours, timezone.localdate()) is False
+
+
+@register.simple_tag(takes_context=True)
+def delivery_start(context):
+    """FB-34.60.6b: «liefern oder abholen» для первого экрана и зон (`orders/delivery_start.py`);
+    None — заказов на сайте нет или нечем получить."""
+    request = context.get("request")
+    if request is None or not context.get("storefront_orders_enabled"):
+        return None
+    memo = getattr(request, "_delivery_start", None)
+    if memo is None:
+        from apps.orders import delivery_start as start
+
+        memo = (_menu_part(lambda: start.for_home(request.tenant)),)
+        request._delivery_start = memo
+    return memo[0]
+
+
+@register.simple_tag
+def size_rings(product):
+    """FB-34.60.7a: размеры «N cm» кольцами вокруг фото (`menu_card.rings`)."""
+    from apps.catalog import menu_card
+
+    return _menu_part(lambda: menu_card.rings(product), [])
+
+
+@register.simple_tag
+def dish_rows(products):
+    """FB-34.60.7a: «Passt dazu» плитками меню (`menu_card.dishes`)."""
+    from apps.catalog import menu_card
+
+    return menu_card.dishes(products)
+
+
+@register.simple_tag
+def size_choices(product):
+    """FB-34.60.7a: варианты блюда плитками (`menu_card.size_choices`)."""
+    from apps.catalog import menu_card
+
+    return menu_card.size_choices(product)
+
+
+@register.simple_tag(takes_context=True)
+def order_bag(context):
+    """FB-34.60.6c: корзина рядом с меню «Lieferung» (`orders/bag.py`); None — заказов нет."""
+    request = context.get("request")
+    if request is None or not context.get("storefront_orders_enabled"):
+        return None
+    from apps.catalog import theke_page
+    from apps.orders import bag
+
+    return bag.context(request, theke_page._cart(request), look="lieferung")
+
+
+@register.simple_tag
+def lead_dish(lead, products):
+    """FB-34.60.6b: блюдо у фото первого экрана (`menu_card.lead_dish`)."""
+    from apps.catalog import menu_card
+
+    return _menu_part(lambda: menu_card.lead_dish(lead, products))
+
+
+@register.simple_tag
+def menu_excerpt(groups):
+    """FB-34.20.3: выдержка карты для главной (`menu_card.excerpt`)."""
+    from apps.catalog import menu_card
+
+    return _menu_part(lambda: menu_card.excerpt(groups), [])
+
+
+@register.simple_tag(takes_context=True)
+def card_prices_shown(context) -> bool:
+    """FB-34.20.3: показывать ли цены карты вне её страницы (панель меню есть всюду, а `site` —
+    нет). Правило прежнее (DS-7): при продаже цена обязательна, иначе — выбор владельца."""
+    from apps.core import modules
+
+    tenant = getattr(context.get("request"), "tenant", None)
+    config = getattr(tenant, "site_config", None) or {}
+    return tenant is not None and (
+        modules.is_module_active(tenant, "orders") or config.get("menu_show_prices") is not False
+    )
+
+
+@register.simple_tag
+def menu_index(children):
+    """FB-34.20.3: разделы карты в панели меню — [{label, url, low, children}], «ab» — низшая
+    цена раздела вместе с подразделами."""
+    from apps.catalog import menu_card
+
+    low = _menu_part(menu_card.lowest_prices, {})
+    return [
+        {
+            "label": c["label"],
+            "url": c["url"],
+            "low": low.get(c.get("slug")),
+            "children": c.get("children") or [],
+        }
+        for c in children or []
+    ]
+
+
+@register.simple_tag(takes_context=True)
+def table_party_choices(context):
+    """FB-34.20.3: числа гостей для «Tisch für heute»; [] — столов онлайн нет, полосы нет."""
+    return online_party_choices(context.get("request"))
+
+
+def online_party_choices(request) -> list:
+    """Числа гостей онлайн-столов, один раз на запрос (шапка, панель меню, главная)."""
+    from apps.booking import free_tables
+    from apps.core import modules
+
+    tenant = getattr(request, "tenant", None)
+    if tenant is None or not modules.is_module_active(tenant, "booking"):
+        return []
+    memo = getattr(request, "_table_party_choices", None)
+    if memo is None:
+        memo = _menu_part(lambda: free_tables.party_choices(tenant), [])
+        request._table_party_choices = memo
+    return memo
+
+
+@register.simple_tag
+def desc_lang(obj) -> str:
+    """Язык описания с оверлеем `description_i18n`, если перевода на язык гостя нет."""
+    from apps.catalog.week_plan import text_lang
+
+    return text_lang({"de": obj.description, **(obj.description_i18n or {})})
+
+
+@register.simple_tag
+def lang_name(obj):
+    """FB-34.20.4: имя объекта; не переведённое на язык гостя — с `lang` (читает верный голос)."""
+    from django.utils.html import format_html
+
+    from apps.catalog.week_plan import text_lang
+
+    if hasattr(obj, "name_localized"):  # набор: база — поле, переводы — рядом
+        text, names = obj.name_localized(), {"de": obj.name, **(obj.name_i18n or {})}
+    else:
+        text, names = str(obj), getattr(obj, "name", None)
+    lang = text_lang(names) if isinstance(names, dict) else ""
+    return format_html('<span lang="{}">{}</span>', lang, text) if lang else text
+
+
+@register.simple_tag(takes_context=True)
+def menu_neighbours(context, product):
+    """FB-34.20.4: «Davor/Danach auf der Karte» (`menu_card.neighbours`)."""
+    from apps.catalog import menu_card
+
+    sort = context.get("card_sort") or ""  # порядок карты — от вьюхи товара
+    before, after = _menu_part(lambda: menu_card.neighbours(product, sort), (None, None))
+    return {"before": before, "after": after}
+
+
+@register.simple_tag(takes_context=True)
+def menu_set_of_the_day(context):
+    """FB-34.20.3: первый набор («Mittags in drei Gängen») на лист дня; только при заказах."""
+    from apps.catalog.combos import active_combos
+    from apps.core import modules
+
+    tenant = getattr(context.get("request"), "tenant", None)
+    if tenant is None or not modules.is_module_active(tenant, "orders"):
+        return None
+    return _menu_part(lambda: active_combos().prefetch_related(None).first())
+
+
 @register.simple_tag
 def additive_legend(groups):
     """KA-12 WR-2 (E3.12): легенда номеров Zusatzstoffe по фактически встреченным

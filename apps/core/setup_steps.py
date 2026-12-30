@@ -179,13 +179,23 @@ def _post_template(request):
     from apps.tenants import sitetemplates
 
     # DS-3c: сборка (Startpaket) — Look + виды вывода одним кликом (приоритетнее).
-    bundle = request.POST.get("bundle", "")
-    if bundle and sitetemplates.apply_bundle(request.tenant, bundle):
-        return
-    look = request.POST.get("look", "")
-    if look and sitetemplates.apply_look(request.tenant, look):
-        return
-    sitetemplates.apply_template(request.tenant, request.POST.get("template", ""))
+    # FB-34.20: выбранное не применилось (старая вкладка, тема не под устройство сайта) —
+    # отказ словами и слайд на месте, к следующему виду не проваливаемся: отмеченный шаблон
+    # молча перестроил бы главную. Пустой выбор — «оставить как есть».
+    for name, apply in (
+        ("bundle", sitetemplates.apply_bundle),
+        ("look", sitetemplates.apply_look),
+        ("template", sitetemplates.apply_template),
+    ):
+        key = request.POST.get(name, "")
+        if not key:
+            continue
+        if apply(request.tenant, key):
+            return None
+        if request.POST.get("action") != "live":  # живое превью: сообщения копились бы
+            messages.error(request, _("Dieses Design gibt es nicht."))
+        return False
+    return None
 
 
 def _post_company(request):
@@ -544,7 +554,11 @@ def _ctx_template(request):
 
     return {
         "templates": sitetemplates.template_cards(request.tenant.business_type),
-        "looks": sitetemplates.looks_for(request.tenant.business_type),
+        # дизайн уже выбран — ни один шаблон не отмечен, иначе «Weiter» снял бы его
+        "design_chosen": bool((request.tenant.site_config or {}).get("design")),
+        "looks": sitetemplates.looks_for(
+            request.tenant.business_type, sitetemplates.layout_of(request.tenant.site_config)
+        ),
         # DS-3c: сборки (Startpakete) — карточки НАД Look-галереей.
         "bundles": sitetemplates.bundles_for(request.tenant.business_type, request.tenant),
     }

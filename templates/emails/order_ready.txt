@@ -6,7 +6,7 @@
 {% endif %}{{ order.reference_code }}
 {% if order.pickup_slot and not order.is_delivery %}{% trans "Abholzeit" %}: {{ order.pickup_slot|date:"D d.m., H:i" }}
 {% endif %}
-{% trans "Bezahlt wird bei der Abholung." %}
+{% if order.is_delivery %}{% trans "Bezahlt wird bei der Lieferung." %}{% else %}{% trans "Bezahlt wird bei der Abholung." %}{% endif %}
 
 {% if unsubscribe_url %}—
 {% trans "Keine E-Mails mehr erhalten" %}: {{ unsubscribe_url }}

@@ -112,10 +112,20 @@ def table_slots(day, party: int, fitting=None) -> list:
     from . import availability
 
     merged: dict = {}
-    for table in fitting_tables(party) if fitting is None else fitting:
-        for start, end in availability.free_slots(table, day):
+    pool = fitting_tables(party) if fitting is None else fitting
+    free = availability.free_slots_many(pool, day)[day]
+    for table in pool:
+        for start, end in free[table.pk]:
             merged.setdefault((start, end), []).append(table)
     return [(s, e, merged[(s, e)]) for s, e in sorted(merged)]
+
+
+def free_days(first, last, fitting) -> set:
+    """Дни периода, где есть хоть один свободный стол, — одним чтением (полоса дней)."""
+    from . import availability
+
+    by_day = availability.free_slots_many(fitting, first, last)
+    return {day for day, tables in by_day.items() if any(tables.values())}
 
 
 def has_table_slot(day, party: int, fitting=None) -> bool:

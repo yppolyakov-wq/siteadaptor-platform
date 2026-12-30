@@ -12,7 +12,7 @@
             {% elif request.tenant.address %}
               <dt class="text-gray-500">{% trans "Abholort" %}</dt><dd>{{ request.tenant.address }}</dd>
             {% endif %}
-          {% else %}
+          {% else %}{# у курьера с зонами порог и минимум — в строках зон #}
             <dt class="text-gray-500">{% trans "Preis" %}</dt>
             <dd>
               {% if r.tiers %}
@@ -21,12 +21,12 @@
             </dd>
             {% if r.zones %}
               <dt class="text-gray-500">{% trans "Liefergebiete" %}</dt>
-              <dd>{% for z in r.zones %}<span class="block">{% trans "PLZ" %} {{ z.plz }}{% if z.eur %}: {{ z.eur }} €{% endif %}</span>{% endfor %}{% if r.m.restrict_to_zones %}<span class="block text-gray-500">{% trans "Nur in diese Gebiete." %}</span>{% endif %}</dd>
+              <dd>{% for z in r.zones %}<span class="block">{% include "storefront/_zone_row.html" %}</span>{% endfor %}{% if r.m.restrict_to_zones %}<span class="block text-gray-500">{% trans "Nur in diese Gebiete." %}</span>{% endif %}</dd>
             {% endif %}
-            {% if r.free %}<dt class="text-gray-500">{% trans "Kostenlos ab" %}</dt><dd>{{ r.free }} €</dd>{% endif %}
+            {% if r.free and not r.zones %}<dt class="text-gray-500">{% trans "Kostenlos ab" %}</dt><dd>{{ r.free }} €</dd>{% endif %}
             {% if r.time %}<dt class="text-gray-500">{% trans "Lieferzeit" %}</dt><dd>{{ r.time }}</dd>{% endif %}
           {% endif %}
-          {% if r.min %}<dt class="text-gray-500">{% trans "Mindestbestellwert" %}</dt><dd>{{ r.min }} €</dd>{% endif %}
+          {% if r.min and not r.zones %}<dt class="text-gray-500">{% trans "Mindestbestellwert" %}</dt><dd>{{ r.min }} €</dd>{% endif %}
           {% if r.m.area_text %}<dt class="text-gray-500">{% trans "Hinweis" %}</dt><dd>{{ r.m.area_text }}</dd>{% endif %}
         </dl>
       </li>

@@ -180,3 +180,29 @@ def test_sp1_slots_calendar_left_of_times():
     assert body.index("data-slots-calendar") < body.index("data-slots-day")
     picker = body.split("data-party-picker")[0].rsplit("<div", 1)[-1]
     assert "flex-wrap" in picker
+
+
+def test_free_slots_many_equals_free_slots():
+    """FB-34.20: пачка столов — то же правило, что по одному: комбинация, бронь, закрытый день."""
+    from apps.booking import availability, occupancy
+    from apps.booking.models import ClosedDate
+
+    one, two, three = _table("A", 2), _table("B", 2), _table("C", 4)
+    combo = _table("A+B", 4)
+    occupancy.set_parts(combo, [one.pk, two.pk])
+    start = _start(18)
+    services.book(
+        resource=one,
+        start=start,
+        end=start + timedelta(hours=2),
+        name="G",
+        email="g@example.com",
+    )
+    ClosedDate.objects.create(resource=three, date=DAY)
+    tables = [one, two, three, combo]
+    week = DAY + timedelta(days=7)
+    found = availability.free_slots_many(tables, DAY, week)
+    assert len(found) == 8 and found[DAY][two.pk] and found[week][combo.pk]
+    for day, by_table in found.items():
+        assert by_table == {t.pk: availability.free_slots(t, day) for t in tables}
+        assert (day in table_rules.free_days(DAY, week, tables)) == any(by_table.values())

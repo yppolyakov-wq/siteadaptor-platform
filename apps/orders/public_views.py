@@ -1003,11 +1003,13 @@ def _bag_response(request):
     from . import bag
 
     summed = cart_sum(request)
-    ctx = bag.context(request, summed, slot=theke_page.slot_for(request, summed))
+    look = bag.look_of(request)
+    slot = theke_page.slot_for(request, summed) if bag.LOOKS[look]["slot"] else None
+    ctx = bag.context(request, summed, slot=slot, look=look)
     response = JsonResponse(
         {
             "ok": True,
-            "bag": render_to_string("storefront/theke/_bag.html", ctx, request=request),
+            "bag": render_to_string(bag.LOOKS[look]["template"], ctx, request=request),
             "steps": ctx["bag_steps"],
             "count": ctx["bag_count"],
             "total": ctx["bag_total_text"],
@@ -1202,7 +1204,7 @@ def cart_sum(request) -> dict:
 def cart_view(request):
     _require_orders_active(request)
 
-    summed = cart_sum(request)
+    summed = request._tk_cart = cart_sum(request)  # шапка корзину заново не считает
     items, lines, rows = summed["items"], summed["lines"], summed["rows"]
     combo_items, pool_items = summed["combo_items"], summed["pool_items"]
     combo_rows, currency = summed["combo_rows"], summed["currency"]
@@ -1302,7 +1304,7 @@ def cart_view(request):
     ctx.update(
         delivery_choice.context(
             tenant,
-            int((total - discount) * 100),
+            int(total * 100),  # минимум и «бесплатно от» — как в заказе: сумма до кода
             parcel=_parcel,
             ready=preorder.ready_day(lead_products),
         )
@@ -1317,7 +1319,7 @@ def cart_view(request):
         # M4-D (план m4-boutique-plan-2026-07-30): «Noch X € bis kostenlosem
         # Versand» — остаток до бесплатной доставки (0 = порог достигнут/не задан).
         _free = ctx.get("delivery_free_cents") or 0
-        _grand = int(ctx.get("grand_cents") or 0)
+        _grand = int(total * 100)
         _gap = max(0, _free - _grand) if _free else 0
         ctx["delivery_free_gap_cents"] = _gap
         ctx["delivery_free_gap_eur"] = f"{_gap / 100:.2f}" if _gap else ""
@@ -2199,16 +2201,8 @@ def shipping_info(request):
                 for t in method.weight_tiers or []
                 if isinstance(t, dict) and t.get("max_g")
             ]
-        zones = [
-            {
-                "plz": z.get("plz", ""),
-                "eur": shipping_views._eur(z.get("fee_cents"))
-                if z.get("fee_cents") not in (None, "")
-                else "",
-            }
-            for z in (method.zones or [])
-            if isinstance(z, dict) and method.kind == ShippingMethod.KIND_COURIER
-        ]
+        prices = shipping.zone_prices(method)
+        zones = delivery_choice.zone_rows(prices) if prices else []
         rows.append(
             {
                 "m": method,

@@ -3,7 +3,7 @@
 карта снизу | split: карта третьей колонкой | map_first: карта сверху |
 compact: плоская строка без карточки и карты. Гейт заполненности — снаружи
 вариантов.{% endcomment %}
-{% if request.tenant.address or request.tenant.opening_hours or request.tenant.public_phone or request.tenant.public_email or request.tenant.open_status or request.tenant.latitude %}
+{% if storefront_layout == "lieferung" %}{% include "storefront/lieferung/_zonen.html" %}{% elif request.tenant.address or request.tenant.opening_hours or request.tenant.public_phone or request.tenant.public_email or request.tenant.open_status or request.tenant.latitude %}
 {% if section_row.style == "compact" %}
 <section data-reveal class="mb-10">
   <div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-gray-600">
@@ -37,7 +37,7 @@ compact: плоская строка без карточки и карты. Ге
       <div>
         <p class="font-medium text-gray-700 mb-1">{% trans "Opening hours" %}</p>
         {% if request.tenant.open_status %}<p>{% trans "Today" %}: {{ request.tenant.todays_hours }}</p>{% endif %}
-        {% if request.tenant.opening_hours %}<p class="whitespace-pre-line">{{ request.tenant.opening_hours }}</p>{% endif %}
+        {% if request.tenant.opening_hours %}<p class="whitespace-pre-line">{{ request.tenant.opening_hours_localized }}</p>{% endif %}
       </div>
     {% endif %}
     {% if section_row.style == "split" and request.tenant.latitude and request.tenant.longitude %}

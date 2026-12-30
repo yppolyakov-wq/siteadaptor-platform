@@ -112,7 +112,7 @@
     {% for t in templates %}
       <label class="border border-gray-200 rounded-xl p-4 flex flex-col cursor-pointer bg-white hover:ring-1 hover:ring-indigo-300 has-[:checked]:ring-2 has-[:checked]:ring-indigo-500">
         <span class="flex items-center gap-2 mb-1">
-          <input type="radio" name="template" value="{{ t.key }}" {% if forloop.first %}checked{% endif %} class="border-gray-300">
+          <input type="radio" name="template" value="{{ t.key }}" {% if forloop.first and not design_chosen %}checked{% endif %} class="border-gray-300">
           {% if t.accent %}<span class="inline-block w-3 h-3 rounded-full shrink-0" style="background: {{ t.accent }};" title="{{ t.accent }}"></span>{% endif %}
           <span class="font-medium text-sm">{{ t.label }}</span>
           {% if t.recommended %}<span class="text-[11px] bg-green-100 text-green-700 rounded-full px-2 py-0.5">{% trans "Recommended" %}</span>{% endif %}

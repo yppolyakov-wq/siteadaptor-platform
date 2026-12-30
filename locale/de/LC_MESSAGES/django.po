@@ -42551,6 +42551,181 @@ msgid_plural "%(n)s Stück im Laden"
 msgstr[0] "%(n)s Stück im Laden"
 msgstr[1] "%(n)s Stück im Laden"
 
+msgid "Wie eine gedruckte Karte: weißes Blatt, Lindgrün, klassische Schrift."
+msgstr "Wie eine gedruckte Karte: weißes Blatt, Lindgrün, klassische Schrift."
+
+msgid "Gericht des Tages → Karte → Tisch → Anfahrt"
+msgstr "Gericht des Tages → Karte → Tisch → Anfahrt"
+
+msgid "Aufbau der Seiten"
+msgstr "Aufbau der Seiten"
+
+msgid "Karte als PDF"
+msgstr "Karte als PDF"
+
+msgid "Allergene"
+msgstr "Allergene"
+
+msgid "Zusatzstoffe"
+msgstr "Zusatzstoffe"
+
+msgid "Bei einer starken Allergie sprechen Sie uns bitte vor dem Bestellen an."
+msgstr "Bei einer starken Allergie sprechen Sie uns bitte vor dem Bestellen an."
+
+msgid "Tageskarte"
+msgstr "Tageskarte"
+
+msgid "Ganze Karte lesen"
+msgstr "Ganze Karte lesen"
+
+msgid "A bis N: Allergene"
+msgstr "A bis N: Allergene"
+
+msgid "Tisch für heute"
+msgstr "Tisch für heute"
+
+msgid "Anderen Tag wählen"
+msgstr "Anderen Tag wählen"
+
+msgid "Noch frei:"
+msgstr "Noch frei:"
+
+msgid "Heute ist online kein Tisch mehr frei."
+msgstr "Heute ist online kein Tisch mehr frei."
+
+msgid "Speisekarte öffnen"
+msgstr "Speisekarte öffnen"
+
+msgid "Heute auf der Tageskarte"
+msgstr "Heute auf der Tageskarte"
+
+#, python-format
+msgid "Heute gibt es %(dish)s"
+msgstr "Heute gibt es %(dish)s"
+
+#, python-format
+msgid "heute %(n)s Gericht"
+msgid_plural "heute %(n)s Gerichte"
+msgstr[0] "heute %(n)s Gericht"
+msgstr[1] "heute %(n)s Gerichte"
+
+#, python-format
+msgid "%(n)s Person"
+msgid_plural "%(n)s Personen"
+msgstr[0] "%(n)s Person"
+msgstr[1] "%(n)s Personen"
+
+msgid "Weitere Gerichte auf der Karte"
+msgstr "Weitere Gerichte auf der Karte"
+
+msgid "Davor auf der Karte"
+msgstr "Davor auf der Karte"
+
+msgid "Danach auf der Karte"
+msgstr "Danach auf der Karte"
+
+msgid "Ohne Konto."
+msgstr "Ohne Konto."
+
+msgid "Wie viele Gäste?"
+msgstr "Wie viele Gäste?"
+
+msgid "Welcher Tag?"
+msgstr "Welcher Tag?"
+
+msgid "Um wie viel Uhr?"
+msgstr "Um wie viel Uhr?"
+
+#, python-format
+msgid "Mehr als %(n)s? Rufen Sie uns bitte an:"
+msgstr "Mehr als %(n)s? Rufen Sie uns bitte an:"
+
+msgid "nichts frei"
+msgstr "nichts frei"
+
+msgid "Frühere Tage"
+msgstr "Frühere Tage"
+
+msgid "Spätere Tage"
+msgstr "Spätere Tage"
+
+msgid "Mittags"
+msgstr "Mittags"
+
+msgid "Abends"
+msgstr "Abends"
+
+msgid "Dürfen wir etwas vorbereiten?"
+msgstr "Dürfen wir etwas vorbereiten?"
+
+msgid "Wer kommt?"
+msgstr "Wer kommt?"
+
+msgid "Kinderstuhl"
+msgstr "Kinderstuhl"
+
+msgid "Hund kommt mit"
+msgstr "Hund kommt mit"
+
+msgid "Platz für Rollstuhl"
+msgstr "Platz für Rollstuhl"
+
+#, python-format
+msgid "Der Tisch gehört Ihnen bis %(t)s Uhr."
+msgstr "Der Tisch gehört Ihnen bis %(t)s Uhr."
+
+msgid "Mit E-Mail-Adresse bekommen Sie eine Bestätigung."
+msgstr "Mit E-Mail-Adresse bekommen Sie eine Bestätigung."
+
+msgid "Wählen Sie noch eine Uhrzeit."
+msgstr "Wählen Sie noch eine Uhrzeit."
+
+msgid "erhältlich"
+msgstr "erhältlich"
+
+msgid "nicht erhältlich"
+msgstr "nicht erhältlich"
+
+msgid "Was die Buchstaben bedeuten"
+msgstr "Was die Buchstaben bedeuten"
+
+msgid "Die Zeiten konnten nicht geladen werden."
+msgstr "Die Zeiten konnten nicht geladen werden."
+
+#, python-format
+msgid "%(n)s Gericht"
+msgid_plural "%(n)s Gerichte"
+msgstr[0] "%(n)s Gericht"
+msgstr[1] "%(n)s Gerichte"
+
+#: FB-34.20.4
+#, python-format
+msgid "Bitte kürzen: höchstens %(n)s Zeichen."
+msgstr "Bitte kürzen: höchstens %(n)s Zeichen."
+
+#: FB-34.20.4
+msgid "Das Formular folgt."
+msgstr "Das Formular folgt."
+
+#: FB-34.20.5
+#, python-format
+msgid "%(section)s auf der Speisekarte von %(name)s."
+msgstr "%(section)s auf der Speisekarte von %(name)s."
+
+#: FB-34.20.5
+#, python-format
+msgid "Speisekarte von %(name)s online lesen."
+msgstr "Speisekarte von %(name)s online lesen."
+
+#: FB-34.20.5
+#, python-format
+msgid "Tisch bei %(name)s online reservieren: Tag und Uhrzeit wählen, ohne Konto."
+msgstr "Tisch bei %(name)s online reservieren: Tag und Uhrzeit wählen, ohne Konto."
+
+#: FB-34.20.5
+msgid "Ihre Reservierung wird gerade gespeichert. Einen Moment."
+msgstr "Ihre Reservierung wird gerade gespeichert. Einen Moment."
+
 msgid "Klassik"
 msgstr "Klassik"
 
@@ -42662,6 +42837,152 @@ msgstr "Outlet"
 #, python-format
 msgid "Sie sparen %(eur)s %(c)s"
 msgstr "Sie sparen %(eur)s %(c)s"
+
+msgid "Preis je nach Postleitzahl"
+msgstr "Preis je nach Postleitzahl"
+
+msgid "Der Lieferpreis hängt von Ihrer Postleitzahl ab."
+msgstr "Der Lieferpreis hängt von Ihrer Postleitzahl ab."
+
+msgid "Lieferung nach {plz}: {fee}."
+msgstr "Lieferung nach {plz}: {fee}."
+
+msgid "Ab {free} kostenlos."
+msgstr "Ab {free} kostenlos."
+
+msgid "Mindestbestellwert {min}."
+msgstr "Mindestbestellwert {min}."
+
+msgid "Mindestbestellwert {min}, es fehlen noch {gap}."
+msgstr "Mindestbestellwert {min}, es fehlen noch {gap}."
+
+msgid "Nach {plz} liefern wir leider nicht."
+msgstr "Nach {plz} liefern wir leider nicht."
+
+msgid "Liefergebiete und Preise"
+msgstr "Liefergebiete und Preise"
+
+msgid "Übrige Orte"
+msgstr "Übrige Orte"
+
+#, python-format
+msgid "Die Lieferung nach %(plz)s kostet jetzt %(fee)s €. Bitte prüfen Sie den Betrag und bestellen Sie noch einmal."
+msgstr "Die Lieferung nach %(plz)s kostet jetzt %(fee)s €. Bitte prüfen Sie den Betrag und bestellen Sie noch einmal."
+
+msgid "Bezahlt wird bei der Lieferung."
+msgstr "Bezahlt wird bei der Lieferung."
+
+msgid "nicht möglich"
+msgstr "nicht möglich"
+
+msgid "Bitte geben Sie Ihre vollständige Postleitzahl ein, dann sehen Sie den genauen Lieferpreis."
+msgstr "Bitte geben Sie Ihre vollständige Postleitzahl ein, dann sehen Sie den genauen Lieferpreis."
+
+msgid "Lieferdienst"
+msgstr "Lieferdienst"
+
+msgid "Für Lieferdienste: Tomatenrot und Hellblau, kräftige Überschriften, runde Fotos."
+msgstr "Für Lieferdienste: Tomatenrot und Hellblau, kräftige Überschriften, runde Fotos."
+
+msgid "Postleitzahl → Bereiche → Beliebt → Liefergebiet"
+msgstr "Postleitzahl → Bereiche → Beliebt → Liefergebiet"
+
+msgid "Liefern"
+msgstr "Liefern"
+
+msgid "Selbst abholen"
+msgstr "Selbst abholen"
+
+msgid "Ihre Postleitzahl"
+msgstr "Ihre Postleitzahl"
+
+msgid "Jetzt bestellen"
+msgstr "Jetzt bestellen"
+
+msgid "Hierhin liefern wir"
+msgstr "Hierhin liefern wir"
+
+msgid "Zum Abholen bestellen"
+msgstr "Zum Abholen bestellen"
+
+msgid "keiner"
+msgstr "keiner"
+
+msgid "je nach Ort"
+msgstr "je nach Ort"
+
+msgid "Wie möchten Sie Ihr Essen bekommen?"
+msgstr "Wie möchten Sie Ihr Essen bekommen?"
+
+#, python-format
+msgid "%(name)s: in den Warenkorb"
+msgstr "%(name)s: in den Warenkorb"
+
+msgid "Ihre Bestellung ist noch leer."
+msgstr "Ihre Bestellung ist noch leer."
+
+msgid "Das hat nicht geklappt. Bitte prüfen Sie Ihre Bestellung."
+msgstr "Das hat nicht geklappt. Bitte prüfen Sie Ihre Bestellung."
+
+#, python-format
+msgid "%(name)s: einmal weniger"
+msgstr "%(name)s: einmal weniger"
+
+#, python-format
+msgid "%(name)s: einmal mehr"
+msgstr "%(name)s: einmal mehr"
+
+#, python-format
+msgid "%(name)s: entfernen"
+msgstr "%(name)s: entfernen"
+
+msgid "Lieferung nach {plz}"
+msgstr "Lieferung nach {plz}"
+
+msgid "Noch {gap} bis zum Mindestbestellwert von {min}."
+msgstr "Noch {gap} bis zum Mindestbestellwert von {min}."
+
+msgid "Noch {gap}, dann liefern wir kostenlos."
+msgstr "Noch {gap}, dann liefern wir kostenlos."
+
+msgid "Ihre Bestellung"
+msgstr "Ihre Bestellung"
+
+msgid "Zur Kasse"
+msgstr "Zur Kasse"
+
+msgid "Welche Größe?"
+msgstr "Welche Größe?"
+
+msgid "Größen im Vergleich"
+msgstr "Größen im Vergleich"
+
+msgid "Fast geschafft"
+msgstr "Fast geschafft"
+
+msgid "Burger"
+msgstr "Burger"
+
+msgid "Cheddargelb und Himbeere, große Schrift und freigestellte Fotos."
+msgstr "Cheddargelb und Himbeere, große Schrift und freigestellte Fotos."
+
+msgid "Sushi"
+msgstr "Sushi"
+
+msgid "Helles Grau, Schwarz und Lachs; ruhig, mit runden Knöpfen."
+msgstr "Helles Grau, Schwarz und Lachs; ruhig, mit runden Knöpfen."
+
+msgid "Falafel und Kebab"
+msgstr "Falafel und Kebab"
+
+msgid "Türkis und Aubergine, kräftige Schrift, runde Fotos."
+msgstr "Türkis und Aubergine, kräftige Schrift, runde Fotos."
+
+msgid "Roh"
+msgstr "Roh"
+
+msgid "Gegart"
+msgstr "Gegart"
 
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"

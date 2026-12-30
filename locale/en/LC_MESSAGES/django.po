@@ -42464,6 +42464,181 @@ msgid_plural "%(n)s Stück im Laden"
 msgstr[0] "%(n)s in store"
 msgstr[1] "%(n)s in store"
 
+msgid "Wie eine gedruckte Karte: weißes Blatt, Lindgrün, klassische Schrift."
+msgstr "Like a printed menu: white sheet, linden green, classic lettering."
+
+msgid "Gericht des Tages → Karte → Tisch → Anfahrt"
+msgstr "Dish of the day → Menu → Table → Directions"
+
+msgid "Aufbau der Seiten"
+msgstr "Page structure"
+
+msgid "Karte als PDF"
+msgstr "Menu as PDF"
+
+msgid "Allergene"
+msgstr "Allergens"
+
+msgid "Zusatzstoffe"
+msgstr "Additives"
+
+msgid "Bei einer starken Allergie sprechen Sie uns bitte vor dem Bestellen an."
+msgstr "If you have a severe allergy, please talk to us before you order."
+
+msgid "Tageskarte"
+msgstr "Today's menu"
+
+msgid "Ganze Karte lesen"
+msgstr "See the full menu"
+
+msgid "A bis N: Allergene"
+msgstr "A to N: allergens"
+
+msgid "Tisch für heute"
+msgstr "Table for today"
+
+msgid "Anderen Tag wählen"
+msgstr "Choose another day"
+
+msgid "Noch frei:"
+msgstr "Still free:"
+
+msgid "Heute ist online kein Tisch mehr frei."
+msgstr "No more tables online today."
+
+msgid "Speisekarte öffnen"
+msgstr "Open the menu"
+
+msgid "Heute auf der Tageskarte"
+msgstr "On today's menu"
+
+#, python-format
+msgid "Heute gibt es %(dish)s"
+msgstr "Today: %(dish)s"
+
+#, python-format
+msgid "heute %(n)s Gericht"
+msgid_plural "heute %(n)s Gerichte"
+msgstr[0] "%(n)s dish today"
+msgstr[1] "%(n)s dishes today"
+
+#, python-format
+msgid "%(n)s Person"
+msgid_plural "%(n)s Personen"
+msgstr[0] "%(n)s person"
+msgstr[1] "%(n)s people"
+
+msgid "Weitere Gerichte auf der Karte"
+msgstr "More dishes on the menu"
+
+msgid "Davor auf der Karte"
+msgstr "Before this on the menu"
+
+msgid "Danach auf der Karte"
+msgstr "Next on the menu"
+
+msgid "Ohne Konto."
+msgstr "No account needed."
+
+msgid "Wie viele Gäste?"
+msgstr "How many guests?"
+
+msgid "Welcher Tag?"
+msgstr "Which day?"
+
+msgid "Um wie viel Uhr?"
+msgstr "What time?"
+
+#, python-format
+msgid "Mehr als %(n)s? Rufen Sie uns bitte an:"
+msgstr "More than %(n)s? Please call us:"
+
+msgid "nichts frei"
+msgstr "nothing free"
+
+msgid "Frühere Tage"
+msgstr "Earlier days"
+
+msgid "Spätere Tage"
+msgstr "Later days"
+
+msgid "Mittags"
+msgstr "Lunch"
+
+msgid "Abends"
+msgstr "Evening"
+
+msgid "Dürfen wir etwas vorbereiten?"
+msgstr "Anything we can prepare?"
+
+msgid "Wer kommt?"
+msgstr "Who is coming?"
+
+msgid "Kinderstuhl"
+msgstr "High chair"
+
+msgid "Hund kommt mit"
+msgstr "Bringing a dog"
+
+msgid "Platz für Rollstuhl"
+msgstr "Space for a wheelchair"
+
+#, python-format
+msgid "Der Tisch gehört Ihnen bis %(t)s Uhr."
+msgstr "The table is yours until %(t)s."
+
+msgid "Mit E-Mail-Adresse bekommen Sie eine Bestätigung."
+msgstr "Leave an email address and we will send a confirmation."
+
+msgid "Wählen Sie noch eine Uhrzeit."
+msgstr "Now pick a time."
+
+msgid "erhältlich"
+msgstr "available"
+
+msgid "nicht erhältlich"
+msgstr "not available"
+
+msgid "Was die Buchstaben bedeuten"
+msgstr "What the letters mean"
+
+msgid "Die Zeiten konnten nicht geladen werden."
+msgstr "The times could not be loaded."
+
+#, python-format
+msgid "%(n)s Gericht"
+msgid_plural "%(n)s Gerichte"
+msgstr[0] "%(n)s dish"
+msgstr[1] "%(n)s dishes"
+
+#: FB-34.20.4
+#, python-format
+msgid "Bitte kürzen: höchstens %(n)s Zeichen."
+msgstr "Please shorten this: %(n)s characters at most."
+
+#: FB-34.20.4
+msgid "Das Formular folgt."
+msgstr "The form follows."
+
+#: FB-34.20.5
+#, python-format
+msgid "%(section)s auf der Speisekarte von %(name)s."
+msgstr "%(section)s on the menu of %(name)s."
+
+#: FB-34.20.5
+#, python-format
+msgid "Speisekarte von %(name)s online lesen."
+msgstr "Read the menu of %(name)s online."
+
+#: FB-34.20.5
+#, python-format
+msgid "Tisch bei %(name)s online reservieren: Tag und Uhrzeit wählen, ohne Konto."
+msgstr "Book a table at %(name)s online: choose day and time, no account needed."
+
+#: FB-34.20.5
+msgid "Ihre Reservierung wird gerade gespeichert. Einen Moment."
+msgstr "Your reservation is being saved. One moment."
+
 msgid "Klassik"
 msgstr "Classic"
 
@@ -42575,6 +42750,152 @@ msgstr "Outlet"
 #, python-format
 msgid "Sie sparen %(eur)s %(c)s"
 msgstr "You save %(eur)s %(c)s"
+
+msgid "Preis je nach Postleitzahl"
+msgstr "Price depends on postcode"
+
+msgid "Der Lieferpreis hängt von Ihrer Postleitzahl ab."
+msgstr "The delivery price depends on your postcode."
+
+msgid "Lieferung nach {plz}: {fee}."
+msgstr "Delivery to {plz}: {fee}."
+
+msgid "Ab {free} kostenlos."
+msgstr "Free from {free}."
+
+msgid "Mindestbestellwert {min}."
+msgstr "Minimum order {min}."
+
+msgid "Mindestbestellwert {min}, es fehlen noch {gap}."
+msgstr "Minimum order {min}, {gap} to go."
+
+msgid "Nach {plz} liefern wir leider nicht."
+msgstr "Sorry, we do not deliver to {plz}."
+
+msgid "Liefergebiete und Preise"
+msgstr "Delivery areas and prices"
+
+msgid "Übrige Orte"
+msgstr "All other areas"
+
+#, python-format
+msgid "Die Lieferung nach %(plz)s kostet jetzt %(fee)s €. Bitte prüfen Sie den Betrag und bestellen Sie noch einmal."
+msgstr "Delivery to %(plz)s now costs €%(fee)s. Please check the amount and place your order again."
+
+msgid "Bezahlt wird bei der Lieferung."
+msgstr "Payment is due on delivery."
+
+msgid "nicht möglich"
+msgstr "not available"
+
+msgid "Bitte geben Sie Ihre vollständige Postleitzahl ein, dann sehen Sie den genauen Lieferpreis."
+msgstr "Please enter your full postcode to see the exact delivery price."
+
+msgid "Lieferdienst"
+msgstr "Delivery service"
+
+msgid "Für Lieferdienste: Tomatenrot und Hellblau, kräftige Überschriften, runde Fotos."
+msgstr "For delivery services: tomato red and light blue, bold headings, round photos."
+
+msgid "Postleitzahl → Bereiche → Beliebt → Liefergebiet"
+msgstr "Postcode → Sections → Popular → Delivery area"
+
+msgid "Liefern"
+msgstr "Delivery"
+
+msgid "Selbst abholen"
+msgstr "Pickup"
+
+msgid "Ihre Postleitzahl"
+msgstr "Your postcode"
+
+msgid "Jetzt bestellen"
+msgstr "Order now"
+
+msgid "Hierhin liefern wir"
+msgstr "Where we deliver"
+
+msgid "Zum Abholen bestellen"
+msgstr "Order for collection"
+
+msgid "keiner"
+msgstr "none"
+
+msgid "je nach Ort"
+msgstr "depends on the area"
+
+msgid "Wie möchten Sie Ihr Essen bekommen?"
+msgstr "How would you like to get your food?"
+
+#, python-format
+msgid "%(name)s: in den Warenkorb"
+msgstr "%(name)s: add to cart"
+
+msgid "Ihre Bestellung ist noch leer."
+msgstr "Your order is still empty."
+
+msgid "Das hat nicht geklappt. Bitte prüfen Sie Ihre Bestellung."
+msgstr "That did not work. Please check your order."
+
+#, python-format
+msgid "%(name)s: einmal weniger"
+msgstr "%(name)s: one less"
+
+#, python-format
+msgid "%(name)s: einmal mehr"
+msgstr "%(name)s: one more"
+
+#, python-format
+msgid "%(name)s: entfernen"
+msgstr "%(name)s: remove"
+
+msgid "Lieferung nach {plz}"
+msgstr "Delivery to {plz}"
+
+msgid "Noch {gap} bis zum Mindestbestellwert von {min}."
+msgstr "{gap} more to reach the minimum order of {min}."
+
+msgid "Noch {gap}, dann liefern wir kostenlos."
+msgstr "{gap} more and we deliver for free."
+
+msgid "Ihre Bestellung"
+msgstr "Your order"
+
+msgid "Zur Kasse"
+msgstr "Checkout"
+
+msgid "Welche Größe?"
+msgstr "Which size?"
+
+msgid "Größen im Vergleich"
+msgstr "Sizes compared"
+
+msgid "Fast geschafft"
+msgstr "Almost done"
+
+msgid "Burger"
+msgstr "Burger"
+
+msgid "Cheddargelb und Himbeere, große Schrift und freigestellte Fotos."
+msgstr "Cheddar yellow and raspberry, large type and cut-out photos."
+
+msgid "Sushi"
+msgstr "Sushi"
+
+msgid "Helles Grau, Schwarz und Lachs; ruhig, mit runden Knöpfen."
+msgstr "Light grey, black and salmon; calm, with round buttons."
+
+msgid "Falafel und Kebab"
+msgstr "Falafel and kebab"
+
+msgid "Türkis und Aubergine, kräftige Schrift, runde Fotos."
+msgstr "Turquoise and aubergine, bold type, round photos."
+
+msgid "Roh"
+msgstr "Raw"
+
+msgid "Gegart"
+msgstr "Cooked"
 
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"

@@ -15,7 +15,7 @@ test_public (порядок CTA/точные href). Двухшаговость (
         счёта перевод НЕ находился (msgid искался как единственное число).{% endcomment %}
         <p class="mt-3 text-sm text-amber-700">{% blocktrans count n=product.stock_quantity %}Only {{ n }} left{% plural %}Only {{ n }} left{% endblocktrans %}</p>
       {% endif %}
-      {% include "storefront/_add_to_cart_form.html" %}
+      {% if storefront_layout == "lieferung" %}{% include "storefront/lieferung/_form.html" %}{% else %}{% include "storefront/_add_to_cart_form.html" %}{% endif %}
     {% else %}
       <p class="mt-6 text-sm font-medium text-red-600">{% trans "Sold out" %}</p>
     {% endif %}

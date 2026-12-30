@@ -50,10 +50,17 @@ def overlay_look(request) -> str:
     from apps.tenants import sitetemplates
 
     look = request.GET.get("look", "") if request.GET.get("preview") == "1" else ""
-    if not look:
-        bundle = sitetemplates.get_bundle(overlay_bundle_key(request))
-        look = bundle["look"] if bundle else ""
-    return look if sitetemplates.get_look_family(look) else ""
+    bundle = sitetemplates.get_bundle(overlay_bundle_key(request))
+    own = bundle["look"] if bundle else ""
+    if not look and not own:
+        return ""
+    # FB-34.60: предпросмотр = применение — тема не под это устройство страниц не показывается
+    site = getattr(getattr(request, "tenant", None), "site_config", None)
+    layout = bundle.get("layout", "") if bundle else sitetemplates.layout_of(site)
+    family = sitetemplates.get_look_family(look or own)
+    if sitetemplates.look_fits(family, layout):
+        return family["key"]
+    return own
 
 
 def demo_design_switch(request):

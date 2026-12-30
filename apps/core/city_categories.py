@@ -130,7 +130,7 @@ CATEGORIES: tuple[Category, ...] = (
     Category("lokale-produkte", "kunst-geschenke", _("Lokale Produkte")),
 )
 
-# Признаки: несколько у предложения. Диеты — те же коды, что `catalog/food.py` DIETS.
+# Признаки: несколько у предложения. Диеты — коды `catalog/food.py` DIETS, кроме «roh»/«gegart» (они о блюде, не о бизнесе).
 TAGS: tuple[tuple[str, object], ...] = (
     ("vegan", _("vegan")),
     ("vegetarisch", _("vegetarisch")),

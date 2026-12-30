@@ -12,7 +12,7 @@
 маркировка для очистки. Категории — со слагом ``demo-…``.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import timedelta
 from decimal import Decimal
 
@@ -36,7 +36,9 @@ def demo_image(keyword: str, *, w: int = 800, h: int = 600, lock: int = 1, cap: 
 
 def _product_images(img, lock: int, alt: str) -> list[dict]:
     """DL-16.4: `img` — ключ фото или СПИСОК ключей (первое главное; lock смещается,
-    чтобы кадры отличались)."""
+    чтобы кадры отличались). Пустой ключ — блюдо без фото (карта показывает его строкой)."""
+    if not img:
+        return []
     keys = list(img) if isinstance(img, (list, tuple)) else [img]
     out = []
     for i, kw in enumerate(keys):
@@ -330,6 +332,8 @@ class DemoKit:
     # LB-4d-3: оси «ЧТО» встроенного списка главной {section_key: {"sort": "newest",
     # "only": …}} — те же, что владелец задаёт в строке Студии (normalize чистит).
     section_data: dict = field(default_factory=dict)
+    # {"products": 4} — число карточек секции главной; нет ключа — общее умолчание
+    section_limits: dict = field(default_factory=dict)
     # ST-2: пресеты страниц page_presets [(host, preset_id), …] — info/cart.
     page_presets: list = field(default_factory=list)
     # Фидбэк 2026-08-26: C-блоки КОНКРЕТНОЙ страницы — {host: [(key, data), …]}.
@@ -24843,6 +24847,37 @@ def _outlet_kit() -> DemoKit:
 KITS["bargain_shop"] = _outlet_kit()
 
 
+def _gasthaus_kit() -> DemoKit:
+    """FB-34.20.5: `restaurant` — гастхаус дизайна «Speisekarte» поверх «Bella Vista»."""
+    from .demo_gasthaus import gasthaus_kit
+
+    # плиток «Schnellzugriff» у гастхауса нет: первый экран — блюдо дня, карта и стол
+    return gasthaus_kit(replace(RESTAURANT, hero_widget=""))
+
+
+KITS["restaurant"] = _gasthaus_kit()
+
+
+def _pizzeria_kit() -> DemoKit:
+    """FB-34.60.7c: пиццерия с доставкой «Nonna Pia» — витрина дизайна «Lieferung»."""
+    from .demo_pizzeria import pizzeria_kit
+
+    return pizzeria_kit(DemoKit)
+
+
+KITS["pizza_delivery"] = _pizzeria_kit()
+
+
+def _kuechen_kits() -> list[DemoKit]:
+    """FB-34.60.8: бургерная, суши и фалафель — три темы устройства «Lieferung»."""
+    from .demo_kuechen import burger_kit, falafel_kit, sushi_kit
+
+    return [burger_kit(DemoKit), sushi_kit(DemoKit), falafel_kit(DemoKit)]
+
+
+KITS.update({kit.key: kit for kit in _kuechen_kits()})
+
+
 #: Бюджет ширины строки меню в пикселях. Контейнер шапки — `max-w-7xl`, и на меню
 #: приходится ~788 px на широком экране (замер 1280/1440/1920), но на 1024 px
 #: остаётся заметно меньше. Берём с запасом, чтобы `fitNav` не уводил хвост в
@@ -25000,6 +25035,8 @@ def _kit_sections(kit: DemoKit) -> list[dict]:
         rows_cap = kit.section_rows.get(s["key"])
         if rows_cap:
             s["rows"] = rows_cap  # MEN-24c: кап строк прайс-вида (normalize клампит)
+        if s["key"] in kit.section_limits:
+            s["limit"] = kit.section_limits[s["key"]]
         what = kit.section_data.get(s["key"])
         if what:
             s["data"] = dict(what)  # LB-4d-3: «Neu im Sortiment» — новинки, а не избранное
@@ -25339,6 +25376,7 @@ def apply_kit(tenant, key: str, busy: list | None = None) -> bool:
             available_weekdays=item.get("weekdays", []),  # KA-12 GA-9: Tageskarte
             faq=item.get("faq", []),  # FB-33 M2b-2b: свои вопросы FAQ товара
             badge=item.get("badge", ""),
+            additives=item.get("additives", []),  # FB-34.20.5: номера добавок на карте
             unit=item.get("unit", ""),  # R2 Grundpreis
             content_amount=Decimal(str(content)) if content is not None else None,
             stock_quantity=stock,  # R3 остаток (None = без учёта)
@@ -25940,11 +25978,12 @@ def apply_kit(tenant, key: str, busy: list | None = None) -> bool:
     # визуал выше берётся из kit.look) и композицию сборки.
     from apps.tenants import sitetemplates as _st
 
-    design = {}
-    if kit.look and _st.get_look_family(kit.look) is not None:
-        design["look"] = kit.look
-    if kit.bundle and _st.get_bundle(kit.bundle) is not None:
-        design["bundle"] = kit.bundle
+    look = kit.look if kit.look and _st.get_look_family(kit.look) is not None else ""
+    bundle = _st.get_bundle(kit.bundle) if kit.bundle else None
+    if bundle is not None:
+        design = _st.design_of(bundle, look=look)
+    else:
+        design = {"look": look} if look else {}
     if design:
         cfg["design"] = design
     if kit.config_patch:  # DS-4 (Fokus): точечные оси сборки поверх look-оверлея
@@ -26366,8 +26405,11 @@ def _seed_kit_modules(tenant, kit: DemoKit, refs: dict) -> None:
 
         refs["resources"] = []
         for ri, r in enumerate(kit.resources):
-            sh, sm = (int(x) for x in r["start"].split(":"))
-            eh, em = (int(x) for x in r["end"].split(":"))
+            # FB-34.20.5: `windows` — несколько окон в день (обед и вечер); иначе start/end
+            windows = [
+                (time.fromisoformat(a), time.fromisoformat(b))
+                for a, b in r.get("windows") or [(r["start"], r["end"])]
+            ]
             # A3: профиль мастера — title/bio/photo_kw (для type=staff).
             photo_kw = r.get("photo_kw", "")
             photo = (
@@ -26392,13 +26434,14 @@ def _seed_kit_modules(tenant, kit: DemoKit, refs: dict) -> None:
                 is_active=True,
             )
             for wd in r.get("weekdays", range(0, 7)):
-                AvailabilityRule.objects.create(
-                    resource=resource,
-                    weekday=wd,
-                    start_time=time(sh, sm),
-                    end_time=time(eh, em),
-                    slot_minutes=r.get("slot", 30),
-                )
+                for opens, closes in windows:
+                    AvailabilityRule.objects.create(
+                        resource=resource,
+                        weekday=wd,
+                        start_time=opens,
+                        end_time=closes,
+                        slot_minutes=r.get("slot", 30),
+                    )
             refs["resources"].append(str(resource.pk))
         # KA-12 GA-7: комбинации столов — вторым проходом, единственным писателем состава.
         combos = [r for r in kit.resources if r.get("parts")]
@@ -27367,11 +27410,14 @@ def _seed_table_bookings(kit: DemoKit) -> None:
     log = logging.getLogger(__name__)
     for day_offset, hhmm, table, who, party, large in kit.table_bookings:
         hh, mm = (int(x) for x in hhmm.split(":"))
-        day = timezone.localdate() + timedelta(days=day_offset)
-        start = timezone.make_aware(datetime.combine(day, time(hh, mm)))
         res = Resource.objects.filter(name=table).first()
         if res is None:
             continue
+        # день сдвига считаем по рабочим дням стола: в Ruhetag гостей нет
+        open_days = set(res.rules.values_list("weekday", flat=True)) or set(range(7))
+        days = [timezone.localdate() + timedelta(days=n) for n in range(7 * (day_offset + 1))]
+        day = [d for d in days if d.weekday() in open_days][day_offset]
+        start = timezone.make_aware(datetime.combine(day, time(hh, mm)))
         slug = who.split()[-1].lower()
         try:
             book(

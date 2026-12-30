@@ -1128,6 +1128,7 @@ def _menu_snapshot(combo_id):
         price = combo_price_from(combo)
     seen, names = set(), []
     diets: set | None = None  # None = блюд ещё не было (пустой состав → без чипов)
+    raw = any("roh" in (d.diets or ()) for d in dishes)  # предупреждение: хватает одного блюда
     for dish in dishes:
         label = str(dish)
         if label not in seen:
@@ -1144,7 +1145,7 @@ def _menu_snapshot(combo_id):
         "price_per_person": combo.price_per_person,
         "min_persons": combo.min_persons,
         "event_types": list(combo.event_types or []),
-        "diets": sorted(diets or ()),
+        "diets": sorted((diets or set()) | ({"roh"} if raw else set())),
         "dish_names": names[:40],
     }
 

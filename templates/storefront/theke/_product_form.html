@@ -13,28 +13,4 @@
   {% if product.quantity_discounts %}{% with offers=product.quantity_offers %}{% if offers %}<ul role="list" class="text-sm" data-quantity-tiers>{% for t in offers %}<li>{{ t.label }}{% if t.price is not None %} · {{ t.price|floatformat:2 }} {{ product.currency|cursym }} / {% trans "Stück" %}{% if t.grundpreis %} <span class="tk-mute">({{ t.grundpreis.0 }} {{ product.currency|cursym }} / {{ t.grundpreis.1 }})</span>{% endif %}{% endif %}</li>{% endfor %}</ul>{% endif %}{% endwith %}{% endif %}
   <span class="sr-only" role="status" data-tk-say></span>
 </form>
-<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
-(function () {
-  var form = document.querySelector("[data-tk-buy]"), qty = form.elements.qty, out = form.querySelector("[data-tk-price]"), live = form.querySelector("[data-tk-say]");
-  var timer, ctl, acted = false;
-  function show(text) { out.textContent = text ? "· " + text : ""; if (acted) live.textContent = qty.value + " ×" + (text ? ", " + form.dataset.sum + ": " + text : ""); }
-  function load() {
-    if (ctl) ctl.abort();
-    ctl = new AbortController();
-    var data = new URLSearchParams();
-    new FormData(form).forEach(function (v, k) { if (/^(product|variant|qty|mod.*)$/.test(k) && v) data.append(k, v); });
-    fetch(form.dataset.priceUrl + "?" + data, { signal: ctl.signal, headers: { "X-Requested-With": "fetch" } })
-      .then(function (r) { return r.ok ? r.json() : { total: "" }; })
-      .then(function (d) { show(d.total || ""); })
-      .catch(function (e) { if (e.name !== "AbortError") show(""); });
-  }
-  function later() { acted = true; out.textContent = ""; clearTimeout(timer); timer = setTimeout(load, 150); }
-  form.querySelectorAll("[data-tk-q]").forEach(function (b) {
-    b.hidden = false;
-    b.addEventListener("click", function () { qty.value = Math.min(+qty.max, Math.max(1, (+qty.value || 1) + +b.dataset.tkQ)); later(); });
-  });
-  form.addEventListener("change", later);
-  qty.addEventListener("input", later);
-  load();
-})();
-</script>
+{% include "storefront/_buy_sum_script.html" %}

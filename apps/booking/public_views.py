@@ -6,13 +6,17 @@
 закрывает services.book (anti-double-book). Модуль booking выключен → 404.
 """
 
+import hashlib
 import logging
+import re
+import time
 import uuid
 from datetime import date, datetime, timedelta
 from types import SimpleNamespace
 
 import stripe
 from django.contrib import messages
+from django.core.cache import cache
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -33,7 +37,7 @@ from apps.core import (
 from apps.core.fsm import IllegalTransition
 from apps.promotions.services import OutOfStock as PromoSoldOut
 
-from . import availability, payments, pricing, services, table_rules
+from . import availability, payments, pricing, services, table_rules, table_wishes
 from .models import Booking, Pass, Resource, Service
 from .state_machine import BookingSM
 
@@ -259,7 +263,8 @@ def _no_show_gate(request, tenant, *, base_deposit, estimate, slots, offline, se
         return no_show_rule.Decision(), raw_email, None
     email = no_show_rule.clean_email(raw_email)
     if not email:
-        messages.error(request, _("Bitte geben Sie eine gültige E-Mail-Adresse an."))
+        request.booking_error = ("email", _("Bitte geben Sie eine gültige E-Mail-Adresse an."))
+        messages.error(request, request.booking_error[1])
         return no_show_rule.Decision(), "", "back"
     from django.db import connection
 
@@ -1530,7 +1535,38 @@ def _party_from(raw, default=2) -> int:
 def tisch_slots(request):
     """KA-12 GA-4: «Tisch reservieren» без выбора стола — гость задаёт день и число
     гостей, видит объединённые свободные времена; стол подбирается при брони."""
+    if request.method == "POST":
+        # FB-34.20.4: форма «Speisekarte» шлёт сюда же — после отказа та же страница с набранным.
+        # Дизайн сменили, пока гость писал, — бронь всё равно принимаем, а не теряем молча.
+        return tisch_book(request, here=_is_menu_layout(request) and not _is_embed(request))
+    return _tisch_page(request)
+
+
+#: что гость набрал и отметил сам (вместе с галкой рассылки) — вернуть после отказа
+_SENT_TEXT = ("name", "phone", "email", "note", "pass_code")
+_SENT_CHOICE = ("wunsch", "extra", "marketing")
+
+
+def _sent_fields(post) -> dict:
+    """Набранное в форме стола: для полей и для скрипта (`_tisch_box_script.html`)."""
+    kept = {f"{key}|": post.get(key, "")[:2000] for key in _SENT_TEXT}
+    kept |= {f"{key}|{value}": True for key in _SENT_CHOICE for value in post.getlist(key)[:50]}
+    return {
+        "sent": {key: post.get(key, "")[:2000] for key in _SENT_TEXT},
+        "sent_wishes": post.getlist("wunsch"),
+        "sent_kept": kept,
+        "event_input": {"extras": post.getlist("extra")},  # `_extras.html`: услуги и без скриптов
+    }
+
+
+def _tisch_page(request, status=200):
+    """Страница «Tisch reservieren»; POST — она же после отказа (набранное на месте)."""
     _require_booking_active(request)
+    sent = request.POST if request.method == "POST" else None
+    asked = request.GET
+    if sent is not None:
+        start = sent.get("start", "")
+        asked = {"tag": start[:10], "slot": start, "gaeste": sent.get("party_size")}
     tenant = getattr(request, "tenant", None)
     tables = list(table_rules.online_tables())
     if not tables:
@@ -1545,27 +1581,33 @@ def tisch_slots(request):
         "tisch_slots", ratelimit.client_ip(request), limit=120, window=60
     ):
         return HttpResponse(status=429)
-    day = _parse_day(request.GET.get("tag"))
+    day = _parse_day(asked.get("tag"))
     # Пилюли «Gäste»: до самого большого онлайн-стола (и не дальше правила GA-1).
     biggest = max(t.seats for t in tables)
     rule_max = table_rules.rules(tenant).get("online_max", biggest)
     top = max(1, min(biggest, rule_max, 12))
-    party = min(_party_from(request.GET.get("gaeste")), top)
+    party = min(_party_from(asked.get("gaeste")), top)
     today = timezone.localdate()
     fitting = table_rules.fitting_tables(party, tables)
     slots = [(s, e, len(t)) for s, e, t in table_rules.table_slots(day, party, fitting)]
     selected = None
-    raw_slot = request.GET.get("slot", "")
+    raw_slot = asked.get("slot", "")
     if raw_slot:
         selected = next(((s, e) for s, e, _n in slots if s.isoformat() == raw_slot), None)
     from apps.core import extras as extras_engine
 
     max_day = today + timedelta(days=MAX_DAYS_AHEAD)
-    cal = _slot_month(
-        lambda d: table_rules.has_table_slot(d, party, fitting),
-        _cal_first(request, day),
-        today,
-        max_day,
+    embed = _is_embed(request)
+    sheet = not embed and _is_menu_layout(request)
+
+    def has_slots(d):
+        return table_rules.has_table_slot(d, party, fitting)
+
+    # FB-34.20.4: у «Speisekarte» дни идут полосой — месяц не считаем
+    cal = (
+        _day_strip(fitting, day, today, max_day)
+        if sheet
+        else _slot_month(has_slots, _cal_first(request, day), today, max_day)
     )
     # Депозит — первого стола подбора (его и пробуем первым).
     deposit = fitting[0].deposit_cents if fitting else 0
@@ -1593,11 +1635,28 @@ def tisch_slots(request):
         "cal_qs": f"&gaeste={party}",
         **cal,
     }
-    embed = _is_embed(request)
+    box, page = "storefront/_booking_slots_box.html", "storefront/booking_slots.html"
+    if sheet:
+        box, page = "storefront/speisekarte/_tisch_box.html", "storefront/speisekarte/tisch.html"
+        wrong = getattr(request, "booking_error", ("", ""))
+        ctx.update(
+            wishes=table_wishes.WISHES,
+            book_url=reverse("storefront-tisch"),
+            form_token=uuid.uuid4().hex,  # повторная отправка — та же бронь (`_once`)
+            # время из ссылки уже заняли — сказать, а не молча снять выбор
+            slot_gone=bool(raw_slot) and selected is None and sent is None,
+            error_field=wrong[0],
+            error_text=wrong[1],
+            **(_sent_fields(sent) if sent is not None else {}),
+            slot_groups=[
+                (_("Mittags"), [s for s in slots if timezone.localtime(s[0]).hour < EVENING_HOUR]),
+                (_("Abends"), [s for s in slots if timezone.localtime(s[0]).hour >= EVENING_HOUR]),
+            ],
+        )
     if request.GET.get("box") == "1":
         return render(
             request,
-            "storefront/_booking_slots_box.html",
+            box,
             {
                 **ctx,
                 "embed": embed,
@@ -1605,11 +1664,72 @@ def tisch_slots(request):
                 "attr": attribution.context(request),
             },
         )
-    return _render_embed(request, "storefront/booking_slots.html", ctx, embed)
+    response = _render_embed(request, page, ctx, embed)
+    response.status_code = status
+    return response
 
 
-def tisch_book(request):
-    """KA-12 GA-4: бронь автоподбором — годные столы (наименьший первым) по очереди."""
+#: Полоса дней «Speisekarte»: сколько дней видно сразу; с какого часа время — вечернее.
+STRIP_DAYS = 10
+EVENING_HOUR = 15
+
+
+def _is_menu_layout(request) -> bool:
+    from apps.tenants import siteconfig, sitetemplates
+
+    cfg = siteconfig.normalize(getattr(request.tenant, "site_config", None))
+    return sitetemplates.layout_of(sitetemplates.layout_config(request, cfg)) == "speisekarte"
+
+
+def _day_strip(fitting, day, today, max_day) -> dict:
+    """Десять дней подряд, в которых лежит выбранный; полоса стоит на месте, пока гость
+    выбирает внутри неё."""
+    first = today + timedelta(days=(day - today).days // STRIP_DAYS * STRIP_DAYS)
+    after = first + timedelta(days=STRIP_DAYS)
+    last = min(after - timedelta(days=1), max_day)
+    free = table_rules.free_days(first, last, fitting)
+    days = [first + timedelta(days=n) for n in range((last - first).days + 1)]
+    return {
+        "strip": [{"day": d, "has_slots": d in free} for d in days],
+        "strip_prev": first - timedelta(days=STRIP_DAYS) if first > today else None,
+        "strip_next": after if after <= max_day else None,
+        "today": today,
+        "max_day": max_day,
+    }
+
+
+def tisch_heute(request):
+    """FB-34.20.3: кусок «свободно сегодня» для главной и панели меню — мимо кэша страниц."""
+    from . import free_tables
+
+    _require_booking_active(request)
+    tables = list(table_rules.online_tables())
+    if not tables:
+        raise Http404
+    # Дороже обычной страницы (слоты каждого стола) и без логина — свой лимит, мягче не нужен.
+    if ratelimit.hit("tisch_heute", ratelimit.client_ip(request), limit=60, window=60):
+        return HttpResponse(status=429)
+    choices = free_tables.party_choices(request.tenant)
+    if not choices:  # последний стол сняли между двумя запросами
+        raise Http404
+    party = min(_party_from(request.GET.get("gaeste"), free_tables.DEFAULT_PARTY), choices[-1])
+    response = render(
+        request,
+        "storefront/speisekarte/_freie_zeiten.html",
+        {
+            "times": free_tables.today_times(party, tables),
+            "party": party,
+            "today": timezone.localdate(),
+        },
+    )
+    response["Cache-Control"] = "private, no-store"
+    response["X-Robots-Tag"] = "noindex"
+    return response
+
+
+def tisch_book(request, here=False):
+    """KA-12 GA-4: бронь автоподбором — годные столы (наименьший первым) по очереди.
+    `here` — отказ отвечает той же страницей с набранным (FB-34.20.4), а не переходом."""
     _require_booking_active(request)
     embed = _is_embed(request)
     party = _party_from(request.POST.get("party_size"), default=1)
@@ -1617,6 +1737,8 @@ def tisch_book(request):
     back_url = reverse("storefront-tisch") + suffix
 
     def back():
+        if here:
+            return _tisch_page(request)
         return _embed_redirect(
             "storefront-tisch", embed, request=request, extra=[("gaeste", str(party))]
         )
@@ -1644,13 +1766,76 @@ def tisch_book(request):
             % {"n": party},
         )
         return back()
-    return _termin_book_core(
+    response = _once(
         request,
-        candidates,
-        back=back,
-        cancel_url=request.build_absolute_uri(back_url),
-        embed=embed,
+        embed,
+        back,
+        lambda: _termin_book_core(
+            request,
+            candidates,
+            back=back,
+            cancel_url=request.build_absolute_uri(back_url),
+            embed=embed,
+        ),
     )
+    if here and response.status_code == 429:  # пустая белая страница стёрла бы набранное
+        messages.error(request, _("Zu viele Versuche. Bitte später erneut."))
+        return _tisch_page(request, status=429)
+    return response
+
+
+#: Повторная отправка формы стола: сколько помнить бронь и сколько ждать первую отправку.
+ONCE_TTL = 3600
+ONCE_WAITS, ONCE_PAUSE = 10, 0.2
+
+
+def _once(request, embed, back, attempt):
+    """Одна форма — одна бронь: автоподбор на двойное нажатие отдал бы второй стол. Ключ —
+    токен показа и сами данные: поправленная форма (другое время, имя) — новая бронь."""
+    token = request.POST.get("form_token", "")
+    if not re.fullmatch(r"[0-9a-f]{32}", token):
+        return attempt()
+    fields = ("start", "party_size", "name", "phone", "email")
+    data = "\n".join(request.POST.get(key, "") for key in fields)
+    key = f"tisch_once:{token}:{hashlib.sha256(data.encode()).hexdigest()}"
+    for wait in range(ONCE_WAITS + 1):
+        if cache.add(key, "", ONCE_TTL):
+            break
+        code = cache.get(key)
+        if code:
+            return _embed_redirect("storefront-termin-ok", embed, request=request, code=code)
+        if wait == ONCE_WAITS:
+            messages.info(request, _("Ihre Reservierung wird gerade gespeichert. Einen Moment."))
+            return back()
+        time.sleep(ONCE_PAUSE)
+    code = ""
+    try:
+        response = attempt()
+        code = getattr(request, "booked_code", "")
+    finally:
+        if code:
+            cache.set(key, code, ONCE_TTL)
+        else:
+            cache.delete(key)  # отказ или сбой: ту же форму можно отправить снова
+    return response
+
+
+def _guest_error(request) -> tuple[str, str]:
+    """(поле, фраза) — контакт, который не ляжет в базу или на который не дойдёт письмо;
+    иначе запись падала 500 (имя 200, телефон 40 знаков) либо подтверждение терялось."""
+    from apps.crm.models import Customer
+
+    for key in ("name", "phone"):
+        value = request.POST.get(key, "").strip()
+        limit = Customer._meta.get_field(key).max_length
+        if limit and len(value) > limit:
+            return key, _("Bitte kürzen: höchstens %(n)s Zeichen.") % {"n": limit}
+    from . import no_show_rule
+
+    email = request.POST.get("email", "").strip()
+    if email and not no_show_rule.clean_email(email):
+        return "email", _("Bitte geben Sie eine gültige E-Mail-Adresse an.")
+    return "", ""
 
 
 def termin_book(request, pk):
@@ -1678,6 +1863,8 @@ def _termin_book_core(request, candidates, *, back, cancel_url, embed):
     пробуется по очереди: стол, занятый между показом и POST, уступает следующему."""
     if request.POST.get("website"):  # honeypot
         return back()
+    if any("\x00" in value for value in request.POST.values()):
+        raise Http404  # NUL Postgres не хранит: это не набор с клавиатуры
     if ratelimit.hit("termin", ratelimit.client_ip(request), limit=RL_LIMIT, window=RL_WINDOW):
         return HttpResponse(status=429)
 
@@ -1700,7 +1887,12 @@ def _termin_book_core(request, candidates, *, back, cancel_url, embed):
 
     name = request.POST.get("name", "").strip()
     if not name:
-        messages.error(request, _("Please tell us your name."))
+        request.booking_error = ("name", _("Please tell us your name."))
+        messages.error(request, request.booking_error[1])
+        return back()
+    request.booking_error = _guest_error(request)
+    if request.booking_error[0]:
+        messages.error(request, request.booking_error[1])
         return back()
     try:
         party_size = max(1, min(int(request.POST.get("party_size", "1")), 50))
@@ -1764,7 +1956,9 @@ def _termin_book_core(request, candidates, *, back, cancel_url, embed):
                     # E6.4c: при правиле «created» — только по окончательному исходу
                     # (иначе гонка карты → депозит слала бы письмо дважды).
                     notify=no_show.kind == "none",
-                    note=request.POST.get("note", "").strip()[:2000],
+                    note=table_wishes.note_with_wishes(
+                        request.POST.getlist("wunsch"), request.POST.get("note", "")
+                    ),
                     source_channel=found.channel[:50],
                     extras=extras_snap,
                     # KA-12 GA-1: «Sofort bestätigen» — только без депозита и без правила
@@ -1802,6 +1996,7 @@ def _termin_book_core(request, candidates, *, back, cancel_url, embed):
         )
         return back()
 
+    request.booked_code = booking.reference_code  # `_once`: повтор ведёт к этой брони
     resource = booking.resource  # GA-4: депозит/возврат — по назначенному столу
 
     def after_deal():

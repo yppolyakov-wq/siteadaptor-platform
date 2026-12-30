@@ -390,7 +390,11 @@ def modules_nav(request):
     if _ov_look_key or _ov_bundle_key:
         _bundle = sitetemplates.get_bundle(_ov_bundle_key)
         _fam = sitetemplates.get_look_family(_ov_look_key)
+        # FB-34.60: под устройством тема не трогает шапку и баннер (`theme_free_axes`)
+        _layout = _bundle.get("layout", "") if _bundle is not None else sitetemplates.layout_of(cfg)
         if _fam is not None:
+            _kept = sitetemplates.theme_free_axes(cfg) if _layout and _bundle is None else {}
+            _kept_nav_style = nav_style
             cfg = dict(cfg)
             cfg["font"] = _fam["font"]
             cfg["typography"] = siteconfig.normalize_typography(_fam["typography"])
@@ -410,6 +414,9 @@ def modules_nav(request):
             cfg["nav"] = _nav
             nav_style = _fam["nav_style"]  # top_meta считан выше — переопределяем
             cfg["hero_style"] = _fam["hero_style"]
+            if _kept:
+                cfg.update(_kept)
+                nav_style = _kept_nav_style
             if _fam["theme"] == "dark":
                 cfg["theme"] = "dark"
             else:
@@ -456,6 +463,9 @@ def modules_nav(request):
     # Только если секция hero включена (иначе зря тянем картинку).
     hero_enabled = any(s["key"] == "hero" and s["enabled"] for s in cfg["sections"])
     hero_preload = cfg["hero_image"] if hero_enabled else ""
+    layout = (cfg.get("design") or {}).get("layout")
+    if layout == "speisekarte" or layout == "lieferung" and cfg.get("hero_style") == "split":
+        hero_preload = ""  # первый экран — фото блюда дня: оно само в HTML с высоким приоритетом
     # S3: «обложка» раздела — интро/hero над лендингом архетипа (по текущему
     # url_name). Рендерится один раз в _base.html, поверх любого лендинга.
     archetype_cover = {}
@@ -587,6 +597,20 @@ def modules_nav(request):
                 storefront_nav_cta = {"label": _pi["label"], "url": reverse(_pi["landing"])}
             except NoReverseMatch:
                 storefront_nav_cta = None
+        # FB-34.20.4: у дизайнов ресторана кнопка шапки ведёт сразу к столу, если он есть онлайн
+        if (cfg.get("design") or {}).get("layout") in (
+            "speisekarte",
+            "lieferung",
+        ) and modules.is_module_active(tenant, "booking"):
+            from django.utils.translation import gettext
+
+            from apps.tenants.templatetags.siteui import online_party_choices
+
+            if online_party_choices(request):
+                storefront_nav_cta = {
+                    "label": gettext("Tisch reservieren"),
+                    "url": reverse("storefront-tisch"),
+                }
     # DS-6/DS-10: глобальный поиск в шапке. Ведёт в листинг ГЛАВНОГО модуля
     # архетипа (номера у отеля, услуги у салона, события у организатора, иначе
     # каталог) — DS-10 убрал поле поиска из тулбаров листингов, и жёсткая
@@ -749,6 +773,8 @@ def modules_nav(request):
         # DL-8b: семейство выбранного Look'а (body data-sf-look — фирменные
         # бейджи/цены варианта CSS-каскадом); в превью — из GET-оверлея (ниже).
         "storefront_look": (cfg.get("design") or {}).get("look", ""),
+        # FB-34.20: устройство страниц (body data-sf-layout) — от темы не зависит; "" = прежние.
+        "storefront_layout": (cfg.get("design") or {}).get("layout", ""),
         "storefront_shop_page": sitetemplates.is_shop_page(cfg),
         # FB-34.26: время и сумма в шапке «Theke» — считает только её шаблон
         "storefront_tk_head": lambda: theke_page.head(request, _cart_count(request)),

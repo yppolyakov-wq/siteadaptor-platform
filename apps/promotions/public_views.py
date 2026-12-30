@@ -1468,6 +1468,23 @@ def loyalty_page(request):
 # descending) для keyset-пагинации (paginate сам ставит order_by(field, pk)).
 
 
+def _menu_filters(facets, diet_chips, heute_count) -> list[dict]:
+    """FB-34.20.2: «Nur zeigen» печатной карты — [{label, on, qs}]; остальной отбор и поиск
+    остаются, повторное нажатие снимает только своё."""
+    from django.utils.translation import gettext
+
+    options = [("heute", "1", gettext("Heute auf der Karte"))] if heute_count else []
+    options += [("diet", chip["code"], chip["label"]) for chip in diet_chips]
+    return [
+        {
+            "label": label,
+            "on": facets.get(key) == value,
+            "qs": _carry_qs({**facets, key: "" if facets.get(key) == value else value}),
+        }
+        for key, value, label in options
+    ]
+
+
 def _carry_qs(params: dict) -> str:
     """urlencode непустых параметров (для «Show more»/диет-чипов/скрытых полей).
 
@@ -1680,7 +1697,8 @@ def product_list(request, slug=None):
     if category is not None and path_mode:
         own_page = detail_parts.object_page(request, raw_cfg, "category", category)
         raw_cfg = detail_parts.request_page_config(request, raw_cfg, own_page)
-    cfg = siteconfig.normalize(raw_cfg)
+
+    cfg = sitetemplates.layout_config(request, siteconfig.normalize(raw_cfg))
     from django.utils.translation import get_language
 
     from apps.core import page_title
@@ -2081,6 +2099,16 @@ def product_list(request, slug=None):
     if sort not in _sort_keys:
         sort = "newest"
     _field, _desc = _sort_keys[sort]
+    # FB-34.20.2: у устройства «Speisekarte» прайс-вид каталога — печатная карта. Другой вид
+    # (выбор посетителя, своя композиция раздела) остаётся прежней страницей.
+    # FB-34.60.6c: у «Lieferung» — «Bestellen»: разделы плитками и корзина рядом.
+    is_menu_card = (
+        sitetemplates.layout_of(cfg) in ("speisekarte", "lieferung")
+        and str(cfg["catalog_layout"]["preset"]).startswith("preisliste")
+        and cat_style in ("", "preisliste")
+    )
+    if is_menu_card and sort == "newest" and not request.GET.get("sort"):
+        _desc = False  # на карте блюда стоят, как их завели, а не «новые сверху»
     any_facet_active = bool(
         diet
         or badge
@@ -2261,6 +2289,17 @@ def product_list(request, slug=None):
     from apps.core import banners as _banners
 
     _root_header_photo = cfg.get("hero_image") or _banners.first_image(cfg)
+    template, menu_sheets = "storefront/products.html", []
+    if is_menu_card:
+        from apps.catalog import menu_card
+        from apps.tenants.templatetags.siteui import price_groups_from
+
+        if sitetemplates.layout_of(cfg) == "lieferung":
+            template = "storefront/lieferung/bestellen.html"
+            menu_sheets = [menu_card.tiles(price_groups_from(page.items))]
+        else:
+            template = "storefront/speisekarte/karte.html"
+            menu_sheets = menu_card.sheets(price_groups_from(page.items))
     from apps.catalog import theke_page
 
     theke = theke_page.listing(
@@ -2271,9 +2310,11 @@ def product_list(request, slug=None):
             any_facet_active or q or ansicht or any(k in request.GET for k in ("sort", "cursor"))
         ),
     )
+    if theke:
+        template = "storefront/theke/listing.html"
     return render(
         request,
-        "storefront/theke/listing.html" if theke else "storefront/products.html",
+        template,
         {
             **theke,
             "page": page,
@@ -2477,6 +2518,11 @@ def product_list(request, slug=None):
             # 2026-09-03: число найденного — покупатель видит объём выдачи,
             # а не только первую страницу (пагинация каталога — курсорная).
             "result_count": products.count(),
+            "menu_sheets": menu_sheets,
+            "menu_filters": _menu_filters(_facets, chips["diet_chips"], chips.get("heute_count"))
+            if menu_sheets
+            else [],
+            "menu_section_count": sum(len(sheet) for sheet in menu_sheets),
             # Carry-over для формы сорта и ссылки «Show more».
             "filter_hidden": filter_hidden,
             "filter_qs": filter_qs,
@@ -2590,6 +2636,11 @@ def product_detail(request, pk=None, pslug=None, cslug=None):
     if (theke or sitetemplates.is_shop_page(_cfg)) and product.category_id:
         anywhere = theke or look == "lookbook"  # бутик без подразделов — тоже из всего магазина
         related = _fill_related(product, related, limit, anywhere=anywhere)
+    layout = sitetemplates.layout_of(sitetemplates.layout_config(request, _cfg))
+    if layout == "lieferung" and product.category_id:
+        from apps.catalog import menu_card
+
+        related = attach_promos(menu_card.goes_with(product, min(limit, 6))) or related
     related_grid = siteconfig.grid_class_string(related_layout)
     # DL-16.6 (D4): «Automatisch» — похожих больше, чем колонок ряда → лента
     # [data-sf-slider]; в пределах ряда — сетка. «Slider» (scroll) отдаёт ленту движок
@@ -2666,6 +2717,7 @@ def product_detail(request, pk=None, pslug=None, cslug=None):
             "reviews": list(product_reviews.published_for(product)),
             "review_summary": product_reviews.summary(product),
             "review_form_token": uuid.uuid4().hex,
+            "card_sort": _cfg.get("catalog_sort", ""),  # соседи блюда — в порядке карты
             # Скрытые опц. секции детальной товара (билдер: group=catalog_detail).
             # FB-33 M2f (LMIV): у еды «Zutaten/Allergene» не скрывается ничем
             "product_detail_hidden": object_structure.effective_hidden(_cfg, "catalog", product)
