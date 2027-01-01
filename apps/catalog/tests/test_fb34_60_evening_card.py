@@ -119,3 +119,9 @@ def test_menu_by_courses(house):
     assert [str(c["dish"]["product"]) for c in menu["courses"]] == ["G0", "G1", "G2", "G3"]
     ComboGroup.objects.filter(label__in=["Gang 1", "Gang 2"]).delete()
     assert menu_card.courses() is None
+
+
+def test_wide_table_scrolls_instead_of_overlapping(card):
+    """Число колонок знает сама таблица: от него — её наименьшая ширина."""
+    main = _call(public_views.product_list, card)[1].content.decode()
+    assert 'style="--n:2"' in main and '<th scope="row" abbr="Filet">' in main

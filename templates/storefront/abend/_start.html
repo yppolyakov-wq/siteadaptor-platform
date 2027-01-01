@@ -11,9 +11,9 @@
       </div>
       {% if lead.image %}<div class="ab-hero-photo"><img src="{{ lead.image }}" alt="" fetchpriority="high"{% if not lead.from_banner %} data-sf-media-slot="hero"{% endif %}></div>{% endif %}
     </div>
-    {% if parties %}{% url 'storefront-tisch' as tisch %}<div class="ab-card" data-ab-wahl="{{ tisch }}" data-fail="{% trans "Die Zeiten konnten nicht geladen werden." %}">
+    {% if parties %}{% url 'storefront-tisch' as tisch %}<div class="ab-card" data-ab-wahl="{{ tisch }}" role="group" aria-label="{% trans "Tisch reservieren" %}">
       <form method="get" action="{{ tisch }}" class="ab-plain-form"><h2 class="ab-h3">{% trans "Tisch reservieren" %}</h2><label for="ab-party">{% trans "Wie viele Gäste?" %}</label><select id="ab-party" name="gaeste" class="lf-input">{% for n in parties %}<option value="{{ n }}"{% if n == 2 %} selected{% endif %}>{{ n }}</option>{% endfor %}</select><button type="submit" class="lf-btn">{% trans "Freie Tage und Zeiten zeigen" %}</button></form>
     </div>
-    <p class="sr-only" role="status" data-ab-live></p>{% include "storefront/abend/_wahl_script.html" %}{% endif %}
+    <p class="sr-only" role="status" data-ab-live></p>{% include "storefront/abend/_streifen.html" %}{% include "storefront/abend/_wahl_script.html" %}{% endif %}
   </div>
 </section>

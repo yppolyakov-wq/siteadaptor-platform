@@ -140,3 +140,12 @@ def test_home_is_cacheable_and_asks_for_tables_separately(house):
 def test_without_online_tables_the_owner_speaks(house):
     page = _html(house, view=shop.storefront_home)
     assert "data-ab-wahl=" not in page and "ab-title" in page
+
+
+def test_today_and_the_suggestion_are_said(house):
+    """Ревью a11y: имя ссылки содержит видимое «Heute», предложение не звучит как выбор."""
+    _table(2, time(17), time(18))
+    page = _html(house, {"box": "wahl", "gaeste": "2"})
+    assert '<span class="sr-only">Heute, Mittwoch, 13. Januar' in page
+    said = re.search(r"data-ab-status>([^<]*)<", page)[1]
+    assert "Unser Vorschlag: 19:30 Uhr." in said

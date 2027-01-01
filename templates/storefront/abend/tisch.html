@@ -8,6 +8,6 @@
 {% include "storefront/abend/_tisch_box.html" %}
 </div>
 {% if sent_kept %}{{ sent_kept|json_script:"sk-kept" }}{% endif %}
-{% include "storefront/speisekarte/_tisch_box_script.html" %}{% include "storefront/abend/_merken.html" %}
+{% include "storefront/speisekarte/_tisch_box_script.html" %}{% include "storefront/abend/_streifen.html" %}{% include "storefront/abend/_merken.html" %}
 {% if pf.page_flow %}{% page_blocks "booking_slots" pf.tail_part %}{% else %}{% page_blocks "booking_slots" %}{% endif %}
 {% endblock %}

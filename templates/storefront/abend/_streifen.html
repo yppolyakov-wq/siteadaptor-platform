@@ -1,0 +1,14 @@
+{% comment %}Телефон: ленту дней листают вбок — после подмены выбранный день (или нажатый) снова на виду.{% endcomment %}<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
+(function () {
+  var box = document.querySelector("[data-ab-wahl]") || document.getElementById("svc-box");
+  function show() {
+    var strip = box.querySelector(".ab-days");
+    if (!strip) return;
+    var at = strip.contains(document.activeElement) ? document.activeElement : strip.querySelector("[aria-current]");
+    if (at) strip.scrollLeft = at.offsetLeft - 20;
+  }
+  if (!box) return;
+  show();
+  if (window.MutationObserver) new MutationObserver(show).observe(box, { childList: true });
+})();
+</script>
