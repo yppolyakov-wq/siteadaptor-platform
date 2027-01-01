@@ -43709,6 +43709,107 @@ msgstr "The picture could not be saved just now. Please try again."
 msgid "Nötig, wenn die Person schriftlich zugestimmt hat."
 msgstr "Needed if the person has agreed in writing."
 
+msgid "Alle Arbeiten"
+msgstr "All work"
+
+msgid "Alles davon können Sie auch einzeln buchen."
+msgstr "You can book each of these on its own too."
+
+msgid "Arbeiten nach Art"
+msgstr "Work by type"
+
+#, python-format
+msgid "Arbeiten von %(salon)s: auf jedem Bild stehen Leistung, Dauer und Preis."
+msgstr "Work by %(salon)s: every picture shows the service, duration and price."
+
+msgid "Arbeiten → Art → Salon → Anfahrt"
+msgstr "Work → type → salon → directions"
+
+msgid "Dafür gibt es kein Bild"
+msgstr "There is no picture for these"
+
+msgid "Der Gast zeigt auf ein Bild und sieht Leistung, Dauer und Preis."
+msgstr "Guests point at a picture and see the service, duration and price."
+
+msgid "Foto schicken"
+msgstr "Send a photo"
+
+msgid "Große Bilder mit weichen Kanten, Beere auf Weiß und blassem Flieder."
+msgstr "Large pictures with soft edges, berry on white and pale lilac."
+
+msgid "Ich möchte"
+msgstr "I would like"
+
+msgid "Ihr Bild ist nicht dabei?"
+msgstr "Is your picture not here?"
+
+msgid "Ihre Notiz nennt das Bild, so weiß das Team beim Termin, was Sie sich wünschen."
+msgstr "Your note names the picture, so the team knows what you want at your appointment."
+
+msgid "Mehr zur Leistung"
+msgstr "More about this service"
+
+msgid "Schicken Sie uns eins, dazu ein Foto, wie es heute aussieht. Wir antworten, ob es geht, wie lange es dauert und was es kostet."
+msgstr "Send us one, plus a photo of how it looks today. We will tell you whether it works, how long it takes and what it costs."
+
+msgid "So möchte ich es auch"
+msgstr "I want it like this"
+
+msgid "So soll es werden"
+msgstr "This is how it should look"
+
+msgid "Tippen Sie auf ein Bild, dann sehen Sie Zeit und Preis."
+msgstr "Tap a picture to see time and price."
+
+#, python-format
+msgid "Wann haben Sie %(n)s Minuten?"
+msgstr "When do you have %(n)s minutes?"
+
+msgid "Was passt zu Ihnen?"
+msgstr "What suits you?"
+
+msgid "Zeigen Sie auf ein Bild. Was dazugehört, wie lange es dauert und was es kostet, steht direkt daneben."
+msgstr "Point at a picture. What is included, how long it takes and what it costs is right next to it."
+
+msgid "Zeigen Sie einfach drauf"
+msgstr "Just point at it"
+
+msgid "Zur Arbeit"
+msgstr "See this work"
+
+#, python-format
+msgid "bis %(t)s"
+msgstr "until %(t)s"
+
+#, python-format
+msgid "von %(name)s gemacht"
+msgstr "done by %(name)s"
+
+msgid "wie im Bild"
+msgstr "as in the picture"
+
+msgid "Ähnliche Arbeiten"
+msgstr "Similar work"
+
+msgid "Was soll anders sein als im Bild?"
+msgstr "What should be different from the picture?"
+
+#, python-format
+msgid "Wie im Bild „%(name)s“."
+msgstr "As in the picture “%(name)s”."
+
+#, python-format
+msgid "%(n)s Arbeit ansehen"
+msgid_plural "Alle %(n)s Arbeiten"
+msgstr[0] "See %(n)s work"
+msgstr[1] "See all %(n)s works"
+
+#, python-format
+msgid "%(n)s Arbeit"
+msgid_plural "%(n)s Arbeiten"
+msgstr[0] "%(n)s work"
+msgstr[1] "%(n)s works"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

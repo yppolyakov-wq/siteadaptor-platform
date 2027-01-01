@@ -34,6 +34,7 @@ def params_from_post(request) -> QueryDict:
         "variante": request.POST.get("variante", ""),
         "resource": request.POST.get("resource", ""),
         "personen": request.POST.get("personen", ""),
+        "arbeit": request.POST.get("arbeit", ""),
         **dict(attribution.query_tail(request)),
     }
     for name, value in pairs.items():

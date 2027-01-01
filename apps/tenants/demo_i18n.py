@@ -635,7 +635,7 @@ def _translate_side_models(locales) -> None:
     заполняет его демо-сидер по своему же словарю. У живого тенанта оверлей
     остаётся пустым, и витрина показывает подлинный текст гостя.
     """
-    from apps.booking.models import PassPlan, Resource
+    from apps.booking.models import PassPlan, Resource, Work
     from apps.catalog.models import ComboGroup
     from apps.core.models import Extra
     from apps.jobs.models import Job, JobLine
@@ -646,6 +646,7 @@ def _translate_side_models(locales) -> None:
     simple = (
         (NewsletterTopic, ("name",)),  # NT-B5
         (Resource, ("name", "title", "bio")),
+        (Work, ("title", "text")),  # FB-34.50.13
         (PassPlan, ("label",)),
         (Extra, ("label",)),
         (ComboGroup, ("label",)),

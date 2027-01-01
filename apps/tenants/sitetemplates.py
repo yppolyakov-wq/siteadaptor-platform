@@ -867,6 +867,26 @@ LOOK_FAMILIES = [
         "highlight": "#d9cff6",
         "theme": "",
     },
+    # FB-34.50.13 (владелец, 2026-12-25): салон «Arbeiten» — белый и бледно-сиреневый, кнопки ягодные.
+    {
+        "key": "salon_arbeiten",
+        "label": _("Arbeiten"),
+        "description_de": _("Große Bilder mit weichen Kanten, Beere auf Weiß und blassem Flieder."),
+        "font": "schibsted",
+        "typography": {"weight_head": 700, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 34,
+            "card_shadow": False,
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "layout": "salon_arbeiten",
+        "accent": "#9c1a52",
+        "highlight": "#fbd9e4",
+        "theme": "",
+    },
 ]
 
 #: FB-34: дизайны с магазинной страницей товара и корзины (`templates/storefront/katalog/`):
@@ -1444,7 +1464,7 @@ def layout_keys() -> frozenset:
 
 
 #: Устройства салона: страницы услуги, записи и подтверждения у них общие, отличается вид.
-SALON_LAYOUTS = ("salon_preise", "salon_heute", "salon_team", "salon_auszeit")
+SALON_LAYOUTS = ("salon_preise", "salon_heute", "salon_team", "salon_auszeit", "salon_arbeiten")
 
 
 def layout_of(config) -> str:
@@ -1851,6 +1871,7 @@ COMPOSITIONS = {
     "salon_heute": _("Freie Zeiten → Leistung → Team → Anfahrt"),
     "salon_team": _("Team → Leistung → Termin → Anfahrt"),
     "salon_auszeit": _("Zeit → Behandlung → Team → Anfahrt"),
+    "salon_arbeiten": _("Arbeiten → Art → Salon → Anfahrt"),
 }
 
 
@@ -3098,6 +3119,25 @@ def _delivery_theme(key: str) -> dict:
 
 
 BUNDLES += [_delivery_theme(key) for key in ("burger", "sushi", "falafel")]
+
+
+def _works_bundle() -> dict:
+    """FB-34.50.13: дизайн C «Arbeiten» салона — оси «Auszeit», первым блоком стоят работы."""
+    base = next(b for b in BUNDLES if b["key"] == "salon_auszeit")
+    key = "salon_arbeiten"
+    return {
+        **base,
+        "key": key,
+        "label": _("Arbeiten"),
+        "description_de": _("Der Gast zeigt auf ein Bild und sieht Leistung, Dauer und Preis."),
+        "look": key,
+        "layout": key,
+        "composition": key,
+        "config": copy.deepcopy(base["config"]),
+    }
+
+
+BUNDLES.append(_works_bundle())
 
 _BUNDLE_BY_KEY = {b["key"]: b for b in BUNDLES}
 

@@ -249,6 +249,9 @@ class DemoKit:
     # #7 универсальные Extras: (label, price_eur, scope, per_night). Seed создаёт
     # apps.core.Extra — гость отмечает при бронировании (сейчас на stays).
     extras: list = field(default_factory=list)
+    # FB-34.50.13: «Arbeiten» — (заголовок, текст, фото, услуга по порядку, вариант или "", мастер).
+    # Снимки демо — только те, где человека не узнать: согласия ничьего у нас нет.
+    works: list = field(default_factory=list)
     storefront_root: str = "home"  # S4: стартовая страница (home или ключ архетипа)
     # Явный «главный товар» (hero-CTA/buybar); пусто = эвристика _PRIORITY. Нужен китам,
     # где дополнение-архетип приоритетнее по эвристике (Bäckerei/Metzgerei: jobs on,
@@ -24941,6 +24944,26 @@ _SALON_COLLECTIONS = [
 ]
 
 
+def _seed_works(kit: DemoKit, service_pks: list) -> None:
+    """FB-34.50.13: фото работ. Человека на снимках не узнать — так в записи и отмечено."""
+    from apps.booking.models import Resource, Service, Work
+
+    people = {r.name: r for r in Resource.objects.all()}
+    for i, (title, text, photo, service, variant, master) in enumerate(kit.works):
+        offer = Service.objects.get(pk=service_pks[service])
+        Work.objects.create(
+            title=title,
+            text=text,
+            photo=_image_ref(photo, 9100 + i, title),
+            service=offer,
+            variant=offer.variants.get(name=variant) if variant else None,
+            with_variant=bool(variant),
+            resource=people[master],
+            consent=Work.CONSENT_NO_PERSON,
+            sort_order=i,
+        )
+
+
 def _salon_master(name, title, bio, photo_kw):
     return {
         "name": name,
@@ -25828,6 +25851,257 @@ def _massage_kit() -> DemoKit:
 
 
 KITS["handwarm"] = _massage_kit()
+
+
+_WORK_SERVICES = [  # (Name, Minuten, Preis, Text, Foto, {"skills": wer es kann, "variants": Längen})
+    (
+        "Ombré",
+        180,
+        "149",
+        "Oben bleibt Ihre Naturfarbe, ab dem Kinn wird es heller. Von Hand gemalt.",
+        "",
+        {
+            "skills": ["Fenja", "Carla"],
+            "variants": [
+                ("Schulterlang", "-21", -30),
+                ("Lang", "0", 0),
+                ("Bis zur Taille", "23", 30),
+            ],
+        },
+    ),
+    ("Farbige Strähnen", 150, "128", "Ein Ton oder mehrere.", "", {"skills": ["Fenja"]}),
+    ("Tönung", 60, "48", "Wäscht sich nach und nach aus.", "", {"skills": ["Fenja", "Carla"]}),
+    (
+        "Spitzen färben",
+        90,
+        "69",
+        "Nur die letzten Zentimeter.",
+        "",
+        {"skills": ["Fenja", "Carla"]},
+    ),
+    ("Ansatz färben", 75, "54", "Bis 3 cm.", "", {"skills": ["Fenja", "Carla"]}),
+    (
+        "Schnitt",
+        60,
+        "56",
+        "Beratung, Waschen und Föhnen sind dabei.",
+        "",
+        {
+            "skills": ["Carla", "Tomma"],
+            "variants": [
+                ("Kurz", "-10", -15),
+                ("Schulterlang", "0", 0),
+                ("Lang", "6", 0),
+            ],
+        },
+    ),
+    (
+        "Lockenschnitt",
+        75,
+        "69",
+        "Trocken geschnitten, danach gewaschen.",
+        "",
+        {"skills": ["Tomma"]},
+    ),
+    ("Pony schneiden", 15, "9", "Ohne Waschen.", "", {"skills": ["Carla", "Tomma"]}),
+    ("Waschen und föhnen", 45, "34", "Glatt oder mit Wellen.", "", {"skills": ["Carla", "Tomma"]}),
+    ("Flechten, klein", 30, "28", "Ein Zopf oder zwei.", "", {"skills": ["Tomma", "Carla"]}),
+    ("Flechten, groß", 45, "38", "Ein Kranz um den Kopf.", "", {"skills": ["Tomma"]}),
+    (
+        "Hochstecken",
+        75,
+        "74",
+        "Kommen Sie am besten mit trockenem Haar.",
+        "",
+        {"skills": ["Carla"]},
+    ),
+    (
+        "Brautfrisur mit Probe",
+        150,
+        "165",
+        "Die Probe ist im Preis, den zweiten Termin machen wir zusammen aus.",
+        "",
+        {"skills": ["Carla"]},
+    ),
+]
+
+_WORK_COLLECTIONS = [
+    (
+        "Farbe",
+        {
+            "services": [0, 1, 2, 3, 4],
+            "text": "Vor jeder neuen Farbe sehen wir uns Ihr Haar an.",
+        },
+    ),
+    (
+        "Schneiden",
+        {"services": [5, 6, 7, 8], "text": "Waschen und Föhnen gehören zum Schnitt dazu."},
+    ),
+    (
+        "Flechten",
+        {
+            "services": [9, 10],
+            "text": "Am schnellsten geht es mit trockenem Haar vom Vortag.",
+        },
+    ),
+    (
+        "Fürs Fest",
+        {"services": [11, 12], "text": "Hochgesteckt oder geflochten, bis spät am Abend."},
+    ),
+]
+
+_WORK_PEOPLE = [  # (Name, Schwerpunkt, Satz, Foto)
+    ("Fenja", "Farbe", "Malt Verläufe von Hand.", "hair-colorist"),
+    ("Carla", "Schnitt und Hochstecken", "Schneidet, färbt und steckt hoch.", "receptionist-woman"),
+    (
+        "Tomma",
+        "Locken und Flechten",
+        "Flechtet schneller, als Sie zusehen können.",
+        "ayurveda-woman",
+    ),
+]
+
+_WORKS = [  # (Titel, Text, Foto, Leistung, Länge, wer) — die Reihenfolge ist die der Startseite
+    (
+        "Kupfer im Verlauf",
+        "Ein Ombré für braunes Haar. Es sieht nach Sommer aus und wächst ohne Kante heraus.",
+        "ombre-ruecken",
+        0,
+        "Lang",
+        "Fenja",
+    ),
+    (
+        "Nachtblau und Violett",
+        "Breite Strähnen in zwei Tönen, dazwischen bleibt es dunkel.",
+        "hair-color",
+        1,
+        "",
+        "Fenja",
+    ),
+    (
+        "Geflochtener Knoten",
+        "Erst geflochten, dann tief gesteckt.",
+        "hairstyle",
+        11,
+        "",
+        "Carla",
+    ),
+    (
+        "Seitenzopf",
+        "Trocken geflochten, mit losen Strähnen am Ohr. Waschen Sie Ihr Haar am besten am Vortag.",
+        "seitenzopf",
+        9,
+        "",
+        "Tomma",
+    ),
+    ("Warmes Kupfer", "Ein Ton über die ganze Länge.", "barber", 2, "", "Carla"),
+    ("Rosa Spitzen", "Oben bleibt alles, wie es ist.", "zoepfe-rosa", 3, "", "Carla"),
+    (
+        "Glatter Bob",
+        "Auf eine Länge geschnitten, bis zur Schulter.",
+        "bob-kupfer",
+        5,
+        "Schulterlang",
+        "Tomma",
+    ),
+    (
+        "Lange Stufen",
+        "Die Länge bleibt, das Haar fällt leichter.",
+        "wellen-braun",
+        5,
+        "Lang",
+        "Carla",
+    ),
+    (
+        "Kranz mit Pferdeschwanz",
+        "Vom Ohr bis in den Nacken geflochten.",
+        "flechtkranz",
+        10,
+        "",
+        "Tomma",
+    ),
+    ("Zwei feste Zöpfe", "Halten auch beim Sport.", "autumn-hair", 9, "", "Tomma"),
+]
+
+
+def _works_menus() -> dict:
+    items = [
+        {"label": "Arbeiten", "type": "page", "target": "works"},
+        {"label": "Preise", "type": "archetype", "target": "booking"},
+        {"label": "Team", "type": "page", "target": "team"},
+        {"label": "Kontakt", "type": "page", "target": "contact"},
+    ]
+    icons = ("📷", "✂️", "👥", "📍")
+    return {
+        "top": {"style": "panel", "sticky": True, "items": items},
+        "bottom": {
+            "enabled": True,
+            "items": [{**i, "icon": icon} for i, icon in zip(items, icons, strict=True)],
+        },
+    }
+
+
+def _works_kit() -> DemoKit:
+    """FB-34.50.13: салон «Schopf» в устройстве «Arbeiten» — на своём адресе.
+
+    Макет — `docs/design/fb34-salon/C-arbeiten/`; люди, цены и часы придуманы."""
+    return replace(
+        KITS["fuenferlei"],
+        key="schopf",
+        label="Schopf",
+        subdomain="schopf",
+        look="salon_arbeiten",
+        bundle="salon_arbeiten",
+        accent="#9c1a52",
+        city="Freiburg",
+        address="Talstraße 31, 79102 Freiburg",
+        phone="0171 3920081",
+        hero_title="So möchte ich es auch",
+        hero_text="Zeigen Sie auf ein Bild. Was dazugehört, wie lange es dauert und was es kostet, "
+        "steht direkt daneben.",
+        hero_image_kw="hair-salon",
+        about_title="Ein Bild sagt, was Sie meinen",
+        about_text="Sie wählen es hier aus, und Ihre Buchung nennt es. So wissen wir vorher, worum "
+        "es geht.",
+        opening_hours_text="Di–Fr 9:00–19:00, Sa 9:00–14:00",
+        services=_WORK_SERVICES,
+        collections=_WORK_COLLECTIONS,
+        works=_WORKS,
+        section_layouts={"team": {"preset": "cols3"}},
+        resources=[
+            {
+                "name": name,
+                "type": "staff",
+                "capacity": 1,
+                "start": "09:00",
+                "end": "19:00",
+                "slot": 15,
+                "weekdays": range(1, 6),
+                "hours": {5: _SA},
+                "title": title,
+                "bio": bio,
+                "photo_kw": photo,
+            }
+            for name, title, bio, photo in _WORK_PEOPLE
+        ],
+        team=[(name, title, photo) for name, title, _bio, photo in _WORK_PEOPLE],
+        extras=[("Pflegekur", "16", "booking", False, None, 20)],
+        faq=[
+            (
+                "Mein Haar ist kürzer als auf dem Bild. Geht das trotzdem?",
+                "Meist ja. Wählen Sie bei der Arbeit Ihre Länge, dann stimmen Zeit und Preis.",
+            ),
+            (
+                "Kann ich etwas anders haben als im Bild?",
+                "Ja. Schreiben Sie es beim Buchen in die Notiz.",
+            ),
+        ],
+        enable_modules=["booking", "customer_account", "jobs"],
+        menus=_works_menus(),
+    )
+
+
+KITS["schopf"] = _works_kit()
 
 
 def _klassik_kit() -> DemoKit:
@@ -27547,6 +27821,8 @@ def _seed_kit_modules(tenant, kit: DemoKit, refs: dict) -> None:
 
                 svc.resources.set(_Res.objects.filter(name__in=rich["skills"]))
             refs["services"].append(str(svc.pk))
+        if kit.works:
+            _seed_works(kit, refs["services"])
     if kit.combos and is_active("catalog"):
         # L3d.3: комбо-наборы с i18n (дыра master-track §7.0 — combo в демо не было).
         # MEN-6: спека += поля «набора меню» (photos/category/per_person/min_persons/

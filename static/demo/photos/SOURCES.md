@@ -837,3 +837,9 @@ FB-34.50.7 (2026-12-26, демо «Kurz & Gut»): кадрировано до г
 - `massage-kopf.webp` — https://stocksnap.io/photo/woman-massage-I6JSEMNOBS — CC0 1.0 (stocksnap, автор: Authentic Stock)
 - `massage-ruhe.webp` — https://stocksnap.io/photo/woman-massage-6GEXW8YLKF — CC0 1.0 (stocksnap, автор: Authentic Stock)
 - `steine-kerzen.webp` — https://stocksnap.io/photo/spa-wellness-PL9R5H2KKH — CC0 1.0 (stocksnap, автор: Healthy Living)
+- `ombre-ruecken.webp` — https://commons.wikimedia.org/wiki/File%3AOmbre_Hair_%28Unsplash%29.jpg — CC0 1.0 — обрезка по волосам
+- `bob-kupfer.webp` — https://commons.wikimedia.org/wiki/File%3AMan_with_brown_bob_haircut_from_behind.jpg — CC0 1.0 — обрезка: чужая надпись срезана
+- `zoepfe-rosa.webp` — https://commons.wikimedia.org/wiki/File%3ABraided_Pigtails_%28Unsplash%29.jpg — CC0 1.0 — обрезка
+- `wellen-braun.webp` — https://commons.wikimedia.org/wiki/File%3ASplayed_Out_Hair_%28Unsplash%29.jpg — CC0 1.0 — обрезка: только волосы, лица нет
+- `seitenzopf.webp` — https://commons.wikimedia.org/wiki/File%3ABraided_Hair_%28Unsplash%29.jpg — CC0 1.0 — без обрезки
+- `flechtkranz.webp` — https://commons.wikimedia.org/wiki/File%3AWoman_with_braid_%28Unsplash%29.jpg — CC0 1.0 — обрезка

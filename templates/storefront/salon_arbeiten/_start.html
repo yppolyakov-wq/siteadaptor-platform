@@ -1,0 +1,10 @@
+{% load i18n siteui %}{% comment %}FB-34.50.13: первый экран «Arbeiten» — гость показывает на фото.{% endcomment %}
+<section class="sw-start sp-home" data-hero-split>
+  <div class="sw-head">
+    <h1 class="sp-title"{% if not lead.from_banner %} data-edit="hero_title"{% endif %}>{% if lead.title %}{{ lead.title }}{% else %}{% trans "So möchte ich es auch" %}{% endif %}</h1>
+    <p class="sp-intro"{% if not lead.from_banner and lead.text and "hero" not in sample_wrapped %} data-edit="hero_text"{% endif %}>{% if lead.text %}{{ lead.text }}{% else %}{% trans "Zeigen Sie auf ein Bild. Was dazugehört, wie lange es dauert und was es kostet, steht direkt daneben." %}{% endif %}</p>
+  </div>
+  <div class="sw-lead">{% include "storefront/salon_arbeiten/_werk.html" with c=sw.lead form="tear" eager=True spaeter=True %}</div>
+  {% if sw.two %}<div class="sw-two sw-two-{{ sw.two|length }}">{% for c in sw.two %}{% if forloop.first %}{% include "storefront/salon_arbeiten/_werk.html" with form="tear" spaeter=True %}{% else %}{% include "storefront/salon_arbeiten/_werk.html" with form="oval" spaeter=True %}{% endif %}{% endfor %}</div>{% endif %}
+</section>
+<div class="sp-home-bar"><div class="sp-bar" data-buybar><a href="{% url 'storefront-arbeiten' %}{% if sw.tail %}?{{ sw.tail|slice:"1:" }}{% endif %}" class="sp-button"><span>{% trans "Alle Arbeiten" %}</span><span>{{ sw.total }}</span></a></div></div>

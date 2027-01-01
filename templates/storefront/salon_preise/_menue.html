@@ -1,4 +1,4 @@
-{% if price_menu.zeit %}{% include "storefront/salon_auszeit/_menue.html" %}{% elif price_menu.people %}{% include "storefront/salon_team/_menue.html" %}{% else %}{% load i18n %}{% comment %}FB-34.50.3: раздел меню «Preise» — разделы прайса с ценами; на телефоне — строки «сколько услуг,
+{% if price_menu.zeit %}{% include "storefront/salon_auszeit/_menue.html" %}{% elif price_menu.arbeiten %}{% include "storefront/salon_arbeiten/_menue.html" %}{% elif price_menu.people %}{% include "storefront/salon_team/_menue.html" %}{% else %}{% load i18n %}{% comment %}FB-34.50.3: раздел меню «Preise» — разделы прайса с ценами; на телефоне — строки «сколько услуг,
 от какой цены». Свободные времена на сегодня приходят при открытии панели.{% endcomment %}
 {% url 'storefront-termin' as prices_url %}
 <div class="sp-menu">

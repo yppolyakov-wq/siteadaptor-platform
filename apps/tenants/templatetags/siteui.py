@@ -920,6 +920,8 @@ def salon_menu(context, item):
         return None
     if item.get("url") == reverse("storefront-team"):
         return _salon_menu_team(context, item)
+    if item.get("url") == reverse("storefront-arbeiten"):
+        return _salon_menu_works(context, item)
     if item.get("url") != reverse("storefront-termin"):
         return None
     # свои подпункты владельца важнее; второй такой же пункт — обычная ссылка
@@ -959,6 +961,20 @@ def _salon_menu_team(context, item):
     site = siteconfig.localize(siteconfig.normalize(_shown_raw(request)), get_language())
     found = engine.menu(site.get("team"), request.tenant)
     request._salon_menu_team_shown = found is not None
+    return found
+
+
+def _salon_menu_works(context, item):
+    """FB-34.50.13: раздел «Arbeiten» в панели — сами работы по видам."""
+    from apps.booking import salon_works
+    from apps.core.storefront_state import booking_active
+
+    request = context["request"]
+    shown = getattr(request, "_salon_menu_works_shown", False)
+    if shown or item.get("children") or not _salon_layout(context, "salon_arbeiten"):
+        return None
+    found = salon_works.menu(request.tenant) if booking_active(request.tenant) else None
+    request._salon_menu_works_shown = found is not None
     return found
 
 
@@ -1028,6 +1044,29 @@ def salon_auszeit(context, site):
             )
         request._salon_auszeit = data
     return request._salon_auszeit
+
+
+@register.simple_tag(takes_context=True)
+def salon_arbeiten(context, site):
+    """FB-34.50.13: работы для главной — без времени, один расчёт на страницу. None — другое
+    устройство или показать нечего: блоки рисуются как обычно."""
+    if not _salon_layout(context, "salon_arbeiten"):
+        return None
+    from apps.booking import salon_works
+    from apps.core.storefront_state import booking_active
+
+    request = context["request"]
+    if not hasattr(request, "_salon_arbeiten"):
+        tenant, data = request.tenant, None
+        if booking_active(tenant):
+            data = salon_works.home(tenant, tail=_salon_tail(request))
+        if data:  # «прислать своё фото» — обычная заявка, если владелец принимает в ней снимки
+            from apps.core import form_spec
+
+            photos = form_spec.mode_of(site, "anfrage", "photos") != form_spec.OFF
+            data["own_photo"] = photos and tenant.is_module_active("jobs")
+        request._salon_arbeiten = data
+    return request._salon_arbeiten
 
 
 @register.simple_tag(takes_context=True)

@@ -1026,6 +1026,10 @@ def _salon_service(
         from . import salon_team
 
         data["bei"] = salon_team.visit(data, _shown_team(request), tenant, chosen)
+    if not detail and layout == "salon_arbeiten":  # FB-34.50.13: работа приехала с гостем
+        from . import salon_works
+
+        data["arbeit"] = salon_works.booking(data["choice"].get("arbeit"), data, tenant)
     name = ("leistung" if detail else "termin") + (
         "_teile" if request.GET.get("box") == "1" and typed is None else ""
     )
@@ -1788,6 +1792,11 @@ def wer_frei(request):
     cards = []
     if sitetemplates.layout_of(shown) == "salon_auszeit":
         cards = salon_time.fresh(request.tenant, with_times=allowed, tail=_flow_qs(request, False))
+    free_works = []
+    if allowed and sitetemplates.layout_of(shown) == "salon_arbeiten":
+        from . import salon_works
+
+        free_works = salon_works.fresh(request.tenant)
     if allowed and sitetemplates.layout_of(shown) == "salon_heute" and today_free.on_home(shown):
         menu_board = today_free.board(request.tenant, QueryDict())
     today = timezone.localdate()
@@ -1799,6 +1808,7 @@ def wer_frei(request):
             "menu_board": menu_board,
             "st": board,
             "zeit_cards": cards,
+            "free_works": free_works,
             "zeit_next": salon_time.earliest(cards),
             "fresh": allowed,
             "today": today,
@@ -1863,6 +1873,40 @@ def team_member(request, pk):
         "storefront/salon_team/person.html",
         {**data, "busy": busy, "till_open": till_open, "tail": tail},
     )
+
+
+def _works_page(request):
+    """Работы показывает только своё устройство; у других сайтов страницы нет (кабинет так и говорит)."""
+    from . import salon_start
+
+    _require_booking_active(request)
+    if _salon_pages(request, False) != "salon_arbeiten":
+        raise Http404
+    return _flow_qs(request, False), salon_start.times_allowed(request, picked=True)
+
+
+def arbeiten(request):
+    """FB-34.50.13: все работы по видам. Не кэшируется: снятая работа уходит с сайта сразу."""
+    from . import salon_works
+
+    tail, with_times = _works_page(request)
+    asked = request.GET.get("art", "")
+    data = salon_works.page(request.tenant, asked, tail=tail, with_times=with_times)
+    if data is None:
+        raise Http404
+    return render(request, "storefront/salon_arbeiten/arbeiten.html", {"sw": data})
+
+
+def arbeit(request, pk):
+    """FB-34.50.13: страница одной работы; 404 — сразу, как только работа снята или скрыта."""
+    from . import salon_works
+
+    tail, with_times = _works_page(request)
+    data = salon_works.detail(request.tenant, pk, tail=tail, with_times=with_times)
+    if data is None:
+        raise Http404
+    data["jobs_active"] = request.tenant.is_module_active("jobs")
+    return render(request, "storefront/salon_arbeiten/arbeit.html", data)
 
 
 def heute_frei(request):

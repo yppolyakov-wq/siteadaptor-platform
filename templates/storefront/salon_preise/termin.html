@@ -6,10 +6,10 @@
 {% block robots %}<meta name="robots" content="noindex, follow">{% endblock %}
 {% block flash_messages %}{% if messages %}<div class="sp-alert" role="group" aria-label="{% trans "Bitte prüfen" %}" tabindex="-1"{% if typed %} autofocus{% endif %}>{% for m in messages %}<p role="alert">{{ m }}</p>{% endfor %}</div>{% endif %}{% endblock %}
 {% block content %}
-<h1 class="{% if satz %}sr-only{% else %}sp-title{% endif %}">{% trans "Wann möchten Sie kommen?" %}</h1>
+{% if arbeit %}{% include "storefront/salon_arbeiten/_termin_kopf.html" %}{% else %}<h1 class="{% if satz %}sr-only{% else %}sp-title{% endif %}">{% trans "Wann möchten Sie kommen?" %}</h1>{% endif %}
 {% if not till_open %}{% include "storefront/_sell_closed.html" %}{% else %}
 <form id="buybox-form" method="post" action="{% url 'storefront-service-book' service.pk %}" class="sp-box sp-form">
-  {% csrf_token %}{% portal_attribution_fields %}
+  {% csrf_token %}{% portal_attribution_fields %}{% if arbeit %}<input type="hidden" name="arbeit" value="{{ arbeit.work.pk }}">{% endif %}
   <div class="sp-page">
     <div class="min-w-0">
       <div data-sp-part="wahl">{% include "storefront/salon_preise/_termin_wahl.html" %}</div>

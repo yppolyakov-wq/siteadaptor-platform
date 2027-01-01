@@ -43856,6 +43856,107 @@ msgstr "Resim şu anda kaydedilemedi. Lütfen tekrar deneyin."
 msgid "Nötig, wenn die Person schriftlich zugestimmt hat."
 msgstr "Kişi yazılı onay verdiyse gerekli."
 
+msgid "Alle Arbeiten"
+msgstr "Tüm çalışmalar"
+
+msgid "Alles davon können Sie auch einzeln buchen."
+msgstr "Bunların hepsini tek başına da randevu alabilirsiniz."
+
+msgid "Arbeiten nach Art"
+msgstr "Türe göre çalışmalar"
+
+#, python-format
+msgid "Arbeiten von %(salon)s: auf jedem Bild stehen Leistung, Dauer und Preis."
+msgstr "%(salon)s çalışmaları: her resimde hizmet, süre ve fiyat yazar."
+
+msgid "Arbeiten → Art → Salon → Anfahrt"
+msgstr "Çalışmalar → tür → salon → yol tarifi"
+
+msgid "Dafür gibt es kein Bild"
+msgstr "Bunların resmi yok"
+
+msgid "Der Gast zeigt auf ein Bild und sieht Leistung, Dauer und Preis."
+msgstr "Misafir bir resmi gösterir ve hizmeti, süreyi ve fiyatı görür."
+
+msgid "Foto schicken"
+msgstr "Fotoğraf gönder"
+
+msgid "Große Bilder mit weichen Kanten, Beere auf Weiß und blassem Flieder."
+msgstr "Yumuşak kenarlı büyük resimler, beyaz ve soluk leylak üzerinde böğürtlen rengi."
+
+msgid "Ich möchte"
+msgstr "İstediğim"
+
+msgid "Ihr Bild ist nicht dabei?"
+msgstr "Resminiz burada yok mu?"
+
+msgid "Ihre Notiz nennt das Bild, so weiß das Team beim Termin, was Sie sich wünschen."
+msgstr "Notunuzda resmin adı yazar, böylece ekip randevuda ne istediğinizi bilir."
+
+msgid "Mehr zur Leistung"
+msgstr "Hizmet hakkında daha fazla"
+
+msgid "Schicken Sie uns eins, dazu ein Foto, wie es heute aussieht. Wir antworten, ob es geht, wie lange es dauert und was es kostet."
+msgstr "Bize bir resim ve bugünkü hâlini gösteren bir fotoğraf gönderin. Olup olmayacağını, ne kadar süreceğini ve fiyatını yazarız."
+
+msgid "So möchte ich es auch"
+msgstr "Ben de böyle istiyorum"
+
+msgid "So soll es werden"
+msgstr "Böyle olacak"
+
+msgid "Tippen Sie auf ein Bild, dann sehen Sie Zeit und Preis."
+msgstr "Bir resme dokunun, süreyi ve fiyatı görün."
+
+#, python-format
+msgid "Wann haben Sie %(n)s Minuten?"
+msgstr "%(n)s dakikanız ne zaman var?"
+
+msgid "Was passt zu Ihnen?"
+msgstr "Size hangisi uyar?"
+
+msgid "Zeigen Sie auf ein Bild. Was dazugehört, wie lange es dauert und was es kostet, steht direkt daneben."
+msgstr "Bir resmi gösterin. Neler dahil, ne kadar sürer ve ne tutar, hemen yanında yazar."
+
+msgid "Zeigen Sie einfach drauf"
+msgstr "Sadece gösterin"
+
+msgid "Zur Arbeit"
+msgstr "Çalışmaya git"
+
+#, python-format
+msgid "bis %(t)s"
+msgstr "%(t)s saatine kadar"
+
+#, python-format
+msgid "von %(name)s gemacht"
+msgstr "yapan: %(name)s"
+
+msgid "wie im Bild"
+msgstr "resimdeki gibi"
+
+msgid "Ähnliche Arbeiten"
+msgstr "Benzer çalışmalar"
+
+msgid "Was soll anders sein als im Bild?"
+msgstr "Resimden farklı ne olsun?"
+
+#, python-format
+msgid "Wie im Bild „%(name)s“."
+msgstr "“%(name)s” resmindeki gibi."
+
+#, python-format
+msgid "%(n)s Arbeit ansehen"
+msgid_plural "Alle %(n)s Arbeiten"
+msgstr[0] "%(n)s çalışmayı gör"
+msgstr[1] "Tüm %(n)s çalışma"
+
+#, python-format
+msgid "%(n)s Arbeit"
+msgid_plural "%(n)s Arbeiten"
+msgstr[0] "%(n)s çalışma"
+msgstr[1] "%(n)s çalışma"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

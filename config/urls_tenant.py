@@ -678,6 +678,8 @@ urlpatterns = [
     ),
     path("team/", public_views.team_page, name="storefront-team"),
     path("team/<uuid:pk>/", booking_public.team_member, name="storefront-team-member"),
+    path("arbeiten/", booking_public.arbeiten, name="storefront-arbeiten"),  # FB-34.50.13
+    path("arbeiten/<uuid:pk>/", booking_public.arbeit, name="storefront-arbeit"),
     path("bewertungen/", public_views.reviews_page, name="storefront-reviews"),
     # FD-1: Finder «вопросы → 3 предложения» (опция; 404 пока не включён).
     path("finder/", public_views.finder_page, name="storefront-finder"),

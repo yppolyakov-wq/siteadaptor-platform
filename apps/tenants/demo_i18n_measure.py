@@ -273,6 +273,9 @@ def _collect_gaps(kit, c: Collector, kk: str) -> None:
         if isinstance(res, dict):
             for field in ("name", "title", "bio"):
                 c.add("resources", res.get(field), f"{kk}:resources[{i}].{field}")
+    for i, work in enumerate(kit.works or []):  # FB-34.50.13: (заголовок, текст, …)
+        c.add("works", work[0], f"{kk}:works[{i}].title")
+        c.add("works", work[1], f"{kk}:works[{i}].text")
     for i, extra in enumerate(kit.extras or []):
         label = extra[0] if isinstance(extra, (tuple, list)) and extra else None
         c.add("extras", label, f"{kk}:extras[{i}]")

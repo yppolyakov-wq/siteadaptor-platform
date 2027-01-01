@@ -44150,6 +44150,111 @@ msgstr "Фото зараз не збереглося. Спробуйте ще �
 msgid "Nötig, wenn die Person schriftlich zugestimmt hat."
 msgstr "Потрібна, якщо людина дала письмову згоду."
 
+msgid "Alle Arbeiten"
+msgstr "Усі роботи"
+
+msgid "Alles davon können Sie auch einzeln buchen."
+msgstr "Усе це можна замовити й окремо."
+
+msgid "Arbeiten nach Art"
+msgstr "Роботи за видами"
+
+#, python-format
+msgid "Arbeiten von %(salon)s: auf jedem Bild stehen Leistung, Dauer und Preis."
+msgstr "Роботи %(salon)s: біля кожного фото послуга, час і ціна."
+
+msgid "Arbeiten → Art → Salon → Anfahrt"
+msgstr "Роботи → вид → салон → як дістатися"
+
+msgid "Dafür gibt es kein Bild"
+msgstr "Для цього фото немає"
+
+msgid "Der Gast zeigt auf ein Bild und sieht Leistung, Dauer und Preis."
+msgstr "Гість показує на фото й бачить послугу, час і ціну."
+
+msgid "Foto schicken"
+msgstr "Надіслати фото"
+
+msgid "Große Bilder mit weichen Kanten, Beere auf Weiß und blassem Flieder."
+msgstr "Великі фото з м'якими краями, ягідний на білому та блідо-бузковому."
+
+msgid "Ich möchte"
+msgstr "Я хочу"
+
+msgid "Ihr Bild ist nicht dabei?"
+msgstr "Вашого фото тут немає?"
+
+msgid "Ihre Notiz nennt das Bild, so weiß das Team beim Termin, was Sie sich wünschen."
+msgstr "У вашій нотатці названо це фото, і майстри під час візиту знають, чого ви хочете."
+
+msgid "Mehr zur Leistung"
+msgstr "Докладніше про послугу"
+
+msgid "Schicken Sie uns eins, dazu ein Foto, wie es heute aussieht. Wir antworten, ob es geht, wie lange es dauert und was es kostet."
+msgstr "Надішліть нам фото та знімок, як це виглядає сьогодні. Ми відповімо, чи вийде, скільки це триватиме й скільки коштує."
+
+msgid "So möchte ich es auch"
+msgstr "Я теж так хочу"
+
+msgid "So soll es werden"
+msgstr "Ось так має вийти"
+
+msgid "Tippen Sie auf ein Bild, dann sehen Sie Zeit und Preis."
+msgstr "Торкніться фото й побачите час і ціну."
+
+#, python-format
+msgid "Wann haben Sie %(n)s Minuten?"
+msgstr "Коли у вас є %(n)s хвилин?"
+
+msgid "Was passt zu Ihnen?"
+msgstr "Що вам підходить?"
+
+msgid "Zeigen Sie auf ein Bild. Was dazugehört, wie lange es dauert und was es kostet, steht direkt daneben."
+msgstr "Покажіть на фото. Що входить, скільки триває й скільки коштує, написано поруч."
+
+msgid "Zeigen Sie einfach drauf"
+msgstr "Просто покажіть"
+
+msgid "Zur Arbeit"
+msgstr "До роботи"
+
+#, python-format
+msgid "bis %(t)s"
+msgstr "до %(t)s"
+
+#, python-format
+msgid "von %(name)s gemacht"
+msgstr "майстер: %(name)s"
+
+msgid "wie im Bild"
+msgstr "як на фото"
+
+msgid "Ähnliche Arbeiten"
+msgstr "Схожі роботи"
+
+msgid "Was soll anders sein als im Bild?"
+msgstr "Що зробити інакше, ніж на фото?"
+
+#, python-format
+msgid "Wie im Bild „%(name)s“."
+msgstr "Як на фото «%(name)s»."
+
+#, python-format
+msgid "%(n)s Arbeit ansehen"
+msgid_plural "Alle %(n)s Arbeiten"
+msgstr[0] "Дивитися %(n)s роботу"
+msgstr[1] "Дивитися %(n)s роботи"
+msgstr[2] "Дивитися %(n)s робіт"
+msgstr[3] "Дивитися %(n)s роботи"
+
+#, python-format
+msgid "%(n)s Arbeit"
+msgid_plural "%(n)s Arbeiten"
+msgstr[0] "%(n)s робота"
+msgstr[1] "%(n)s роботи"
+msgstr[2] "%(n)s робіт"
+msgstr[3] "%(n)s роботи"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

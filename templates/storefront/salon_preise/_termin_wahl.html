@@ -16,6 +16,7 @@
   <p class="sp-count">{% if visit.fewer %}<a href="{{ visit.fewer }}" data-sp-go rel="nofollow" id="sp-minus" class="sp-add"><span aria-hidden="true">−</span><span class="sr-only">{% trans "Eine Person weniger" %}</span></a>{% endif %}<strong>{{ visit.persons }}</strong>{% if visit.more %}<a href="{{ visit.more }}" data-sp-go rel="nofollow" id="sp-plus" class="sp-add"><span aria-hidden="true">+</span><span class="sr-only">{% trans "Eine Person mehr" %}</span></a>{% endif %}</p>
 </section>
 {% endif %}
+{% if arbeit %}{% include "storefront/salon_arbeiten/_luecken.html" %}{% endif %}
 {% if visit.when and satz %}{% elif visit.when and zeit %}{% include "storefront/salon_auszeit/_achse.html" with w=visit.when achse=zeit.axis %}{% elif visit.when %}{% with w=visit.when %}
 <section class="sp-step" aria-labelledby="sp-tag">
   <h2 class="sp-h3" id="sp-tag">{% trans "Welcher Tag?" %}</h2>
