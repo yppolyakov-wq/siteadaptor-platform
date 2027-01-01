@@ -1,0 +1,99 @@
+"""FB-34.60.10: выбор стола «Abend» — дни, времена с занятыми и полоса «Ihr Tisch bis …».
+
+Считает тем же правилом, что бронь (`table_rules`, `availability.slots_many`), и ничего не
+держит: место занимает только отправка формы. Два чтения — неделя столов и закрытия бизнеса."""
+
+from datetime import timedelta
+
+from django.utils import timezone
+
+from . import availability, table_rules
+
+#: Дней в полосе; с какого часа предлагаем время сами, пока гость не выбрал.
+STRIP_DAYS = 7
+SUGGEST_HOUR = 19
+
+FREE, FULL, REST, SHUT, NONE = "free", "full", "rest", "shut", "none"
+
+
+def _times(by_table: dict, fitting) -> list[dict]:
+    """Времена дня по порядку, каждое один раз. Свободно — если свободен хоть один годный стол
+    (конец — у того, что достанется первым); `full` — время есть, но все столы на него заняты."""
+    found: dict = {}
+    for table in fitting:
+        if not table.capacity:  # стол без мест под брони занят не гостями
+            continue
+        for start, end, left in by_table.get(table.pk, ()):
+            row = found.setdefault(start, {"start": start, "end": end, "full": True})
+            if left > 0 and row["full"]:
+                row.update(end=end, full=False)
+    return [found[start] for start in sorted(found)]
+
+
+def _state(day, times, hours, closed) -> str:
+    if any(not t["full"] for t in times):
+        return FREE
+    if times:
+        return FULL
+    if day in closed:
+        return SHUT
+    return REST if hours and str(day.weekday()) not in hours else NONE
+
+
+def _suggest(times):
+    """Время, с которого начинаем: первое вечернее, иначе последнее свободное."""
+    free = [t for t in times if not t["full"]]
+    evening = (t for t in free if timezone.localtime(t["start"]).hour >= SUGGEST_HOUR)
+    return next(evening, free[-1] if free else None)
+
+
+def _band(times, chosen) -> dict | None:
+    """Полоса вечера: от первого времени до конца последнего стола, в процентах от длины."""
+    if not times or chosen is None:
+        return None
+    begin, finish = times[0]["start"], max(t["end"] for t in times)
+    whole = (finish - begin).total_seconds()
+    left = round((chosen["start"] - begin).total_seconds() * 100 / whole, 1)
+    width = round((chosen["end"] - chosen["start"]).total_seconds() * 100 / whole, 1)
+    return {"from": begin, "to": finish, "left": left, "width": min(width, 100 - left)}
+
+
+def choice(tenant, party: int, tables, *, day=None, slot="", suggest=True) -> dict:
+    """Всё для выбора стола. `day` None — первый день недели со свободным столом; `slot` — время
+    из ссылки; `lost` — его больше нет. `suggest` — отметить время самим, если гость не выбрал."""
+    from apps.core import closures
+
+    today = timezone.localdate()
+    horizon = today + timedelta(days=availability.DEFAULT_HORIZON_DAYS)
+    shown = min(max(day or today, today), horizon)
+    first = today + timedelta(days=(shown - today).days // STRIP_DAYS * STRIP_DAYS)
+    last = min(first + timedelta(days=STRIP_DAYS - 1), horizon)
+    fitting = table_rules.fitting_tables(party, tables)
+    grid = availability.slots_many(fitting, first, last)
+    hours = availability._business_hours(tenant)
+    closed = closures.closed_days(first, last, tenant)
+    by_day = {d: _times(by_table, fitting) for d, by_table in grid.items()}
+    strip = [{"day": d, "state": _state(d, times, hours, closed)} for d, times in by_day.items()]
+    if day is None:
+        shown = next((c["day"] for c in strip if c["state"] == FREE), today)
+    times = by_day[shown]
+    chosen = next((t for t in times if slot and t["start"].isoformat() == slot), None)
+    lost = bool(slot) and (chosen is None or chosen["full"])
+    if lost:
+        chosen = None
+    elif chosen is None and suggest:
+        chosen = _suggest(times)
+    after = last + timedelta(days=1)
+    return {
+        "day": shown,
+        "party": party,
+        "strip": strip,
+        "times": [{**t, "chosen": t is chosen} for t in times],
+        "free": any(not t["full"] for t in times),
+        "chosen": chosen,
+        "lost": lost,
+        "band": _band(times, chosen),
+        "strip_prev": first - timedelta(days=STRIP_DAYS) if first > today else None,
+        "strip_next": after if after <= horizon else None,
+        "today": today,
+    }
