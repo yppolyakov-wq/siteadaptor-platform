@@ -1,6 +1,6 @@
 {% load i18n %}{% comment %}FB-34.60.10.4: выбор, «Wer kommt?» и «Ihr Abend» по часам. Поля формы — общий кусок.{% endcomment %}{% blocktrans count n=party asvar guests %}{{ n }} Gast{% plural %}{{ n }} Gäste{% endblocktrans %}
 <p hidden data-box-status>{{ day|date:"l, j. E" }}{% if selected %}, {{ selected.0|time:"H:i" }}{% endif %}, {{ guests }}. {% if selected %}{% trans "Das Formular folgt." %}{% elif not slots %}{% trans "No free slots on this day — try another date." %}{% else %}{% trans "Wählen Sie noch eine Uhrzeit." %}{% endif %}</p>
-<div class="ab-sky ab-head">
+<div class="ab-sky ab-head ab-head-pick">
   <h1 class="ab-title">{% if selected %}{% include "storefront/abend/_tag.html" %}, {% blocktrans with t=selected.0|time:"H:i" %}{{ t }} Uhr{% endblocktrans %}, {{ guests }}{% else %}{% trans "Wann dürfen wir Sie erwarten?" %}{% endif %}</h1>
   <p class="ab-intro">{% if evening.request_only %}{% trans "Diese Reservierung bestätigen wir persönlich." %}{% elif table_rule.instant_max %}{% trans "Sofort bestätigt." %}{% endif %} {% trans "Ohne Konto." %}</p>
   {% if slot_gone %}<p class="sk-alert" role="alert">{% trans "This slot is no longer available. Please pick another." %}</p>{% endif %}

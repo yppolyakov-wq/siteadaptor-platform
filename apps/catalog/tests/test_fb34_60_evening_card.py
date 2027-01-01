@@ -90,7 +90,7 @@ def test_one_steak_or_too_many_weights_is_no_table(house):
 
 
 def test_page_shows_the_table_and_the_drinks(card):
-    page = _call(public_views.storefront_products, card)[1].content.decode()
+    page = _call(public_views.product_list, card)[1].content.decode()
     main = page.split("<main", 1)[1].split("</main>")[0]
     assert 'class="ab-cuts"' in main and "34,50 €" in main and "sk-drinks" in main
     for name in ("Filet", "Rumpsteak", "Tomahawk", "Lachs", "Crumble", "Riesling"):
@@ -100,7 +100,7 @@ def test_page_shows_the_table_and_the_drinks(card):
 
 def test_table_bar_only_with_online_tables(card):
     Resource.objects.create(name="1", type=Resource.TYPE_TABLE, seats=2)
-    page = _call(public_views.storefront_products, card)[1].content.decode()
+    page = _call(public_views.product_list, card)[1].content.decode()
     assert "data-ab-evening" in page and 'href="/termin/tisch/"' in page
 
 

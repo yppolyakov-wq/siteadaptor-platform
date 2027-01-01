@@ -2,7 +2,7 @@
 столы считает отдельный кусок (`_wahl.html`); без скриптов форма ведёт на страницу брони. Столов
 онлайн нет — слова и кнопка владельца.{% endcomment %}{% table_party_choices as parties %}
 <section class="ab-start ab-sky" data-hero-split>
-  <div class="ab-in {{ storefront_page_width }} mx-auto px-4">
+  <div class="ab-in">
     <div class="ab-lead{% if not lead.image %} ab-plain{% endif %}">
       <div class="ab-words">
         <h1 class="ab-title"{% if not lead.from_banner %} data-edit="hero_title"{% endif %}>{{ lead.title|default:request.tenant.name }}</h1>

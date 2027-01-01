@@ -1,6 +1,6 @@
 {% load i18n siteui %}{% comment %}Раздел карты. Вход: s (`menu_card.evening`), show_labels.{% endcomment %}<section aria-labelledby="{{ s.anchor }}" class="ab-section">
   <h2 class="ab-h2" id="{{ s.anchor }}"{% if s.lang %} lang="{{ s.lang }}"{% endif %}>{{ s.name }}</h2>
-  {% if s.volumes %}{% include "storefront/speisekarte/_getraenke.html" %}{% endif %}
+  {% if s.volumes %}{% include "storefront/speisekarte/_getraenke.html" with notes=True %}{% endif %}
   {% if s.grid %}<div class="ab-split{% if not s.photo %} ab-one{% endif %}"><div class="min-w-0">{% include "storefront/abend/_tabelle.html" with grid=s.grid title_id=s.anchor %}</div>{% if s.photo %}<div class="ab-photo ab-tall"><img src="{{ s.photo }}" alt="" loading="lazy"></div>{% endif %}</div>{% endif %}
   {% if s.cards %}<ul role="list" class="ab-dishes{% if s.small %} ab-small{% endif %}">{% for r in s.cards %}{% include "storefront/abend/_gericht.html" with p=r.product small=s.small %}{% endfor %}</ul>{% endif %}
 </section>

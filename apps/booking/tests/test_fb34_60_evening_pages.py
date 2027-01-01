@@ -33,6 +33,7 @@ def house(monkeypatch, settings):
     monkeypatch.setattr(connections["default"], "tenant", tenant)
     with mock.patch("django.utils.timezone.now", return_value=WED), translation.override("de"):
         yield tenant
+    connection.set_schema_to_public()  # запись брони переключает соединение на тенанта
 
 
 def _ask(tenant, query=None, post=None, view=public_views.tisch_slots):

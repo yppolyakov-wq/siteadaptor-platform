@@ -56,7 +56,7 @@ def _steak(name, desc, prices, img=""):
 
 def _wine(name, desc, *prices):
     item = drink(name, prices[0], 0.1, "")
-    item["desc"], item["allergens"] = desc, ["sulfite"]
+    item["desc"], item["allergens"] = desc, ["sulfit"]
     item["variants"] = [
         {"label": label, "price": price, "content": litres}
         for label, litres, price in zip(
@@ -99,7 +99,7 @@ def _categories() -> list:
                     "26.50",
                     "Kalb mit Schinken und Salbei, dazu Kartoffeln.",
                     "saltimbocca",
-                    "milch sulfite",
+                    "milch sulfit",
                     additives="konservierungsstoff antioxidationsmittel",
                 ),
                 dish(
@@ -162,7 +162,7 @@ def _categories() -> list:
                     "gluten eier fisch milch senf",
                 ),
                 dish("Ofengemüse", "5.90", "", "roasted-veggies", diet="vegan"),
-                dish("Pilzrahmsoße", "3.90", "", "mushroom-sauce", "milch sulfite", diet="veg"),
+                dish("Pilzrahmsoße", "3.90", "", "mushroom-sauce", "milch sulfit", diet="veg"),
                 dish("Kräuterbrot", "4.50", "", "garlic-bread", "gluten milch", diet="veg"),
             ],
             "spiced-potato",
@@ -201,7 +201,7 @@ def _categories() -> list:
                 _wine("Spätburgunder", "Baden, zu Filet und Kalb", "5.90", "11.20", "39.00"),
                 _wine("Lemberger", "Württemberg, zu Entrecôte", "5.60", "10.60", "37.00"),
             ],
-            "weinglas-stiel-paar",
+            "red-wine",
         ),
         (
             "Ohne Alkohol",

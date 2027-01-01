@@ -43377,7 +43377,7 @@ msgstr "Надіслати запит: %(guests)s"
 
 #, python-format
 msgid "%(guests)s reservieren"
-msgstr "забронювати, %(guests)s"
+msgstr "%(guests)s — забронювати"
 
 #, python-format
 msgid "%(n)s. Gang"
