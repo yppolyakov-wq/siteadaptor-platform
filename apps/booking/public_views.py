@@ -1038,8 +1038,8 @@ def _salon_service(
             **_payment_ctx(tenant, "booking"),
         }
     )
-    folder = "salon_auszeit" if by_time and name == "leistung" else "salon_preise"
-    response = _render_embed(request, f"storefront/{folder}/{name}.html", data, False)
+    design = "salon_auszeit" if by_time and name == "leistung" else "salon_preise"
+    response = _render_embed(request, f"storefront/{design}/{name}.html", data, False)
     if typed is not None:  # на странице — личные данные гостя
         response["Cache-Control"] = "no-store"
     return response

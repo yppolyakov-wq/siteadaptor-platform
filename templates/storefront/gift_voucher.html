@@ -49,7 +49,14 @@
     <button type="submit" class="w-full bg-indigo-600 text-white rounded-lg px-4 py-3 font-medium hover:bg-indigo-700">{% trans "Zahlungspflichtig bestellen" %}</button>
     <p class="text-xs text-gray-400">{% trans "The voucher code is valid for direct bookings on this site." %}</p>
     {% include "storefront/_privacy_note.html" %}
-  </form>{% if storefront_layout == "salon_auszeit" %}</div>{% endif %}
+  </form>{% if storefront_layout == "salon_auszeit" %}</div>
+<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
+  (function (to, shown) { // имя получателя — сразу на сертификате
+    if (!to || !shown) return;
+    var word = shown.dataset.saFor;
+    to.addEventListener("input", function () { shown.textContent = to.value.trim() ? word + " " + to.value.trim() : ""; });
+  })(document.getElementById("id_recipient"), document.querySelector("[data-sa-for]"));
+</script>{% endif %}
 </div>
 <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
   document.querySelectorAll(".gift-preset").forEach(function (b) {
@@ -57,11 +64,6 @@
       document.getElementById("id_amount").value = b.dataset.eur;
     });
   });
-  (function (to, shown) { // имя получателя — сразу на сертификате
-    if (!to || !shown) return;
-    var word = shown.dataset.saFor;
-    to.addEventListener("input", function () { shown.textContent = to.value.trim() ? word + " " + to.value.trim() : ""; });
-  })(document.getElementById("id_recipient"), document.querySelector("[data-sa-for]"));
 </script>
   {% if pf.page_flow %}{% page_blocks "gift" pf.tail_part %}{% else %}{% page_blocks "gift" %}{% endif %}
 {% endblock %}
