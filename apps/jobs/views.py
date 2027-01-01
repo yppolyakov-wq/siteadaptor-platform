@@ -130,8 +130,11 @@ def job_new(request):
             **vehicle,
             **_cabinet_event_fields(request.POST, _anfrage_config(request.tenant)),
         )
-        services.add_job_photos(job, request.FILES.getlist("photos"))
+        photos, lost = request.FILES.getlist("photos"), []
+        services.add_job_photos(job, photos, rejected=lost)
         messages.success(request, _("Request created."))
+        if lost:  # FB-34.70.1: непринятое фото не пропадает молча
+            messages.warning(request, services.photo_note(len(photos), lost))
         return redirect("jobs:detail", pk=job.pk)
     return render(
         request, "jobs/new.html", {"nav": "jobs", **_request_form_context(request.tenant)}
@@ -352,6 +355,7 @@ def job_detail(request, pk):
                 if kind == JobPhoto.KIND_CUSTOMER
                 else services.MAX_MASTER_PHOTOS
             )
+            photos, lost = request.FILES.getlist("photos"), []
             with transaction.atomic():
                 locked = Job.objects.select_for_update().get(pk=job.pk)
                 if kind == JobPhoto.KIND_CUSTOMER:
@@ -362,7 +366,8 @@ def job_detail(request, pk):
                 added = (
                     services.add_job_photos(
                         locked,
-                        request.FILES.getlist("photos"),
+                        photos,
+                        rejected=lost,
                         max_count=room,
                         kind=kind,
                         uploaded_by=request.user,
@@ -372,6 +377,8 @@ def job_detail(request, pk):
                 )
             if added:
                 messages.success(request, _("Fotos hinzugefügt."))
+                if lost:  # FB-34.70.1: часть фото не принята — назвать какие и почему
+                    messages.warning(request, services.photo_note(len(photos), lost))
             elif not room:
                 messages.error(request, _("Die maximale Anzahl Fotos ist erreicht."))
             else:

@@ -16,7 +16,7 @@
       <span class="text-xs font-medium px-2 py-0.5 rounded-full
         {% if job.status == 'accepted' %}bg-green-100 text-green-800
         {% elif job.status == 'quoted' %}bg-blue-100 text-blue-800
-        {% else %}bg-gray-100 text-gray-600{% endif %}">{{ job.get_status_display }}</span>
+        {% else %}bg-gray-100 text-gray-600{% endif %}">{% if status_label.lang %}<span lang="{{ status_label.lang }}">{{ status_label.text }}</span>{% else %}{{ status_label.text }}{% endif %}</span>
     </div>
     <p class="text-gray-600">{{ job.title_localized }}</p>
     {% if job.valid_until %}<p class="text-sm text-gray-400 mb-4">{% blocktrans with d=job.valid_until|date:"d.m.Y" %}Valid until {{ d }}{% endblocktrans %}</p>{% endif %}
@@ -77,7 +77,7 @@
         <button class="w-full sm:w-auto border border-gray-300 rounded-lg px-4 py-3 text-gray-600 hover:border-red-300 hover:text-red-600">{% trans "Decline" %}</button>
       </form>
     </div>
-    {% elif job.status == 'accepted' %}
+    {% elif accepted %}
     <p class="text-sm text-green-700 bg-green-50 rounded-lg px-3 py-2 mt-6">✓ {% trans "You accepted this quote. We'll be in touch." %}</p>
     {% if can_withdraw %}
     {% comment %}KA-12 A-7: функция отказа (§ 356a BGB) — до конца 14-дневного срока.{% endcomment %}

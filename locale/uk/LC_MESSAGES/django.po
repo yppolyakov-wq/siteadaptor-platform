@@ -43486,6 +43486,29 @@ msgstr "Наші пропозиції"
 msgid "Passt zu:"
 msgstr "Підходить до відповіді:"
 
+#. FB-34.70.1: фото заявки
+#, python-format
+msgid "%(ok)s von %(total)s Fotos gespeichert. Nicht dabei: %(list)s."
+msgstr "Збережено фото: %(ok)s із %(total)s. Не ввійшли: %(list)s."
+
+#. FB-34.70.1: фото заявки
+#, python-format
+msgid "Höchstens %(n)s Fotos sind möglich."
+msgstr "Можна додати не більше ніж %(n)s фото."
+
+#. FB-34.70.1: фото заявки
+msgid "Das Foto konnte gerade nicht gespeichert werden."
+msgstr "Фото зараз не вдалося зберегти."
+
+#. FB-34.70.1: фото заявки
+msgid "Die fehlenden Fotos können Sie uns nachreichen, wenn wir uns melden."
+msgstr "Фото, яких бракує, можна надіслати, коли ми з вами зв’яжемося."
+
+#. FB-34.70.1: фото заявки
+#, python-format
+msgid "Bitte wählen Sie Ihre Fotos noch einmal aus: höchstens %(n)s, je bis %(mb)s MB."
+msgstr "Виберіть фото ще раз: не більше ніж %(n)s, кожне до %(mb)s МБ."
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

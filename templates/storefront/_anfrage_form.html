@@ -9,11 +9,11 @@ anfrage_cfg (site_config["anfrage"]), jobs_vehicle, has_service_area; POST
   {% include "storefront/_required_legend.html" with legend_cls="text-sm text-gray-700" %}
   <div>
     <label class="block text-sm font-medium mb-1" for="id_title">{% trans "What do you need?" %}<span aria-hidden="true"> *</span><span class="sr-only"> ({% trans "Pflichtfeld" %})</span></label>
-    <input id="id_title" name="title" type="text" required value="{{ betreff|default:'' }}" placeholder="{% trans 'e.g. paint two rooms' %}" class="w-full rounded-lg border border-gray-300 px-3 py-2">
+    <input id="id_title" name="title"{% back_attrs "title" "error" %} type="text" required value="{{ betreff|default:'' }}" placeholder="{% trans 'e.g. paint two rooms' %}" class="w-full rounded-lg border border-gray-300 px-3 py-2">{% back_error "title" %}
   </div>
   {% if ff.description.on %}<div>
     <label class="block text-sm font-medium mb-1" for="id_desc">{{ ff.description.label }}{% if ff.description.req %}<span aria-hidden="true"> *</span><span class="sr-only"> ({% trans "Pflichtfeld" %})</span>{% endif %}</label>
-    <textarea id="id_desc" name="description" rows="3"{% if ff.description.req %} required{% endif %} class="w-full rounded-lg border border-gray-300 px-3 py-2">{{ details|default:'' }}</textarea>
+    <textarea id="id_desc" name="description"{% back_attrs "description" "error" %} rows="3"{% if ff.description.req %} required{% endif %} class="w-full rounded-lg border border-gray-300 px-3 py-2">{{ details|default:'' }}</textarea>{% back_error "description" %}
   </div>{% endif %}
   {% if anfrage_cfg.fields or ff.any_event %}
   {% comment %}AF-1: событийные поля (Catering/Partyservice) — состав из
@@ -23,22 +23,22 @@ anfrage_cfg (site_config["anfrage"]), jobs_vehicle, has_service_area; POST
     {% if ff.event_date.on %}
     <div>
       <label class="block text-sm font-medium mb-1" for="id_event_date">{{ ff.event_date.label }}{% if ff.event_date.req %}<span aria-hidden="true"> *</span><span class="sr-only"> ({% trans "Pflichtfeld" %})</span>{% endif %}</label>
-      <input id="id_event_date" name="event_date" type="date"{% if ff.event_date.req %} required{% endif %} class="w-full rounded-lg border border-gray-300 px-3 py-2">
+      <input id="id_event_date" name="event_date"{% back_attrs "event_date" %} type="date"{% if ff.event_date.req %} required{% endif %} class="w-full rounded-lg border border-gray-300 px-3 py-2">{% back_error "event_date" %}
     </div>
     {% endif %}
     {% if ff.guest_count.on %}
     <div>
       <label class="block text-sm font-medium mb-1" for="id_guest_count">{{ ff.guest_count.label }}{% if ff.guest_count.req %}<span aria-hidden="true"> *</span><span class="sr-only"> ({% trans "Pflichtfeld" %})</span>{% endif %}</label>
-      <input id="id_guest_count" name="guest_count" type="number" min="1" max="100000" inputmode="numeric"{% if ff.guest_count.req %} required{% endif %} class="w-full rounded-lg border border-gray-300 px-3 py-2">
+      <input id="id_guest_count" name="guest_count"{% back_attrs "guest_count" %} type="number" min="1" max="100000" inputmode="numeric"{% if ff.guest_count.req %} required{% endif %} class="w-full rounded-lg border border-gray-300 px-3 py-2">{% back_error "guest_count" %}
     </div>
     {% endif %}
     {% if ff.event_type.on %}
     <div>
       <label class="block text-sm font-medium mb-1" for="id_event_type">{{ ff.event_type.label }}{% if ff.event_type.req %}<span aria-hidden="true"> *</span><span class="sr-only"> ({% trans "Pflichtfeld" %})</span>{% endif %}</label>
-      <select id="id_event_type" name="event_type"{% if ff.event_type.req %} required{% endif %} class="w-full rounded-lg border border-gray-300 px-3 py-2 bg-white">
+      <select id="id_event_type" name="event_type"{% back_attrs "event_type" "error" %}{% if ff.event_type.req %} required{% endif %} class="w-full rounded-lg border border-gray-300 px-3 py-2 bg-white">
         <option value="">—</option>
-        {% anfrage_event_choices as ev_choices %}{% for value, label, lang in ev_choices %}<option value="{{ value }}"{% if lang %} lang="{{ lang }}"{% endif %}>{{ label }}</option>{% endfor %}
-      </select>
+        {% anfrage_event_choices as ev_choices %}{% for value, label, lang in ev_choices %}<option value="{{ value }}"{% if lang %} lang="{{ lang }}"{% endif %}{% if form_back.values.event_type == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>{% back_error "event_type" %}
     </div>
     {% endif %}
   </div>
@@ -50,21 +50,21 @@ anfrage_cfg (site_config["anfrage"]), jobs_vehicle, has_service_area; POST
   <div>
     <p class="block text-sm font-medium mb-1">{% trans "How would you like to get it?" %}</p>
     <div class="grid grid-cols-2 gap-2">
-      <label class="sf-seg flex items-center justify-center gap-2 text-sm font-medium rounded-lg border border-gray-200 px-3 py-2.5 cursor-pointer"><input type="radio" name="fulfillment" value="delivery" class="sr-only" checked> 🚚 {% trans "Delivery" %}</label>
-      <label class="sf-seg flex items-center justify-center gap-2 text-sm font-medium rounded-lg border border-gray-200 px-3 py-2.5 cursor-pointer"><input type="radio" name="fulfillment" value="pickup" class="sr-only"> 🛍 {% trans "Pickup" %}</label>
+      <label class="sf-seg flex items-center justify-center gap-2 text-sm font-medium rounded-lg border border-gray-200 px-3 py-2.5 cursor-pointer"><input type="radio" name="fulfillment" value="delivery" class="sr-only"{% if form_back.values.fulfillment != "pickup" %} checked{% endif %}> 🚚 {% trans "Delivery" %}</label>
+      <label class="sf-seg flex items-center justify-center gap-2 text-sm font-medium rounded-lg border border-gray-200 px-3 py-2.5 cursor-pointer"><input type="radio" name="fulfillment" value="pickup" class="sr-only"{% if form_back.values.fulfillment == "pickup" %} checked{% endif %}> 🛍 {% trans "Pickup" %}</label>
     </div>
   </div>
   {% endif %}
   <div class="flex gap-3">
     {% if ff.site_address.on %}<div class="flex-1">
       <label class="block text-sm font-medium mb-1" for="id_addr">{{ ff.site_address.label }}{% if ff.site_address.req %}<span aria-hidden="true"> *</span><span class="sr-only"> ({% trans "Pflichtfeld" %})</span>{% endif %}</label>
-      <input id="id_addr" name="site_address" type="text"{% if ff.site_address.req %} required{% endif %} class="w-full rounded-lg border border-gray-300 px-3 py-2">
+      <input id="id_addr" name="site_address"{% back_attrs "site_address" %} type="text"{% if ff.site_address.req %} required{% endif %} class="w-full rounded-lg border border-gray-300 px-3 py-2">{% back_error "site_address" %}
     </div>{% endif %}
     {% comment %}A7: PLZ объекта — для Einzugsgebiet-чека (показываем поле, когда зона задана).{% endcomment %}
     {% if has_service_area %}
     <div class="w-28">
       <label class="block text-sm font-medium mb-1" for="id_plz">{% trans "Postal code" %}</label>
-      <input id="id_plz" name="site_plz" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="10" placeholder="40724" class="w-full rounded-lg border border-gray-300 px-3 py-2">
+      <input id="id_plz" name="site_plz"{% back_attrs "site_plz" %} type="text" inputmode="numeric" pattern="[0-9]*" maxlength="10" placeholder="40724" class="w-full rounded-lg border border-gray-300 px-3 py-2">
     </div>
     {% endif %}
   </div>
@@ -75,20 +75,20 @@ anfrage_cfg (site_config["anfrage"]), jobs_vehicle, has_service_area; POST
     <legend class="text-sm font-medium px-1">{% trans "Vehicle details (optional)" %}</legend>
     <div>
       <label class="block text-sm mb-1" for="id_vehicle">{% trans "Make & model" %}</label>
-      <input id="id_vehicle" name="vehicle" type="text" placeholder="{% trans 'z. B. VW Golf 1.6 TDI' %}" class="w-full rounded-lg border border-gray-300 px-3 py-2">
+      <input id="id_vehicle" name="vehicle"{% back_attrs "vehicle" %} type="text" placeholder="{% trans 'z. B. VW Golf 1.6 TDI' %}" class="w-full rounded-lg border border-gray-300 px-3 py-2">
     </div>
     <div class="grid sm:grid-cols-3 gap-3">
       <div>
         <label class="block text-sm mb-1" for="id_plate">{% trans "Licence plate" %}</label>
-        <input id="id_plate" name="vehicle_plate" type="text" maxlength="15" placeholder="M-AB 1234" class="w-full rounded-lg border border-gray-300 px-3 py-2 uppercase">
+        <input id="id_plate" name="vehicle_plate"{% back_attrs "vehicle_plate" %} type="text" maxlength="15" placeholder="M-AB 1234" class="w-full rounded-lg border border-gray-300 px-3 py-2 uppercase">
       </div>
       <div>
         <label class="block text-sm mb-1" for="id_hsn">{% trans "HSN (2.1)" %}</label>
-        <input id="id_hsn" name="vehicle_hsn" type="text" maxlength="4" inputmode="numeric" placeholder="0603" class="w-full rounded-lg border border-gray-300 px-3 py-2 uppercase">
+        <input id="id_hsn" name="vehicle_hsn"{% back_attrs "vehicle_hsn" %} type="text" maxlength="4" inputmode="numeric" placeholder="0603" class="w-full rounded-lg border border-gray-300 px-3 py-2 uppercase">
       </div>
       <div>
         <label class="block text-sm mb-1" for="id_tsn">{% trans "TSN (2.2)" %}</label>
-        <input id="id_tsn" name="vehicle_tsn" type="text" maxlength="3" placeholder="BNV" class="w-full rounded-lg border border-gray-300 px-3 py-2 uppercase">
+        <input id="id_tsn" name="vehicle_tsn"{% back_attrs "vehicle_tsn" %} type="text" maxlength="3" placeholder="BNV" class="w-full rounded-lg border border-gray-300 px-3 py-2 uppercase">
       </div>
     </div>
     <p class="text-xs text-gray-400">{% trans "HSN/TSN are in your vehicle registration (fields 2.1 and 2.2) — helps us find the exact parts." %}</p>
@@ -99,26 +99,26 @@ anfrage_cfg (site_config["anfrage"]), jobs_vehicle, has_service_area; POST
   (2026-07-30, Partyservice-формы выглядели чужеродно).{% endcomment %}
   <div>
     <label class="block text-sm font-medium mb-1" for="id_vehicle">{% trans "Vehicle / licence plate (optional)" %}</label>
-    <input id="id_vehicle" name="vehicle" type="text" placeholder="{% trans 'z. B. VW Golf · M-AB 1234' %}" class="w-full rounded-lg border border-gray-300 px-3 py-2">
+    <input id="id_vehicle" name="vehicle"{% back_attrs "vehicle" %} type="text" placeholder="{% trans 'z. B. VW Golf · M-AB 1234' %}" class="w-full rounded-lg border border-gray-300 px-3 py-2">
   </div>
   {% endif %}
   {% include "storefront/_form_questions.html" %}<div class="grid sm:grid-cols-3 gap-4">
     <div>
       <label class="block text-sm font-medium mb-1" for="id_name">{% trans "Name" %}<span aria-hidden="true"> *</span><span class="sr-only"> ({% trans "Pflichtfeld" %})</span></label>
-      <input id="id_name" name="name" type="text" required class="w-full rounded-lg border border-gray-300 px-3 py-2">
+      <input id="id_name" name="name"{% back_attrs "name" %} type="text" required class="w-full rounded-lg border border-gray-300 px-3 py-2">{% back_error "name" %}
     </div>
     {% if ff.email.on %}<div>
       <label class="block text-sm font-medium mb-1" for="id_email">{{ ff.email.label }}{% if ff.email.req %}<span aria-hidden="true"> *</span><span class="sr-only"> ({% trans "Pflichtfeld" %})</span>{% endif %}</label>
-      <input autocomplete="email" id="id_email" name="email" type="email"{% if ff.email.req %} required{% endif %} class="w-full rounded-lg border border-gray-300 px-3 py-2">
+      <input autocomplete="email" id="id_email" name="email"{% back_attrs "email" %} type="email"{% if ff.email.req %} required{% endif %} class="w-full rounded-lg border border-gray-300 px-3 py-2">{% back_error "email" %}
     </div>{% endif %}
     {% if ff.phone.on %}<div>
       <label class="block text-sm font-medium mb-1" for="id_phone">{{ ff.phone.label }}{% if ff.phone.req %}<span aria-hidden="true"> *</span><span class="sr-only"> ({% trans "Pflichtfeld" %})</span>{% endif %}</label>
-      <input autocomplete="tel" id="id_phone" name="phone" type="tel"{% if ff.phone.req %} required{% endif %} class="w-full rounded-lg border border-gray-300 px-3 py-2">
+      <input autocomplete="tel" id="id_phone" name="phone"{% back_attrs "phone" %} type="tel"{% if ff.phone.req %} required{% endif %} class="w-full rounded-lg border border-gray-300 px-3 py-2">{% back_error "phone" %}
     </div>{% endif %}
   </div>
   {% if ff.photos.on %}<div>
     <label class="block text-sm font-medium mb-1" for="id_photos">{{ ff.photos.label }}{% if ff.photos.req %}<span aria-hidden="true"> *</span><span class="sr-only"> ({% trans "Pflichtfeld" %})</span>{% endif %}</label>
-    <input id="id_photos" name="photos" type="file" accept="image/*" multiple{% if ff.photos.req %} required{% endif %} class="w-full text-sm text-gray-600">
+    <input id="id_photos" name="photos"{% back_attrs "photos" "error" %} type="file" accept="image/*" multiple{% if ff.photos.req %} required{% endif %} class="w-full text-sm text-gray-600">{% back_error "photos" %}
     <p class="text-xs text-gray-600 mt-1">{% trans "A photo of the job helps us quote faster." %}</p>
   </div>{% endif %}
   {# DS-4: кнопка в акценте тенанта (была фикс-индиго — выбивалась из любого Look'а). #}

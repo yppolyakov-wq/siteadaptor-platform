@@ -43204,6 +43204,29 @@ msgstr "Önerilerimiz"
 msgid "Passt zu:"
 msgstr "Şu yanıta uyuyor:"
 
+#. FB-34.70.1: фото заявки
+#, python-format
+msgid "%(ok)s von %(total)s Fotos gespeichert. Nicht dabei: %(list)s."
+msgstr "%(total)s fotoğraftan %(ok)s tanesi kaydedildi. Eksik olanlar: %(list)s."
+
+#. FB-34.70.1: фото заявки
+#, python-format
+msgid "Höchstens %(n)s Fotos sind möglich."
+msgstr "En fazla %(n)s fotoğraf yüklenebilir."
+
+#. FB-34.70.1: фото заявки
+msgid "Das Foto konnte gerade nicht gespeichert werden."
+msgstr "Fotoğraf şu anda kaydedilemedi."
+
+#. FB-34.70.1: фото заявки
+msgid "Die fehlenden Fotos können Sie uns nachreichen, wenn wir uns melden."
+msgstr "Size ulaştığımızda eksik fotoğrafları bize gönderebilirsiniz."
+
+#. FB-34.70.1: фото заявки
+#, python-format
+msgid "Bitte wählen Sie Ihre Fotos noch einmal aus: höchstens %(n)s, je bis %(mb)s MB."
+msgstr "Lütfen fotoğraflarınızı yeniden seçin: en fazla %(n)s adet, her biri en çok %(mb)s MB."
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

@@ -178,7 +178,7 @@ def test_post_without_title_or_name_creates_nothing():
     from apps.jobs.models import Job
 
     for data in ({"title": "", "name": "A"}, {"title": "X", "name": " "}):
-        assert _post_anfrage(data).status_code == 302
+        assert _post_anfrage(data).status_code == 422  # FB-34.70.1: та же страница с введённым
     assert not Job.objects.exists()
 
 

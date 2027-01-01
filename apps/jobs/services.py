@@ -11,6 +11,7 @@ import string
 from decimal import Decimal
 
 from django.db import transaction
+from django.utils.translation import gettext as _
 
 from apps.core.sale_locks import lock_for_sale
 from apps.promotions.models import Customer
@@ -23,8 +24,8 @@ _ALPHABET = string.ascii_uppercase + string.digits
 
 
 def _unique_job_code() -> str:
-    for _ in range(10):
-        code = "A-" + "".join(secrets.choice(_ALPHABET) for _ in range(6))
+    for _try in range(10):
+        code = "A-" + "".join(secrets.choice(_ALPHABET) for _char in range(6))
         if not Job.objects.filter(reference_code=code).exists():
             return code
     raise RuntimeError("could not generate unique job reference code")
@@ -335,44 +336,95 @@ def _resync_reserved_stock(job) -> None:
 MAX_PHOTOS = 5
 #: KA-12 A-5: фото мастера (до/после/приёмка/сдача) — свой лимит, клиентский не съедают.
 MAX_MASTER_PHOTOS = 20
-MAX_PHOTO_BYTES = 8 * 1024 * 1024  # 8 МБ на файл
+#: сколько имён непринятых фото называем в сообщении и до какой длины
+PHOTO_NAMES_SHOWN = 5
+PHOTO_NAME_MAX = 40
 
 
 _PHOTO_EXT = {"JPEG": "jpg", "PNG": "png", "WEBP": "webp"}
 
 
-def add_job_photos(job, files, *, max_count=MAX_PHOTOS, kind="customer", uploaded_by=None) -> int:
-    """A7b: сохранить загруженные фото к заявке. Форма ПУБЛИЧНАЯ (без логина),
-    поэтому реальный формат проверяем Pillow'ом (не доверяем клиентскому
-    content_type/расширению), а имя перезаписываем на uuid.ext — иначе аноним мог
-    залить .html/.svg и получить stored-XSS на домене бизнеса. Возвращает число
-    сохранённых."""
+def prepare_photos(files, *, max_count=MAX_PHOTOS) -> tuple[list, list[tuple[str, str]]]:
+    """A7b: проверить и очистить фото ДО записи заявки → (готовые, [(имя, причина)]).
+
+    Форма ПУБЛИЧНАЯ (без логина), поэтому реальный формат проверяем Pillow'ом (не доверяем
+    клиентскому content_type/расширению), а имя перезаписываем на uuid.ext — иначе аноним мог
+    залить .html/.svg и получить stored-XSS на домене бизнеса. FB-34.70.1: непринятое фото не
+    пропадает молча — причину называет вызывающий (`photo_note`)."""
     import uuid
 
     from django.core.exceptions import ValidationError
 
     from apps.catalog.images import strip_metadata, validate_image
 
-    from .models import JobPhoto
-
-    saved = 0
-    for f in (files or [])[:max_count]:
-        if f.size and f.size > MAX_PHOTO_BYTES:
-            continue
+    ready, rejected = [], []
+    files = list(files or [])
+    for f in files[:max_count]:
+        name = getattr(f, "name", "") or ""
         try:
             fmt = validate_image(f)  # Pillow: реальный формат ∈ JPEG/PNG/WEBP + ≤5 МБ
-        except ValidationError:
+        except ValidationError as exc:
+            rejected.append((name, " ".join(exc.messages)))
             continue
-        name = f"{uuid.uuid4().hex}.{_PHOTO_EXT.get(fmt, 'jpg')}"
         # SEC-G14: без EXIF — в фото клиента с телефона лежат GPS-координаты дома.
         try:
-            f = strip_metadata(f, fmt)
+            clean = strip_metadata(f, fmt)
         except Exception:  # noqa: BLE001 — не удалось перекодировать: не сохраняем как есть
+            logger.info("job photo: не перекодировано", exc_info=True)
+            rejected.append((name, _("Not a valid image file.")))
             continue
-        f.name = name
-        JobPhoto.objects.create(job=job, image=f, kind=kind, uploaded_by=uploaded_by)
-        saved += 1
-    return saved
+        clean.name = f"{uuid.uuid4().hex}.{_PHOTO_EXT.get(fmt, 'jpg')}"
+        ready.append((name, clean))
+    over = _("Höchstens %(n)s Fotos sind möglich.") % {"n": max_count}
+    rejected += [(getattr(f, "name", "") or "", over) for f in files[max_count:]]
+    return ready, rejected
+
+
+def save_photos(job, ready, *, kind="customer", uploaded_by=None) -> list[tuple[str, str]]:
+    """Записать готовые фото (`prepare_photos`) → несохранённые [(имя, причина)]. Сбой хранилища
+    на одном фото не роняет заявку: она уже записана, клиенту и владельцу она важнее."""
+    from .models import JobPhoto
+
+    failed = []
+    for name, image in ready:
+        try:
+            with transaction.atomic():
+                JobPhoto.objects.create(job=job, image=image, kind=kind, uploaded_by=uploaded_by)
+        except Exception:  # noqa: BLE001 — причина в журнал, клиенту — словами
+            logger.exception("job photo not stored (job %s)", job.pk)
+            failed.append((name, _("Das Foto konnte gerade nicht gespeichert werden.")))
+    return failed
+
+
+def photo_note(total: int, rejected) -> str:
+    """Что стало с фото: «2 von 3 Fotos gespeichert. Nicht dabei: bild.jpg (Grund)». Всё
+    сохранено — пусто. Имена файлов присланы клиентом: обрезаны, экранирует шаблон."""
+    if not rejected:
+        return ""
+    shown = []
+    for name, why in rejected[:PHOTO_NAMES_SHOWN]:
+        name = "".join(c for c in name if c.isprintable())
+        short = name if len(name) <= PHOTO_NAME_MAX else name[: PHOTO_NAME_MAX - 1] + "…"
+        shown.append(f"{short or _('Foto')} ({why.rstrip('.')})")
+    if len(rejected) > PHOTO_NAMES_SHOWN:
+        shown.append(f"+{len(rejected) - PHOTO_NAMES_SHOWN}")
+    return _("%(ok)s von %(total)s Fotos gespeichert. Nicht dabei: %(list)s.") % {
+        "ok": total - len(rejected),
+        "total": total,
+        "list": ", ".join(shown),
+    }
+
+
+def add_job_photos(
+    job, files, *, max_count=MAX_PHOTOS, kind="customer", uploaded_by=None, rejected=None
+) -> int:
+    """Проверить и записать фото к заявке → сколько сохранено. Список `rejected` пополняется
+    непринятыми [(имя, причина)] — вызывающий говорит о них человеку (`photo_note`)."""
+    ready, bad = prepare_photos(files, max_count=max_count)
+    failed = save_photos(job, ready, kind=kind, uploaded_by=uploaded_by)
+    if rejected is not None:
+        rejected += bad + failed
+    return len(ready) - len(failed)
 
 
 def lines_snapshot(job) -> list[dict]:

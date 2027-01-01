@@ -7,6 +7,7 @@ from django import template
 from django.db import transaction
 from django.template.loader import render_to_string
 from django.urls import NoReverseMatch, reverse
+from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 from django.utils.translation import get_language
 from django.utils.translation import gettext as _
@@ -894,7 +895,55 @@ def form_field_modes(context, form):
     tenant = getattr(request, "tenant", None)
     if tenant is None:
         return form_spec.view({}, form)
-    return form_spec.view(_form_site(request, tenant), form)
+    shown = form_spec.view(_form_site(request, tenant), form)
+    back = context.get("form_back")
+    if back and form == "anfrage":  # FB-34.70.1: ответы на свои вопросы после отказа
+        for q in shown["custom"]:
+            q["value"] = back["values"].get(q["id"], "")
+            q["err"] = q["id"] in back["errors"]
+            q["focus"] = q["id"] == back["focus"]
+    return shown
+
+
+@register.simple_tag(takes_context=True)
+def back_attrs(context, key, only=""):
+    """FB-34.70.1: поле заявки после отказа — введённое значение и пометка ошибки (`form_back`
+    вьюхи `jobs.public_views.anfrage`). `only="error"` — значение рисует сам шаблон. Без отказа —
+    пусто: разметка чистой формы прежняя."""
+    back = context.get("form_back")
+    if not back:
+        return ""
+    out = mark_safe("")
+    value = back["values"].get(key)
+    if value and only != "error":
+        out = format_html(' value="{}"', value)
+    if key in back["errors"]:
+        out += format_html(' aria-invalid="true" aria-describedby="anfrage-{}-err"', key)
+        if key == back["focus"]:
+            out += mark_safe(" autofocus")
+    return out
+
+
+@register.simple_tag(takes_context=True)
+def back_error(context, key):
+    """Текст ошибки под полем заявки; у фото — ещё и просьба выбрать файлы заново."""
+    back = context.get("form_back")
+    if not back:
+        return ""
+    out = mark_safe("")
+    if key in back["errors"]:
+        out = format_html(
+            '<p id="anfrage-{}-err" class="mt-1 text-sm text-red-700">{}</p>',
+            key,
+            back["errors"][key],
+        )
+    if key == "photos" and back["photos_again"]:
+        out += format_html(
+            '<p class="mt-1 text-sm text-gray-700" data-photos-again>{}</p>',
+            _("Bitte wählen Sie Ihre Fotos noch einmal aus: höchstens %(n)s, je bis %(mb)s MB.")
+            % {"n": back["max_photos"], "mb": back["max_mb"]},
+        )
+    return out
 
 
 def _form_site(request, tenant) -> dict:

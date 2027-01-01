@@ -11,7 +11,7 @@
   {% if terminal %}
   {# declined/cancelled — терминальная пометка вместо тайм-лайна. #}
   <div class="rounded-2xl border border-gray-200 bg-gray-50 p-5">
-    <p class="font-medium text-gray-700">{{ status_label }}</p>
+    <p class="font-medium text-gray-700">{% if status_label.lang %}<span lang="{{ status_label.lang }}">{{ status_label.text }}</span>{% else %}{{ status_label.text }}{% endif %}</p>
   </div>
   {% else %}
   <ol class="sf-lane bg-white rounded-2xl shadow-sm p-6 space-y-4">
@@ -21,7 +21,7 @@
         {% if s.current %}bg-indigo-600 text-white{% elif s.done %}bg-emerald-500 text-white{% else %}bg-gray-100 text-gray-400{% endif %}">
         {% if s.done %}✓{% else %}{{ forloop.counter }}{% endif %}
       </span>
-      <span class="{% if s.current %}font-semibold text-indigo-700{% elif s.done %}text-gray-600{% else %}text-gray-400{% endif %}">{{ s.label }}</span>
+      <span{% if s.lang %} lang="{{ s.lang }}"{% endif %} class="{% if s.current %}font-semibold text-indigo-700{% elif s.done %}text-gray-600{% else %}text-gray-400{% endif %}">{{ s.label }}</span>
       {% if s.current %}<span class="ml-auto text-xs font-medium text-indigo-600">{% trans "current" %}</span>{% endif %}
     </li>
     {% endfor %}
