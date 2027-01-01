@@ -42,15 +42,20 @@ def circles(minutes: int) -> list[int]:
     return ([100] * hours + ([round(rest / 60 * 100)] if rest else []))[:MAX_CIRCLES]
 
 
+#: Имя варианта — только минуты. «90 Min. mit Öl» говорит больше: такое имя прятать нельзя.
+MINUTES_NAME = re.compile(r"\s*(\d+)\s*(?:min(?:\.|uten)?|['′])?\s*", re.IGNORECASE)
+
+
 def durations(service, day) -> list[dict]:
     """Длины услуги (30 / 60 / 90 минут) с ценой на день — если варианты называют именно минуты.
     Варианты «Langhaar» или «mit Öl» минутами не подписать: у таких услуг всё по-прежнему."""
     found = []
     for v in price_menu.choices(pricing.active_variants(service)):
         data = price_menu.amounts(service, v, day)
-        numbers = re.findall(r"\d+", str(v.name)) if v is not None else [str(data["minutes"])]
-        if numbers != [str(data["minutes"])]:
-            return []
+        if v is not None:
+            named = MINUTES_NAME.fullmatch(str(v.name))
+            if named is None or int(named[1]) != data["minutes"]:
+                return []
         found.append(
             {
                 "variant": v,
@@ -59,6 +64,8 @@ def durations(service, day) -> list[dict]:
                 "cents": data["cents"],
                 "price": data["cents"] / 100,
                 "step": step_of(data["minutes"]),
+                "per_person": service.pricing_mode == "per_person",
+                **price_menu.season_of(service, day),
             }
         )
     if len({d["minutes"] for d in found}) != len(found) or len(found) < 2:
@@ -103,17 +110,23 @@ def _by_length(rows) -> list[dict]:
 def _base_length(row) -> dict:
     """Услуга с длинами — той длины, для которой посчитано ближайшее время."""
     own = [d for d in row["lengths"] if d["variant"] == row["variant"]]
-    return _at(row, own) if own else row
+    if not own:
+        return row
+    near = sum(d["step"] == own[0]["step"] for d in row["lengths"]) > 1
+    return {**_at(row, own), "name_minutes": near}  # карточка «45–60 Min.»: чьё это время
 
 
 def _shown(row, day, tail="") -> dict:
     """Строка прайса карточкой: у услуги с вариантами — «ab» и минуты от и до."""
     span = price_menu.price_range(row["service"], day)
+    season = price_menu.season_of(row["service"], day)
+    # сезонная цена верна для своего дня — ссылка длины ведёт на него же
+    tail = (f"&tag={day.isoformat()}" if season.get("season") else "") + tail
     if span["minutes_to"] == span["minutes"]:
         span["minutes_to"] = 0
     return {
         **row,
-        **price_menu.season_of(row["service"], day),
+        **season,
         **span,
         "step": step_of(pricing.effective_minutes(row["service"], row["variant"])),
         "circles": circles(span["minutes"]),
@@ -341,7 +354,9 @@ def booking(data, tenant, *, tail="") -> dict:
             same = [d for d in r["lengths"] if d["minutes"] == visit["base_minutes"]]
             offers.append(_at(r, same) if same else _base_length(r))
     for r in offers:
-        r["selected"] = r["service"] == service
+        r["selected"] = r["service"] == service and (
+            not lengths or r["minutes"] == visit["base_minutes"]
+        )
         # день гостя остаётся: у другой услуги ищем время с него же; вариант и доплаты — свои
         stay = f"&tag={day.isoformat()}" if params.get("tag") else ""
         r["href"] = _rows_at(r["service"]) + price_menu._query(r["variant"], stay + tail)
@@ -363,7 +378,10 @@ def booking(data, tenant, *, tail="") -> dict:
                 "selected": d["variant"] == data["variant"],
                 "href": here
                 + price_menu.link(
-                    params, variante=str(d["variant"].pk) if d["variant"] else "", slot=""
+                    params,
+                    variante=str(d["variant"].pk) if d["variant"] else "",
+                    slot="",
+                    zeit="",
                 ),
             }
             for d in lengths

@@ -516,7 +516,10 @@ def test_massage_is_a_theme_of_the_same_pages():
     assert look["layout"] == KEY and "salon_massage" not in sitetemplates.SALON_LAYOUTS
     kit = demo_kits.KITS["handwarm"]
     assert (kit.look, kit.bundle) == ("salon_massage", KEY)
-    words = " ".join(str(x) for s in kit.services for x in s[:4]).lower()
+    texts = [x for s in kit.services for x in s[:4]] + [x for row in kit.faq for x in row]
+    texts += [kit.hero_title, kit.hero_text, kit.about_title, kit.about_text]
+    texts += [e[0] for e in kit.extras] + [str(r) for r in kit.resources]
+    words = " ".join(str(x) for x in texts).lower()
     assert not re.search(r"heil|schmerz|therap|lindert|hilft|verspann", words)
 
 
@@ -528,3 +531,44 @@ def test_list_with_lengths_has_no_lonely_short_card(salon, massage, menu):
 def test_chosen_length_is_named_once(salon, massage):
     page = _book(salon, massage, f"?variante={_variant(massage, '30 Min.').pk}")
     assert "30 Min., 30" not in re.sub(r"\s+", " ", re.sub(r"<[^>]*>", "", page))
+
+
+def test_length_with_more_words_keeps_its_name(salon, menu):
+    ServiceVariant.objects.create(
+        service=menu[1], name="90 Min. mit Öl", price_delta_cents=2000, duration_delta_minutes=30
+    )
+    assert salon_time.durations(menu[1], _day(1)) == []
+    assert "90 Min. mit Öl" in _detail(salon, menu[1])
+
+
+def test_length_prices_say_person_and_season(salon, massage):
+    Service.objects.filter(pk=massage.pk).update(pricing_mode="per_person")
+    ServiceSeasonRate.objects.create(
+        service=massage, label="Ostern", start_date=_day(1), end_date=_day(1), price_cents=9900
+    )
+    card = next(c for c in _list(salon).split('class="sa-card sa-wide')[1:] if "Honig" in c)
+    tiles = card.split('class="sa-steps')[1].split("</ul>")[0]
+    assert tiles.count("pro Person") == 3 and card.count("Ostern") == 1
+    for link in _links(tiles, 'class="sa-step"'):
+        assert f"tag={_day(1).isoformat()}" in link
+
+
+def test_free_time_names_its_minutes(salon, massage):
+    """Две длины в одной ступени: время посчитано для 60 минут — так и сказано."""
+    ServiceVariant.objects.filter(service=massage, name="30 Min.").update(
+        name="45 Min.", duration_delta_minutes=-15
+    )
+    fresh = _get(booking_views.wer_frei, salon, "/termin/frei/").content.decode()
+    part = fresh.split(f'data-frei="s-{massage.pk}"')[1].split("</div>")[0]
+    assert "60 Min." in re.sub(r"\s+", " ", part)
+    assert "Min." in fresh.split('data-frei="menu-next"')[1].split("</p>")[0]
+
+
+def test_step_of_another_length_is_not_marked_as_chosen(salon, massage, menu):
+    """Услуг много — стоит отбор: своя услуга в чужой ступени ещё не выбрана."""
+    for n in range(salon_time.ALL_OFFERS):
+        _service(name=f"Noch {n}", duration_minutes=90, price_cents=9000)
+    html = _book(salon, massage, "?zeit=lang")
+    offers = html.split('class="sa-offers"')[1].split("</ul>")[0]
+    assert "108 €" in offers and "aria-current" not in offers
+    assert all("zeit=" not in x for x in _links(html, 'id="sa-l-'))

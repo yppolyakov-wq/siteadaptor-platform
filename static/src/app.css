@@ -3064,6 +3064,7 @@ a.st-time:hover, a.st-pill:hover, a.st-chip:hover { box-shadow: inset 0 0 0 2px 
   --sa-gift: #fff0e8;
   --sa-voucher: #ffcdb5;
   --sa-voucher-ink: #0c3442;
+  --sa-voucher-dot: #0a5670;
 }
 .dark [data-sf-layout="salon_auszeit"] {
   --sp-ink: #e4f6f7;
@@ -3084,6 +3085,7 @@ a.st-time:hover, a.st-pill:hover, a.st-chip:hover { box-shadow: inset 0 0 0 2px 
   --sa-gift: #f0f7d6;
   --sa-voucher: #dbeda0;
   --sa-voucher-ink: #2a2140;
+  --sa-voucher-dot: #4d3490;
 }
 .dark [data-sf-look="salon_massage"][data-sf-layout="salon_auszeit"] {
   --sp-ink: #f3effd;
@@ -3149,7 +3151,7 @@ a.st-time:hover, a.st-pill:hover, a.st-chip:hover { box-shadow: inset 0 0 0 2px 
 .sa-gift .sp-button { margin-top: 1.25rem; }
 .sa-voucher { display: grid; gap: .75rem; align-content: space-between; width: min(100%, 24rem); min-height: 13rem; padding: 1.75rem; border-radius: 34px; background: var(--sa-voucher); color: var(--sa-voucher-ink); }
 .sa-voucher strong { font-family: var(--font-head); font-size: 2rem; line-height: 1.1; letter-spacing: -.03em; }
-.sa-voucher .sa-dots { color: #0a5670; }
+.sa-voucher .sa-dots { color: var(--sa-voucher-dot); }
 .sa-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; margin-block: 1.25rem 1.5rem; }
 .sa-tools .sa-for { margin: 0; background: var(--sp-soft); }
 .sa-filter { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -4686,6 +4688,8 @@ html:not(.dark) :is([data-sf-look="burger"], [data-sf-look="sushi"], [data-sf-lo
 .sa-lengths { width: 100%; margin-top: 0; }
 .sa-lengths .sa-step { min-height: 6rem; }
 .sa-card .sa-lengths { margin-bottom: .875rem; }
+.sa-season { margin-bottom: .875rem; }
+.sa-grid .sa-card.sa-wide { min-height: 0; }
 .sp-step .sa-lengths .sa-step:not([aria-current]) { background: var(--sp-soft); }
 .sa-present-page { display: grid; gap: 1.5rem; margin-top: 1.5rem; padding: 1.25rem; border-radius: 40px; background: var(--sa-gift); }
 .sa-present-page .sa-voucher { width: 100%; }

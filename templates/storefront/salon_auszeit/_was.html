@@ -6,7 +6,7 @@
 </section>{% endif %}
 {% if zeit.lengths %}<section class="sp-step" aria-labelledby="sa-lang">
   <h2 class="sp-h3" id="sa-lang">{% trans "Wie lange?" %}</h2>
-  {% include "storefront/salon_auszeit/_dauer.html" with rows=zeit.lengths go=True %}
+  {% include "storefront/salon_auszeit/_dauer.html" with rows=zeit.lengths go=True heading="sa-lang" %}
 </section>{% endif %}
 {% if people %}<section class="sp-step" aria-labelledby="sp-wer">
   <h2 class="sp-h3" id="sp-wer">{% trans "Bei wem?" %}</h2>
