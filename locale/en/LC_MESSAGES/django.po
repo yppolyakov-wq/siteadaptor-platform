@@ -43112,6 +43112,12 @@ msgid_plural "%(n)s Gerichte in der Mitte"
 msgstr[0] "%(n)s dish in the middle"
 msgstr[1] "%(n)s dishes in the middle"
 
+msgid "Noch leer. Tippen Sie auf eine Zahl oder auf „+“, um etwas hineinzulegen."
+msgstr "Still empty. Tap a number or “+” to add something."
+
+msgid "auswählen"
+msgstr "choose"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

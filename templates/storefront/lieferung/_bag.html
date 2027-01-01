@@ -14,5 +14,5 @@
   <p class="lf-bag-top lf-bag-sum"><span>{% trans "Zwischensumme" %}</span><strong class="lf-num" data-tk-total>{{ bag_total_text }}</strong></p>
   <p class="lf-bag-top" data-lf-way-row hidden><span>{% trans "Lieferung" %}</span><span class="lf-num" data-lf-way-fee></span></p>
   <a href="{% url 'storefront-cart' %}" class="lf-btn">{% trans "Zur Kasse" %}</a>
-  <p class="lf-bag-hint" data-lf-way-hint></p>{% else %}<p class="lf-muted">{% trans "Noch leer. Tippen Sie auf „+“, um etwas hineinzulegen." %}</p>{% endif %}
+  <p class="lf-bag-hint" data-lf-way-hint></p>{% else %}<p class="lf-muted">{% if storefront_layout == "familie" %}{% trans "Noch leer. Tippen Sie auf eine Zahl oder auf „+“, um etwas hineinzulegen." %}{% else %}{% trans "Noch leer. Tippen Sie auf „+“, um etwas hineinzulegen." %}{% endif %}</p>{% endif %}
 </section>

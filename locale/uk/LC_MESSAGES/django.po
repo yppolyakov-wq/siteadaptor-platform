@@ -43543,6 +43543,12 @@ msgstr[1] "%(n)s страви посередині"
 msgstr[2] "%(n)s страв посередині"
 msgstr[3] "%(n)s страви посередині"
 
+msgid "Noch leer. Tippen Sie auf eine Zahl oder auf „+“, um etwas hineinzulegen."
+msgstr "Поки порожньо. Натисніть на число або «+», щоб додати."
+
+msgid "auswählen"
+msgstr "вибрати"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

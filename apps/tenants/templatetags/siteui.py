@@ -1977,12 +1977,18 @@ def dish_rows(products):
     return menu_card.dishes(products)
 
 
-@register.simple_tag
-def size_choices(product):
-    """FB-34.60.7a: варианты блюда плитками (`menu_card.size_choices`)."""
+@register.simple_tag(takes_context=True)
+def size_choices(context, product):
+    """FB-34.60.7a: варианты блюда плитками; `?variant=` — размер, который гость нажал на карте."""
     from apps.catalog import menu_card
 
-    return menu_card.size_choices(product)
+    sizes = menu_card.size_choices(product)
+    request = context.get("request")
+    asked = request.GET.get("variant", "") if request is not None else ""
+    if asked and any(str(s["variant"].pk) == asked and s["variant"].in_stock for s in sizes):
+        for s in sizes:
+            s["chosen"] = str(s["variant"].pk) == asked
+    return sizes
 
 
 @register.simple_tag(takes_context=True)

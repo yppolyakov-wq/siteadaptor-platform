@@ -1597,7 +1597,8 @@ def _tisch_page(request, status=200):
     biggest = max(t.seats for t in tables)
     rule_max = table_rules.rules(tenant).get("online_max", biggest)
     top = max(1, min(biggest, rule_max, 12))
-    party = min(_party_from(asked.get("gaeste")), top)
+    party_asked = _party_from(asked.get("gaeste"))
+    party = min(party_asked, top)
     today = timezone.localdate()
     if _table_layout(request) in EVENING_LAYOUTS and not _is_embed(request):
         from . import evening
@@ -1654,6 +1655,7 @@ def _tisch_page(request, status=200):
         "resource": None,
         "table_mode": True,
         "party": party,
+        "party_asked": party_asked,  # больше, чем стол онлайн, — страница говорит об этом
         "party_choices": choices,
         "party_max": top,
         "book_url": reverse("storefront-tisch-book"),

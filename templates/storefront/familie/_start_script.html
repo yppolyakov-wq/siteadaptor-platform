@@ -18,9 +18,13 @@
     buttons.forEach(function (b) { b.setAttribute("aria-disabled", String(n + +b.dataset.faBy < min || n + +b.dataset.faBy > max)); });
   }
   function tell() {
-    if (!total) return;
+    // вслух: число, сумма и — если столько онлайн не сажаем — что делать; потом область пустеет
     clearTimeout(wait);
-    wait = setTimeout(function () { say.textContent = ", " + say.dataset.text + " " + total.textContent; }, 500);
+    wait = setTimeout(function () {
+      var n = guests(), more = box.querySelector(".fa-more");
+      say.textContent = say.dataset.guests + ": " + n + (say.dataset.sum ? ", " + say.dataset.sum + " " + money(n) + " " + say.dataset.cur : "") + "." + (table && n > tables && more ? " " + more.textContent : "");
+      wait = setTimeout(function () { say.textContent = ""; }, 4000);
+    }, 500);
   }
   buttons.forEach(function (b) {
     b.hidden = false;

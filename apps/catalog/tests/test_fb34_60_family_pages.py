@@ -6,6 +6,7 @@ from unittest import mock
 import pytest
 from django.core.cache import cache
 from django.db import connection, connections
+from django.test import RequestFactory
 from django.utils import translation
 
 from apps.booking.tests.test_fb34_60_evening import HOURS, WED, _table, time
@@ -111,3 +112,28 @@ def test_dish_page_asks_for_how_many(card):
         1
     ].content.decode()
     assert "Für wie viele?" in html and "Dazu in die Mitte" in html
+
+
+def test_circle_link_opens_the_chosen_size(card):
+    """Блюдо с обязательным выбором: круг ведёт на страницу, где отмечен именно он."""
+    from apps.catalog.models import ModifierGroup, ModifierOption
+    from apps.tenants.templatetags.siteui import size_choices
+
+    dish = Product.objects.get(name__de="Huhn")
+    group = ModifierGroup.objects.create(product=dish, name="Soße", min_select=1)
+    ModifierOption.objects.create(group=group, label="Joghurt")
+    big = ProductVariant.objects.get(label="für 4")
+    main = _main(_page(card, shop.product_list))
+    assert f'?variant={big.pk}"' in main
+    for asked, chosen in ((str(big.pk), ["für 4"]), ("quatsch", ["für 2"])):
+        ctx = {"request": RequestFactory().get("/", {"variant": asked})}
+        fresh = Product.objects.get(pk=dish.pk)
+        got = [s["variant"].label for s in size_choices(ctx, fresh) if s["chosen"]]
+        assert got == chosen
+
+
+def test_too_many_guests_is_said(card):
+    _table(4, time(17))
+    said = "Online geben wir Tische bis 4 Gäste."
+    assert said in _main(_ask(card, {"gaeste": "20"}).content.decode())
+    assert said not in _main(_ask(card, {"gaeste": "4"}).content.decode())

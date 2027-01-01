@@ -43259,6 +43259,12 @@ msgid_plural "%(n)s Gerichte in der Mitte"
 msgstr[0] "Ortada %(n)s yemek"
 msgstr[1] "Ortada %(n)s yemek"
 
+msgid "Noch leer. Tippen Sie auf eine Zahl oder auf „+“, um etwas hineinzulegen."
+msgstr "Henüz boş. Eklemek için bir sayıya veya „+“ya dokunun."
+
+msgid "auswählen"
+msgstr "seç"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"
