@@ -4612,6 +4612,80 @@ html:not(.dark) :is([data-sf-look="burger"], [data-sf-look="sushi"], [data-sf-lo
 @media (max-width: 359px) { .lf-pay-lines .lf-pay-act { grid-column: 1 / -1; justify-content: flex-end; } }
 @media (forced-colors: active) { .lf-seg input:checked + span { outline: 2px solid CanvasText; outline-offset: -2px; } .lf-btn, .lf-plus { border: 1px solid ButtonText; } }
 
+/* FB-34.50.11: процедура, запись, подарок, меню */
+.sa-detail { color: var(--sp-ink); }
+.sa-title { max-width: 60rem; margin: 0 auto 2rem; text-align: center; }
+.sa-trio { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; align-items: stretch; }
+.sa-me, .sa-present { display: flex; flex-direction: column; gap: 1rem; height: 100%; padding: 1.75rem 1.5rem; border-radius: 34px; background: var(--sp-pick); color: var(--sp-ink); }
+.sa-present { background: var(--sa-gift); }
+.sa-present .sa-voucher { width: 100%; min-height: 11rem; padding: 1.25rem; border-radius: 26px; }
+.sa-present .sa-voucher strong { font-size: 1.5rem; }
+.sa-present > .sp-button { align-self: flex-start; margin-top: auto; }
+.sa-me .sa-foot { margin-top: auto; }
+.sa-times { display: grid; gap: 8px; }
+.sa-time { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 .5rem; min-height: 52px; padding: .375rem 1rem; border-radius: 999px; background: var(--sp-paper); color: var(--sp-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sa-time:hover { box-shadow: inset 0 0 0 2px var(--sp-link); }
+.sa-choice { margin-top: 2.5rem; }
+.sa-trio .sa-clock { align-self: center; margin: 0 auto; }
+.sa-step-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.5rem; margin-bottom: 1.125rem; }
+.sa-offers { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 10px; }
+.sa-offer { display: flex; align-items: center; gap: .875rem; height: 100%; min-height: 72px; padding: .5rem 1.25rem .5rem .5rem; border-radius: 36px; background: var(--sp-soft); color: var(--sp-ink); }
+.sa-offer:not(:has(img)) { padding-inline-start: 1.25rem; }
+.sa-offer img { flex: none; width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
+.sa-offer strong { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; hyphens: auto; }
+.sa-offer[aria-current] { background: var(--sp-pick); }
+.sa-people { display: flex; flex-wrap: wrap; gap: 8px; }
+.sa-people a { display: inline-flex; align-items: center; gap: .625rem; min-height: 48px; padding: 4px 1.25rem; border-radius: 999px; background: var(--sp-soft); color: var(--sp-ink); font-weight: 600; }
+.sa-people a:has(img) { padding-inline-start: 4px; }
+.sa-people img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; }
+.sa-people small { font-weight: 400; }
+.sa-people a[aria-current] { background: var(--accent, #0a5670); color: var(--accent-ink, #fff); }
+.sa-axis > ul { display: grid; gap: 14px; }
+.sa-hours { display: none; }
+.sa-day > p:first-child { margin-bottom: 6px; }
+.sa-day > p span { color: var(--sp-muted); }
+.sa-line { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 6px; border-radius: 30px; background: var(--sp-soft); }
+.sa-line a { display: flex; align-items: center; justify-content: center; min-height: 46px; padding: .25rem 2px; font-size: .9375rem; border-radius: 999px; background: var(--sp-paper); color: var(--sp-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sa-line a[aria-current] { background: var(--accent, #0a5670); color: var(--accent-ink, #fff); }
+.sa-line-off { display: flex; min-height: 58px; align-items: center; padding-inline: 1.25rem; color: var(--sp-muted); }
+:is(.sa-offer, .sa-people a, .sa-line a):hover { box-shadow: inset 0 0 0 2px var(--sp-link); }
+:is(.sa-offer, .sa-people a, .sa-line a)[aria-current] { box-shadow: inset 0 0 0 2px var(--sp-link); }
+:is(.sa-detail, .sp-step, .sa-menu) a:focus-visible { outline: 3px solid var(--sp-link); outline-offset: 2px; }
+.sa-menu-steps { display: grid; gap: 12px; }
+.sa-menu-step { min-width: 0; padding: 1rem 1.125rem; border-radius: 28px; background: var(--sp-soft); color: var(--sp-ink); }
+.sa-menu-head { display: inline-flex; align-items: center; min-height: 44px; font-size: 1.25rem; color: var(--sp-ink); }
+.sa-menu-next { margin-top: 12px; }
+.sa-menu-next:empty { display: none; }
+.sa-menu-next, .sa-menu-gift { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.25rem; padding: 1rem 1.25rem; border-radius: 28px; background: var(--sp-pick); color: var(--sp-ink); }
+.sa-menu-gift { margin-top: 12px; background: var(--sa-gift); }
+.sa-next strong { display: block; }
+.sa-present-page { display: grid; gap: 1.5rem; margin-top: 1.5rem; padding: 1.25rem; border-radius: 40px; background: var(--sa-gift); }
+.sa-present-page .sa-voucher { width: 100%; }
+@container (min-width: 700px) {
+  .sa-trio { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sa-trio .sa-clock { grid-column: 1 / -1; grid-row: 1; }
+  .sa-duo .sa-clock { grid-column: auto; }
+  .sa-duo.sa-solo { grid-template-columns: minmax(0, 34rem); justify-content: center; }
+}
+@container (min-width: 1000px) {
+  .sa-trio:not(.sa-duo, .sa-solo) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr); gap: 2rem; }
+  .sa-trio:not(.sa-duo) .sa-clock { grid-column: 2; }
+}
+@media (min-width: 1024px) {
+  .sa-hours, .sa-day { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); align-items: center; }
+  .sa-hours { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); margin: 0 6px 6px calc(9.5rem + 6px); color: var(--sp-muted); font-size: .875rem; text-align: center; white-space: nowrap; }
+  .sa-day > p:first-child { display: grid; margin: 0; }
+  .sa-line { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 4px; }
+  .sa-line li { grid-column: var(--c); }
+  .sa-axis > ul { gap: 8px; }
+  .sa-present-page { grid-template-columns: 24rem minmax(0, 1fr); align-items: start; padding: 2.5rem; border-radius: 56px; }
+  .sa-present-page .sa-voucher { min-height: 24rem; }
+}
+@media (forced-colors: active) {
+  :is(.sa-time, .sa-offer, .sa-people a, .sa-line a, .sa-menu-step, .sa-me, .sa-present) { border: 1px solid ButtonText; }
+  :is(.sa-offer, .sa-people a, .sa-line a)[aria-current]:not(:focus-visible) { outline: 3px solid Highlight; outline-offset: -3px; }
+}
+
 /* M21.10: разметка страниц сайта и правовых текстов (редактор «Seiten»). Только классы
    белого списка richtext.PAGE_CLASS_SOURCE; без position/vw — пользовательский HTML не
    выходит за свою колонку. На узком экране фото не обтекается (float снят). */

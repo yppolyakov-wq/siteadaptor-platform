@@ -978,12 +978,14 @@ def _salon_service(
 ):
     """FB-34.50.4: страница услуги и страница записи устройства «Preisliste»; `?box=1` — только
     куски, которые меняет выбор. `typed` — форма после отказа: контакты возвращаются гостю."""
-    from . import salon_start, salon_termin
+    from . import salon_start, salon_termin, salon_time
 
     tenant = request.tenant
     till_open = readiness.sell_allowed(tenant, "termine")
     # сверх предела страница остаётся — без времён и с честным объяснением
     busy = till_open and not salon_start.times_allowed(request, picked=True)
+    layout = _salon_pages(request, False)
+    by_time = layout == "salon_auszeit"
     data = salon_termin.context(
         service,
         tenant,
@@ -993,10 +995,18 @@ def _salon_service(
         chosen=chosen,
         detail=detail,
         with_times=till_open and not busy,
+        **({"days": salon_time.AXIS_DAYS} if by_time else {}),
     )
     data["busy"] = busy
+    if by_time and detail:  # FB-34.50.11: процедура — «для себя» и «в подарок» рядом
+        data["fuer_mich"] = salon_time.for_me(data)
+        # сертификат — на целые евро; с центами сумму выбирает гость
+        cents = data["visit"]["cents"]
+        data["gift_eur"] = cents // 100 if cents % 100 == 0 else 0
+    elif by_time:
+        data["zeit"] = salon_time.booking(data, tenant, tail=_flow_qs(request, False))
     data["visit"]["nobody_online"] = not resources
-    if not detail and _salon_pages(request, False) == "salon_heute":  # FB-34.50.7: запись фразой
+    if not detail and layout == "salon_heute":  # FB-34.50.7: запись фразой
         from . import today_free
 
         data["satz"] = today_free.sentence(
@@ -1007,7 +1017,7 @@ def _salon_service(
             tail=_flow_qs(request, False),
             with_times=till_open and not busy,
         )
-    if not detail and _salon_pages(request, False) == "salon_team":  # FB-34.50.9: мастер выбран
+    if not detail and layout == "salon_team":  # FB-34.50.9: мастер выбран
         from . import salon_team
 
         data["bei"] = salon_team.visit(data, _shown_team(request), tenant, chosen)
@@ -1026,7 +1036,8 @@ def _salon_service(
             **_payment_ctx(tenant, "booking"),
         }
     )
-    response = _render_embed(request, f"storefront/salon_preise/{name}.html", data, False)
+    folder = "salon_auszeit" if by_time and name == "leistung" else "salon_preise"
+    response = _render_embed(request, f"storefront/{folder}/{name}.html", data, False)
     if typed is not None:  # на странице — личные данные гостя
         response["Cache-Control"] = "no-store"
     return response
@@ -1783,6 +1794,7 @@ def wer_frei(request):
             "menu_board": menu_board,
             "st": board,
             "zeit_cards": cards,
+            "zeit_next": salon_time.earliest(cards),
             "fresh": allowed,
             "today": today,
             "tomorrow": today + timedelta(days=1),

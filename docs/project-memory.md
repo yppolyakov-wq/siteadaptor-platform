@@ -1041,7 +1041,8 @@ FB-33 стопка 20 (после выката, 2026-12-05):
   писатель (страница мастера), `members` — единственный читатель витрины (услуги, «frei ab»), тег `siteui.py::team_members` (FB-34.11).
 - `apps/booking/salon_team.py` — устройство «Team»: люди с цветом, «кто что умеет», страница мастера (`home`, `fresh`, `page`,
   `member`, `week_table`, `visit`, `menu`); своих правил цены и времени не заводить (FB-34.50.8).
-- `apps/booking/salon_time.py` — устройство «Auszeit»: ступени по минутам (`step_of`, `STEPS`), `home`, `fresh`, `page` (FB-34.50.10).
+- `apps/booking/salon_time.py` — устройство «Auszeit»: ступени по минутам (`step_of`, `STEPS`), `home`, `fresh`, `page`, `for_me`,
+  `booking` (ось дня), `menu` (FB-34.50.10–.11).
 
 ### apps/stays
 

@@ -140,7 +140,7 @@ def default_variant(service):
 
 
 def context(
-    service, tenant, params, *, variant, resources, chosen, detail: bool, with_times=True
+    service, tenant, params, *, variant, resources, chosen, detail: bool, with_times=True, days=DAYS
 ) -> dict:
     """Всё для обеих страниц. `detail` — страница услуги: длина и доплаты выбираются на ней,
     дни — короткой строкой; иначе страница записи: мастер, все времена дня и итог."""
@@ -180,7 +180,7 @@ def context(
             slot=params.get("slot"),
             tenant=tenant,
             resource=chosen,
-            **({} if detail else {"shown_days": DAYS, "shown_times": None, "strict": True}),
+            **({} if detail else {"shown_days": days, "shown_times": None, "strict": True}),
         )
     day = when["day"] if when else timezone.localdate()
     slot = when["slot"] if when else None

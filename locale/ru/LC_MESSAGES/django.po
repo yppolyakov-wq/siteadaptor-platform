@@ -44005,6 +44005,31 @@ msgctxt "salon"
 msgid "Was darf es sein?"
 msgstr "Что будем делать?"
 
+msgid "Alle Behandlungen"
+msgstr "Все процедуры"
+
+#, python-format
+msgid "Alle Zeiten am %(d)s"
+msgstr "Всё время на день: %(d)s"
+
+msgid "Als Gutschein über den Betrag, mit Ihrem Gruß. Er kommt per E-Mail zu Ihnen."
+msgstr "Сертификатом на эту сумму, с вашими словами. Он придёт вам на почту."
+
+msgid "Andere Zeit"
+msgstr "Другое время"
+
+msgid "Die nächsten freien Zeiten:"
+msgstr "Ближайшее свободное время:"
+
+msgid "Egal, bei wem"
+msgstr "Неважно, к кому"
+
+msgid "Freie Stunden"
+msgstr "Свободные часы"
+
+msgid "Wem schenken Sie Zeit?"
+msgstr "Кому вы дарите время?"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

@@ -4,6 +4,7 @@
 from datetime import timedelta
 
 from django.http import QueryDict
+from django.urls import reverse
 from django.utils import timezone
 
 from . import availability, next_free, price_menu, pricing
@@ -20,6 +21,12 @@ HOME_CARDS = 3
 HOME_ROWS = 3
 #: Больше кружков рядом с минутами не рисуем: три часа и пять часов глаз не различает.
 MAX_CIRCLES = 3
+#: Страница процедуры: первое свободное время скольких дней стоит в «Für mich».
+NEXT_DAYS = 3
+#: Строк-дней на оси страницы записи.
+AXIS_DAYS = 6
+#: Услуг в столбце меню.
+MENU_ROWS = 4
 
 
 def step_of(minutes: int) -> str:
@@ -166,6 +173,129 @@ def page(sections, tenant, params, *, tail="", with_times=True) -> dict:
         else [],
         "all": price_menu.link(params, zeit=""),
         "chosen": chosen,
+    }
+
+
+def menu(tenant) -> dict | None:
+    """Раздел меню «Wie viel Zeit haben Sie?»: ступени с услугами, без времени (меню в кэше)."""
+    today = timezone.localdate()
+    rows = _price_rows(tenant)
+    steps = _steps([_shown(r, today) for r in rows if not r["request"]])
+    if not steps:
+        return None
+    return {
+        "zeit": [
+            {**s, "rows": s["rows"][:MENU_ROWS], "more": len(s["rows"]) - MENU_ROWS} for s in steps
+        ],
+        "total": len(rows),
+    }
+
+
+def earliest(cards) -> dict | None:
+    """«Als Nächstes frei» в меню: услуга с самым ранним временем."""
+    return min((c for c in cards if c.get("free")), key=lambda c: c["free"], default=None)
+
+
+def _rows_at(service) -> str:
+    return reverse("storefront-service-slots", args=[service.pk])
+
+
+def for_me(data) -> list[dict]:
+    """Страница процедуры: первое время ближайших дней. Цена другого дня названа, если она иная —
+    ссылка ведёт ровно на это время с выбранными вариантом и доплатами."""
+    visit = data["visit"]
+    when, variant, out = visit["when"], data["variant"], []
+    if not when:
+        return []
+    today = timezone.localdate()
+    days = [d for d in when["days"] if d["starts"]]
+    for d in [d for d in days if d["day"] >= when["day"]][:NEXT_DAYS]:
+        start = when["slot"] if d["selected"] and when["slot"] else d["starts"][0]
+        cents = price_menu.amounts(visit["service"], variant, d["day"])["cents"]
+        out.append(
+            {
+                "start": start,
+                "today": d["day"] == today,
+                "tomorrow": d["day"] == today + timedelta(days=1),
+                "price": cents / 100 if cents != visit["cents"] else None,
+                "href": _rows_at(visit["service"])
+                + price_menu.link(
+                    data["choice"],
+                    variante=str(variant.pk) if variant is not None else "",
+                    tag=d["day"].isoformat(),
+                    slot=start.isoformat(),
+                ),
+            }
+        )
+    return out
+
+
+def booking(data, tenant, *, tail="") -> dict:
+    """Страница записи: услуги той же длины и свободные часы дней на одной оси."""
+    visit, params = data["visit"], data["choice"]
+    service, here = visit["service"], _rows_at(visit["service"])
+    rows = [_shown(r, visit["day"]) for r in _price_rows(tenant, tail) if not r["request"]]
+    steps = _steps(rows)
+    own = next((s["key"] for s in steps if any(r["service"] == service for r in s["rows"])), "")
+    chosen = next((s["key"] for s in steps if s["key"] == params.get("zeit")), own)
+    offers = next((s["rows"] for s in steps if s["key"] == chosen), [])
+    for r in offers:
+        r["selected"] = r["service"] == service
+        # день гостя остаётся: у другой услуги ищем время с него же; вариант и доплаты — свои
+        day = f"&tag={visit['day'].isoformat()}" if params.get("tag") else ""
+        r["href"] = _rows_at(r["service"]) + price_menu._query(r["variant"], day + tail)
+    return {
+        "offers": offers if len(rows) > 1 else [],
+        "filters": [
+            {
+                **s,
+                "selected": s["key"] == chosen,
+                "href": here + price_menu.link(params, zeit=s["key"]),
+            }
+            for s in steps
+        ]
+        if len(steps) > 1
+        else [],
+        "axis": _axis(visit["when"], params, here),
+    }
+
+
+def _axis(when, params, here) -> dict | None:
+    """Дни строками, часы столбцами: в часе — первое свободное время (у выбранного дня — выбранное).
+    Остальные времена выбранного дня страница показывает ниже."""
+    if not when:
+        return None
+    found = {d["day"]: [timezone.localtime(s) for s in d["starts"]] for d in when["days"]}
+    hours = [s.hour for starts in found.values() for s in starts]
+    first, last = min(hours), max(hours)
+    days = []
+    for d in when["days"]:
+        cells = {}
+        for s in found[d["day"]]:
+            if s.hour not in cells or s == when["slot"]:
+                cells[s.hour] = s
+        days.append(
+            {
+                **d,
+                "cells": [
+                    {
+                        "start": s,
+                        "col": hour - first + 1,
+                        "selected": s == when["slot"],
+                        "href": here
+                        + price_menu.link(params, tag=d["day"].isoformat(), slot=s.isoformat()),
+                    }
+                    for hour, s in sorted(cells.items())
+                ],
+            }
+        )
+    day = next((d for d in days if d["selected"]), None)
+    return {
+        "hours": list(range(first, last + 1)),
+        "cols": last - first + 1,
+        "days": days,
+        # в часе бывает несколько времён — тогда все времена дня стоят списком
+        "all_times": bool(day) and day["free"] > len(day["cells"]),
     }
 
 

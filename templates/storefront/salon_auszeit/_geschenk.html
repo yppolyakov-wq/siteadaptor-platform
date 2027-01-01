@@ -3,5 +3,5 @@
   <div class="min-w-0"><h2 class="sp-h2" id="sa-geschenk">{% trans "Zeit kann man verschenken" %}</h2>
     <p>{% trans "Sie wählen den Betrag und schreiben den Gruß. Der Gutschein kommt per E-Mail zu Ihnen." %}</p>
     <a href="{% url 'storefront-gutschein' %}" class="sp-button">{% trans "Gutschein gestalten" %}</a></div>
-  <div class="sa-voucher" aria-hidden="true"><span>{{ request.tenant.name }}</span><strong>{% trans "Zeit für dich" %}</strong><span class="sa-dots"><i style="--p: 100%"></i></span></div>
+  {% include "storefront/salon_auszeit/_karte_geschenk.html" %}
 </section>

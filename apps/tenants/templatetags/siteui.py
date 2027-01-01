@@ -929,7 +929,14 @@ def salon_menu(context, item):
     from apps.core.storefront_state import booking_active
 
     tenant = context["request"].tenant
-    found = salon_start.menu(tenant) if booking_active(tenant) else None
+    found = None
+    if booking_active(tenant):
+        if _salon_layout(context, "salon_auszeit"):
+            from apps.booking import salon_time
+
+            found = salon_time.menu(tenant)
+        else:
+            found = salon_start.menu(tenant)
     context["request"]._salon_menu_shown = found is not None
     return found
 

@@ -88,6 +88,7 @@ def choice(
             {
                 "day": d,
                 "free": len(grid[d]["starts"]),
+                "starts": grid[d]["starts"],
                 "state": grid[d]["state"],
                 "selected": d == picked,
             }

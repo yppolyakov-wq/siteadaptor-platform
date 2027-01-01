@@ -2,7 +2,9 @@
 
 import re
 from datetime import timedelta
+from html import unescape
 from types import SimpleNamespace
+from urllib.parse import urlencode
 
 import pytest
 from django.contrib.sessions.middleware import SessionMiddleware
@@ -13,8 +15,14 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone, translation
 
 from apps.booking import public_views as booking_views
-from apps.booking import salon_start, salon_time
-from apps.booking.models import Resource, Service, ServiceSeasonRate, ServiceVariant
+from apps.booking import salon_time
+from apps.booking.models import (
+    AvailabilityRule,
+    Resource,
+    Service,
+    ServiceSeasonRate,
+    ServiceVariant,
+)
 from apps.booking.tests.test_services import _rule, _service
 from apps.promotions import public_views
 from apps.tenants import sitetemplates
@@ -212,18 +220,16 @@ def test_time_demo_stands_in_this_design():
         assert f"`{photo}.webp`" in sources, photo
 
 
-def test_menu_sections_open_their_services(salon, menu):
-    """На странице услуг нет разделов-якорей: раздел меню ведёт на отбор по подборке."""
-    from apps.collections.models import Collection
-
-    group = Collection.objects.create(name="Gesicht", slug="gesicht", is_active=True)
-    group.services.add(menu[1])
+def test_menu_opens_the_same_steps(salon, menu):
+    """На странице услуг нет разделов-якорей: меню ведёт на отбор по времени и на сами услуги."""
     html = render_to_string(
         "storefront/salon_preise/_menue.html",
-        {"price_menu": salon_start.menu(salon), "storefront_layout": KEY, "s": {"label": "x"}},
+        {"price_menu": salon_time.menu(salon), "storefront_layout": KEY, "s": {"label": "x"}},
     )
-    assert "?kollektion=gesicht" in html and "#preise-" not in html
-    assert _names(_list(salon, "?kollektion=gesicht")) == ["Honig"]
+    assert "?zeit=kurz" in html and "#preise-" not in html and "/gutschein/" not in html
+    assert html.count('class="sa-row"') == 4 and 'data-frei="sa-next"' in html
+    fresh = _get(booking_views.wer_frei, salon, "/termin/frei/").content.decode()
+    assert "Als Nächstes frei" in fresh.split('data-frei="sa-next"')[1].split("</div>")[0]
 
 
 def test_steps_lead_to_the_list_when_home_has_no_services_block(salon, menu):
@@ -256,7 +262,7 @@ def test_requests_and_prices_per_person(salon, menu):
     Service.objects.filter(pk=menu[0].pk).update(pricing_mode="per_person")
     _service(name="Brautkopf", duration_minutes=60, primary_action="request")
     salon.is_module_active = lambda name: name in ("booking", "jobs")
-    step = _home(salon).split("?zeit=kurz")[1].split("</a>")[0]
+    step = _home(salon).split('class="sa-steps"')[1].split("?zeit=kurz")[1].split("</a>")[0]
     assert "39 € pro Person" in step
     html = _list(salon)
     assert "Brautkopf" not in _names(html) and "Auf Anfrage" in html
@@ -279,3 +285,93 @@ def test_number_of_queries_does_not_grow(salon, menu):
     for n in range(8):
         _service(name=f"Noch {n}", duration_minutes=30 + n * 10, price_cents=3000 + n)
     assert [count(*p) for p in pages] == before
+
+
+def _detail(tenant, service, query=""):
+    return _html(_get(booking_views.service_detail, tenant, "/x/", query, pk=service.pk))
+
+
+def _book(tenant, service, query=""):
+    return _html(_get(booking_views.service_slots, tenant, "/x/", query, pk=service.pk))
+
+
+def _links(html, css):
+    found = re.findall(r"<a [^>]*>", html)
+    return [unescape(re.search(r'href="([^"]*)"', a)[1]) for a in found if css in a]
+
+
+def test_service_page_names_times_it_opens(salon, menu, doris):
+    """«Für mich»: первое время ближайших дней — подпись и ссылка из одного значения."""
+    _rule(doris, _day(2), "11:00", "14:00")
+    html = _detail(salon, menu[1])
+    links = _links(html, 'class="sa-time"')
+    assert [x.split("slot=")[1][11:13] for x in links[:2]] == ["10", "11"]
+    page = _html(
+        _get(booking_views.service_slots, salon, "/x/", "?" + links[1].split("?")[1], pk=menu[1].pk)
+    )
+    chosen = page.split('name="start" value="')[1].split('"')[0]
+    assert chosen.startswith(f"{_day(2).isoformat()}T11:00")
+
+
+def test_other_day_price_is_named(salon, menu, doris):
+    _rule(doris, _day(2), "11:00", "14:00")
+    ServiceSeasonRate.objects.create(
+        service=menu[1], start_date=_day(2), end_date=_day(2), price_cents=9900
+    )
+    times = _detail(salon, menu[1]).split('class="sa-times"')[1].split("</ul>")[0]
+    assert times.count("99 €") == 1 and "78 €" not in times
+
+
+def test_axis_shows_each_free_hour_and_all_times(salon, menu):
+    html = _book(salon, menu[0])
+    axis = html.split('class="sa-line"')[1].split("</ul>")[0]
+    assert re.findall(r">(\d\d:\d\d)</a>", axis) == ["10:00", "11:00", "12:00", "13:00"]
+    assert "Alle Zeiten am" in html and "10:30" in html.split("Alle Zeiten am")[1]
+    half = next(x for x in _links(html, 'id="sp-t-1130"'))
+    again = _book(salon, menu[0], "?" + half.split("?")[1])
+    axis = again.split('class="sa-line"')[1].split("</ul>")[0]
+    assert re.search(r'aria-current="true"[^>]*>11:30</a>', axis) and "11:00" not in axis
+
+
+def test_booking_page_switches_service_of_the_same_length(salon, menu):
+    html = _book(salon, menu[1])
+    offers = html.split('class="sa-offers"')[1].split("</ul>")[0]
+    assert "Honig" in offers and "Rücken" in offers and "Kurz frisch" not in offers
+    assert str(menu[2].pk) in offers and "data-sp-whole" in offers
+    other = _book(salon, menu[1], "?zeit=kurz").split('class="sa-offers"')[1].split("</ul>")[0]
+    assert "Kurz frisch" in other and "Honig" not in other
+    # форма по-прежнему бронирует открытую услугу
+    assert f"/{menu[1].pk}/" in re.search(r'<form id="buybox-form"[^>]*', html)[0]
+
+
+def test_taken_time_is_said_and_nothing_is_submitted(salon, menu):
+    slot = f"{_day(1).isoformat()}T03:00:00+01:00"
+    html = _book(salon, menu[1], "?" + urlencode({"slot": slot, "tag": _day(1).isoformat()}))
+    assert "Diese Uhrzeit ist nicht mehr frei" in html and 'name="start"' not in html
+
+
+def test_booking_page_without_times(salon, menu, doris):
+    AvailabilityRule.objects.filter(resource=doris).delete()
+    html = _book(salon, menu[1])
+    assert "sa-axis" not in html and "Online ist gerade kein Termin frei" in html
+    assert "sa-time" not in _detail(salon, menu[1])
+
+
+def test_gift_side_follows_the_sale_of_vouchers(salon, menu, monkeypatch):
+    assert "/gutschein/" not in _detail(salon, menu[1])
+    from apps.loyalty import public_views as loyalty_views
+
+    monkeypatch.setattr(loyalty_views, "gift_purchase_active", lambda tenant: True)
+    assert "/gutschein/?betrag=78" in _detail(salon, menu[1])
+    page = _html(_get(loyalty_views.gutschein_index, salon, "/gutschein/", "?betrag=78"))
+    assert 'value="78"' in page and "Wem schenken Sie Zeit?" in page
+    for wrong in ("9", "2001", "-50", "²", "78.5", "x"):
+        page = _html(
+            _get(
+                loyalty_views.gutschein_index,
+                salon,
+                "/gutschein/",
+                "?" + urlencode({"betrag": wrong}),
+            )
+        )
+        assert 'required value="100"' in page, wrong
