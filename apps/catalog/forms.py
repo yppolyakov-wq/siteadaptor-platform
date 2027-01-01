@@ -17,7 +17,7 @@ from apps.core.i18n_input import DynamicI18nFormMixin, OverlayI18nFormMixin
 from apps.orders.inscription import MAX_LENGTH as INSCRIPTION_LENGTH
 from apps.orders.preorder import MAX_AHEAD_DAYS, MAX_LEAD_DAYS
 
-from . import quantity_price
+from . import advisor, quantity_price
 from .food import ADDITIVES, ALLERGENS, COURSES, DIETS
 from .models import Category, Product
 from .option_styles import VARIANT_STYLES
@@ -477,7 +477,9 @@ class ProductForm(SharedFieldsMixin, OverlayI18nFormMixin, DynamicI18nFormMixin,
             "care": _("z. B. „30 °C Schonwäsche, nicht trocknergeeignet“ — optional."),
             "facts": _(
                 "Eine Zeile je Kachel: „320 ml | genug für einen großen Kaffee“. "
-                "Höchstens vier. Leer = keine Kacheln."
+                "Höchstens vier. Leer = keine Kacheln. "
+                "Im Design „Berater“ zusätzlich: „2 von 5 | Kräftig“ zeigt eine Skala (bis zu "
+                "drei), „Tipp | …“ steht im Warenkorb."
             ),
             # O-1: § 476 Abs. 2 BGB — bekannter Mangel MUSS benannt werden.
             "condition": _("Nur für Outlet-, Retouren- und Restposten-Ware. Leer = Neuware."),
@@ -641,8 +643,13 @@ class ProductForm(SharedFieldsMixin, OverlayI18nFormMixin, DynamicI18nFormMixin,
             rows = [r.strip() for r in (cleaned.get(name) or "").splitlines() if r.strip()]
             cleaned[name] = "\n".join(rows)
             loc = name.removeprefix("facts").strip("_").upper()
-            if len(rows) > Product.FACTS_MAX:
+            kinds = advisor.parts(cleaned[name])
+            many = len(kinds["scales"]) > advisor.SCALES_MAX or kinds["tips"] > 1
+            if len(kinds["plain"]) > Product.FACTS_MAX:
                 self.add_error("facts", _("Höchstens vier Zeilen.") + (f" ({loc})" if loc else ""))
+            elif many:
+                text = _("Höchstens drei Skalen und ein Tipp.")
+                self.add_error("facts", text + (f" ({loc})" if loc else ""))
             elif any(not r.partition("|")[0].strip() or len(r) > FACT_LINE_MAX for r in rows):
                 text = _("Je Zeile: Zahl, Strich, kurzer Text – höchstens 120 Zeichen.")
                 self.add_error("facts", text + (f" ({loc})" if loc else ""))

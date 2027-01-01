@@ -1,0 +1,4 @@
+{% load i18n siteui %}{% comment %}FB-34, дизайн «Berater»: шкалы товара и ответы, которым он подходит (`?a=` из предложений).{% endcomment %}{% advisor_parts product as about %}{% advisor_fit product as fit %}{% if about.scales or fit %}
+<div class="be-box">{% if about.scales %}{% include "storefront/berater/_scales.html" with scales=about.scales %}{% endif %}
+  {% if fit %}<p class="be-fit"><b>{% trans "Passt zu Ihren Antworten:" %}</b> {{ fit|join:", " }}</p><p><a href="{% url 'storefront-finder' %}?a={{ request.GET.a|urlencode:',.' }}">{% trans "Zurück zu den Vorschlägen" %}</a></p>{% endif %}
+</div>{% endif %}

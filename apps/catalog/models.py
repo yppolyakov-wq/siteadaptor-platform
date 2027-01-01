@@ -585,12 +585,19 @@ class Product(SoftDeleteMixin, I18nMixin, OwnStructureMixin):
 
     @property
     def fact_tiles(self) -> list[dict]:
-        """[{value, text}] из `facts` на языке витрины; строка без «|» — одно значение."""
+        """[{value, text}] из `facts` на языке витрины; строка без «|» — одно значение.
+
+        Строк больше четырёх — среди них шкалы или совет дизайна «Berater» (`advisor.parts`):
+        плитками остаются обычные строки."""
         tiles = []
         for line in (resolve_overlay(self.facts, self.facts_i18n) or "").splitlines():
             value, _sep, text = line.partition("|")
             if value.strip():
                 tiles.append({"value": value.strip(), "text": text.strip()})
+        if len(tiles) > self.FACTS_MAX:
+            from . import advisor
+
+            tiles = advisor.of(self)["plain"]
         return tiles[: self.FACTS_MAX]
 
     @property

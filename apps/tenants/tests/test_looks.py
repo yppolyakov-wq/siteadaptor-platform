@@ -21,8 +21,8 @@ def test_registry_shape_ten_looks_per_archetype():
     # DS-1: +Fein/Natur; DL-2 (2026-09-01): +5 «акционных» семейств —
     # 10 семейств × 15 типов = 150 Look'ов.
     # DL-13: +6; +atelier; +lager; +katalog, klassik, lookbook, marke, theke, outlet, speisekarte, lieferung (FB-34);
-    # +burger, sushi, falafel (FB-34.60.8); +hofladen (FB-34)
-    assert len(sitetemplates.LOOK_FAMILIES) == 30
+    # +burger, sushi, falafel (FB-34.60.8); +hofladen, berater (FB-34)
+    assert len(sitetemplates.LOOK_FAMILIES) == 31
     keys = [f["key"] for f in sitetemplates.LOOK_FAMILIES]
     assert keys == [
         "klar",
@@ -66,6 +66,8 @@ def test_registry_shape_ten_looks_per_archetype():
         "falafel",
         # FB-34: фермерская лавка.
         "hofladen",
+        # FB-34: кофе, чай — с вопросами.
+        "berater",
     ]
     assert len(ARCHETYPES) == 15
     for bt in ARCHETYPES:

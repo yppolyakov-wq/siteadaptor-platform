@@ -822,6 +822,21 @@ def with_photos(tenant, items: list[dict]) -> list[dict]:
     return [{**n, "image": n.get("image") or photos.get(n.get("slug")) or ""} for n in items]
 
 
+def with_advice(tenant, items: list[dict]) -> list[dict]:
+    """FB-34 («Berater»): разделу-категории — вкусы и выбор из его товаров (`advisor.menu_groups`);
+    такому разделу товары в панели не нужны. Сбой меню не роняет."""
+    from apps.catalog.advisor import menu_groups
+    from apps.catalog.bargains import quietly
+
+    slugs = [n["slug"] for n in items if n.get("slug") and not n["children"]]
+    if not slugs:
+        return items
+    groups = tenant.__dict__.get("_menu_advice_memo")
+    if groups is None:
+        groups = tenant._menu_advice_memo = quietly(menu_groups, {}, tenant, slugs)
+    return [{**n, "groups": groups.get(n.get("slug")) or []} for n in items]
+
+
 def with_low_prices(tenant, items: list[dict], *, prices: bool = True) -> list[dict]:
     """FB-34 («Outlet»): разделу — низшая цена к оплате («ab 5,90 €») вместо числа и его фото.
 

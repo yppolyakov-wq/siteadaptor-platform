@@ -42423,8 +42423,8 @@ msgid "Zahlen zum Produkt"
 msgstr "Ürün rakamları"
 
 #: apps/catalog/forms.py
-msgid "Eine Zeile je Kachel: „320 ml | genug für einen großen Kaffee“. Höchstens vier. Leer = keine Kacheln."
-msgstr "Her kutucuk için bir satır: “320 ml | büyük bir kahveye yeter”. En fazla dört. Boş = kutucuk yok."
+msgid "Eine Zeile je Kachel: „320 ml | genug für einen großen Kaffee“. Höchstens vier. Leer = keine Kacheln. Im Design „Berater“ zusätzlich: „2 von 5 | Kräftig“ zeigt eine Skala (bis zu drei), „Tipp | …“ steht im Warenkorb."
+msgstr "Her kutucuk için bir satır: “320 ml | büyük bir kahveye yeter”. En fazla dört. Boş = kutucuk yok. “Berater” tasarımında ayrıca: “2/5 | Sert” bir ölçek gösterir (en fazla üç), “İpucu | …” sepette durur."
 
 #: apps/catalog/forms.py
 msgid "Höchstens vier Zeilen."
@@ -43070,6 +43070,131 @@ msgstr "%(name)s: sepette değiştir"
 #, python-format
 msgid "%(name)s: in den Korb"
 msgstr "%(name)s: sepete ekle"
+
+#: apps/catalog/advisor.py
+#, python-format
+msgid "%(label)s: %(n)s statt %(own)s"
+msgstr "%(label)s: %(own)s yerine %(n)s"
+
+#: apps/catalog/advisor.py
+#, python-format
+msgid "%(n)s von %(max)s"
+msgstr "%(max)s üzerinden %(n)s"
+
+#: apps/catalog/advisor.py
+msgid "Alles ansehen"
+msgstr "Hepsini gör"
+
+#: apps/catalog/advisor.py
+#, python-format
+msgid "Passt nicht zu: %(name)s"
+msgstr "Şu yanıta uymuyor: %(name)s"
+
+#: apps/catalog/advisor.py
+msgid "Auch im Sortiment"
+msgstr "Ayrıca ürünlerimizde"
+
+#: apps/catalog/advisor.py
+msgid "Auf einen Blick"
+msgstr "Bir bakışta"
+
+#: apps/catalog/advisor.py
+msgid "Berater"
+msgstr "Danışman"
+
+#: apps/catalog/advisor.py
+msgid "Beratung starten"
+msgstr "Danışmayı başlat"
+
+#: apps/catalog/advisor.py
+msgid "Ein paar Fragen, dann schlagen wir etwas vor."
+msgstr "Birkaç soru, sonra size öneride bulunuruz."
+
+#: apps/catalog/advisor.py
+#, python-format
+msgid "Bis %(sum)s €"
+msgstr "En fazla %(sum)s €"
+
+#: apps/catalog/advisor.py
+msgid "Das kommt Ihren Wünschen am nächsten"
+msgstr "İsteklerinize en yakın olanlar"
+
+#: apps/catalog/advisor.py
+msgid "Das passt zu Ihnen"
+msgstr "Size uygun olanlar"
+
+#: apps/catalog/advisor.py
+msgid "Erste Frage → Nach Geschmack → So gelingt es → Kontakt"
+msgstr "İlk soru → Tada göre → Nasıl yapılır → İletişim"
+
+#: apps/catalog/advisor.py
+msgid "Etwas anders"
+msgstr "Biraz farklı"
+
+#: apps/catalog/advisor.py
+msgid "Für Kaffee, Tee und alles, was man erklären muss: Fragen führen zum passenden Produkt."
+msgstr "Kahve, çay ve açıklama gerektiren her şey için: sorular doğru ürüne götürür."
+
+#: apps/catalog/advisor.py
+msgid "Hilfe beim Aussuchen?"
+msgstr "Seçerken yardım ister misiniz?"
+
+#: apps/catalog/advisor.py
+msgid "Höchstens drei Skalen und ein Tipp."
+msgstr "En fazla üç ölçek ve bir ipucu."
+
+#: apps/catalog/advisor.py
+msgid "Ihre Antworten"
+msgstr "Yanıtlarınız"
+
+#: apps/catalog/advisor.py
+msgid "Kommt am nächsten"
+msgstr "En yakını"
+
+#: apps/catalog/advisor.py
+#, python-format
+msgid "Kostet %(sum)s mehr als gewünscht"
+msgstr "İstediğinizden %(sum)s daha pahalı"
+
+#: apps/catalog/advisor.py
+msgid "Neu beginnen"
+msgstr "Baştan başla"
+
+#: apps/catalog/advisor.py
+msgid "Ohne Fragen alles ansehen"
+msgstr "Sorusuz hepsini gör"
+
+#: apps/catalog/advisor.py
+msgid "Passt am besten"
+msgstr "En uygunu"
+
+#: apps/catalog/advisor.py
+msgid "Passt auch"
+msgstr "Bu da uygun"
+
+#: apps/catalog/advisor.py
+msgid "Passt zu Ihren Antworten:"
+msgstr "Yanıtlarınıza uyuyor:"
+
+#: apps/catalog/advisor.py
+msgid "Tipp:"
+msgstr "İpucu:"
+
+#: apps/catalog/advisor.py
+msgid "Vielleicht lieber"
+msgstr "Belki de bu"
+
+#: apps/catalog/advisor.py
+msgid "Was darf es kosten?"
+msgstr "Ne kadar olsun?"
+
+#: apps/catalog/advisor.py
+msgid "Was mögen Sie?"
+msgstr "Neyi seversiniz?"
+
+#: apps/catalog/advisor.py
+msgid "Zurück zu den Vorschlägen"
+msgstr "Önerilere dön"
 
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"

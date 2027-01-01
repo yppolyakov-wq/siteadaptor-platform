@@ -6,7 +6,7 @@
 {% elif site.hero_banners.pick and slides|length > 1 %}
 {% comment %}FB-29.2 S4: несколько баннеров из библиотеки — слайдер при любом виде баннера. FB-30.1: один выбранный баннер рисуется выбранным видом, его заголовок, текст, кнопка и фото — из `lead`.{% endcomment %}
 {% include "storefront/sections/_hero_slider.html" %}
-{% elif storefront_look == "outlet" %}{% include "storefront/outlet/_hero.html" %}{% elif storefront_look == "hofladen" and site.hero_style == "split" %}{% include "storefront/hofladen/_hero.html" %}
+{% elif storefront_look == "outlet" %}{% include "storefront/outlet/_hero.html" %}{% elif storefront_look == "berater" and site.hero_style == "split" %}{% include "storefront/berater/_hero.html" %}{% elif storefront_look == "hofladen" and site.hero_style == "split" %}{% include "storefront/hofladen/_hero.html" %}
 {% elif site.hero_style == "split" %}
 {% comment %}DS-3b (Fokus): сплит-композиция — текст слева на чистом поле (читается
 без тёмной вуали), фото справа как есть. Фото: hero_image или первый слайд heroes

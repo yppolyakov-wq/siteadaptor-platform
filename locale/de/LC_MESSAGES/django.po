@@ -42363,8 +42363,8 @@ msgid "Zahlen zum Produkt"
 msgstr "Zahlen zum Produkt"
 
 #: apps/catalog/forms.py
-msgid "Eine Zeile je Kachel: „320 ml | genug für einen großen Kaffee“. Höchstens vier. Leer = keine Kacheln."
-msgstr "Eine Zeile je Kachel: „320 ml | genug für einen großen Kaffee“. Höchstens vier. Leer = keine Kacheln."
+msgid "Eine Zeile je Kachel: „320 ml | genug für einen großen Kaffee“. Höchstens vier. Leer = keine Kacheln. Im Design „Berater“ zusätzlich: „2 von 5 | Kräftig“ zeigt eine Skala (bis zu drei), „Tipp | …“ steht im Warenkorb."
+msgstr "Eine Zeile je Kachel: „320 ml | genug für einen großen Kaffee“. Höchstens vier. Leer = keine Kacheln. Im Design „Berater“ zusätzlich: „2 von 5 | Kräftig“ zeigt eine Skala (bis zu drei), „Tipp | …“ steht im Warenkorb."
 
 #: apps/catalog/forms.py
 msgid "Höchstens vier Zeilen."
@@ -43010,6 +43010,131 @@ msgstr "%(name)s: im Korb ändern"
 #, python-format
 msgid "%(name)s: in den Korb"
 msgstr "%(name)s: in den Korb"
+
+#: apps/catalog/advisor.py
+#, python-format
+msgid "%(label)s: %(n)s statt %(own)s"
+msgstr "%(label)s: %(n)s statt %(own)s"
+
+#: apps/catalog/advisor.py
+#, python-format
+msgid "%(n)s von %(max)s"
+msgstr "%(n)s von %(max)s"
+
+#: apps/catalog/advisor.py
+msgid "Alles ansehen"
+msgstr "Alles ansehen"
+
+#: apps/catalog/advisor.py
+#, python-format
+msgid "Passt nicht zu: %(name)s"
+msgstr "Passt nicht zu: %(name)s"
+
+#: apps/catalog/advisor.py
+msgid "Auch im Sortiment"
+msgstr "Auch im Sortiment"
+
+#: apps/catalog/advisor.py
+msgid "Auf einen Blick"
+msgstr "Auf einen Blick"
+
+#: apps/catalog/advisor.py
+msgid "Berater"
+msgstr "Berater"
+
+#: apps/catalog/advisor.py
+msgid "Beratung starten"
+msgstr "Beratung starten"
+
+#: apps/catalog/advisor.py
+msgid "Ein paar Fragen, dann schlagen wir etwas vor."
+msgstr "Ein paar Fragen, dann schlagen wir etwas vor."
+
+#: apps/catalog/advisor.py
+#, python-format
+msgid "Bis %(sum)s €"
+msgstr "Bis %(sum)s €"
+
+#: apps/catalog/advisor.py
+msgid "Das kommt Ihren Wünschen am nächsten"
+msgstr "Das kommt Ihren Wünschen am nächsten"
+
+#: apps/catalog/advisor.py
+msgid "Das passt zu Ihnen"
+msgstr "Das passt zu Ihnen"
+
+#: apps/catalog/advisor.py
+msgid "Erste Frage → Nach Geschmack → So gelingt es → Kontakt"
+msgstr "Erste Frage → Nach Geschmack → So gelingt es → Kontakt"
+
+#: apps/catalog/advisor.py
+msgid "Etwas anders"
+msgstr "Etwas anders"
+
+#: apps/catalog/advisor.py
+msgid "Für Kaffee, Tee und alles, was man erklären muss: Fragen führen zum passenden Produkt."
+msgstr "Für Kaffee, Tee und alles, was man erklären muss: Fragen führen zum passenden Produkt."
+
+#: apps/catalog/advisor.py
+msgid "Hilfe beim Aussuchen?"
+msgstr "Hilfe beim Aussuchen?"
+
+#: apps/catalog/advisor.py
+msgid "Höchstens drei Skalen und ein Tipp."
+msgstr "Höchstens drei Skalen und ein Tipp."
+
+#: apps/catalog/advisor.py
+msgid "Ihre Antworten"
+msgstr "Ihre Antworten"
+
+#: apps/catalog/advisor.py
+msgid "Kommt am nächsten"
+msgstr "Kommt am nächsten"
+
+#: apps/catalog/advisor.py
+#, python-format
+msgid "Kostet %(sum)s mehr als gewünscht"
+msgstr "Kostet %(sum)s mehr als gewünscht"
+
+#: apps/catalog/advisor.py
+msgid "Neu beginnen"
+msgstr "Neu beginnen"
+
+#: apps/catalog/advisor.py
+msgid "Ohne Fragen alles ansehen"
+msgstr "Ohne Fragen alles ansehen"
+
+#: apps/catalog/advisor.py
+msgid "Passt am besten"
+msgstr "Passt am besten"
+
+#: apps/catalog/advisor.py
+msgid "Passt auch"
+msgstr "Passt auch"
+
+#: apps/catalog/advisor.py
+msgid "Passt zu Ihren Antworten:"
+msgstr "Passt zu Ihren Antworten:"
+
+#: apps/catalog/advisor.py
+msgid "Tipp:"
+msgstr "Tipp:"
+
+#: apps/catalog/advisor.py
+msgid "Vielleicht lieber"
+msgstr "Vielleicht lieber"
+
+#: apps/catalog/advisor.py
+msgid "Was darf es kosten?"
+msgstr "Was darf es kosten?"
+
+#: apps/catalog/advisor.py
+msgid "Was mögen Sie?"
+msgstr "Was mögen Sie?"
+
+#: apps/catalog/advisor.py
+msgid "Zurück zu den Vorschlägen"
+msgstr "Zurück zu den Vorschlägen"
 
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"

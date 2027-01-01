@@ -42695,8 +42695,8 @@ msgid "Zahlen zum Produkt"
 msgstr "Цифри про товар"
 
 #: apps/catalog/forms.py
-msgid "Eine Zeile je Kachel: „320 ml | genug für einen großen Kaffee“. Höchstens vier. Leer = keine Kacheln."
-msgstr "Один рядок — одна плитка: «320 ml | вистачить на велику каву». Не більше чотирьох. Порожньо — плиток немає."
+msgid "Eine Zeile je Kachel: „320 ml | genug für einen großen Kaffee“. Höchstens vier. Leer = keine Kacheln. Im Design „Berater“ zusätzlich: „2 von 5 | Kräftig“ zeigt eine Skala (bis zu drei), „Tipp | …“ steht im Warenkorb."
+msgstr "Один рядок — одна плитка: «320 ml | вистачить на велику каву». Не більше чотирьох. Порожньо — плиток немає. У дизайні «Berater» ще: «2 з 5 | Міцний» показує шкалу (до трьох), «Порада | …» стоїть у кошику."
 
 #: apps/catalog/forms.py
 msgid "Höchstens vier Zeilen."
@@ -43352,6 +43352,131 @@ msgstr "%(name)s: змінити в кошику"
 #, python-format
 msgid "%(name)s: in den Korb"
 msgstr "%(name)s: у кошик"
+
+#: apps/catalog/advisor.py
+#, python-format
+msgid "%(label)s: %(n)s statt %(own)s"
+msgstr "%(label)s: %(n)s замість %(own)s"
+
+#: apps/catalog/advisor.py
+#, python-format
+msgid "%(n)s von %(max)s"
+msgstr "%(n)s з %(max)s"
+
+#: apps/catalog/advisor.py
+msgid "Alles ansehen"
+msgstr "Дивитися все"
+
+#: apps/catalog/advisor.py
+#, python-format
+msgid "Passt nicht zu: %(name)s"
+msgstr "Не підходить до відповіді: %(name)s"
+
+#: apps/catalog/advisor.py
+msgid "Auch im Sortiment"
+msgstr "Ще в асортименті"
+
+#: apps/catalog/advisor.py
+msgid "Auf einen Blick"
+msgstr "Коротко про товар"
+
+#: apps/catalog/advisor.py
+msgid "Berater"
+msgstr "Консультант"
+
+#: apps/catalog/advisor.py
+msgid "Beratung starten"
+msgstr "Допомогти вибрати"
+
+#: apps/catalog/advisor.py
+msgid "Ein paar Fragen, dann schlagen wir etwas vor."
+msgstr "Кілька запитань — і ми щось запропонуємо."
+
+#: apps/catalog/advisor.py
+#, python-format
+msgid "Bis %(sum)s €"
+msgstr "До %(sum)s €"
+
+#: apps/catalog/advisor.py
+msgid "Das kommt Ihren Wünschen am nächsten"
+msgstr "Це найближче до ваших побажань"
+
+#: apps/catalog/advisor.py
+msgid "Das passt zu Ihnen"
+msgstr "Вам підійде"
+
+#: apps/catalog/advisor.py
+msgid "Erste Frage → Nach Geschmack → So gelingt es → Kontakt"
+msgstr "Перше запитання → За смаком → Як готувати → Контакти"
+
+#: apps/catalog/advisor.py
+msgid "Etwas anders"
+msgstr "Трохи інше"
+
+#: apps/catalog/advisor.py
+msgid "Für Kaffee, Tee und alles, was man erklären muss: Fragen führen zum passenden Produkt."
+msgstr "Для кави, чаю та всього, що треба пояснювати: запитання ведуть до потрібного товару."
+
+#: apps/catalog/advisor.py
+msgid "Hilfe beim Aussuchen?"
+msgstr "Допомогти з вибором?"
+
+#: apps/catalog/advisor.py
+msgid "Höchstens drei Skalen und ein Tipp."
+msgstr "Не більше трьох шкал і однієї поради."
+
+#: apps/catalog/advisor.py
+msgid "Ihre Antworten"
+msgstr "Ваші відповіді"
+
+#: apps/catalog/advisor.py
+msgid "Kommt am nächsten"
+msgstr "Найближче"
+
+#: apps/catalog/advisor.py
+#, python-format
+msgid "Kostet %(sum)s mehr als gewünscht"
+msgstr "Дорожче на %(sum)s, ніж ви хотіли"
+
+#: apps/catalog/advisor.py
+msgid "Neu beginnen"
+msgstr "Почати заново"
+
+#: apps/catalog/advisor.py
+msgid "Ohne Fragen alles ansehen"
+msgstr "Дивитися все без запитань"
+
+#: apps/catalog/advisor.py
+msgid "Passt am besten"
+msgstr "Підходить найкраще"
+
+#: apps/catalog/advisor.py
+msgid "Passt auch"
+msgstr "Теж підходить"
+
+#: apps/catalog/advisor.py
+msgid "Passt zu Ihren Antworten:"
+msgstr "Підходить до ваших відповідей:"
+
+#: apps/catalog/advisor.py
+msgid "Tipp:"
+msgstr "Порада:"
+
+#: apps/catalog/advisor.py
+msgid "Vielleicht lieber"
+msgstr "Можливо, краще"
+
+#: apps/catalog/advisor.py
+msgid "Was darf es kosten?"
+msgstr "Скільки готові витратити?"
+
+#: apps/catalog/advisor.py
+msgid "Was mögen Sie?"
+msgstr "Що вам подобається?"
+
+#: apps/catalog/advisor.py
+msgid "Zurück zu den Vorschlägen"
+msgstr "Назад до пропозицій"
 
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"

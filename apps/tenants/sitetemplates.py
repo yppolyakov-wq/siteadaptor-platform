@@ -790,11 +790,34 @@ LOOK_FAMILIES = [
         "highlight": "#fff0bf",
         "theme": "",
     },
+    # FB-34, дизайн E (владелец, 2026-12-23): «Berater» — кофе, чай и всё, что нужно объяснять: первый
+    # экран — вопрос (Finder из самих товаров), товары строками, шкалы вкуса.
+    {
+        "key": "berater",
+        "label": _("Berater"),
+        "description_de": _(
+            "Für Kaffee, Tee und alles, was man erklären muss: Fragen führen zum passenden Produkt."
+        ),
+        "font": "quicksand",
+        "typography": {"weight_head": 700, "line_height": 1.55},
+        "site_defaults": {
+            "card_radius": 28,
+            "card_shadow": False,
+            "card_bg": "#ffffff",
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "accent": "#1f6b4a",
+        "highlight": "#ffe6cd",
+        "theme": "",
+    },
 ]
 
 #: FB-34: дизайны с магазинной страницей товара и корзины (`templates/storefront/katalog/`):
 #: число кнопками, сумма на кнопке, правка корзины на месте. Новый дизайн магазина — строка здесь.
-SHOP_PAGE_LOOKS = ("katalog", "klassik", "lookbook", "marke", "outlet", "hofladen")
+SHOP_PAGE_LOOKS = ("katalog", "klassik", "lookbook", "marke", "outlet", "hofladen", "berater")
 
 
 def is_shop_page(cfg) -> bool:
@@ -1767,6 +1790,7 @@ COMPOSITIONS = {
     "speisekarte": _("Gericht des Tages → Karte → Tisch → Anfahrt"),
     "lieferung": _("Postleitzahl → Bereiche → Beliebt → Liefergebiet"),
     "hofladen": _("Frisch vom Feld → Selbst gemacht → Hofladen"),
+    "berater": _("Erste Frage → Nach Geschmack → So gelingt es → Kontakt"),
 }
 
 
@@ -2829,6 +2853,39 @@ BUNDLES = [
             ),
             "sections_order": ("hero", "products", "promotions", "reviews", "contact"),
             "section_layouts": {"products": {"cols": 5, "rows": 2}},
+            "page_presets": {"cart": "vertrauen"},
+        },
+    },
+    {
+        # FB-34, дизайн E «Berater» (владелец, 2026-12-23): первый экран — вопрос, товары строками.
+        "key": "berater",
+        "label": _("Berater"),
+        "description_de": _(
+            "Für Kaffee, Tee und alles, was man erklären muss: Fragen führen zum passenden Produkt."
+        ),
+        "recommended_for": ("online_shop", "retail", "grocery"),
+        "look": "berater",
+        "composition": "berater",
+        "config": {
+            "hero_style": "split",
+            "nav_style": "panel",
+            "hero_widget": "none",
+            "media_shape": "square",
+            "card_style": "katalog",
+            "catalog_layout": {"cols": 1},
+            "sections_on": ("hero", "products", "process", "contact"),
+            "sections_off": (
+                "archetypes",
+                "categories",
+                "team",
+                "gallery",
+                "before_after",
+                "testimonials",
+                "trust",
+                "usp_bar",
+            ),
+            "sections_order": ("hero", "products", "promotions", "process", "reviews", "contact"),
+            "section_layouts": {"products": {"cols": 1, "rows": 4}},
             "page_presets": {"cart": "vertrauen"},
         },
     },

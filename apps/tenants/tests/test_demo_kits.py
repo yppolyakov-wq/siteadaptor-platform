@@ -4,6 +4,7 @@ from decimal import Decimal
 
 import pytest
 
+from apps.catalog import advisor
 from apps.catalog.models import (
     Category,
     ModifierGroup,
@@ -1845,4 +1846,6 @@ def test_facts_and_featured_names_survive_the_seeder():
         assert set(kit.featured) <= {i["name"] for i in items}, key
         for item in items:
             rows = [r for r in (item.get("facts") or "").splitlines() if r.strip()]
-            assert len(rows) <= Product.FACTS_MAX, (key, item["name"])
+            kinds = advisor.parts("\n".join(rows))  # шкалы и совет — сверх четырёх строк
+            assert len(kinds["plain"]) <= Product.FACTS_MAX, (key, item["name"])
+            assert len(kinds["scales"]) <= advisor.SCALES_MAX and kinds["tips"] <= 1, key

@@ -1,0 +1,11 @@
+{% load i18n %}{% comment %}FB-34, дизайн «Berater»: один вопрос. Ответ — обычная ссылка: клик сразу ведёт дальше, скрипт не нужен.
+Вход: q (вопрос с `chips`), step, total, dots, title, text, tag (h1/h2), edit — заголовок правится на канве.{% endcomment %}
+<section class="be-ask" data-be-question="{{ q.key }}">
+  <div class="be-ask-top"><p class="be-step">{% blocktrans %}Frage {{ step }} von {{ total }}{% endblocktrans %}</p><p class="be-dots" aria-hidden="true">{% for on in dots %}<i{% if on %} data-on{% endif %}></i>{% endfor %}</p></div>
+  <h1 id="be-q"{% if edit %} data-edit="hero_title"{% endif %}>{{ title|default:q.label }}</h1>
+  {% if text %}<p class="be-ask-text whitespace-pre-line"{% if edit %} data-edit="hero_text"{% endif %}>{{ text }}</p>{% endif %}
+  <ul role="list" class="{% if q.key == 'art' %}be-tiles{% else %}be-answers{% endif %}" aria-labelledby="be-q">
+    {% for c in q.chips %}<li><a href="{{ c.url }}">{% if c.category %}{% if c.category.image_url %}<img src="{{ c.category.image_url }}" alt=""{% if forloop.counter > 2 %} loading="lazy"{% endif %}>{% else %}<span class="be-noimg" aria-hidden="true">{{ c.category.icon }}</span>{% endif %}{% endif %}<span class="be-answer">{{ c.label }}</span>{% if c.category.description_text %}<span class="be-answer-text">{{ c.category.description_text|striptags|truncatechars:70 }}</span>{% endif %}</a></li>{% endfor %}
+  </ul>
+  <p class="be-skip"><a href="{% url 'storefront-products' %}">{% trans "Ohne Fragen alles ansehen" %}</a></p>
+</section>

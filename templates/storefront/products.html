@@ -42,7 +42,7 @@
   остаётся компактная ссылка, а сами карточки — под сеткой товаров.{% endcomment %}
   {% if has_combos %}
     <a href="{% url 'storefront-combos' %}" class="inline-block mt-2 text-sm font-medium" style="color: var(--accent);">{{ combos_teaser_icon }} {{ combos_teaser_label }} &rarr;</a>
-  {% endif %}{% if look_chips %}{% if storefront_look == "hofladen" %}{% include "storefront/hofladen/_chips.html" with chips=look_chips carry=comp_carry %}{% else %}{% include "storefront/lookbook/_chips.html" with chips=look_chips carry=comp_carry %}{% endif %}{% endif %}{% if photo_chips %}
+  {% endif %}{% if look_chips %}{% if storefront_look == "hofladen" or storefront_look == "berater" %}{% include "storefront/hofladen/_chips.html" with chips=look_chips carry=comp_carry %}{% else %}{% include "storefront/lookbook/_chips.html" with chips=look_chips carry=comp_carry %}{% endif %}{% endif %}{% if photo_chips %}
   {% include "storefront/composition/_photo_chips.html" with chips=photo_chips carry=comp_carry %}{% endif %}
 </div>
 {% if show_category_header %}{% include "storefront/_category_header.html" %}{% elif show_root_header %}{% include "storefront/category/_root_header.html" %}{% endif %}
@@ -245,7 +245,7 @@ MEN-22 остаётся механикой главной. Мобильный «
 {% comment %}Фидбэк 2026-08-18: клиентский «список/плитка» (_grid_view) с каталога
 убран — на мобильном он стоял ВТОРЫМ переключателем рядом с серверным ?ansicht=
 (Liste/Kacheln это уже покрывают), на десктопе был скрыт с DS-10.{% endcomment %}
-{% block listing_bar_view %}{% if catalog_preset|slice:":10" != "preisliste" %}{% comment %}KAT-4: плотность карточной сетки — только в карточном виде (в прайсе сетки нет).{% endcomment %}{% include "storefront/_density_control.html" with dc_mode="grid" dc_key="catalog" dc_default=catalog_cols %}{% endif %}{% include "storefront/_price_view_links.html" %}{% endblock %}
+{% block listing_bar_view %}{% if catalog_preset|slice:":10" != "preisliste" and storefront_look != "berater" %}{% comment %}KAT-4: плотность карточной сетки — только в карточном виде (в прайсе сетки нет).{% endcomment %}{% include "storefront/_density_control.html" with dc_mode="grid" dc_key="catalog" dc_default=catalog_cols %}{% endif %}{% include "storefront/_price_view_links.html" %}{% endblock %}
 
 {% block listing_grid %}
 {% if shelves_only %}{% comment %}DL-21.1: корень «Regale» — полки и есть страница{% endcomment %}

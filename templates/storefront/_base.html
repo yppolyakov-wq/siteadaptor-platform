@@ -136,7 +136,7 @@
     document.documentElement.classList.add("js-opt");
   </script>
 </head>
-<body class="min-h-screen bg-gray-50 text-gray-900 antialiased flex flex-col overflow-x-hidden"{% if storefront_card_chrome %} data-sf-chrome="{{ storefront_card_chrome }}"{% endif %}{% if storefront_look %} data-sf-look="{{ storefront_look }}"{% endif %}{% if storefront_shop_page %} data-sf-shop{% endif %}{% if storefront_layout %} data-sf-layout="{{ storefront_layout }}"{% endif %}{% if storefront_media_shape %} data-sf-media="{{ storefront_media_shape }}"{% endif %}{% if storefront_page_type %} data-stu-page="{{ storefront_page_type }}"{% endif %}{% if storefront_page_ref %} data-stu-ref="{{ storefront_page_ref }}"{% endif %}{% if storefront_card_muted %} data-sf-bg-dark{% endif %}{% if storefront_card_radius or storefront_card_shadow or storefront_card_bg or storefront_card_padding %} style="{% if storefront_card_radius %}--sf-r:{{ storefront_card_radius }}px;{% endif %}{% if storefront_card_shadow %}--sf-sh:0 10px 25px -8px rgba(0,0,0,.18);{% endif %}{% if storefront_card_bg %}--sf-bg:{{ storefront_card_bg }};{% endif %}{% if storefront_card_muted %}--sf-muted:{{ storefront_card_muted }};{% endif %}{% if storefront_card_ok %}--sf-ok:{{ storefront_card_ok }};{% endif %}{% if storefront_card_padding %}--sf-pad:{{ storefront_card_padding }}px;{% endif %}"{% endif %}>
+<body class="min-h-screen bg-gray-50 text-gray-900 antialiased flex flex-col overflow-x-hidden"{% if storefront_card_chrome %} data-sf-chrome="{{ storefront_card_chrome }}"{% endif %}{% if storefront_look %} data-sf-look="{{ storefront_look }}"{% endif %}{% if storefront_shop_page %} data-sf-shop{% endif %}{% if storefront_look == 'hofladen' or storefront_look == 'berater' %} data-sf-soft{% endif %}{% if storefront_layout %} data-sf-layout="{{ storefront_layout }}"{% endif %}{% if storefront_media_shape %} data-sf-media="{{ storefront_media_shape }}"{% endif %}{% if storefront_page_type %} data-stu-page="{{ storefront_page_type }}"{% endif %}{% if storefront_page_ref %} data-stu-ref="{{ storefront_page_ref }}"{% endif %}{% if storefront_card_muted %} data-sf-bg-dark{% endif %}{% if storefront_card_radius or storefront_card_shadow or storefront_card_bg or storefront_card_padding %} style="{% if storefront_card_radius %}--sf-r:{{ storefront_card_radius }}px;{% endif %}{% if storefront_card_shadow %}--sf-sh:0 10px 25px -8px rgba(0,0,0,.18);{% endif %}{% if storefront_card_bg %}--sf-bg:{{ storefront_card_bg }};{% endif %}{% if storefront_card_muted %}--sf-muted:{{ storefront_card_muted }};{% endif %}{% if storefront_card_ok %}--sf-ok:{{ storefront_card_ok }};{% endif %}{% if storefront_card_padding %}--sf-pad:{{ storefront_card_padding }}px;{% endif %}"{% endif %}>
   {% comment %}M20 ④: шапка витрины — стиль (classic/centered/minimal), sticky и
   пункты из настроек (storefront_nav). Мобильный бургер раскрывает меню на
   телефоне; стиль minimal прячет ссылки и на десктопе (всё в бургере).{% endcomment %}
@@ -166,7 +166,7 @@
         <span class="max-sm:sr-only">{% trans "Menu" %}</span>
       </a>
       <div class="flex-1 min-w-0 lg:flex-none">{% include "storefront/_header_logo.html" %}</div>
-      {% if storefront_look == 'hofladen' %}{% include "storefront/hofladen/_way_chip.html" %}{% elif storefront_look != 'lookbook' and storefront_look != 'marke' %}{% include "storefront/menu/_row.html" %}{% endif %}
+      {% if storefront_look == 'hofladen' %}{% include "storefront/hofladen/_way_chip.html" %}{% elif storefront_look != 'lookbook' and storefront_look != 'marke' and storefront_look != 'berater' %}{% include "storefront/menu/_row.html" %}{% endif %}
       <div class="flex items-center gap-1 sm:gap-2 shrink-0 ml-auto max-sm:[&>#sf-theme-toggle]:hidden [&>a]:min-w-[44px] [&>a]:min-h-[44px] [&>button]:min-w-[44px] [&>button]:min-h-[44px] [&_summary]:min-h-[44px]">{% include "storefront/_header_icons.html" %}</div>{% if storefront_look == 'lookbook' or storefront_look == 'marke' %}{% include "storefront/menu/_row.html" %}{% endif %}
     </div>
     {% elif style == 'shop' %}
@@ -904,6 +904,6 @@
   }, true);
 })();
 </script>
-{% endif %}{% endif %}{% if storefront_look == 'theke' and storefront_orders_enabled %}{% include "storefront/theke/_script.html" %}{% elif storefront_layout == 'lieferung' and storefront_orders_enabled %}{% include "storefront/theke/_script.html" with bag_look="lieferung" %}{% elif storefront_look == 'hofladen' and storefront_orders_enabled %}{% include "storefront/theke/_script.html" with bag_look="hofladen" %}{% endif %}
+{% endif %}{% endif %}{% if storefront_look == 'theke' and storefront_orders_enabled %}{% include "storefront/theke/_script.html" %}{% elif storefront_layout == 'lieferung' and storefront_orders_enabled %}{% include "storefront/theke/_script.html" with bag_look="lieferung" %}{% elif storefront_orders_enabled and storefront_look == 'hofladen' or storefront_orders_enabled and storefront_look == 'berater' %}{% include "storefront/theke/_script.html" with bag_look="hofladen" %}{% endif %}
 </body>
 </html>

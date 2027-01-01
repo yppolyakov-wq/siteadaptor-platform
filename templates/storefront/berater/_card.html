@@ -1,0 +1,24 @@
+{% load i18n siteui richtext %}{% advisor_parts p as about %}{% comment %}FB-34, дизайн «Berater»: товар строкой (широко) или столбиком (узко) — решает ширина места, а не экрана. Предложение
+страницы вопросов — та же карточка: `pick` ({word, good, bad}), `carry` — ответы в адрес товара. Обязательное по закону — как у
+карточки `cards/_product_katalog.html`.{% endcomment %}
+<div class="be-card relative{% if pick %} be-pick{% endif %} [&>.sf-edit-link]:top-14 [&>.sf-photo-edit]:top-14" data-card-form="katalog">
+  {% include "storefront/cards/_canvas_edit.html" %}
+  {% include "storefront/_wish_heart.html" with p=p pos="absolute top-2.5 right-2.5" heart_size="w-10 h-10" heart_idle="text-gray-900" wish_name=p %}
+  <div class="be-in">
+    <a href="{{ p.get_absolute_url }}{% if carry %}?{{ carry }}{% endif %}" tabindex="-1" aria-hidden="true" class="be-photo relative block overflow-hidden">{% include "storefront/cards/_photo.html" with ratio="aspect-[10/9]" %}</a>
+    <div class="be-text min-w-0">
+      {% if pick %}<p class="be-word">{{ pick.word }}</p>{% elif p.promo_badge %}<p class="be-word" data-sale>{{ p.promo_badge }}</p>{% elif p.badge_label %}<p class="be-word">{{ p.badge_label }}</p>{% endif %}
+      <h3 class="break-words" data-edit-model="product" data-edit-pk="{{ p.pk }}" data-edit-field="name"><a href="{{ p.get_absolute_url }}{% if carry %}?{{ carry }}{% endif %}" class="hover:underline">{{ p }}</a></h3>
+      {% with text=p.description_text|plain_text %}{% if text %}<p class="be-desc">{{ text }}</p>{% endif %}{% endwith %}
+      {% if p.review_avg %}<p class="hl-small"><span aria-hidden="true">★</span> {{ p.review_avg|floatformat:1 }} ({{ p.review_count }}<span class="sr-only"> {% trans 'reviews' %}</span>)</p>{% endif %}
+      {% if p.diet_badges %}<p class="hl-small">{% for d in p.diet_badges %}<span title="{{ d.label }}"><span aria-hidden="true">{{ d.icon }}</span><span class="sr-only">{{ d.label }} </span></span>{% endfor %}</p>{% endif %}
+      {% if p.allergen_labels %}<p class="hl-small">{% trans 'Allergens' %}: {{ p.allergen_labels|join:', ' }}</p>{% endif %}
+    </div>
+    {% if about.scales %}{% include "storefront/berater/_scales.html" with scales=about.scales %}{% endif %}
+    {% if pick %}{% if pick.good or pick.bad %}<ul role="list" class="be-why">{% for w in pick.good %}<li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg><span>{{ w }}</span></li>{% endfor %}{% for w in pick.bad %}<li data-not><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"/></svg><span>{{ w }}</span></li>{% endfor %}</ul>{% endif %}{% endif %}
+    <div class="be-buy">
+      <div class="min-w-0">{% include "storefront/berater/_price.html" %}{% include "storefront/_menu_days_badge.html" %}</div>
+      {% if not p.in_stock %}<p class="hl-out">{% trans "sold out" %}</p>{% elif storefront_quick_add and p.primary_action != "request" %}{% farm_step p as step %}{% include "storefront/hofladen/_step.html" %}{% endif %}
+    </div>
+  </div>
+</div>

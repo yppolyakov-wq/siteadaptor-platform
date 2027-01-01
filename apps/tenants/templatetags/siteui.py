@@ -2588,3 +2588,58 @@ def farm_step(context, product):
 
     request = context.get("request")
     return farm_shop.steps(request).get(str(product.pk)) if request is not None else None
+
+
+@register.simple_tag
+def advisor_parts(product) -> dict:
+    """FB-34 («Berater»): шкалы, совет и обычные строки о товаре; строка без «|» первой — заголовок."""
+    from apps.catalog import advisor
+
+    got = advisor.of(product)
+    plain = got["plain"]
+    head = plain[0]["value"] if len(plain) > 1 and not plain[0]["text"] else ""
+    return {**got, "head": head, "rows": plain[1:] if head else plain}
+
+
+@register.filter
+def advisor_rows(text) -> list[dict]:
+    """FB-34 («Berater»): «Kaffee: 15 g · Wasser: 94 °C» карточки шага — [{value, text}] строками;
+    обычный текст — одной строкой. Знак «·» — чтобы шаг правился и в поле «Titel | Text» кабинета."""
+    rows = [r.strip() for r in re.split(r"\n| · ", str(text or "")) if r.strip()]
+    if len(rows) < 2:
+        return [{"value": r, "text": ""} for r in rows]
+    parts = (r.partition(":") for r in rows)
+    return [{"value": name.strip(), "text": rest.strip()} for name, _sep, rest in parts]
+
+
+@register.simple_tag(takes_context=True)
+def advisor_start(context):
+    """FB-34 («Berater»): первый вопрос Finder — один раз на запрос; None — Finder выключен или
+    спрашивать не о чем. Украшение страницы: сбой базы её не роняет."""
+    from apps.catalog import advisor
+    from apps.catalog.bargains import quietly
+
+    request = context.get("request")
+    tenant = getattr(request, "tenant", None)
+    if tenant is None or not advisor.active(tenant):
+        return None
+    memo = getattr(request, "_be_start", None)
+    if memo is None:
+        memo = request._be_start = [quietly(advisor.resolve, None, tenant, {})]
+    return memo[0]
+
+
+@register.simple_tag(takes_context=True)
+def advisor_fit(context, product) -> list[str]:
+    from apps.catalog import advisor
+    from apps.catalog.bargains import quietly
+
+    return quietly(advisor.fit_line, [], context["request"], product)
+
+
+@register.simple_tag
+def advisor_instead(product) -> list[dict]:
+    from apps.catalog import advisor
+    from apps.catalog.bargains import quietly
+
+    return quietly(advisor.instead, [], product)

@@ -1422,22 +1422,23 @@ def finder_page(request):
     Finder — ОПЦИЯ (решение владельца 2026-07-18): 404 пока не включён."""
     from django.utils.translation import get_language
 
+    from apps.catalog import advisor
     from apps.core import finder
     from apps.tenants import siteconfig
 
     if not finder.enabled(request.tenant):
         raise Http404
     # Ответы из ?a=: "anlass.geburtstag,budget.klein" (порядок не важен).
-    answers = {}
-    for pair in (request.GET.get("a") or "").split(","):
-        if "." in pair:
-            q_key, _, chip_key = pair.partition(".")
-            if q_key and chip_key:
-                answers[q_key[:40]] = chip_key[:40]
+    answers = advisor.read_answers(request)
+    raw = siteconfig.normalize(page_settings.raw_config(request))
+    site = siteconfig.localize(raw, get_language())
+    # FB-34 («Berater»): вопросы из самих товаров и предложения с причинами
+    if (raw.get("design") or {}).get("look") == "berater" and advisor.active(request.tenant):
+        state = advisor.resolve(request.tenant, answers)
+        if state is not None:
+            ctx = {"site": site, "sections": [], "storefront_personal_noindex": bool(answers)}
+            return render(request, "storefront/berater/finder.html", {**ctx, **state})
     state = finder.resolve(request.tenant, answers, get_language())
-    site = siteconfig.localize(
-        siteconfig.normalize(page_settings.raw_config(request)), get_language()
-    )
     carry = ",".join(f"{k}.{v}" for k, v in sorted(answers.items()))
     ctx = {"site": site, "sections": [], "answers_carry": carry, **state}
     return render(request, "storefront/finder.html", ctx)
@@ -2280,7 +2281,10 @@ def product_list(request, slug=None):
     photo_chips = list(subcategories if path_mode else categories) if chip_look else []
     # FB-34 («Lookbook»): разделы — фишками под заголовком; у раздела без подразделов — соседи.
     look_chips = []
-    if look in ("lookbook", "marke", "outlet", "hofladen") and cat_style in ("", "standard"):
+    if look in ("lookbook", "marke", "outlet", "hofladen", "berater") and cat_style in (
+        "",
+        "standard",
+    ):
         look_chips = list(subcategories)
         if not look_chips and category is not None and category.parent_id:
             peers = Category.objects.filter(parent_id=category.parent_id, is_active=True)
@@ -2442,7 +2446,7 @@ def product_list(request, slug=None):
             **combo_labels(request.tenant.business_type),
             "menu_pdf_available": (
                 request.tenant.business_type in _FOOD_TYPES
-                and look != "hofladen"  # лавка — не кухня: «Speisekarte» у неё нет
+                and look not in ("hofladen", "berater")  # лавка — не кухня: «Speisekarte» у неё нет
                 and Product.objects.filter(is_active=True).exists()
             ),
             "active_diet": diet,

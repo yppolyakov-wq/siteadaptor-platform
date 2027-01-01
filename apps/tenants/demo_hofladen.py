@@ -282,7 +282,10 @@ def hofladen_kit(kit_cls, product):
         shipping=_shipping(),
         delivery={"enabled": True, "fee_cents": 350, "free_cents": 4000, "min_cents": 0},
         section_titles={"products": "Diese Woche vom Feld"},
-        section_layouts={"products": {"cols": 5, "rows": 2}},
+        section_layouts={
+            "products": {"cols": 5, "rows": 2},
+            "categories": {"cols": 5, "rows": 1},
+        },
         home_blocks=[
             # несколько блоков после одной секции встают в обратном порядке
             {

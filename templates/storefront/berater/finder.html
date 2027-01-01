@@ -1,0 +1,18 @@
+{% extends "storefront/_base.html" %}
+{% load siteui i18n %}
+{% comment %}FB-34, дизайн «Berater»: страница Finder — вопрос или предложения (`catalog/advisor.py::resolve`). Ответы — в адресе.{% endcomment %}
+{% block title %}{% trans "Beratung" %} — {{ request.tenant.name }}{% endblock %}
+{% block content %}
+{% page_flow "finder" as pf %}{% if pf.page_flow %}{% for it in pf.page_flow %}{% if it.part %}{% page_blocks "finder" it.part %}{% endif %}{% endfor %}{% endif %}
+{% if question %}{% if said %}{% include "storefront/berater/_said.html" %}{% endif %}
+<div class="mb-10">{% include "storefront/berater/_question.html" with q=question %}</div>
+{% else %}
+<h1>{% if picks.0.fits %}{% trans "Das passt zu Ihnen" %}{% else %}{% trans "Das kommt Ihren Wünschen am nächsten" %}{% endif %}</h1>
+{% include "storefront/berater/_said.html" %}
+<ul role="list" class="be-picks" data-be-picks>{% for pick in picks %}<li>{% include "storefront/berater/_card.html" with p=pick.product pick=pick %}</li>{% endfor %}</ul>
+<section class="mb-10"><div class="be-rest-head"><h2>{% if rest_goods %}{% trans "Auch im Sortiment" %}{% endif %}</h2><a href="{{ more_url }}">{% trans "Alles ansehen" %}</a></div>
+  {% if rest_goods %}<ul role="list" class="be-rest">{% for p in rest_goods %}<li>{% include "storefront/berater/_card.html" with pick=None %}</li>{% endfor %}</ul>{% endif %}
+</section>
+{% endif %}
+{% if pf.page_flow %}{% page_blocks "finder" pf.tail_part %}{% else %}{% page_blocks "finder" %}{% endif %}
+{% endblock %}

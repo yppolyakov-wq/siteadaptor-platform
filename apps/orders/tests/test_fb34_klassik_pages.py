@@ -56,6 +56,7 @@ def test_shop_pages_belong_to_the_shop_looks_only():
         "marke",
         "outlet",
         "hofladen",
+        "berater",
     )
     assert not sitetemplates.is_shop_page(OTHER)
     assert not sitetemplates.is_shop_page({})

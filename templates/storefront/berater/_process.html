@@ -1,0 +1,9 @@
+{% load i18n siteui %}{% comment %}FB-34, дизайн «Berater»: «So gelingt er» — цветные карточки; строка «Wasser | 94 °C» делится на две стороны.{% endcomment %}
+<section data-reveal class="mb-10">
+  {% section_title site 'process' as st %}<h2 class="text-xl md:text-2xl font-bold mb-6">{% if st %}{{ st }}{% else %}{% trans "How it works" %}{% endif %}</h2>
+  {% section_intro site 'process' as si %}{% if si %}<p class="be-intro" data-edit="section_intros.process">{{ si }}</p>{% endif %}
+  <ul role="list" class="be-how">{% for step in site.process %}
+    <li><h3{% item_lang "process" forloop.counter0 "title" %}>{{ step.title }}</h3>
+      {% if step.text %}<div{% item_lang "process" forloop.counter0 "text" %}>{% for row in step.text|advisor_rows %}<p><span>{{ row.value }}</span>{% if row.text %} <b>{{ row.text }}</b>{% endif %}</p>{% endfor %}</div>{% endif %}</li>{% endfor %}
+  </ul>
+</section>

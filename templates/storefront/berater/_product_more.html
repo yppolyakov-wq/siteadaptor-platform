@@ -1,0 +1,9 @@
+{% load i18n siteui %}{% comment %}FB-34, дизайн «Berater»: «Kräftig: 5 statt 2» — замены из того же раздела, затем строки «So gelingt er» и сведения о товаре.{% endcomment %}{% advisor_parts product as about %}{% advisor_instead product as others %}{% if others %}
+<section class="be-instead" data-be-instead aria-label="{% trans "Vielleicht lieber" %}"><ul role="list">{% for o in others %}
+  <li>{% if o.product.primary_image.url %}<img src="{{ o.product.primary_image.url }}" alt="" loading="lazy">{% endif %}
+    <div class="min-w-0"><p class="be-word">{{ o.why }}</p><h2><a href="{{ o.product.get_absolute_url }}">{{ o.product }}</a></h2>{% include "storefront/berater/_price.html" with p=o.product %}</div></li>{% endfor %}
+</ul></section>{% endif %}
+{% if about.plain or product_has_info %}<div class="be-two">
+  {% if about.plain %}<section data-product-facts-box><h2>{% if about.head %}{{ about.head }}{% else %}{% trans "Auf einen Blick" %}{% endif %}</h2><ul role="list" class="be-lines">{% for t in about.rows %}<li><b>{{ t.value }}</b>{% if t.text %} <span>{{ t.text }}</span>{% endif %}</li>{% endfor %}</ul></section>{% endif %}
+  {% if product_has_info %}<section data-sf-section="product_info"><h2>{% trans "Gut zu wissen" %}</h2>{% include "storefront/_product_info.html" %}</section>{% endif %}
+</div>{% endif %}
