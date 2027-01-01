@@ -127,16 +127,16 @@ def promised_day(request):
     return request._bp_promised
 
 
-def day_words(request, folder="storefront/backplan") -> dict:
-    """Слова о дне для скрипта пакета — те же шаблоны дизайна (`folder`), что рисуют страницу."""
+def day_words(request, templates="storefront/backplan") -> dict:
+    """Слова о дне для скрипта пакета — те же шаблоны дизайна (`templates`), что рисуют страницу."""
     from django.template.loader import render_to_string
 
     from apps.tenants.templatetags.siteui import day_near
 
     day = promised_day(request)
     return {
-        "head": render_to_string(f"{folder}/_say_head.html", {"day": day}),
-        "bar": render_to_string(f"{folder}/_say_bar.html", {"day": day}),
+        "head": render_to_string(f"{templates}/_say_head.html", {"day": day}),
+        "bar": render_to_string(f"{templates}/_say_bar.html", {"day": day}),
         "short": f"{day_near(day, 'D')} ·" if day else "",
     }
 
