@@ -3953,7 +3953,11 @@ html:not(.dark) :is([data-sf-look="burger"], [data-sf-look="sushi"], [data-sf-lo
 [data-sf-layout="backplan"] .tk-link { color: inherit; text-decoration-color: var(--bp-red); text-decoration-thickness: 3px; }
 .dark [data-sf-layout="backplan"] .tk-link { text-decoration-color: #f08a7b; }
 .dark [data-sf-layout="backplan"] :is(a, button).text-indigo-600 { color: #f0a396; }
-[data-sf-layout="backplan"] #sf-menu-open { min-height: 48px; border-radius: 999px; padding-inline: 1.25rem; background: #4a5d4d; color: #fff; }
+[data-sf-layout="backplan"] #sf-menu-open { min-height: 48px; border-radius: 999px; padding-inline: 1.25rem; background: #4a5d4d !important; color: #fff !important; }
+[data-sf-layout="backplan"] [data-sf-menu-row] a { border-radius: 999px; }
+[data-sf-layout="backplan"] [data-sf-menu-row] a:is([aria-current], :hover) { background: var(--bp-sage); box-shadow: none; }
+[data-sf-layout="backplan"] [data-sf-section="footer"] { background: var(--bp-sage); border-color: transparent; }
+:root:not(.dark) [data-sf-layout="backplan"] [data-sf-section="footer"] :is(.text-gray-400, .text-gray-500, .text-gray-600) { color: var(--tk-mute); }
 [data-sf-layout="backplan"] .tk-pill-bag { background: var(--bp-pink); color: inherit; }
 .bp-loaf { display: inline-block; width: 100%; max-width: 52px; height: auto; color: var(--bp-loaf); vertical-align: middle; }
 .bp-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--bp-dot); vertical-align: middle; }
@@ -3989,6 +3993,7 @@ html:not(.dark) :is([data-sf-look="burger"], [data-sf-look="sushi"], [data-sf-lo
 .bp-price { text-align: right; line-height: 1.3; }
 .bp-price strong { font-size: 1.125rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .bp-star .bp-oval { aspect-ratio: 10 / 8; }
+.bp-star { margin-top: 2.5rem; }
 .bp-star > * + * { margin-top: 1rem; }
 .bp-star h2 { font-size: 2.25rem; line-height: 1.05; }
 .bp-tile-text { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0 0.5rem; }
@@ -4049,6 +4054,9 @@ html:not(.dark) :is([data-sf-look="burger"], [data-sf-look="sushi"], [data-sf-lo
 [data-sf-layout="backplan"] [data-stu-area="detail"] .js-media-zoom { border-radius: min(14rem, 36vw); }
 .bp-card { padding: 0.75rem 1rem 1rem; border-radius: 32px; background: var(--bp-card); }
 .bp-cart tbody tr { background: none !important; }
+/* форма на мучном фоне: поля и плитки белые, часы на белом — светло-зелёные */
+[data-sf-layout="backplan"] [data-tk-cart] #checkout-form { --tk-soft: var(--bp-card); --tk-paper: var(--bp-sage); }
+[data-sf-layout="backplan"] .tk-slots .tk-chip { background: var(--bp-sage); }
 [data-sf-layout="backplan"] [data-tk-cart] aside > .sf-card { border-radius: 40px !important; box-shadow: 0 14px 50px #25302a1f !important; padding-top: 3.25rem !important; }
 /* дырка бирки вместо зубцов пакета */
 [data-sf-layout="backplan"] [data-tk-cart] aside > .sf-card::before { inset: 1.25rem auto auto 50%; width: 24px; height: 24px; margin-left: -12px; border-radius: 50%; background: var(--bp-sage); box-shadow: inset 0 2px 5px #25302a40; }
@@ -4088,6 +4096,7 @@ html:not(.dark) :is([data-sf-look="burger"], [data-sf-look="sushi"], [data-sf-lo
   .bp-week th[scope="row"] { font-size: 1.625rem; }
   .bp-week .bp-d b { font-size: 1.75rem; }
   .bp-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 25%); gap: 3.5rem; align-items: start; }
+  .bp-star { margin-top: 0; }
   .bp-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr) 11rem; align-items: center; padding: 0.5rem 1.25rem 0.5rem 0.75rem; }
   .bp-cells { grid-column: auto; order: 0; }
   .bp-cells .bp-loaf { max-width: 54px; }
@@ -4097,7 +4106,10 @@ html:not(.dark) :is([data-sf-look="burger"], [data-sf-look="sushi"], [data-sf-lo
   .bp-mini { display: block; }
   .bp-open { grid-template-columns: minmax(0, 400px) minmax(0, 1fr) minmax(240px, auto); gap: 2.5rem; padding: 0.5rem; }
 }
-@media (max-width: 479.98px) { .bp-tile-text h3 { font-size: 1.5rem; } .bp-week .bp-loaf { max-width: 30px; } .bp-week small, .bp-strip small { font-size: 0.6875rem; letter-spacing: -0.01em; } }
+@media (max-width: 479.98px) { .bp-tile-text h3 { font-size: 1.5rem; } .bp-week .bp-loaf { max-width: 30px; } .bp-week small, .bp-strip small { font-size: 0.6875rem; letter-spacing: -0.01em; }
+  /* «сегодня» шире колонки: на телефоне день назван числом, слово — голосу */
+  :is(:lang(ru), :lang(uk)) .bp-week .bp-word, .bp-num { display: none; } :is(:lang(ru), :lang(uk)) .bp-week .bp-num { display: inline; } }
+@media (min-width: 480px) { .bp-num { display: none; } }
 @media (forced-colors: active) { .bp-loaf { color: CanvasText; } .bp-strip input:checked + label, .bp-on { outline: 3px solid Highlight; outline-offset: -3px; } .bp-letters .bp-yes { border: 2px solid CanvasText; } }
 
 /* M21.11 P5: стиль абзаца (вводный · мелкий · плашка) и три колонки. */

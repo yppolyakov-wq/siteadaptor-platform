@@ -778,7 +778,7 @@ LOOK_FAMILIES = [
         "site_defaults": {
             "card_radius": 32,
             "card_shadow": False,
-            "card_bg": "#ffffff",
+            "card_bg": "",
             "card_padding": 0,
             "page_bg": "#fbfaf5",
         },

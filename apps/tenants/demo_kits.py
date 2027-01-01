@@ -24878,6 +24878,16 @@ def _kuechen_kits() -> list[DemoKit]:
 KITS.update({kit.key: kit for kit in _kuechen_kits()})
 
 
+def _backplan_kit() -> DemoKit:
+    """FB-34.35: хлебная мастерская «Tiedemann» — витрина дизайна «Backplan»."""
+    from .demo_backplan import backplan_kit
+
+    return backplan_kit(DemoKit, _p)
+
+
+KITS["bakery_plan"] = _backplan_kit()
+
+
 #: Бюджет ширины строки меню в пикселях. Контейнер шапки — `max-w-7xl`, и на меню
 #: приходится ~788 px на широком экране (замер 1280/1440/1920), но на 1024 px
 #: остаётся заметно меньше. Берём с запасом, чтобы `fitNav` не уводил хвост в

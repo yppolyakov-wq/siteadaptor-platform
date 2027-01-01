@@ -331,3 +331,45 @@ def test_header_says_the_day_and_the_sum():
     data = {"cart": {str(bread.pk): 1}, pickup_choice.DAY_KEY: _day(1).isoformat()}
     head = _plan(tenant, session=data).split("tk-pill-bag", 1)[1].split("</a>")[0]
     assert "zurückgelegt" in head and "6,80" in head
+
+
+def test_empty_cart_does_not_ask_when():
+    html = _cart(_shop())
+    title = re.search(r"<h1[^>]*>.*?</h1>", html, re.S).group(0)
+    assert "Zurückgelegt" in title and "Wann" not in title
+
+
+def test_beside_the_bread_lies_only_what_is_baked_that_day():
+    rye = _bread("Roggenlaib", (1,))
+    _bread("Saatenbrot", (1, 3))
+    _bread("Rosinenbrot", (4,))
+    block = _page(_shop(), rye).split('data-sf-section="product_related"', 1)[1]
+    assert "liegt daneben" in block and "Saatenbrot" in block and "Rosinenbrot" not in block
+
+
+def _post(tenant, *breads, **post):
+    from apps.orders.tests.test_fb34_theke_checkout import _call
+
+    data = {"name": "Hanna", "email": "hanna@example.com", "phone": "0251 1", **post}
+    return _call(orders_views.checkout, tenant, {"cart": {str(b.pk): 1 for b in breads}}, data)[1]
+
+
+def test_order_for_a_day_without_one_of_the_breads_is_refused():
+    from apps.orders import pickup_slots
+    from apps.orders.models import Order
+
+    tenant, rye, raisin = _shop(), _bread("Roggenlaib", (1, 4)), _bread("Rosinenbrot", (4,))
+    grid = dict(pickup_slots.slots_for(tenant))
+    _post(tenant, rye, raisin, pickup_slot=grid[_day(1)][0][0].isoformat())
+    _post(tenant, rye, raisin)  # без дня и часа
+    assert not Order.objects.exists()
+    _post(tenant, rye, raisin, pickup_slot=grid[_day(4)][0][0].isoformat())
+    assert Order.objects.count() == 1
+
+
+def test_confirmation_says_when_to_come():
+    from apps.orders.tests.test_fb34_theke_checkout import _call, _order
+
+    _r, resp = _call(orders_views.order_confirmation, _shop(), code=_order().reference_code)
+    main = resp.content.decode().split("<main", 1)[1].split("</main>")[0]
+    assert "tk-ticket" in main and "Ihre Abholnummer" in main

@@ -71,7 +71,9 @@ def test_registry_shape_ten_looks_per_archetype():
     for bt in ARCHETYPES:
         looks = sitetemplates.looks_for(bt)
         assert [lk["key"] for lk in looks] == [
-            k for k in keys if k not in ("speisekarte", "lieferung", "burger", "sushi", "falafel")
+            k
+            for k in keys
+            if k not in ("speisekarte", "lieferung", "burger", "sushi", "falafel", "backplan")
         ]
         for lk in looks:
             assert lk["accent"].startswith("#")

@@ -262,6 +262,7 @@ def product(request, cfg, item, related) -> dict:
     item.tk_on = item.bp_on and (chosen is not None or not base["bp_by_day"])
     variants = list(item.active_variants) if item.has_variants else []
     near = _offer(mark(list(related), {**base, "tk_day": chosen or base["tk_day"]}), base, free)
+    beside = [p for p in near if p.tk_on] if chosen else []  # «Freitag liegt daneben» — только это
     return {
         **base,
         "theke": True,
@@ -272,7 +273,8 @@ def product(request, cfg, item, related) -> dict:
         "tk_variants": variants,
         "tk_first": next((v for v in variants if v.in_stock), None),
         # «Freitag liegt daneben»: сначала то, что пекут в выбранный день
-        "tk_related": sorted(near, key=lambda p: not p.tk_on),
+        "bp_beside": bool(beside),
+        "tk_related": beside or near,
     }
 
 

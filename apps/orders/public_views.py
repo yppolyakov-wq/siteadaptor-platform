@@ -2005,18 +2005,18 @@ def order_confirmation(request, code):
     ):
         return HttpResponse(status=429)
     order = get_object_or_404(Order, reference_code=code)
-    from apps.catalog import theke_page
+    from apps.catalog import backplan_page, theke_page
     from apps.telegram.notify import deep_link_for_page
     from apps.tenants import siteconfig
 
+    cfg = siteconfig.normalize(page_settings.raw_config(request))
     return render(
         request,
         "storefront/order_confirmation.html",
         {
             "order": order,
-            **theke_page.confirmation(
-                request, order, siteconfig.normalize(page_settings.raw_config(request))
-            ),
+            **theke_page.confirmation(request, order, cfg),
+            **backplan_page.confirmation(request, order, cfg),
             "just_paid": request.GET.get("paid") == "1",
             # FB-33 D4a: кнопка «Jetzt bezahlen» и тексты вместо неё — одно условие.
             "pay_state": order_payments.pay_state(order, getattr(request, "tenant", None)),
