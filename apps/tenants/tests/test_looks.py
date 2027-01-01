@@ -20,8 +20,8 @@ ARCHETYPES = [k for k, _ in Tenant.BUSINESS_TYPES if k != "other"]
 def test_registry_shape_ten_looks_per_archetype():
     # DS-1: +Fein/Natur; DL-2 (2026-09-01): +5 «акционных» семейств —
     # 10 семейств × 15 типов = 150 Look'ов.
-    # DL-13: +6; +atelier; +lager; +katalog, klassik, theke, speisekarte, lieferung (FB-34); +burger, sushi, falafel (FB-34.60.8); +mittagstisch (.9), vegan (.9a); +abend (.10)
-    assert len(sitetemplates.LOOK_FAMILIES) == 29
+    # DL-13: +6; +atelier; +lager; +katalog, klassik, theke, speisekarte, lieferung (FB-34); +burger, sushi, falafel (FB-34.60.8); +mittagstisch (.9), vegan (.9a); +abend (.10); +familie (.11)
+    assert len(sitetemplates.LOOK_FAMILIES) == 30
     keys = [f["key"] for f in sitetemplates.LOOK_FAMILIES]
     assert keys == [
         "klar",
@@ -64,6 +64,8 @@ def test_registry_shape_ten_looks_per_archetype():
         "vegan",
         # FB-34.60.10: тема устройства «Abend».
         "abend",
+        # FB-34.60.11: тема устройства «Familie».
+        "familie",
     ]
     own = (
         "speisekarte",
@@ -74,6 +76,7 @@ def test_registry_shape_ten_looks_per_archetype():
         "mittagstisch",
         "vegan",
         "abend",
+        "familie",
     )
     assert len(ARCHETYPES) == 15
     for bt in ARCHETYPES:

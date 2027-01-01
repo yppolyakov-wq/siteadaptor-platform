@@ -1,0 +1,1 @@
+{% load i18n siteui %}<li class="fa-plate-item"><a href="{{ p.get_absolute_url }}"><span class="fa-plate"><img src="{{ p.primary_image.url }}" alt=""{% if forloop.counter0 > 3 %} loading="lazy"{% endif %}></span><span class="fa-plate-name">{% lang_name p %}</span></a></li>

@@ -1599,18 +1599,29 @@ def _tisch_page(request, status=200):
     top = max(1, min(biggest, rule_max, 12))
     party = min(_party_from(asked.get("gaeste")), top)
     today = timezone.localdate()
-    if _table_layout(request) == "abend" and not _is_embed(request):
+    if _table_layout(request) in EVENING_LAYOUTS and not _is_embed(request):
         from . import evening
 
         asked_day = day if asked.get("tag") else None
-        found = evening.choice(tenant, party, tables, day=asked_day, slot=asked.get("slot", ""))
+        found = evening.choice(
+            tenant,
+            party,
+            tables,
+            day=asked_day,
+            slot=asked.get("slot", ""),
+            hour=EVENING_LAYOUTS[_table_layout(request)],
+        )
         if picker:
             return _picker(request, found, list(range(1, top + 1)))
         day = found["day"]
     else:
         found = None
     fitting = table_rules.fitting_tables(party, tables)
-    slots = [(s, e, len(t)) for s, e, t in table_rules.table_slots(day, party, fitting)]
+    slots = (
+        [(s, e, len(t)) for s, e, t in table_rules.table_slots(day, party, fitting)]
+        if found is None
+        else []
+    )
     selected = None
     raw_slot = asked.get("slot", "")
     if raw_slot:
@@ -1703,7 +1714,9 @@ EVENING_HOUR = 15
 
 
 #: Устройства со своей страницей стола: всё на одной странице, после отказа — набранное на месте.
-TABLE_LAYOUTS = ("speisekarte", "abend")
+TABLE_LAYOUTS = ("speisekarte", "abend", "familie")
+#: Из них с занятыми временами («voll») и предложением: с какого часа предлагаем время сами.
+EVENING_LAYOUTS = {"abend": 19, "familie": 17}
 
 
 def _table_layout(request) -> str:

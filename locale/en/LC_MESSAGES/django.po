@@ -43032,6 +43032,86 @@ msgstr "not booked yet"
 msgid "„Voll“ und „ausgebucht“ gelten für die Tische, die wir online vergeben."
 msgstr "“Full” and “fully booked” refer to the tables we offer online."
 
+msgid "An welchem Tag?"
+msgstr "Which day?"
+
+msgid "Dazu in die Mitte"
+msgstr "More for the middle"
+
+msgid "Der Tisch wächst mit"
+msgstr "The table grows with you"
+
+msgid "Familie"
+msgstr "Family"
+
+msgid "Für Restaurants mit Familientisch: viele Schüsseln, runde Teller, Blau auf Rosa."
+msgstr "For restaurants with family tables: many bowls, round plates, blue on pink."
+
+msgid "Für wie viele?"
+msgstr "For how many?"
+
+msgid "Gedeckter Tisch → Tische nach Größe → Kinder → Feiern → Anfahrt"
+msgstr "Laid table → tables by size → children → celebrations → directions"
+
+msgid "Gäste am Tisch"
+msgstr "Guests at the table"
+
+msgid "Kommt in die Mitte"
+msgstr "Goes in the middle"
+
+msgid "Lieber nicht rechnen?"
+msgstr "Rather not do the sums?"
+
+msgid "Nach Hause"
+msgstr "Take home"
+
+#, python-format
+msgid "Online geben wir Tische bis %(n)s Gäste."
+msgstr "Online we offer tables for up to %(n)s guests."
+
+msgid "Preise je Tisch, inkl. MwSt."
+msgstr "Prices per table, incl. VAT."
+
+msgid "Sind Sie mehr? Rufen Sie uns bitte an:"
+msgstr "More of you? Please call us:"
+
+msgid "Tisch wählen"
+msgstr "Choose a table"
+
+msgid "Und dazu"
+msgstr "And with it"
+
+msgid "Wer sitzt mit am Tisch?"
+msgstr "Who is at the table?"
+
+msgid "Wie viele sind Sie?"
+msgstr "How many are you?"
+
+msgid "Zusammen"
+msgstr "Together"
+
+#, python-format
+msgid "ab %(n)s Gästen"
+msgstr "from %(n)s guests"
+
+msgid "ein Gast mehr"
+msgstr "one guest more"
+
+msgid "ein Gast weniger"
+msgstr "one guest fewer"
+
+msgid "zusammen"
+msgstr "together"
+
+msgid "zusammen ab"
+msgstr "together from"
+
+#, python-format
+msgid "%(n)s Gericht in der Mitte"
+msgid_plural "%(n)s Gerichte in der Mitte"
+msgstr[0] "%(n)s dish in the middle"
+msgstr[1] "%(n)s dishes in the middle"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

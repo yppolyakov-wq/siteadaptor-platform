@@ -52,7 +52,8 @@ def _volumes(product) -> dict | None:
 def _cell(product, litres, variant) -> dict:
     price = _price(product, variant)
     per = grundpreis(price, "l", litres)
-    return {"price": price, "per_litre": per[0] if per else None}
+    out = variant is not None and not variant.in_stock or not product.in_stock
+    return {"price": price, "per_litre": per[0] if per else None, "sold_out": out}
 
 
 def _marks(product) -> str:
@@ -177,9 +178,11 @@ def grid(products) -> dict | None:
     """Таблица «кусок × вес»: блюда с одинаковыми подписями вариантов. {columns, rows}; None —
     таких меньше двух. Цена ячейки — та же, что возьмёт корзина (`size_choices`)."""
     sized = [(p, _by_size(p)) for p in products]
-    lead = next((sizes for _p, sizes in sized if sizes), None)
-    if lead is None or len(lead) > GRID_COLUMNS:
+    # колонки задаёт набор весов, который подходит большему числу блюд (при равенстве — первый)
+    leads = [sizes for _p, sizes in sized if 2 <= len(sizes) <= GRID_COLUMNS]
+    if not leads:
         return None
+    lead = max(leads, key=lambda a: sum(bool(b) and set(b) <= set(a) for _p, b in sized))
     fits = [(p, sizes) for p, sizes in sized if sizes and set(sizes) <= set(lead)]
     if len(fits) < 2:
         return None
@@ -220,7 +223,7 @@ COMBOS_SEEN = 5
 
 def courses() -> dict | None:
     """Первый действующий набор не меньше чем из трёх шагов: блюдо шага и замены к нему."""
-    from .combos import active_combos
+    from .combos import active_combos, combo_price_from
 
     for combo in active_combos()[:COMBOS_SEEN]:
         steps = []
@@ -229,7 +232,13 @@ def courses() -> dict | None:
             if dishes:
                 steps.append({"dish": _words(dishes[0]), "or": dishes[1:3]})
         if COURSES_MIN <= len(steps) <= COURSES_MAX:
-            return {"combo": combo, "courses": steps}
+            price = combo_price_from(combo)
+            return {
+                "combo": combo,
+                "courses": steps,
+                "price": price,
+                "varies": price != combo.price,
+            }
     return None
 
 
@@ -241,6 +250,7 @@ def siblings(product) -> list[dict]:
     if not product.category_id or not product.has_variants:
         return []
     found = Product.objects.filter(is_active=True, category=product.category_id)
+    found = found.select_related("category")  # адрес блюда читает раздел
     table = grid(_with_prices(prefetch_cards(found.order_by("created_at", "pk")[:SHEET_ROWS])))
     rows = table["rows"] if table else []
     return rows if any(r["product"].pk == product.pk for r in rows) else []
@@ -285,6 +295,15 @@ def first_variant(product):
     return next((v for v in product.active_variants if v.in_stock), None)
 
 
+#: «für 4» — порция на число гостей: «Familie» рисует её кругом с одной цифрой.
+_PEOPLE = re.compile(r"^f\u00fcr\s+(\d{1,2})(?:\s+personen)?$", re.IGNORECASE)
+
+
+def _people(variant) -> str:
+    found = _PEOPLE.match((variant.label or "").strip())
+    return found[1] if found else ""
+
+
 def size_choices(product) -> list[dict]:
     """Варианты для выбора плитками: цена — та, что возьмёт корзина (акция действует и на размер)."""
     _with_prices([product])
@@ -300,6 +319,7 @@ def size_choices(product) -> list[dict]:
                 "price": price,
                 "per": v.grundpreis if own else grundpreis(price, product.unit, amount),
                 "chosen": first is not None and v.pk == first.pk,
+                "people": _people(v),
             }
         )
     return out

@@ -200,3 +200,20 @@ def test_suggestion_and_request_are_told(house):
     assert found["suggested"] and not found["request_only"] and not found["any_full"]
     found = _choice(house, party=4, slot=timezone.localtime(_at(19)).isoformat())
     assert not found["suggested"] and found["request_only"]
+
+
+def test_promise_follows_the_table_the_guest_will_get(house):
+    """Маленький стол занят — достанется стол «подтверждает хозяин»; «sofort» обещать нельзя."""
+    house.site_config = {"booking": {"tables": {"instant_max": 6, "online_max": 6}}}
+    small = _table(2, time(19))
+    _table(4, time(19), require_manual_confirm=True)
+    slot = timezone.localtime(_at(19)).isoformat()
+    assert not _choice(house, slot=slot)["request_only"]
+    _book(small, _at(19))
+    assert _choice(house, slot=slot)["request_only"]
+
+
+def test_deposit_without_payments_waits_for_the_owner(house):
+    house.site_config = {"booking": {"tables": {"instant_max": 6, "online_max": 6}}}
+    _table(2, time(19), deposit_cents=2000)
+    assert _choice(house)["request_only"]

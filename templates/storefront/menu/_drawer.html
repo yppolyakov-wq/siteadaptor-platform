@@ -24,7 +24,7 @@
           </a>
           {% if s.children %}
           <div data-sf-menu-pane id="sf-menu-pane-{{ forloop.counter }}" hidden class="px-3 pt-2 pb-4 md:absolute md:inset-y-0 md:left-[400px] md:w-[min(560px,calc(100vw-400px))] md:overflow-y-auto md:overscroll-contain md:p-7">
-            {% if storefront_layout == "speisekarte" and s.children.0.slug %}{% include "storefront/speisekarte/_menue.html" %}{% elif storefront_layout == "abend" and s.children.0.slug %}{% include "storefront/abend/_menue.html" %}{% else %}<p class="max-md:hidden text-3xl font-bold">{{ s.label }}</p>
+            {% if storefront_layout == "speisekarte" and s.children.0.slug %}{% include "storefront/speisekarte/_menue.html" %}{% elif storefront_layout == "abend" and s.children.0.slug %}{% include "storefront/abend/_menue.html" %}{% elif storefront_layout == "familie" and s.children.0.slug %}{% include "storefront/familie/_menue.html" %}{% else %}<p class="max-md:hidden text-3xl font-bold">{{ s.label }}</p>
             {% if s.count %}<p class="max-md:hidden mt-1 text-gray-600">{% blocktrans count n=s.count %}{{ n }} Artikel{% plural %}{{ n }} Artikel{% endblocktrans %}</p>{% endif %}
             <ul class="grid grid-cols-2 {% if s.has_images %}md:grid-cols-3 {% endif %}gap-3 md:mt-5">
               {% for c in s.children %}

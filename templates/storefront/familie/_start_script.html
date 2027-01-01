@@ -1,0 +1,35 @@
+<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
+(function () {
+  // Счётчик гостей: сумма = цена сервера в центах × гости. Итог при заказе считает корзина.
+  var box = document.querySelector("[data-fa-box]"), input = document.getElementById("fa-n");
+  if (!box || !input) return;
+  var total = document.querySelector("[data-fa-total]"), say = document.querySelector("[data-fa-say]");
+  var home = box.querySelector("[data-fa-home]"), plain = box.querySelector("[data-fa-plain]"), table = box.querySelector("[data-fa-table]");
+  var min = +box.dataset.min, max = +input.max || 50, tables = +box.dataset.tables || 0, wait;
+  var buttons = [].slice.call(box.querySelectorAll("[data-fa-by]"));
+  function money(n) { return (n * box.dataset.cents / 100).toLocaleString(document.documentElement.lang || "de", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false }); }
+  function guests() { return Math.min(max, Math.max(min, parseInt(input.value, 10) || min)); }
+  function paint() {
+    var n = guests();
+    if (total) total.textContent = money(n);
+    if (home) home.elements.qty.value = n;
+    if (table) table.disabled = n > tables; // больше онлайн-стола: строка ниже говорит, что делать
+    box.toggleAttribute("data-many", !!table && n > tables);
+    buttons.forEach(function (b) { b.setAttribute("aria-disabled", String(n + +b.dataset.faBy < min || n + +b.dataset.faBy > max)); });
+  }
+  function tell() {
+    if (!total) return;
+    clearTimeout(wait);
+    wait = setTimeout(function () { say.textContent = ", " + say.dataset.text + " " + total.textContent; }, 500);
+  }
+  buttons.forEach(function (b) {
+    b.hidden = false;
+    b.addEventListener("click", function () { var n = guests() + +b.dataset.faBy; if (n < min || n > max) return; input.value = n; paint(); tell(); });
+  });
+  input.addEventListener("input", paint);
+  input.addEventListener("change", function () { input.value = guests(); paint(); tell(); });
+  if (home) { home.hidden = false; plain.hidden = true; }
+  window.addEventListener("pageshow", paint);
+  paint();
+})();
+</script>

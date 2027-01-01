@@ -1,0 +1,19 @@
+{% load i18n siteui %}{% comment %}FB-34.60.11.5: выбор, поля формы (общий кусок) и стол. Стулья — рисунок: число гостей стоит словами.{% endcomment %}{% blocktrans count n=party asvar guests %}{{ n }} Gast{% plural %}{{ n }} Gäste{% endblocktrans %}
+<p hidden data-box-status>{{ day|date:"l, j. E" }}{% if selected %}, {{ selected.0|time:"H:i" }}{% endif %}, {{ guests }}. {% if selected %}{% trans "Das Formular folgt." %}{% elif not slots %}{% trans "No free slots on this day — try another date." %}{% else %}{% trans "Wählen Sie noch eine Uhrzeit." %}{% endif %}</p>
+<h1 class="fa-title fa-title-page">{% trans "Wer sitzt mit am Tisch?" %}</h1>
+{% if slot_gone %}<p class="sk-alert" role="alert">{% trans "This slot is no longer available. Please pick another." %}</p>{% endif %}
+<div class="fa-book">
+  <div class="fa-book-pick min-w-0">{% include "storefront/abend/_auswahl.html" with base="" %}
+  {% if selected %}<form method="post" action="{{ book_url }}" id="sk-book" data-sk-book>
+    {% include "storefront/speisekarte/_tisch_formular.html" %}
+  </form>{% endif %}</div>
+  <section class="fa-sheet" aria-labelledby="fa-sheet">{% table_seats party as seats %}{% family_table as tisch %}
+    <div class="fa-drawn" aria-hidden="true"><div class="fa-seats">{% for s in seats.top %}<i></i>{% endfor %}</div><div class="fa-cloth">{% for p in tisch.lead.photos|slice:":3" %}<span class="fa-plate"><img src="{{ p.primary_image.url }}" alt=""></span>{% endfor %}</div><div class="fa-seats">{% for s in seats.bottom %}<i></i>{% endfor %}</div></div>
+    <h2 class="fa-h3" id="fa-sheet">{{ day|date:"l, j. E" }}{% if selected %}, {% blocktrans with t=selected.0|time:"H:i" %}{{ t }} Uhr{% endblocktrans %}{% endif %}</h2>
+    <p>{{ guests }}{% if selected and evening.band %}. {% blocktrans with t=selected.1|time:"H:i" %}Ihr Tisch bis {{ t }} Uhr.{% endblocktrans %}{% endif %}</p>
+    {% if selected %}{% if no_show_terms %}<p class="ab-hint" data-no-show-terms>{% trans "Nach wiederholtem Nichterscheinen bitten wir bei Online-Buchungen um eine Anzahlung." %}</p>{% endif %}
+    {% if deposit_required %}<p class="ab-hint"><b>{% blocktrans %}A deposit of {{ deposit_eur }} € is required — you'll pay securely in the next step.{% endblocktrans %}</b></p>{% endif %}
+    <button type="submit" form="sk-book" class="lf-btn fa-wide">{% if deposit_required %}{% trans "Zahlungspflichtig buchen" %}{% elif evening.request_only %}{% trans "Tisch anfragen" %}{% else %}{% trans "Tisch reservieren" %}{% endif %}</button>
+    <p class="ab-hint">{% if evening.request_only %}{% trans "Diese Reservierung bestätigen wir persönlich." %} {% elif table_rule.instant_max %}{% trans "Sofort bestätigt." %} {% endif %}{% trans "Ohne Konto." %} {% trans "Mit E-Mail-Adresse bekommen Sie eine Bestätigung." %}</p>{% else %}<p class="ab-hint">{% trans "Wählen Sie noch eine Uhrzeit." %}</p>{% endif %}
+  </section>
+</div>

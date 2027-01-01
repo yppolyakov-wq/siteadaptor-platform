@@ -1,8 +1,11 @@
 """FB-34.60.10.5, .6: карта «Abend» — каждое блюдо один раз, цена ячейки — цена корзины."""
 
+from datetime import timedelta
+
 import pytest
-from django.db import connections
-from django.utils import translation
+from django.db import connection, connections
+from django.test.utils import CaptureQueriesContext
+from django.utils import timezone, translation
 
 from apps.booking.models import Resource
 from apps.catalog import menu_card
@@ -137,3 +140,50 @@ def test_second_drinks_section_does_not_swallow_the_first(card):
     main = _call(public_views.product_list, card)[1].content.decode().split("<main", 1)[1]
     for name in ("Crumble", "Riesling", "Pils"):
         assert main.count(f">{name}</a>") == 1, name
+
+
+def test_menu_price_is_what_the_order_takes(house):
+    """Единственная обязательная опция с доплатой: «ab» — с доплатой, как на странице набора."""
+    combo = Combo.objects.create(name="Drei Gänge", price="62", price_per_person=True)
+    for n in range(3):
+        group = ComboGroup.objects.create(combo=combo, label=f"Gang {n}", sort_order=n)
+        ComboOption.objects.create(
+            group=group, product=ProductFactory(name={"de": f"G{n}"}), price_delta="5"
+        )
+    menu = menu_card.courses()
+    assert str(menu["price"]) == "77.00" and menu["varies"]
+
+
+def test_sold_out_wine_is_marked(card):
+    Product.objects.filter(name__de="Riesling").update(
+        sold_out_until=timezone.now() + timedelta(days=1)
+    )
+    cells = _sections()[1]["beside"]["rows"][0]["cells"]
+    assert [c["sold_out"] for c in cells] == [True, True]
+
+
+def test_first_dish_does_not_cancel_the_table(house):
+    grill = _section("Rost")
+    _steak(grill, "Tomahawk", g1200="99", g1500="120")
+    for name in ("Filet", "Rumpsteak", "Entrecôte"):
+        _steak(grill, name, g200="20", g300="30")
+    section = _sections()[0]
+    assert section["grid"]["columns"] == ["200 g", "300 g"] and len(section["cards"]) == 1
+
+
+def test_home_table_reads_all_dishes_at_once(house):
+    from apps.tenants.templatetags.siteui import evening_cuts, price_list_groups
+
+    grill = _section("Rost")
+
+    def count():
+        with CaptureQueriesContext(connection) as seen:
+            evening_cuts(price_list_groups(40))
+        return len(seen)
+
+    _steak(grill, "A", g200="1", g300="2"), _steak(grill, "B", g200="1", g300="2")
+    count()
+    before = count()
+    for n in range(6):
+        _steak(grill, f"C{n}", g200="1", g300="2")
+    assert count() == before

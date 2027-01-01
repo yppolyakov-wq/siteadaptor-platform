@@ -26,10 +26,12 @@ def _times(by_table: dict, fitting) -> list[dict]:
         if not table.capacity:  # стол без мест под брони занят не гостями
             continue
         for start, end, left in by_table.get(table.pk, ()):
-            row = found.setdefault(start, {"start": start, "end": end, "full": True, "sure": False})
+            row = found.setdefault(
+                start, {"start": start, "end": end, "full": True, "sure": False, "table": None}
+            )
             if left > 0 and row["full"]:
                 # стол без своих правил живёт сеткой по полчаса: её конец — не конец ужина
-                row.update(end=end, full=False, sure=bool(table.rules.all()))
+                row.update(end=end, full=False, sure=bool(table.rules.all()), table=table)
     return [found[s] for s in sorted(found) if not (found[s]["full"] and _idle(s, by_table))]
 
 
@@ -53,10 +55,10 @@ def _state(day, times, hours, closed) -> str:
     return REST if hours and str(day.weekday()) not in hours else NONE
 
 
-def _suggest(times):
-    """Время, с которого начинаем: первое вечернее, иначе последнее свободное."""
+def _suggest(times, hour=SUGGEST_HOUR):
+    """Время, с которого начинаем: первое не раньше `hour`, иначе последнее свободное."""
     free = [t for t in times if not t["full"]]
-    evening = (t for t in free if timezone.localtime(t["start"]).hour >= SUGGEST_HOUR)
+    evening = (t for t in free if timezone.localtime(t["start"]).hour >= hour)
     return next(evening, free[-1] if free else None)
 
 
@@ -71,13 +73,20 @@ def _band(times, chosen) -> dict | None:
     return {"from": begin, "to": finish, "left": left, "width": min(width, 100 - left)}
 
 
-def _request_only(tenant, party, fitting) -> bool:
-    """Бронь подтверждает хозяин: кнопка обещает «anfragen», а не «reservieren». Правила нет (None) — тоже ждёт хозяина."""
+def _request_only(tenant, party, table) -> bool:
+    """Бронь подтверждает хозяин: кнопка обещает «anfragen», а не «reservieren». Правила нет (None) — тоже
+    ждёт хозяина. `table` — стол, который достанется на выбранное время: условия те же, что у записи
+    (`auto_confirm`); задаток без приёма оплаты тоже подтверждает хозяин."""
     outcome = table_rules.decide(tenant, Resource(type=Resource.TYPE_TABLE), party)
-    return outcome != table_rules.INSTANT or any(t.require_manual_confirm for t in fitting[:1])
+    if outcome != table_rules.INSTANT or table is None:
+        return outcome != table_rules.INSTANT
+    unpaid = table.deposit_cents > 0 and not getattr(tenant, "payments_enabled", False)
+    return unpaid or table_rules.resource_requires_confirm(table)
 
 
-def choice(tenant, party: int, tables, *, day=None, slot="", suggest=True) -> dict:
+def choice(
+    tenant, party: int, tables, *, day=None, slot="", suggest=True, hour=SUGGEST_HOUR
+) -> dict:
     """Всё для выбора стола. `day` None — первый день недели со свободным столом; `slot` — время
     из ссылки; `lost` — его больше нет. `suggest` — отметить время самим, если гость не выбрал."""
     from apps.core import closures
@@ -102,7 +111,7 @@ def choice(tenant, party: int, tables, *, day=None, slot="", suggest=True) -> di
     if lost:
         chosen = None
     elif chosen is None and suggest:
-        chosen = _suggest(times)
+        chosen = _suggest(times, hour)
     after = last + timedelta(days=1)
     return {
         "day": shown,
@@ -114,7 +123,9 @@ def choice(tenant, party: int, tables, *, day=None, slot="", suggest=True) -> di
         "lost": lost,
         "suggested": chosen is not None and not asked,
         "any_full": any(t["full"] for t in times) or any(c["state"] == FULL for c in strip),
-        "request_only": _request_only(tenant, party, fitting),
+        "request_only": _request_only(
+            tenant, party, chosen["table"] if chosen else next(iter(fitting), None)
+        ),
         "near": (shown - today).days < STRIP_DAYS,  # хватает дня недели, дату не повторяем
         "band": _band(times, chosen),
         "strip_prev": first - timedelta(days=STRIP_DAYS) if first > today else None,

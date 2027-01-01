@@ -1,0 +1,9 @@
+{% load i18n siteui %}{% comment %}FB-34.60.11.3: блок товаров владельца списком с одним большим фото (в демо — детские блюда). Какие блюда — решает сам блок.{% endcomment %}{% menu_labels_active as show_labels %}{% dish_rows products_preview as rows %}{% card_prices_shown as prices %}<section data-reveal class="fa-section fa-kids{% first_photo rows as shot %}{% if not shot %} fa-alone{% endif %}" aria-labelledby="fa-kids">
+  {% if shot %}<div class="fa-arch"><img src="{{ shot }}" alt="" loading="lazy"></div>{% endif %}
+  <div class="min-w-0">{% section_title site 'products' as st %}{% section_intro site 'products' as si %}
+    <h2 class="fa-h2" id="fa-kids" data-edit="section_titles.products">{{ st|default:_("Speisekarte") }}</h2>
+    {% if si or is_preview %}<p class="whitespace-pre-line" data-edit="section_intros.products">{{ si }}</p>{% endif %}
+    <ul role="list" class="fa-list">{% for r in rows %}{% with p=r.product %}<li><div class="min-w-0"><h3 class="fa-name"><a href="{{ p.get_absolute_url }}"{% if r.lang %} lang="{{ r.lang }}"{% endif %}>{{ p }}</a></h3>{% if p.description_text %}<p class="fa-sub"{% if r.desc_lang %} lang="{{ r.desc_lang }}"{% endif %}>{{ p.description_text|striptags|truncatechars:90 }} {% include "storefront/speisekarte/_marks.html" %}</p>{% else %}<p class="fa-sub">{% include "storefront/speisekarte/_marks.html" %}</p>{% endif %}</div>{% if p.price_on_request %}<p class="fa-sub">{% include "storefront/_price_request.html" %}</p>{% elif prices %}<p class="fa-price">{% if r.varies %}{% trans "from" %} {% endif %}{{ r.price|floatformat:2 }} {{ p.currency|cursym }}</p>{% endif %}</li>{% endwith %}{% endfor %}</ul>
+    {% section_show_all site 'products' as sa %}{% url 'storefront-products' as products_url %}{% builtin_all_url section_row products_url as all_url %}{% if sa %}<p class="mt-5"><a href="{{ all_url }}" class="lf-link">{% trans "Ganze Karte lesen" %}</a></p>{% endif %}
+  </div>
+</section>

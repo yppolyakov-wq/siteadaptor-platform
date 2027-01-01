@@ -13,7 +13,7 @@
   {% rich_block category_description css="lf-intro" %}
   {% if has_combos %}<a href="{% url 'storefront-combos' %}" class="lf-link">{{ combos_teaser_label }} <span aria-hidden="true">→</span></a>{% endif %}
   </div>{% delivery_start as start %}{% if start and menu_sheets.0 and not request.session.table %}{% include "storefront/lieferung/_bag_way.html" %}{% endif %}
-</div>
+</div>{% if storefront_layout == "familie" and menu_sheets.0 and not current_category %}{% include "storefront/familie/_zusammen.html" %}{% endif %}
 {% endblock %}
 
 {% block listing_facets %}
@@ -36,7 +36,7 @@
     <div class="lf-sections">{% for s in menu_sheets.0 %}
       <section class="lf-section{% if s.rows_only %} lf-section-rows{% endif %}" aria-labelledby="{{ s.anchor }}">
         <h2 class="lf-h2" id="{{ s.anchor }}"{% if s.lang %} lang="{{ s.lang }}"{% endif %}>{{ s.name }}</h2>
-        <ul role="list" class="{% if s.rows_only %}lf-rows{% else %}lf-tiles{% if s.big %} lf-tiles-big{% endif %}{% endif %}">{% for r in s.rows %}{% include "storefront/lieferung/_kachel.html" with p=r.product %}{% endfor %}</ul>
+        <ul role="list" class="{% if s.rows_only %}lf-rows{% else %}lf-tiles{% if s.big %} lf-tiles-big{% endif %}{% endif %}">{% for r in s.rows %}{% if storefront_layout == "familie" %}{% include "storefront/familie/_schuessel.html" with p=r.product %}{% else %}{% include "storefront/lieferung/_kachel.html" with p=r.product %}{% endif %}{% endfor %}</ul>
       </section>{% endfor %}
     </div>
     {% if show_labels %}<div id="karte-legende" class="lf-legends"><p>{% trans "Bei einer starken Allergie sprechen Sie uns bitte vor dem Bestellen an." %}</p>{% include "storefront/speisekarte/_legende.html" %}</div>{% endif %}

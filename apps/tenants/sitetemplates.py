@@ -773,6 +773,29 @@ LOOK_FAMILIES = [
         "highlight": "#fde6d4",
         "theme": "",
     },
+    # FB-34.60.11: ресторан для семьи «Familie» — накрытый стол, круглые тарелки, синие кнопки на розовом.
+    {
+        "key": "familie",
+        "label": _("Familie"),
+        "description_de": _(
+            "Für Restaurants mit Familientisch: viele Schüsseln, runde Teller, Blau auf Rosa."
+        ),
+        "font": "organic",
+        "typography": {"weight_head": 800, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 28,
+            "card_shadow": False,
+            "card_bg": "#ffffff",
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "layout": "familie",
+        "accent": "#2b45c4",
+        "highlight": "#fde4e3",
+        "theme": "",
+    },
 ]
 
 #: FB-34: дизайны с магазинной страницей товара и корзины (`templates/storefront/katalog/`):
@@ -1255,7 +1278,7 @@ def look_accent(business_type, family_key) -> str:
 
 
 #: Устройства с заказом: корзина, касса и форма блюда у них общие (`storefront/lieferung/`).
-ORDER_LAYOUTS = ("lieferung", "mittagstisch", "abend")
+ORDER_LAYOUTS = ("lieferung", "mittagstisch", "abend", "familie")
 
 
 def layout_keys() -> frozenset:
@@ -1662,6 +1685,7 @@ COMPOSITIONS = {
     "lieferung": _("Postleitzahl → Bereiche → Beliebt → Liefergebiet"),
     "mittagstisch": _("Woche → Immer da → Stempelkarte und Büro → Anfahrt"),
     "abend": _("Tisch am Abend → Karte → Plätze → Team → Anfahrt"),
+    "familie": _("Gedeckter Tisch → Tische nach Größe → Kinder → Feiern → Anfahrt"),
 }
 
 
@@ -2666,6 +2690,39 @@ BUNDLES += [
             ),
             "sections_order": ("hero", "products", "gallery", "team", "about", "contact"),
             "section_styles": {"products": ""},
+        },
+    },
+    {
+        # FB-34.60.11, дизайн E «Familie» (владелец, 2026-12-25): главное — сколько людей за столом.
+        "key": "familie",
+        "label": _("Familie"),
+        "description_de": _(
+            "Für Restaurants mit Familientisch: viele Schüsseln, runde Teller, Blau auf Rosa."
+        ),
+        "recommended_for": ("restaurant",),
+        "look": "familie",
+        "layout": "familie",
+        "composition": "familie",
+        "config": {
+            "hero_style": "split",
+            "nav_style": "panel",
+            "nav_cta": True,
+            "hero_widget": "none",
+            "catalog_layout": {"preset": "preisliste"},
+            "sections_on": ("hero", "products", "cta", "about", "contact"),
+            "sections_off": (
+                "archetypes",
+                "usp_bar",
+                "categories",
+                "promotions",
+                "before_after",
+                "process",
+                "testimonials",
+                "reviews",
+                "trust",
+            ),
+            "sections_order": ("hero", "products", "cta", "about", "contact"),
+            "section_styles": {"products": "", "cta": ""},
         },
     },
 ]

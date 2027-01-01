@@ -2089,11 +2089,25 @@ def lang_name(obj):
 
 
 @register.simple_tag
+def first_photo(rows):
+    """Фото первого блюда списка, у которого оно есть: большая картинка рядом со списком."""
+    photos = (r["product"].primary_image or {} for r in rows or ())
+    return next((p["url"] for p in photos if p.get("url")), "")
+
+
+@register.simple_tag
 def evening_cuts(groups):
     """FB-34.60.10.3: «кусок × вес» для главной — первый раздел, где такая таблица есть."""
     from apps.catalog import menu_card
+    from apps.promotions.price_layer import attach_promos
 
-    return _menu_part(lambda: next((s for s in menu_card.evening(groups) if s["grid"]), None))
+    def read():
+        # одним разом на все блюда: иначе варианты, добавки и акции читались бы у каждого
+        dishes = [p for g in groups or () for p in g["items"]]
+        attach_promos([p for p in dishes if "promo" not in p.__dict__])
+        return next((s for s in menu_card.evening(groups) if s["grid"]), None)
+
+    return _menu_part(read)
 
 
 @register.simple_tag
@@ -2109,6 +2123,25 @@ def photo_caption(image):
     lang = text_lang(words)
     text = words.get(lang or (get_language() or "de")[:2]) or ""
     return format_html('<span lang="{}">{}</span>', lang, text) if lang else text
+
+
+@register.simple_tag(takes_context=True)
+def family_table(context):
+    """FB-34.60.11: наборы накрытого стола «Familie» (`catalog/family_table.py`), раз на запрос."""
+    from apps.catalog import family_table as family
+
+    request = context.get("request")
+    if request is None:
+        return _menu_part(family.table)
+    if not hasattr(request, "_family_table"):
+        request._family_table = _menu_part(family.table)
+    return request._family_table
+
+
+@register.simple_tag
+def table_seats(party) -> dict:
+    """Стулья вокруг стола: сверху и снизу поровну, лишний — сверху."""
+    return {"top": range((party + 1) // 2), "bottom": range(party // 2)}
 
 
 @register.simple_tag

@@ -1,0 +1,13 @@
+{% extends "storefront/speisekarte/tisch.html" %}
+{% load i18n siteui %}{% comment %}FB-34.60.11.5: «Wer sitzt mit am Tisch?» — выбор тот же, что у «Abend» (`booking/evening.py`), рядом
+накрытый стол со стульями по числу гостей. Скрипт подмены и отказ с набранным — от «Speisekarte».{% endcomment %}
+{% block content %}
+{% page_flow "booking_slots" as pf %}{% for it in pf.page_flow %}{% if it.part %}{% page_blocks "booking_slots" it.part %}{% endif %}{% endfor %}
+<p class="sk-alert" role="alert" data-box-fail hidden></p>
+<div id="svc-box">
+{% include "storefront/familie/_tisch_box.html" %}
+</div>
+{% if sent_kept %}{{ sent_kept|json_script:"sk-kept" }}{% endif %}
+{% include "storefront/speisekarte/_tisch_box_script.html" %}{% include "storefront/abend/_streifen.html" %}
+{% if pf.page_flow %}{% page_blocks "booking_slots" pf.tail_part %}{% else %}{% page_blocks "booking_slots" %}{% endif %}
+{% endblock %}

@@ -20,6 +20,7 @@ ST-7b: стили по section_row.style — "" акцент-band по цент�
   {% endif %}
 </section>
 {% elif storefront_layout == "mittagstisch" and not section_row.style %}{% include "storefront/mittagstisch/_buero.html" %}
+{% elif storefront_layout == "familie" and not section_row.style %}{% include "storefront/familie/_feier.html" %}
 {% elif storefront_layout == "lieferung" and not section_row.style %}
 <section data-reveal class="lf-cta">{% if site.cta.title %}<h2 class="lf-h2" data-edit="cta.title">{{ site.cta.title }}</h2>{% endif %}{% if site.cta.text %}<p class="lf-intro whitespace-pre-line" data-edit="cta.text">{{ site.cta.text }}</p>{% endif %}{% if site.cta.button_label and site.cta.button_url %}<p class="mt-6"><a href="{{ site.cta.button_url|safe_href }}" class="lf-btn">{{ site.cta.button_label }}</a></p>{% endif %}</section>
 {% else %}

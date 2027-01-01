@@ -24868,6 +24868,16 @@ def _abend_kit() -> DemoKit:
 KITS["steak_evening"] = _abend_kit()
 
 
+def _familie_kit() -> DemoKit:
+    """FB-34.60.11: семейный ресторан «Sofra» — витрина дизайна «Familie»."""
+    from .demo_familie import sofra_kit
+
+    return sofra_kit(DemoKit)
+
+
+KITS["family_table"] = _familie_kit()
+
+
 #: Бюджет ширины строки меню в пикселях. Контейнер шапки — `max-w-7xl`, и на меню
 #: приходится ~788 px на широком экране (замер 1280/1440/1920), но на 1024 px
 #: остаётся заметно меньше. Берём с запасом, чтобы `fitNav` не уводил хвост в
@@ -26422,7 +26432,8 @@ def _seed_kit_modules(tenant, kit: DemoKit, refs: dict) -> None:
                 is_active=True,
             )
             for wd in r.get("weekdays", range(0, 7)):
-                for opens, closes in windows:
+                # FB-34.60.11: `by_day` — свои окна в отдельные дни недели (выходные с обеда)
+                for opens, closes in r.get("by_day", {}).get(wd, windows):
                     AvailabilityRule.objects.create(
                         resource=resource,
                         weekday=wd,
@@ -26512,6 +26523,8 @@ def _seed_kit_modules(tenant, kit: DemoKit, refs: dict) -> None:
                 description=cdesc,
                 description_i18n=cdesc_ov,
                 price=Decimal(str(cspec.get("price", "0"))),
+                # FB-34.60.11: ставка набора; не задана — прежняя ставка модели
+                **({"vat_rate": Decimal(cspec["vat"])} if cspec.get("vat") else {}),
                 images=[
                     _image_ref(kw, 8700 + ci * 10 + j, cname)
                     for j, kw in enumerate(cspec.get("photos", []))
