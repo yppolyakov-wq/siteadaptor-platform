@@ -29,19 +29,27 @@ def amount_text(unit: str, content) -> str:
 def weight(product) -> dict:
     """{"size", "base"} для строки цены: содержимое и (цена, единица).
 
-    У товара с вариантами — о варианте, чья цена показана («ab …»); при акции на такой товар «ab»
-    считает она, поэтому вариант ищем по цене к оплате. Ровно 1 kg / 1 l второй раз не пишем."""
+    У товара с вариантами цена, вес и цена за кг — одного варианта, того, чью цену печатает
+    карточка («ab …» — `price_from`, при общей акции — `promo_price`); у равных цен — с меньшим
+    весом. Ровно 1 kg / 1 l второй раз не пишем."""
+    promo = getattr(product, "promo_price", None)
+    price, content = promo, product.content_amount
     if product.has_variants:
-        rows = [v for v in product.active_variants if v.shown_price is not None]
+        rows = [
+            (
+                v.price_value,
+                product.content_amount if v.content_amount is None else v.content_amount,
+            )
+            for v in product.active_variants
+            if v.price_value is not None
+        ]
         if not rows:
             return {"size": "", "base": None}
-        item = min(rows, key=lambda v: v.shown_price)
-        content = item.content_amount
-        if content is None:
-            content = product.content_amount
-    else:
-        item, content = product, product.content_amount
-    base = item.grundpreis
+        low, content = min(rows, key=lambda r: (r[0], r[1] or 0))
+        price = low if promo is None else promo
+    elif promo is None:
+        price = product.base_price
+    base = grundpreis(price, product.unit, content) if price is not None else None
     size = amount_text(product.unit, content)
     if base and size == f"1 {base[1]}":
         base = None
@@ -49,12 +57,14 @@ def weight(product) -> dict:
 
 
 def row_weight(row) -> dict:
-    """То же для строки корзины: содержимое и цена за кг/л от цены, которую покупатель платит."""
+    """То же для строки корзины: содержимое и цена за кг/л от цены к оплате — без доплат за опции."""
+    from .modifiers import options_delta
+
     product, variant = row["product"], row["variant"]
     content = variant.content_amount if variant is not None else None
     if content is None:
         content = product.content_amount
-    base = grundpreis(row["unit_price"], product.unit, content)
+    base = grundpreis(row["unit_price"] - options_delta(row["options"]), product.unit, content)
     size = amount_text(product.unit, content)
     return {"size": size, "base": None if base and size == f"1 {base[1]}" else base}
 

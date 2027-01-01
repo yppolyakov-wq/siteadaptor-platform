@@ -2456,8 +2456,9 @@ def buy_facts(context, product) -> list[dict]:
     sells = product.in_stock and product.primary_action != "request"
     if tenant.delivery_enabled and sells:
         when = delivery_date.soonest(tenant, product=product)
-        # даты нет (дни не заданы) — слова владельца о доставке, а не голое «Lieferung»
-        said = "" if when else _delivery_words(tenant)
+        # дней не задавали — слова владельца о доставке (только «Hofladen»)
+        farm = context.get("storefront_look") == "hofladen"
+        said = delivery_date.owner_words(tenant, product) if farm and not when else ""
         strong = f"{_('Lieferung')} {when}".strip()
         out.append({"icon": "shipping", "strong": strong, "text": said})
     if sells and any(m.kind == ShippingMethod.KIND_PICKUP for m in shipping.methods(tenant)):
@@ -2474,17 +2475,6 @@ def buy_facts(context, product) -> list[dict]:
             out.append({"icon": "returns", "strong": _usp_text(tenant, row), "text": ""})
             break
     return out
-
-
-def _delivery_words(tenant) -> str:
-    """Срок первого способа доставки, как его написал владелец; пусто — не написал."""
-    from apps.orders import delivery_date, shipping
-    from apps.orders.models import ShippingMethod
-
-    for method in shipping.methods(tenant):
-        if method.kind != ShippingMethod.KIND_PICKUP:
-            return delivery_date.general_text(method)
-    return ""
 
 
 def _pickup_today(tenant, product) -> bool:

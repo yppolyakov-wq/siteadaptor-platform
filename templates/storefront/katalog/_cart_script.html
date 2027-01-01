@@ -7,6 +7,7 @@
     var f = document.getElementById("checkout-form");
     return f ? Array.prototype.filter.call(f.elements, function (el) { return el.name && !/^(hidden|submit|button|file|password)$/.test(el.type); }) : [];
   };
+  var values = function () { return fields().map(function (el) { return [el.name, el.value, /^(radio|checkbox)$/.test(el.type) ? el.checked : null]; }); };
   document.addEventListener("submit", function (e) {
     var row = e.target.closest("[data-kt-row]");
     if (e.target.id === "checkout-form") { try { sessionStorage.removeItem(REST); } catch (err) { /* закрыто */ } return; }
@@ -15,9 +16,15 @@
     try {
       sessionStorage.setItem(KEY, JSON.stringify({
         item: row ? row.querySelector("[name=item]").value : "", at: rows().indexOf(row), act: btn && btn.dataset ? btn.dataset.ktAct : "",
-        form: fields().map(function (el) { return [el.name, el.value, /^(radio|checkbox)$/.test(el.type) ? el.checked : null]; })
+        form: values()
       }));
     } catch (err) { /* хранилище закрыто — просто без возврата */ }
+  });
+  // FB-34.G: товар добавили прямо с этой страницы («Passt dazu») — строки и итог берём с сервера
+  document.addEventListener("kt-cart-added", function (e) {
+    e.preventDefault();
+    try { sessionStorage.setItem(KEY, JSON.stringify({ item: "", say: e.detail, form: values() })); } catch (err) { /* закрыто */ }
+    location.reload();
   });
   document.addEventListener("DOMContentLoaded", function () {
     var was = null;
@@ -39,6 +46,11 @@
       else if (el.checked !== v[2]) { el.checked = v[2]; if (v[2] || el.type === "checkbox") el.dispatchEvent(new Event("change", { bubbles: true })); }
     });
     try { if (lost.length) sessionStorage.setItem(REST, JSON.stringify(lost)); } catch (err) { /* закрыто */ }
+    if (was.say) {
+      var head = document.querySelector("main h1");
+      if (head) { head.tabIndex = -1; head.focus(); }
+      setTimeout(function () { document.querySelector("[data-kt-cart-live]").textContent = was.say; }, 150);
+    }
     if (!was.item) return;  // промокод: форма цела, о результате говорит сама страница
     var all = rows(), row = all.filter(function (r) { return r.querySelector("[name=item]").value === was.item; })[0];
     var goods = all.filter(function (r) { return r.querySelector('[data-kt-act="remove"]'); });

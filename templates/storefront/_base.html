@@ -579,10 +579,29 @@
       var modal = document.getElementById("quick-modal");
       if (!modal) return;
       function close() { modal.innerHTML = ""; }
+      // FB-34.G: фокус — в открытое окно, Tab — по кругу внутри, после закрытия (любого) — на кнопку
+      var opener = null, trap = function (e) {
+        var box = modal.querySelector('[role="dialog"]');
+        if (!box || e.key !== "Tab") return;
+        var all = Array.prototype.filter.call(box.querySelectorAll("a[href],button,input,select,textarea,summary,[tabindex='0']"), function (el) { return !el.disabled && el.type !== "hidden" && el.offsetParent !== null; });
+        if (!all.length) return;
+        var at = document.activeElement, first = all[0], last = all[all.length - 1];
+        if (!box.contains(at) || at === box) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+        else if (e.shiftKey ? at === first : at === last) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+      };
+      if (window.MutationObserver) new MutationObserver(function () {
+        var box = modal.querySelector('[role="dialog"]');
+        if (box) { if (!box.contains(document.activeElement)) { box.tabIndex = -1; box.focus(); } return; }
+        var at = document.activeElement;
+        if (opener && opener.isConnected && (!at || at === document.body)) opener.focus();
+        opener = null;
+      }).observe(modal, { childList: true });
+      document.addEventListener("keydown", trap);
       document.addEventListener("click", function (e) {
         var btn = e.target.closest("[data-quick-url]");
         if (btn) {
           e.preventDefault();
+          opener = btn;
           fetch(btn.dataset.quickUrl, { headers: { "X-Requested-With": "fetch" } })
             .then(function (r) { return r.ok ? r.text() : ""; })
             .then(function (html) { if (html) modal.innerHTML = html; });

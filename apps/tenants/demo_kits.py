@@ -24443,7 +24443,6 @@ FEINKOST_MARKT = DemoKit(
                     "3.20",
                     "Von Streuobstwiesen im Bergischen.",
                     "apple-juice",
-                    vat="7.00",
                     diets=["vegan"],
                 ),
             ],

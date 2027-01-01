@@ -1,9 +1,12 @@
 """FB-34, дизайн «Hofladen»: вес и цена за кг на карточке, «In den Korb» → «− n +», правда о доставке."""
 
+import re
 from decimal import Decimal as D
+from types import SimpleNamespace
 
 import pytest
 from django.core.cache import cache
+from django.template.loader import render_to_string
 
 from apps.catalog import farm_shop
 from apps.catalog.models import ProductVariant
@@ -12,6 +15,8 @@ from apps.orders import public_views as shop
 from apps.orders.models import ShippingMethod
 from apps.orders.tests.test_fb34_katalog_pages import _detail, _t
 from apps.promotions import public_views as storefront
+from apps.promotions.price_layer import attach_promos
+from apps.promotions.tests.factories import PromotionFactory
 from apps.promotions.tests.test_promo_cart import _req
 from apps.tenants import sitetemplates
 
@@ -185,4 +190,100 @@ def test_scripts_never_take_the_field_called_item_from_elements():
     for root in ("templates", "static/js"):
         for path in Path(root).rglob("*"):
             if path.suffix in (".html", ".js"):
-                assert ".elements.item." not in path.read_text(encoding="utf-8"), path
+                text = path.read_text(encoding="utf-8")
+                assert not re.search(r"\belements\.item\b(?!\()", text), path
+
+
+@pytest.mark.parametrize("lang", ["de", "en", "ru", "tr", "uk"])
+def test_the_visible_word_is_in_the_name_of_the_button(lang):
+    """Голосом говорят то, что видно (WCAG 2.5.3): слово с кнопки входит в её имя."""
+    from django.utils import translation
+
+    _good()
+    chosen = _good(sku="ABC-2")
+    ProductVariant.objects.create(product=chosen, label="1 kg", price=D("4.90"))
+    with translation.override(lang):
+        for p in (chosen, _good(sku="ABC-3")):
+            html = render_to_string("storefront/hofladen/_step.html", {"p": p, "step": None})
+            plus = html[html.rindex("data-tk-plus") :]
+            name = plus.split('aria-label="')[1].split('"')[0]
+            word = plus.split('class="hl-word" aria-hidden="true">')[1].split("<")[0]
+            assert word.lower() in name.lower(), (lang, word, name)
+
+
+def test_goods_added_on_the_basket_page_change_its_rows_and_total():
+    """Иначе рядом с «Zahlungspflichtig bestellen» стояла бы прежняя сумма."""
+    from pathlib import Path
+
+    step = Path("templates/storefront/theke/_script.html").read_text(encoding="utf-8")
+    page = Path("templates/storefront/katalog/_cart_script.html").read_text(encoding="utf-8")
+    assert 'CustomEvent("kt-cart-added"' in step
+    assert 'addEventListener("kt-cart-added"' in page
+    assert "location.reload()" in page
+
+
+def test_choice_window_takes_and_returns_the_focus():
+    body = _list()
+    assert "opener.focus()" in body and '[role="dialog"]' in body
+
+
+def _price_line(product):
+    from django.utils.html import strip_tags
+
+    attach_promos([product])
+    card = render_to_string("storefront/hofladen/_card.html", {"p": product})
+    return " ".join(strip_tags(card.split('class="hl-price">')[1].split("</p>")[0]).split())
+
+
+@pytest.mark.parametrize(
+    "other, line",
+    [
+        # цена, вес и цена за кг — об одном и том же весе, с акцией тоже (§ 4 PAngV)
+        (("250 g", "3.00", "250"), "ab 3,00 € / 250 g · 12,00 €/kg"),
+        (("2 kg", "14.00", "2000"), "ab 4,00 € / 500 g · 8,00 €/kg"),
+        # цена одна на все веса: вес — меньший, цена за кг — большая
+        (("400 g", None, "400"), "Aktionspreis 2,00 € / 400 g · 5,00 €/kg"),
+    ],
+)
+def test_price_and_weight_are_of_the_same_choice_under_a_promo(other, line):
+    good = _good("4.00", sku="ABC-9")
+    label, price, content = other
+    ProductVariant.objects.create(product=good, label="500 g", price=None)
+    ProductVariant.objects.create(
+        product=good, label=label, price=D(price) if price else None, content_amount=D(content)
+    )
+    PromotionFactory(product=good, status="active", discount_percent=50)
+    assert line in _price_line(good)
+
+
+def test_basket_base_price_leaves_out_the_extras():
+    good = _good("4.00", sku="ABC-8")
+    option = SimpleNamespace(price_delta=D("1.00"))
+    row = {"product": good, "variant": None, "options": [option], "unit_price": D("5.00")}
+    assert farm_shop.row_weight(row)["base"][0] == D("8.00")
+
+
+@pytest.mark.parametrize("why", ["quote", "vorkasse", "days", "lead", "other_look"])
+def test_delivery_words_keep_quiet_when_the_date_does(why, monkeypatch):
+    """Слова владельца — только когда дней не задавали; у других причин молчания — молчим и мы."""
+    from apps.orders import delivery_date
+
+    good = _good(sku="ABC-7", order_lead_days=3 if why == "lead" else 0)
+    days = {"days_min": 1, "days_max": 3} if why == "days" else {}
+    ShippingMethod.objects.create(
+        name="Wir liefern", kind="courier", delivery_time="Freitag, 16–20 Uhr", **days
+    )
+    if why == "quote":
+        monkeypatch.setattr(delivery_date, "binding", lambda t: False)
+    if why == "vorkasse":
+        monkeypatch.setattr("apps.core.payment_methods.available", lambda *a, **k: ["vorkasse"])
+    if why == "days":
+        monkeypatch.setattr(delivery_date, "closed_ahead", lambda *a: None)
+    tenant = _t(config=OTHER if why == "other_look" else HOF)
+    tenant.delivery_enabled = True
+    tenant.save()
+    req = _req(path=good.get_absolute_url(), tenant=tenant)
+    body = storefront.product_detail(req, pslug=good.slug, cslug=None).content.decode()
+    line = body[body.index("data-kt-info") :][:900]
+    assert "Lieferung" in line
+    assert "16–20 Uhr" not in line

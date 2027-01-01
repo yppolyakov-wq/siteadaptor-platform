@@ -814,10 +814,11 @@ def with_photos(tenant, items: list[dict]) -> list[dict]:
     slugs = [n["slug"] for n in items if n.get("slug") and not n.get("image")]
     if not slugs:
         return items
-    photos = getattr(tenant, "_menu_photo_memo", None)
-    if photos is None:
-        rows = quietly(lambda: list(Category.objects.filter(slug__in=slugs)), [])
-        photos = tenant._menu_photo_memo = {c.slug: c.image_url for c in rows}
+    photos = tenant.__dict__.setdefault("_menu_photo_memo", {})
+    missing = [s for s in slugs if s not in photos]
+    if missing:
+        rows = quietly(lambda: list(Category.objects.filter(slug__in=missing)), [])
+        photos.update({**dict.fromkeys(missing, ""), **{c.slug: c.image_url for c in rows}})
     return [{**n, "image": n.get("image") or photos.get(n.get("slug")) or ""} for n in items]
 
 

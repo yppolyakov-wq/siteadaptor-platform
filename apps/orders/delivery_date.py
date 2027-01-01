@@ -250,3 +250,29 @@ def soonest(tenant, *, product=None, now=None) -> str:
             found.setdefault(method.kind, []).append(days)
     dates = found.get(ShippingMethod.KIND_CARRIER if by_parcel else ShippingMethod.KIND_COURIER)
     return format_window(*min(dates, key=lambda d: (d[1], d[0]))) if dates else ""
+
+
+def owner_words(tenant, product) -> str:
+    """FB-34.G: срок, как его написал владелец («Freitag, 16–20 Uhr»), — когда дней он не задавал.
+    "" — там же, где молчит `soonest`: срок не обещаем, способ товар не везёт, платят вперёд,
+    товар готов не сразу. Дни заданы, а даты нет — тоже молчим: причина у этого есть."""
+    from apps.core import payment_methods as pm
+
+    from . import preorder, shipping
+    from .models import ShippingMethod
+
+    if not product.in_stock or product.primary_action == "request" or not binding(tenant):
+        return ""
+    if preorder.ready_day([product]) is not None:
+        return ""
+    methods = [m for m in shipping.methods(tenant) if m.kind != ShippingMethod.KIND_PICKUP]
+    if any(has_days(m) for m in methods):
+        return ""
+    parcel = shipping.parcel_for([(product, None, 1)])
+    for method in methods:
+        if method.kind == ShippingMethod.KIND_CARRIER and parcel is not None:
+            if not shipping.quote(method, 0, parcel=parcel)["deliverable"]:
+                continue
+        if pm.available(tenant, "order", shipping=method) != [pm.VORKASSE]:
+            return general_text(method)
+    return ""

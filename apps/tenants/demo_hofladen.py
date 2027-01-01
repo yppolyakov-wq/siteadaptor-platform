@@ -15,8 +15,8 @@ def _weights(*rows) -> list:
 
 
 def _categories(p) -> list:
-    def item(name, price, desc, img, *, unit="", content=None, facts="", **kw):
-        made = p(name, price, desc, img, unit=unit, content=content, vat="7.00", **kw)
+    def item(name, price, desc, img, *, unit="", content=None, facts="", vat="7.00", **kw):
+        made = p(name, price, desc, img, unit=unit, content=content, vat=vat, **kw)
         return {**made, "facts": facts}
 
     gemuese = [
@@ -195,6 +195,7 @@ def _categories(p) -> list:
             "hof-apfelsaft",
             unit="l",
             content=3,
+            vat="19.00",  # сок в пониженную ставку не входит
             ingredients="Apfelsaft, naturtrüb",
         ),
     ]
@@ -217,7 +218,7 @@ def _categories(p) -> list:
     for goods in (gemuese, obst, vorrat):
         goods.reverse()
     return [
-        ("Gemüse", "gemuese", gemuese, [], "Vom eigenen Feld", "", "hof-moehren"),
+        ("Gemüse", "gemuese", gemuese, [], "Frisch geerntet", "", "hof-moehren"),
         ("Obst", "obst", obst, [], "Äpfel aus dem Garten", "", "hof-apfelmix"),
         ("Eier & Milch", "eier-milch", eier, [], "Eier, Butter, Käse", "", "hof-eier"),
         (

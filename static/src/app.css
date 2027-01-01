@@ -336,6 +336,8 @@
 :root:has([data-sf-nav="shop"].sticky) {
   scroll-padding-top: calc(var(--sf-head-h, 8.5rem) + 8px) !important;
 }
+/* FB-34.G: окно быстрого заказа — крестик размером с палец */
+#quick-modal button[data-quick-close] { min-width: 44px; min-height: 44px; }
 /* Без JS стрелки и точки баннера портала не работают: `hidden` сильнее `flex`. */
 [data-slider-controls][hidden] {
   display: none;
@@ -3861,8 +3863,8 @@ html:not(.dark) :is([data-sf-look="burger"], [data-sf-look="sushi"], [data-sf-lo
 
 /* FB-34, дизайн «Hofladen» — белая страница, салатовый, сливочный и персиковый, томатные кнопки, Schibsted Grotesk.
    Количество прямо на карточке. Общее с «Katalog» — выше, под признаком [data-sf-shop]. */
-[data-sf-look="hofladen"] { --hl-ink: #3a2a22; --hl-mute: #6b5a50; --hl-li: #eef5d8; --hl-bu: #fff0bf; --hl-pe: #ffe4d6; --hl-soft: #f8f4ee; --hl-box: #fff; --hl-on: #3f6b1f; --hl-a: var(--accent-text, var(--accent)); --lf-cart: var(--hl-soft); --lf-cart-home: var(--hl-soft); --lf-cart-ink: var(--hl-ink); --tk-focus: var(--hl-ink); }
-.dark [data-sf-look="hofladen"] { --hl-ink: #f6f0ea; --hl-mute: #cdbfb4; --hl-li: #26361a; --hl-bu: #43380f; --hl-pe: #4a2a1d; --hl-soft: #2a2624; --hl-box: #1f2937; --hl-on: #4d7f29; --hl-a: #ff9d85; }
+[data-sf-look="hofladen"] { --hl-ink: #3a2a22; --hl-mute: #6b5a50; --hl-li: #eef5d8; --hl-bu: #fff0bf; --hl-pe: #ffe4d6; --hl-soft: #f8f4ee; --hl-box: #fff; --hl-on: #3f6b1f; --hl-a: var(--accent-text, var(--accent)); --hl-as: color-mix(in srgb, var(--hl-a) 88%, #000); --lf-cart: var(--hl-soft); --lf-cart-home: var(--hl-soft); --lf-cart-ink: var(--hl-ink); --tk-focus: var(--hl-ink); }
+.dark [data-sf-look="hofladen"] { --hl-ink: #f6f0ea; --hl-mute: #cdbfb4; --hl-li: #26361a; --hl-bu: #43380f; --hl-pe: #4a2a1d; --hl-soft: #2a2624; --hl-box: #1f2937; --hl-on: #4d7f29; --hl-a: #ff9d85; --hl-as: #ff9d85; }
 html:not(.dark) body[data-sf-look="hofladen"] { color: var(--hl-ink); }
 html:not(.dark) [data-sf-look="hofladen"] :is(main, header, #sf-menu) :is(h1, h2, h3, p, li, td, dt, dd, a, span, summary, label).text-gray-900 { color: var(--hl-ink); }
 [data-sf-look="hofladen"] main :is(h1, h2, h3) { font-family: var(--font-head); font-weight: 700; letter-spacing: -0.025em; overflow-wrap: anywhere; hyphens: auto; }
@@ -3892,7 +3894,7 @@ html:not(.dark) [data-sf-look="hofladen"] :is(main, header, #sf-menu) :is(h1, h2
 @media (min-width: 1024px) {
   .hl-hero:has(.hl-hero-photo) { display: grid; }
   .hl-hero-photo { grid-area: 1 / 1; height: 100%; min-height: 37rem; border-radius: 36px; }
-  .hl-hero:has(.hl-hero-photo) .hl-hero-card { grid-area: 1 / 1; z-index: 1; align-self: end; width: 39rem; margin: 2.5rem; padding: 2.25rem 2.5rem; border-radius: 28px; }
+  .hl-hero:has(.hl-hero-photo) .hl-hero-card { grid-area: 1 / 1; z-index: 1; align-self: end; width: min(39rem, 100% - 5rem); margin: 2.5rem; padding: 2.25rem 2.5rem; border-radius: 28px; }
 }
 /* карточка товара */
 [data-sf-look="hofladen"] .hl-photo { border-radius: 22px; background: var(--hl-li); }
@@ -3908,7 +3910,8 @@ html:not(.dark) [data-sf-look="hofladen"] :is(main, header, #sf-menu) :is(h1, h2
 .hl-price b .hl-from { font-family: var(--font-body, inherit); font-size: 0.95rem; font-weight: 400; letter-spacing: 0; }
 .hl-per { color: var(--hl-mute); font-size: 0.95rem; white-space: nowrap; }
 .hl-out { display: grid; place-items: center; min-height: 46px; border-radius: 14px; background: var(--hl-soft); color: var(--hl-mute); font-weight: 600; }
-.hl-step { display: flex; align-items: center; justify-content: space-between; min-height: 48px; border-radius: 14px; background: var(--hl-soft); color: var(--hl-a); font-weight: 650; }
+.hl-step { display: flex; align-items: center; justify-content: space-between; min-height: 48px; border-radius: 14px; background: var(--hl-soft); color: var(--hl-as); font-weight: 650; }
+.hl-step:not([data-on]) .hl-many { display: none; }
 .hl-step [hidden] { display: none; }
 .hl-step :is(a, button) { display: grid; place-items: center; min-width: 48px; min-height: 48px; border-radius: 14px; }
 .hl-step:not([data-on]) :is([data-tk-more], [data-tk-plus]) { flex: 1; width: 100%; }
@@ -3977,7 +3980,7 @@ html:not(.dark) [data-sf-look="hofladen"] [data-quick-filters] > details > summa
 [data-sf-look="hofladen"] [data-kt-buy] [data-pick-rows] [data-pick] > :first-child { flex: none; font-size: 1.05rem; font-weight: 650; overflow-wrap: anywhere; }
 [data-sf-look="hofladen"] [data-kt-buy] [data-pick-rows] [data-pick] > span { color: inherit; white-space: normal; }
 [data-sf-look="hofladen"] [data-kt-buy] [data-pick][aria-pressed="true"] { background: var(--hl-on); color: #fff; }
-[data-sf-look="hofladen"] [data-kt-buy] [data-pick][disabled] { background: transparent; box-shadow: inset 0 0 0 1px var(--hl-mute); color: var(--hl-mute); }
+[data-sf-look="hofladen"] [data-kt-buy] [data-pick][disabled] { background: transparent; box-shadow: inset 0 0 0 1px var(--hl-mute); color: var(--hl-mute); opacity: 1; }
 [data-sf-look="hofladen"] :is([data-kt-buy] .js-add-form > button[type="submit"], button[form="checkout-form"]) { border-radius: 16px; min-height: 62px; font-size: 1.15rem; }
 [data-sf-look="hofladen"] [data-kt-info] { background: var(--hl-li); border-radius: 20px; color: var(--hl-ink); }
 [data-sf-look="hofladen"] [data-kt-info] span { color: inherit; }
@@ -3993,7 +3996,7 @@ body[data-sf-look="hofladen"] [data-sf-section="items"] { border-top: 0; }
 [data-sf-look="hofladen"] [data-kt-row] img { border-radius: 18px; }
 [data-sf-look="hofladen"] [data-kt-row] .text-lg { font-family: var(--font-head); font-weight: 700; font-size: 1.3rem; }
 [data-sf-look="hofladen"] [data-kt-step] { border: 0; border-radius: 14px; background: var(--hl-soft); }
-[data-sf-look="hofladen"] [data-kt-step] button { color: var(--hl-a); }
+[data-sf-look="hofladen"] [data-kt-step] button { color: var(--hl-as); }
 [data-sf-look="hofladen"] aside[data-sf-section="summary"] > div { border-radius: 32px !important; }
 html:not(.dark) [data-sf-look="hofladen"] aside[data-sf-section="summary"] > div { background-color: var(--hl-pe) !important; color: var(--hl-ink); }
 html:not(.dark) [data-sf-look="hofladen"] aside[data-sf-section="summary"] > div :is(p, span, div, a, h2, label):not(button *) { color: var(--hl-ink); }
@@ -4017,7 +4020,13 @@ html:not(.dark) [data-sf-look="hofladen"] aside[data-sf-section="summary"] input
 [data-sf-look="hofladen"] footer[data-sf-section="footer"] [data-sf-footer-inner] { padding-top: 3rem; padding-bottom: 2.25rem; }
 [data-sf-look="hofladen"] main a.text-indigo-600, [data-sf-look="hofladen"] [data-sf-list-all] { color: var(--hl-a) !important; font-weight: 650; text-decoration: underline; text-underline-offset: 5px; }
 .dark body[data-sf-look="hofladen"] :is(.text-indigo-600:not(.bg-indigo-600), main a[style*="color: var(--accent"]:not([style*="background"]), .text-rose-700) { color: var(--hl-a) !important; }
-@media (forced-colors: active) { :is(.hl-step, .hl-way, .hl-ways li, .hl-out, [data-sf-look="hofladen"] .hl-card) { border: 1px solid CanvasText; } .hl-step[data-on], [data-hl-rounds] a[aria-current] .hl-round { outline: 3px solid Highlight; } }
+@media (forced-colors: active) { :is(.hl-step, .hl-way, .hl-ways li, .hl-out, [data-sf-look="hofladen"] .hl-card) { border: 1px solid CanvasText; } .hl-step[data-on], [data-sf-look="hofladen"] [data-kt-qty] button[aria-pressed="true"], [data-hl-rounds] a[aria-current] .hl-round { outline: 3px solid Highlight; } }
+/* процент от UVP: на цветных карточках и в тёмной теме общий красный не дотягивал до 4,5:1 */
+[data-sf-look="hofladen"] .hl-price .text-rose-600 { color: #a82a15; }
+.dark [data-sf-look="hofladen"] .hl-price .text-rose-600 { color: var(--hl-a); }
+/* чип доставки — вторая строка шапки: запас прокрутки больше; на низком экране шапка не липнет */
+@media (max-width: 1023px) { :root:has([data-sf-look="hofladen"] .hl-way) { scroll-padding-top: 9.5rem; } }
+@media (max-height: 480px) { [data-sf-look="hofladen"] > header { position: static !important; } }
 
 /* M21.10: разметка страниц сайта и правовых текстов (редактор «Seiten»). Только классы
    белого списка richtext.PAGE_CLASS_SOURCE; без position/vw — пользовательский HTML не

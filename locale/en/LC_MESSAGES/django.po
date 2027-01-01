@@ -41993,7 +41993,7 @@ msgstr "%(name)s: change in your bag"
 #: templates/storefront/theke/_stepper.html
 #, python-format
 msgid "%(name)s: auswählen"
-msgstr "%(name)s: choose"
+msgstr "%(name)s: select"
 
 #: templates/storefront/theke/_stepper.html
 #, python-format

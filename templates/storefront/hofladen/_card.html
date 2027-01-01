@@ -11,7 +11,7 @@
     <h3 class="break-words" data-edit-model="product" data-edit-pk="{{ p.pk }}" data-edit-field="name"><a href="{{ p.get_absolute_url }}" class="hover:underline"><span class="line-clamp-2">{{ p }}</span></a></h3>
     {% if p.promo_badge %}<p class="sr-only">{{ p.promo_badge }}</p>{% elif p.badge_label %}<p class="sr-only">{{ p.badge_label }}</p>{% endif %}
     {% with text=p.description_text|plain_text %}{% if text %}<p class="hl-desc">{{ text }}</p>{% endif %}{% endwith %}
-    {% if p.review_avg %}<p class="hl-small"><span aria-hidden="true" style="color: var(--accent-text, var(--accent))">★</span> {{ p.review_avg|floatformat:1 }} ({{ p.review_count }}<span class="sr-only"> {% trans 'reviews' %}</span>)</p>{% endif %}
+    {% if p.review_avg %}<p class="hl-small"><span aria-hidden="true" style="color: var(--hl-a)">★</span> {{ p.review_avg|floatformat:1 }} ({{ p.review_count }}<span class="sr-only"> {% trans 'reviews' %}</span>)</p>{% endif %}
     {% if p.diet_badges %}<p class="hl-small">{% for d in p.diet_badges %}<span title="{{ d.label }}"><span aria-hidden="true">{{ d.icon }}</span><span class="sr-only">{{ d.label }} </span></span>{% endfor %}</p>{% endif %}
     {% if p.allergen_labels %}<p class="hl-small">{% trans 'Allergens' %}: {{ p.allergen_labels|join:', ' }}</p>{% endif %}
     <div class="hl-buy mt-auto">

@@ -6,7 +6,7 @@
   var T = { failed: "{% if bag_look %}{% trans "Das hat nicht geklappt. Bitte prüfen Sie Ihre Bestellung." as t %}{% else %}{% trans "Das hat nicht geklappt. Bitte prüfen Sie Ihre Tüte." as t %}{% endif %}{{ t|escapejs }}", limit: "{% trans "Mehr ist gerade nicht da." as t %}{{ t|escapejs }}" };
   var head = { "X-Requested-With": "fetch", "X-Tk-Bag": "{{ bag_look|default:"1" }}" }, queue = Promise.resolve();
   var all = function (sel, box) { return Array.prototype.slice.call((box || document).querySelectorAll(sel)); };
-  var watch = window.MutationObserver ? new MutationObserver(function () { later(function () { return refresh(true); }); }) : null;
+  var watch = window.MutationObserver ? new MutationObserver(function () { later(function () { return bag().then(function (d) { if (!reread(d.say)) show(d, true); }, function () { warn(T.failed); }); }); }) : null;
   function later(job) { queue = queue.then(job, job); return queue; }
   // живая область есть и в панели меню: открытая панель делает остальную страницу недоступной
   function say(text) { all("[data-tk-live]").forEach(function (el) { el.textContent = ""; setTimeout(function () { var hint = document.querySelector("[data-tk-bag] [data-lf-way-hint]"); el.textContent = text + (hint && hint.textContent ? " " + hint.textContent : ""); }, 60); }); }
@@ -39,8 +39,11 @@
   }
   // сколько ещё можно положить: со страницей — из пакета, дальше — из ответов
   var known = document.getElementById("tk-steps"), steps = known ? JSON.parse(known.textContent) : {};
-  function show(d, quiet) {
+  // страница корзины показывает строки и итог — после добавления она перечитывается с введённым
+  function reread(text) { return !document.dispatchEvent(new CustomEvent("kt-cart-added", { cancelable: true, detail: text })); }
+  function show(d, quiet, name) {
     steps = d.steps || {};
+    if (!quiet && reread(d.say)) return;
     clearTimeout(warn.on);
     all("[data-tk-bag]").forEach(function (el) {
       var box = document.createElement("div");
@@ -58,7 +61,7 @@
     // пакета на странице не видно — ответ показываем тостом (он сам живая область)
     var toast = document.getElementById("sf-toast");
     if (!SHOWN || !toast || document.querySelector("[data-tk-bag]")) return say(d.say);
-    toast.textContent = ""; warn.on = setTimeout(function () { toast.textContent = d.say; }, 60); // тот же текст подряд иначе не прочтут
+    toast.textContent = ""; warn.on = setTimeout(function () { toast.textContent = (name || "") + d.say; }, 60); // тот же текст подряд иначе не прочтут
     toast.classList.add("show");
     clearTimeout(warn.off); warn.off = setTimeout(function () { toast.classList.remove("show"); }, 2500);
   }
@@ -88,7 +91,8 @@
       if (s && !s.more) return warn(T.limit);
       if (form.querySelector('[aria-disabled="true"]')) return warn(T.limit);
       return ask(form.action, { method: "POST", body: new FormData(form), headers: head }).then(function (d) {
-        if (d.ok && d.bag) return show(d);
+        var card = form.closest("[data-tk-name]"), now = card && d.steps && d.steps[card.dataset.tkStep];
+        if (d.ok && d.bag) return show(d, false, now ? card.dataset.tkName + ": " + now.qty + ". " : "");
         warn(d.error || T.failed);
         return refresh(true, true);
       }, check);
