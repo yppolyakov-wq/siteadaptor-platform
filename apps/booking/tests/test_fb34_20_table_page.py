@@ -11,7 +11,7 @@ from django.http import Http404
 from django.test import RequestFactory
 from django.utils import timezone, translation
 
-from apps.booking import public_views, table_wishes
+from apps.booking import public_views, services, table_wishes
 from apps.booking.models import AvailabilityRule, Booking, Resource
 from apps.catalog import menu_card
 from apps.catalog.tests.test_fb34_20_menu_card import _category, _dish, _tenant
@@ -338,3 +338,20 @@ def test_nul_byte_is_refused_not_a_crash():
     _table()
     with pytest.raises(Http404):
         _send(_tenant(), note="a\x00b")
+
+
+@pytest.mark.parametrize("plain", [False, True])
+def test_button_follows_the_table_that_is_really_free(plain):
+    """FB-34.70.0 (§ 312j): первый по размеру стол занят, свободен следующий — с задатком. Раньше
+    страница говорила «Tisch reservieren», а отправка вела на оплату."""
+    small = _table(seats=2, name="Klein")
+    _table(seats=4, name="Gross", deposit_cents=2000)
+    tenant = _tenant()
+    tenant.payments_enabled = True
+    if plain:
+        tenant.site_config = {}
+    slot = f"&gaeste=2&slot={quote(_start(12).isoformat())}"
+    assert "Zahlungspflichtig buchen" not in _page(tenant, slot)
+    services.book(small, start=_start(12), end=_start(14), name="Ada", email="ada@test.de")
+    html = _page(tenant, slot)
+    assert "Zahlungspflichtig buchen" in html and "20,00" in html

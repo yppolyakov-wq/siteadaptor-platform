@@ -1618,15 +1618,14 @@ def _tisch_page(request, status=200):
     else:
         found = None
     fitting = table_rules.fitting_tables(party, tables)
-    slots = (
-        [(s, e, len(t)) for s, e, t in table_rules.table_slots(day, party, fitting)]
-        if found is None
-        else []
-    )
-    selected = None
+    free = table_rules.table_slots(day, party, fitting) if found is None else []
+    slots = [(s, e, len(t)) for s, e, t in free]
+    selected, slot_table = None, None
     raw_slot = asked.get("slot", "")
     if raw_slot:
-        selected = next(((s, e) for s, e, _n in slots if s.isoformat() == raw_slot), None)
+        hit = next((row for row in free if row[0].isoformat() == raw_slot), None)
+        if hit:
+            selected, slot_table = hit[:2], hit[2][0]
     from apps.core import extras as extras_engine
 
     max_day = today + timedelta(days=MAX_DAYS_AHEAD)
@@ -1648,9 +1647,11 @@ def _tisch_page(request, status=200):
         if sheet
         else _slot_month(has_slots, _cal_first(request, day), today, max_day)
     )
-    # Депозит — первого стола подбора (его и пробуем первым); время выбрано у «Abend» и «Familie» —
-    # того стола, который достанется: его же задаток возьмёт запись
-    lead = found["chosen"]["table"] if found and found["chosen"] else next(iter(fitting), None)
+    # Депозит — того стола, который достанется в выбранное время: его же задаток возьмёт запись
+    # (FB-34.70.0: первый по подбору бывает занят, а следующий — с депозитом, § 312j). Без
+    # времени — первого стола подбора
+    chosen = found["chosen"]["table"] if found and found["chosen"] else slot_table
+    lead = chosen or next(iter(fitting), None)
     deposit = lead.deposit_cents if lead else 0
     choices = list(range(1, top + 1))
     ctx = {
