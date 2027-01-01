@@ -224,18 +224,27 @@ def _menus() -> dict:
     wine = {"label": "Weine", "type": "url", "target": "/sortiment/weine/"}
     feast = {"label": "Feiern", "type": "url", "target": "/anfrage/"}
     house = {"label": "Haus und Weg", "type": "anchor", "target": "/#kontakt"}
+    team = {"label": "Unser Team", "type": "page", "target": "team"}
+    places = {"label": "Galerie", "type": "page", "target": "gallery"}
     about = {"label": "Über uns", "type": "page", "target": "about"}
     return _translated(
         {
             "top": {
                 "style": "panel",
                 "sticky": True,
-                "items": [table, card, menu, wine, feast, house],
+                "items": [
+                    table,
+                    card,
+                    menu,
+                    wine,
+                    feast,
+                    {**about, "children": [about, team, places, house]},
+                ],
             },
             "footer": {
                 "columns": [
                     {**table, "items": [table, card, menu, wine]},
-                    {**about, "items": [about, feast, house]},
+                    {**about, "items": [about, team, places, feast, house]},
                 ]
             },
             "bottom": {
@@ -375,6 +384,7 @@ def abendrot_kit(kit_cls):
             "pickup_slots": {"on": True, "step": 30, "capacity": 4, "lead": 45, "days": 7},
             "booking": {"tables": {"instant_max": 6, "online_max": 6}},
         },
+        section_layouts={"categories": {"preset": "cols3"}},
         sections_off=["reviews", "promotions"],
         resources=[{**table, "slot": 150} for table in tables(SEATINGS, DAYS)],
         seed_records=True,
