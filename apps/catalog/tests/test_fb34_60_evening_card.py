@@ -143,7 +143,7 @@ def test_second_drinks_section_does_not_swallow_the_first(card):
 
 
 def test_menu_price_is_what_the_order_takes(house):
-    """Единственная обязательная опция с доплатой: «ab» — с доплатой, как на странице набора."""
+    """Единственная обязательная опция с доплатой: цена — с ней и без «ab», выбрать не из чего."""
     combo = Combo.objects.create(name="Drei Gänge", price="62", price_per_person=True)
     for n in range(3):
         group = ComboGroup.objects.create(combo=combo, label=f"Gang {n}", sort_order=n)
@@ -151,7 +151,7 @@ def test_menu_price_is_what_the_order_takes(house):
             group=group, product=ProductFactory(name={"de": f"G{n}"}), price_delta="5"
         )
     menu = menu_card.courses()
-    assert str(menu["price"]) == "77.00" and menu["varies"]
+    assert str(menu["price"]) == "77.00" and not menu["varies"]
 
 
 def test_sold_out_wine_is_marked(card):

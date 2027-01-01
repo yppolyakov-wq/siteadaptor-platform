@@ -2140,7 +2140,13 @@ def family_table(context):
     if request is None:
         return _menu_part(family.table)
     if not hasattr(request, "_family_table"):
-        request._family_table = _menu_part(family.table)
+        found = _menu_part(family.table)
+        if found and found["lead"]:
+            # счётчик начинает с числа, которое посадит хотя бы один стол онлайн
+            parties = online_party_choices(request)
+            start = found["lead"]["start"]
+            found["lead"]["value"] = min(start, parties[-1]) if parties else start
+        request._family_table = found
     return request._family_table
 
 

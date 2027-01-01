@@ -15,6 +15,6 @@
     {% if selected %}{% if no_show_terms %}<p class="ab-hint" data-no-show-terms>{% trans "Nach wiederholtem Nichterscheinen bitten wir bei Online-Buchungen um eine Anzahlung." %}</p>{% endif %}
     {% if deposit_required %}<p class="ab-hint"><b>{% blocktrans %}A deposit of {{ deposit_eur }} € is required — you'll pay securely in the next step.{% endblocktrans %}</b></p>{% endif %}
     <button type="submit" form="sk-book" class="lf-btn fa-wide">{% if deposit_required %}{% trans "Zahlungspflichtig buchen" %}{% elif evening.request_only %}{% trans "Tisch anfragen" %}{% else %}{% trans "Tisch reservieren" %}{% endif %}</button>
-    <p class="ab-hint">{% if evening.request_only %}{% trans "Diese Reservierung bestätigen wir persönlich." %} {% elif table_rule.instant_max %}{% trans "Sofort bestätigt." %} {% endif %}{% trans "Ohne Konto." %} {% trans "Mit E-Mail-Adresse bekommen Sie eine Bestätigung." %}</p>{% elif slots %}<p class="ab-hint">{% trans "Wählen Sie noch eine Uhrzeit." %}</p>{% endif %}
+    <p class="ab-hint">{% if evening.request_only %}{% trans "Diese Reservierung bestätigen wir persönlich." %} {% elif table_rule.instant_max and not deposit_required %}{% trans "Sofort bestätigt." %} {% endif %}{% trans "Ohne Konto." %} {% trans "Mit E-Mail-Adresse bekommen Sie eine Bestätigung." %}</p>{% elif slots %}<p class="ab-hint">{% trans "Wählen Sie noch eine Uhrzeit." %}</p>{% endif %}
   </section>
 </div>

@@ -43205,6 +43205,12 @@ msgstr "Noch leer. Tippen Sie auf eine Zahl oder auf „+“, um etwas hineinzul
 msgid "auswählen"
 msgstr "auswählen"
 
+msgid "Alle Menüs ansehen"
+msgstr "Alle Menüs ansehen"
+
+msgid "Heute nicht zum Mitnehmen"
+msgstr "Heute nicht zum Mitnehmen"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

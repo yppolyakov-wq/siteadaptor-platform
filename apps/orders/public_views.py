@@ -413,6 +413,17 @@ def combo_list_public(request):
     )
 
 
+def _asked_persons(request, combo) -> int | None:
+    """`?gaeste=` со счётчика главной: сколько человек гость уже назвал — в пределах набора."""
+    if not combo.price_per_person:
+        return None
+    try:
+        asked = int(request.GET.get("gaeste", ""))
+    except ValueError:
+        return None
+    return max(combo.min_persons or 1, min(asked, 1000))
+
+
 def combo_detail_public(request, pk):
     """Конфигуратор набора (выбор напитка/гарнира) → POST в combo_add.
 
@@ -486,6 +497,7 @@ def combo_detail_public(request, pk):
             "pool_courses": pool_courses,
             "from_price": combo_price_from(combo),
             "min_qty": combo.min_persons or 1,
+            "start_qty": _asked_persons(request, combo),
             "combo_orders_active": orders_on,
             # DS-7 menu_show_prices: browse-only витрина может скрывать цены (PAngV —
             # где заказ есть, цена обязана быть видна → orders_on всегда True-ветка).

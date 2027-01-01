@@ -1,9 +1,10 @@
 """FB-34.60.11.1: накрытый стол «Familie» — показанная цена набора равна цене в корзине."""
 
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
-from django.utils import translation
+from django.utils import timezone, translation
 
 from apps.catalog import family_table
 from apps.catalog.models import Combo, ComboGroup, ComboOption
@@ -101,3 +102,53 @@ def test_queries_do_not_grow(house, django_assert_max_num_queries):
         _combo(f"S{n}", "20", 6, price_per_person=n == 0)
     with django_assert_max_num_queries(4):
         family_table.table()
+
+
+def test_only_the_obligatory_dishes_are_counted(house):
+    """Десерт за доплату в цену не входит — и в «N Gerichte» тоже; «выберите два» — это два блюда."""
+    combo = _combo("Tisch", "30", 2)
+    sweet = ComboGroup.objects.create(combo=combo, label="Dessert", min_select=0, sort_order=9)
+    ComboOption.objects.create(group=sweet, product=ProductFactory(), price_delta="4")
+    sides = ComboGroup.objects.create(
+        combo=combo, label="Beilagen", min_select=2, max_select=2, sort_order=5
+    )
+    for _n in range(3):
+        ComboOption.objects.create(group=sides, product=ProductFactory())
+    row = family_table.table()["sets"][0]
+    assert len(row["dishes"]) == 4 and row["price"] == Decimal("30")
+
+
+def test_name_and_price_alone_are_no_table(house):
+    Combo.objects.create(name="Nur Name", price="44")
+    assert family_table.table() is None
+
+
+def test_one_sold_out_choice_does_not_stop_the_order(house):
+    combo = _combo("Wahl", "30", 1, included=False)
+    group = combo.groups.get()
+    first = group.options.get().product
+    other = ComboOption.objects.create(group=group, product=ProductFactory()).product
+    gone = {"sold_out_until": timezone.now() + timedelta(days=1)}
+    type(first).objects.filter(pk=first.pk).update(**gone)
+    assert family_table.table()["sets"][0]["ready"]
+    type(first).objects.filter(pk=other.pk).update(**gone)
+    assert not family_table.table()["sets"][0]["ready"]
+
+
+def test_hidden_sets_are_told(house):
+    for n in range(3):
+        _combo(f"S{n}", "44", sort_order=n)
+    assert not family_table.table()["more"]
+    _combo("Vierter", "44", sort_order=9)
+    assert family_table.table()["more"]
+
+
+def test_from_price_only_when_the_choice_changes_it(house):
+    from apps.catalog.combos import price_varies
+
+    combo = _combo("Wahl", "30", 1, included=False)
+    only = combo.groups.get()
+    only.options.update(price_delta="5")
+    assert not price_varies(Combo.objects.get())  # единственная опция: цена одна
+    ComboOption.objects.create(group=only, product=ProductFactory(), price_delta="0")
+    assert price_varies(Combo.objects.get())

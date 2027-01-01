@@ -137,6 +137,15 @@ def sheets(groups) -> list[list[dict]]:
 TILES_MIN = 3
 
 
+def prefetch_sizes(products) -> None:
+    """Подписи вариантов («für 4», «S · Blau») одним разом: иначе по запросу на каждую порцию."""
+    from django.db.models import prefetch_related_objects
+
+    variants = [v for p in products for v in p.active_variants]
+    if variants:
+        prefetch_related_objects(variants, "option_links__option_type", "option_links__value")
+
+
 def tiles(groups) -> list[dict]:
     """«Bestellen» («Lieferung»): те же разделы, но вид — плитки или строки (напитки, пара блюд,
     раздел без фото). Первый раздел плитками — крупнее."""
@@ -223,7 +232,7 @@ COMBOS_SEEN = 5
 
 def courses() -> dict | None:
     """Первый действующий набор не меньше чем из трёх шагов: блюдо шага и замены к нему."""
-    from .combos import active_combos, combo_price_from
+    from .combos import active_combos, combo_price_from, price_varies
 
     for combo in active_combos()[:COMBOS_SEEN]:
         steps = []
@@ -237,7 +246,7 @@ def courses() -> dict | None:
                 "combo": combo,
                 "courses": steps,
                 "price": price,
-                "varies": price != combo.price,
+                "varies": price_varies(combo),
             }
     return None
 

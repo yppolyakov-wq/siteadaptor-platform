@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from .combos import active_combos, combo_price_from
+from .combos import active_combos, combo_price_from, price_varies
 
 #: Сколько наборов смотрим, сколько готовых столов и тарелок показываем.
 COMBOS_SEEN = 20
@@ -22,14 +22,32 @@ def _complete(combo) -> bool:
     иначе откажет всегда), а твёрдая цена — за один набор, а не за нескольких человек."""
     if not combo.price_per_person and combo.min_persons > 1:
         return False
-    return all(g.included or len(g.options_active) >= g.min_select for g in combo.groups_active)
+    if not _dishes(combo):
+        return False  # только имя и цена: показывать «0 Gerichte» нечего
+    return all(
+        len(g.options_active) >= (1 if g.included else g.min_select) for g in combo.groups_active
+    )
+
+
+def _ready(combo) -> bool:
+    """Сегодня набор можно собрать: касса откажет набору с блюдом, которого нет."""
+    for group in combo.groups_active:
+        there = [o for o in group.options_active if not o.product.is_sold_out]
+        need = len(group.options_active) if group.included else group.min_select
+        if len(there) < need:
+            return False
+    return True
 
 
 def _dishes(combo) -> list:
-    """Блюда набора по порядку, каждое один раз: у шага с выбором — первое."""
+    """Блюда набора по порядку, каждое один раз: у шага с выбором — столько, сколько обязательно
+    (необязательный шаг с доплатой в цену не входит — и в счёт тоже)."""
     seen: dict = {}
     for group in combo.groups_active:
-        options = group.options_active if group.included else group.options_active[:1]
+        options = group.options_active
+        if not group.included:
+            # на тарелку — то, что сегодня есть
+            options = sorted(options, key=lambda o: o.product.is_sold_out)[: group.min_select]
         for option in options:
             seen.setdefault(option.product_id, option.product)
     return list(seen.values())
@@ -41,16 +59,10 @@ def _set(combo) -> dict:
     return {
         "combo": combo,
         "price": price,
-        "varies": any(
-            option.price_delta
-            for group in combo.groups_active
-            if not group.included
-            for option in group.options_active
-        ),
+        "varies": price_varies(combo),
         # есть что выбрать — кнопка ведёт на страницу набора, а не в корзину
         "choose": any(not g.included and g.options_active for g in combo.groups_active),
-        # касса откажет набору с блюдом, которого сегодня нет, — кнопку заказа не обещаем
-        "ready": not any(d.is_sold_out for d in dishes),
+        "ready": _ready(combo),
         "dishes": dishes,
         "photos": [d for d in dishes if d.primary_image],
     }
@@ -59,16 +71,18 @@ def _set(combo) -> dict:
 def table() -> dict | None:
     """{lead, sets, party}: набор за человека, готовые столы с твёрдой ценой и праздник. None —
     показать нечего. «Свободная сборка» цены до выбора не имеет — её здесь нет."""
-    combos = [
-        c for c in active_combos()[:COMBOS_SEEN] if not c.free_pool and c.price > 0 and _complete(c)
-    ]
+    seen = active_combos().prefetch_related("groups__options__product__category")  # адрес блюда
+    combos = [c for c in seen[:COMBOS_SEEN] if not c.free_pool and c.price > 0 and _complete(c)]
     heads = [c for c in combos if c.price_per_person]
     lead = next((c for c in heads if c.min_persons < PARTY_FROM), None)
     party = next((c for c in heads if c.min_persons >= PARTY_FROM), None)
-    sets = [_set(c) for c in combos if not c.price_per_person][:SETS_MAX]
+    fixed = [c for c in combos if not c.price_per_person]
+    sets = [_set(c) for c in fixed[:SETS_MAX]]
     if lead is None and not sets and party is None:
         return None
     found = {"lead": None, "sets": sets, "party": _set(party) if party else None}
+    # показано не всё — рядом ссылка на остальные наборы
+    found["more"] = len(combos) > len(sets) + bool(lead) + bool(party)
     if lead:
         row = _set(lead)
         row["min"] = max(lead.min_persons, 1)

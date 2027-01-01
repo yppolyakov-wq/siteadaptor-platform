@@ -1648,8 +1648,10 @@ def _tisch_page(request, status=200):
         if sheet
         else _slot_month(has_slots, _cal_first(request, day), today, max_day)
     )
-    # Депозит — первого стола подбора (его и пробуем первым).
-    deposit = fitting[0].deposit_cents if fitting else 0
+    # Депозит — первого стола подбора (его и пробуем первым); время выбрано у «Abend» и «Familie» —
+    # того стола, который достанется: его же задаток возьмёт запись
+    lead = found["chosen"]["table"] if found and found["chosen"] else next(iter(fitting), None)
+    deposit = lead.deposit_cents if lead else 0
     choices = list(range(1, top + 1))
     ctx = {
         "resource": None,

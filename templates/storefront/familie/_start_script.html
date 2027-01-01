@@ -5,30 +5,36 @@
   if (!box || !input) return;
   var total = document.querySelector("[data-fa-total]"), say = document.querySelector("[data-fa-say]");
   var home = box.querySelector("[data-fa-home]"), plain = box.querySelector("[data-fa-plain]"), table = box.querySelector("[data-fa-table]");
-  var min = +box.dataset.min, max = +input.max || 50, tables = +box.dataset.tables || 0, wait;
+  var few = box.querySelector(".fa-min"), sum = document.querySelector("[data-fa-sum]");
+  var orders = [].slice.call(box.querySelectorAll("[data-fa-order]"));
+  var min = +box.dataset.min, max = +input.max || 1000, tables = +box.dataset.tables || 0, wait;
   var buttons = [].slice.call(box.querySelectorAll("[data-fa-by]"));
   function money(n) { return (n * box.dataset.cents / 100).toLocaleString(document.documentElement.lang || "de", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false }); }
-  function guests() { return Math.min(max, Math.max(min, parseInt(input.value, 10) || min)); }
+  function guests() { return Math.min(max, Math.max(1, parseInt(input.value, 10) || 1)); }
   function paint() {
     var n = guests();
     if (total) total.textContent = money(n);
     if (home) home.elements.qty.value = n;
     if (table) table.disabled = n > tables; // больше онлайн-стола: строка ниже говорит, что делать
     box.toggleAttribute("data-many", !!table && n > tables);
-    buttons.forEach(function (b) { b.setAttribute("aria-disabled", String(n + +b.dataset.faBy < min || n + +b.dataset.faBy > max)); });
+    // меньше, чем продаёт набор: стол — можно, заказать и посчитать сумму — нет
+    box.toggleAttribute("data-few", n < min);
+    orders.forEach(function (b) { b.disabled = n < min; });
+    if (sum) sum.hidden = n < min;
+    buttons.forEach(function (b) { b.setAttribute("aria-disabled", String(n + +b.dataset.faBy < 1 || n + +b.dataset.faBy > max)); });
   }
   function tell() {
     // вслух: число, сумма и — если столько онлайн не сажаем — что делать; потом область пустеет
     clearTimeout(wait);
     wait = setTimeout(function () {
       var n = guests(), more = box.querySelector(".fa-more");
-      say.textContent = say.dataset.guests + ": " + n + (say.dataset.sum ? ", " + say.dataset.sum + " " + money(n) + " " + say.dataset.cur : "") + "." + (table && n > tables && more ? " " + more.textContent : "");
+      say.textContent = say.dataset.guests + ": " + n + (n < min && few ? ", " + few.textContent : say.dataset.sum ? ", " + say.dataset.sum + " " + money(n) + " " + say.dataset.cur : "") + "." + (table && n > tables && more ? " " + more.textContent : "");
       wait = setTimeout(function () { say.textContent = ""; }, 4000);
     }, 500);
   }
   buttons.forEach(function (b) {
     b.hidden = false;
-    b.addEventListener("click", function () { var n = guests() + +b.dataset.faBy; if (n < min || n > max) return; input.value = n; paint(); tell(); });
+    b.addEventListener("click", function () { var n = guests() + +b.dataset.faBy; if (n < 1 || n > max) return; input.value = n; paint(); tell(); });
   });
   input.addEventListener("input", paint);
   input.addEventListener("change", function () { input.value = guests(); paint(); tell(); });

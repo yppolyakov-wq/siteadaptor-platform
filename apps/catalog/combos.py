@@ -53,6 +53,19 @@ def combo_price_from(combo) -> Decimal:
     return total
 
 
+def price_varies(combo) -> bool:
+    """Зависит ли цена набора от выбора гостя: «ab» или твёрдая. Единственная опция с доплатой
+    и «выберите всё» цену не меняют, необязательный шаг с доплатой — меняет."""
+    for group in combo.groups_active:
+        if group.included:
+            continue
+        deltas = sorted(o.price_delta for o in group.options_active)
+        most = deltas[::-1][: max(group.max_select, group.min_select)]
+        if sum(most) != sum(deltas[: group.min_select]):
+            return True
+    return False
+
+
 def validate_selection(combo, option_ids):
     """Проверить выбор по группам комбо. Возвращает (options, error_str).
 

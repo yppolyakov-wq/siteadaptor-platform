@@ -115,10 +115,13 @@ def test_drinks_stand_in_columns_by_volume_with_the_price_per_litre():
     assert section["volumes"] in (["0,2 l", "0,75 l"], ["0.2 l", "0.75 l"])
     first, second = section["rows"]
     assert first["cells"] == [
-        {"price": Decimal("6.80"), "per_litre": Decimal("34.00")},
-        {"price": Decimal("22.50"), "per_litre": Decimal("30.00")},
+        {"price": Decimal("6.80"), "per_litre": Decimal("34.00"), "sold_out": False},
+        {"price": Decimal("22.50"), "per_litre": Decimal("30.00"), "sold_out": False},
     ]
-    assert second["cells"] == [{"price": Decimal("5.20"), "per_litre": Decimal("26.00")}, None]
+    assert second["cells"] == [
+        {"price": Decimal("5.20"), "per_litre": Decimal("26.00"), "sold_out": False},
+        None,
+    ]
     html = _page(_tenant())
     assert "sk-drinks" in html and "34,00 €/l" in html.replace("34.00", "34,00")
 

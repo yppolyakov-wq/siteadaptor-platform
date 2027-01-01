@@ -43265,6 +43265,12 @@ msgstr "Henüz boş. Eklemek için bir sayıya veya „+“ya dokunun."
 msgid "auswählen"
 msgstr "seç"
 
+msgid "Alle Menüs ansehen"
+msgstr "Tüm menüleri gör"
+
+msgid "Heute nicht zum Mitnehmen"
+msgstr "Bugün paket servisi yok"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

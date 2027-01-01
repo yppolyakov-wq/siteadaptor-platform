@@ -6,5 +6,5 @@
     {% with d=s.combo.description_localized %}{% if d %}{% desc_lang s.combo as dl %}<p{% if dl %} lang="{{ dl }}"{% endif %}>{{ d|striptags|truncatechars:160 }}</p>{% endif %}{% endwith %}
     <p class="fa-set-foot"><a href="{% url 'storefront-combo' s.combo.pk %}" class="lf-btn fa-white">{% trans "Ansehen" %}<span class="sr-only">: {% lang_name s.combo %}</span></a></p>
   </li>{% endfor %}</ul>
-  {% if prices %}<p class="fa-sub">{% trans "Preise je Tisch, inkl. MwSt." %}</p>{% endif %}
+  {% if prices %}<p class="fa-sub">{% trans "Preise je Tisch, inkl. MwSt." %}</p>{% endif %}{% if tisch.more %}<p class="mt-5"><a href="{% url 'storefront-combos' %}" class="lf-link">{% trans "Alle Menüs ansehen" %}</a></p>{% endif %}
 </section>

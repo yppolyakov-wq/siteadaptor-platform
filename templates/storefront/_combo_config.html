@@ -36,7 +36,7 @@
       {% if show_prices %}<p class="mt-5 text-sm text-gray-600">{% trans "Total" %}: <b data-combo-total>{{ combo.price }} {{ combo.currency|cursym }}</b></p>{% endif %}
       <div class="mt-2 flex items-center gap-3">
         <label class="flex items-center gap-2 text-sm text-gray-600">{% if combo.price_per_person %}{% trans "Personen" %}{% else %}{% trans "Quantity" %}{% endif %}
-          <input type="number" name="qty" value="{{ min_qty }}" min="{{ min_qty }}" max="{% if combo.price_per_person %}1000{% else %}50{% endif %}" class="w-24 rounded-lg border border-gray-300 px-3 py-2.5">
+          <input type="number" name="qty" value="{{ start_qty|default:min_qty }}" min="{{ min_qty }}" max="{% if combo.price_per_person %}1000{% else %}50{% endif %}" class="w-24 rounded-lg border border-gray-300 px-3 py-2.5">
         </label>
         <button type="submit" class="flex-1 text-white rounded-lg px-4 py-3 font-medium" style="background: var(--accent);">{% trans "Add to order" %}</button>
       </div>
@@ -53,7 +53,7 @@
       {% if show_prices %}<p class="mt-5 text-sm text-gray-600">{% trans "Total" %}: <b data-combo-total>{{ combo.price }} {{ combo.currency|cursym }}</b></p>{% endif %}
       <div class="mt-2 flex items-center gap-3">
         <label class="flex items-center gap-2 text-sm text-gray-600">{% trans "Personen" %}
-          <input type="number" name="qty" value="{{ min_qty }}" min="{{ min_qty }}" max="1000" class="w-24 rounded-lg border border-gray-300 px-3 py-2.5">
+          <input type="number" name="qty" value="{{ start_qty|default:min_qty }}" min="{{ min_qty }}" max="1000" class="w-24 rounded-lg border border-gray-300 px-3 py-2.5">
         </label>
         {% comment %}MEN-11: заявка заполняется В ПОПАПЕ (generic #quick-modal),
         без ухода на /anfrage/; состав и персоны подставляются в поле темы.{% endcomment %}

@@ -3869,6 +3869,7 @@ html:not(.dark) [data-sf-layout="familie"][data-stu-page="home"] header[data-sf-
 .fa-num::-webkit-inner-spin-button { appearance: none; }
 .fa-more { font-size: .9375rem; color: var(--lf-muted); }
 [data-many] .fa-more { padding: .75rem 1rem; border-radius: 18px; background: var(--fa-sun); color: var(--lf-ink); font-weight: 600; }
+[data-few] .fa-min { color: var(--lf-ink); font-weight: 700; }
 .fa-sum { margin-top: 1rem; font-weight: 650; }
 .fa-sum small { font-weight: 400; }
 /* готовые столы растут */

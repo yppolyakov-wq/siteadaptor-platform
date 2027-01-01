@@ -2,7 +2,7 @@
 <p hidden data-box-status>{{ day|date:"l, j. E" }}{% if selected %}, {{ selected.0|time:"H:i" }}{% endif %}, {{ guests }}. {% if selected %}{% trans "Das Formular folgt." %}{% elif not slots %}{% trans "No free slots on this day — try another date." %}{% else %}{% trans "Wählen Sie noch eine Uhrzeit." %}{% endif %}</p>
 <div class="ab-sky ab-head ab-head-pick">
   <h1 class="ab-title">{% if selected %}{% include "storefront/abend/_tag.html" %}, {% blocktrans with t=selected.0|time:"H:i" %}{{ t }} Uhr{% endblocktrans %}, {{ guests }}{% else %}{% trans "Wann dürfen wir Sie erwarten?" %}{% endif %}</h1>
-  <p class="ab-intro">{% if evening.request_only %}{% trans "Diese Reservierung bestätigen wir persönlich." %}{% elif table_rule.instant_max %}{% trans "Sofort bestätigt." %}{% endif %} {% trans "Ohne Konto." %}</p>
+  <p class="ab-intro">{% if evening.request_only %}{% trans "Diese Reservierung bestätigen wir persönlich." %}{% elif table_rule.instant_max and not deposit_required %}{% trans "Sofort bestätigt." %}{% endif %} {% trans "Ohne Konto." %}</p>
   {% if party_asked > party %}<p class="sk-alert" role="alert">{% blocktrans with n=party %}Online geben wir Tische bis {{ n }} Gäste.{% endblocktrans %}{% if request.tenant.public_phone %} {% trans "Sind Sie mehr? Rufen Sie uns bitte an:" %} <a href="tel:{{ request.tenant.public_phone }}" class="lf-link">{{ request.tenant.public_phone }}</a>{% endif %}</p>{% endif %}
 {% if slot_gone %}<p class="sk-alert" role="alert">{% trans "This slot is no longer available. Please pick another." %}</p>{% endif %}
   <div class="ab-card">{% include "storefront/abend/_auswahl.html" with base="" %}</div>

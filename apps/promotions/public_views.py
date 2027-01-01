@@ -2287,6 +2287,8 @@ def product_list(request, slug=None):
             menu_sheets = menu_card.evening(price_groups_from(page.items))
         elif sitetemplates.layout_of(cfg) in sitetemplates.ORDER_LAYOUTS:
             template = "storefront/lieferung/bestellen.html"
+            if sitetemplates.layout_of(cfg) == "familie":
+                menu_card.prefetch_sizes(page.items)  # порции стоят на самой карте
             menu_sheets = [menu_card.tiles(price_groups_from(page.items))]
         else:
             template = "storefront/speisekarte/karte.html"

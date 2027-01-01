@@ -43549,6 +43549,12 @@ msgstr "Поки порожньо. Натисніть на число або «+
 msgid "auswählen"
 msgstr "вибрати"
 
+msgid "Alle Menüs ansehen"
+msgstr "Переглянути всі набори"
+
+msgid "Heute nicht zum Mitnehmen"
+msgstr "Сьогодні з собою не продаємо"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"
