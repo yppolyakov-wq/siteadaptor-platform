@@ -1,5 +1,5 @@
 {% load i18n %}{% comment %}FB-34.50.4: длина (вариант) с ценой и доплаты. Всё — ссылки: выбор живёт в адресе.{% endcomment %}
-{% if lengths %}
+{% if lengths and not dauer %}
 <h2 class="sp-when" id="sp-laenge">{% trans "Variante wählen" %}</h2>
 <ul role="list" class="sp-lengths" aria-labelledby="sp-laenge">{% for o in lengths %}<li><a href="{{ o.href }}" data-sp-go rel="nofollow" id="sp-v-{{ forloop.counter }}"{% if o.selected %} aria-current="true"{% endif %}><span class="sp-length-name"{% if o.variant_lang %} lang="{{ o.variant_lang }}"{% endif %}>{% if o.variant %}{{ o.variant_name }}{% else %}{% trans "Standard" %}{% endif %}</span>{% if o.price %}<span class="sp-length-price">{{ o.price|floatformat:"-2" }} €</span>{% endif %}<span>{{ o.minutes }} {% trans "Min." %}</span></a></li>{% endfor %}</ul>
 {% endif %}

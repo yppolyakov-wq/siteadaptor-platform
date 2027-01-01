@@ -1000,6 +1000,9 @@ def _salon_service(
     data["busy"] = busy
     if by_time and detail:  # FB-34.50.11: процедура — «для себя» и «в подарок» рядом
         data["fuer_mich"] = salon_time.for_me(data)
+        # длины 30 / 60 / 90 стоят в «Für mich»; имена вариантов — прежним списком ниже
+        same = {d["variant"]: d for d in salon_time.durations(service, data["visit"]["day"])}
+        data["dauer"] = [{**o, **same[o["variant"]]} for o in data["lengths"] if same]
         # сертификат — на целые евро в своих границах; иначе сумму выбирает гость
         from apps.loyalty.public_views import GIFT_MAX_EUR, GIFT_MIN_EUR
 

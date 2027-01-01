@@ -3062,6 +3062,8 @@ a.st-time:hover, a.st-pill:hover, a.st-chip:hover { box-shadow: inset 0 0 0 2px 
   --sp-paper: #fff;
   --sp-link: var(--accent-text, #0a5670);
   --sa-gift: #fff0e8;
+  --sa-voucher: #ffcdb5;
+  --sa-voucher-ink: #0c3442;
 }
 .dark [data-sf-layout="salon_auszeit"] {
   --sp-ink: #e4f6f7;
@@ -3071,6 +3073,25 @@ a.st-time:hover, a.st-pill:hover, a.st-chip:hover { box-shadow: inset 0 0 0 2px 
   --sp-paper: #1f2937;
   --sp-link: color-mix(in srgb, var(--accent, #0a5670) 35%, #fff);
   --sa-gift: #3a2a24;
+}
+/* FB-34.50.12: тема «Massage» — только цвета. */
+[data-sf-look="salon_massage"][data-sf-layout="salon_auszeit"] {
+  --sp-ink: #2a2140;
+  --sp-muted: #5f5676;
+  --sp-soft: #f3effd;
+  --sp-pick: #d9cff6;
+  --sp-link: var(--accent-text, #4d3490);
+  --sa-gift: #f0f7d6;
+  --sa-voucher: #dbeda0;
+  --sa-voucher-ink: #2a2140;
+}
+.dark [data-sf-look="salon_massage"][data-sf-layout="salon_auszeit"] {
+  --sp-ink: #f3effd;
+  --sp-muted: #b9afd0;
+  --sp-soft: #241c3a;
+  --sp-pick: #3b2d63;
+  --sp-link: color-mix(in srgb, var(--accent, #4d3490) 30%, #fff);
+  --sa-gift: #2b3118;
 }
 [data-sf-layout="salon_auszeit"] :is(.sp-chip, .sp-soft-button, .sp-button) { border-radius: 999px; }
 [data-sf-layout="salon_auszeit"] :is(.sp-place-photo, .sp-card, .sp-visit) { border-radius: 40px; }
@@ -3093,7 +3114,7 @@ a.st-time:hover, a.st-pill:hover, a.st-chip:hover { box-shadow: inset 0 0 0 2px 
 .sa-clock img { position: absolute; inset: 9%; width: 82%; height: 82%; border-radius: 50%; object-fit: cover; }
 .sa-bar .sp-button { flex: 1; justify-content: center; }
 .sa-bar { display: flex; gap: 10px; }
-.sa-gift-button { background: #ffcdb5; color: #0c3442; }
+.sa-gift-button { background: var(--sa-voucher); color: var(--sa-voucher-ink); }
 .sa-fits { scroll-margin-top: 1rem; }
 .sa-min { display: inline-flex; align-items: center; gap: .5rem; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .sa-min .sa-dots { color: var(--sp-link); }
@@ -3126,7 +3147,7 @@ a.st-time:hover, a.st-pill:hover, a.st-chip:hover { box-shadow: inset 0 0 0 2px 
 .sa-row-price small { font-weight: 400; }
 .sa-gift { display: grid; gap: 2rem; padding: 1.75rem 1.375rem; border-radius: 40px; background: var(--sa-gift); color: var(--sp-ink); }
 .sa-gift .sp-button { margin-top: 1.25rem; }
-.sa-voucher { display: grid; gap: .75rem; align-content: space-between; width: min(100%, 24rem); min-height: 13rem; padding: 1.75rem; border-radius: 34px; background: #ffcdb5; color: #0c3442; }
+.sa-voucher { display: grid; gap: .75rem; align-content: space-between; width: min(100%, 24rem); min-height: 13rem; padding: 1.75rem; border-radius: 34px; background: var(--sa-voucher); color: var(--sa-voucher-ink); }
 .sa-voucher strong { font-family: var(--font-head); font-size: 2rem; line-height: 1.1; letter-spacing: -.03em; }
 .sa-voucher .sa-dots { color: #0a5670; }
 .sa-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; margin-block: 1.25rem 1.5rem; }
@@ -4661,8 +4682,22 @@ html:not(.dark) :is([data-sf-look="burger"], [data-sf-look="sushi"], [data-sf-lo
 .sa-menu-next, .sa-menu-gift { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.25rem; padding: 1rem 1.25rem; border-radius: 28px; background: var(--sp-pick); color: var(--sp-ink); }
 .sa-menu-gift { margin-top: 12px; background: var(--sa-gift); }
 .sa-next strong { display: block; }
+/* FB-34.50.12: услуга с длинами — строкой во всю ширину: фото, текст, минуты с ценами */
+.sa-lengths { width: 100%; margin-top: 0; }
+.sa-lengths .sa-step { min-height: 6rem; }
+.sa-card .sa-lengths { margin-bottom: .875rem; }
+.sp-step .sa-lengths .sa-step:not([aria-current]) { background: var(--sp-soft); }
 .sa-present-page { display: grid; gap: 1.5rem; margin-top: 1.5rem; padding: 1.25rem; border-radius: 40px; background: var(--sa-gift); }
 .sa-present-page .sa-voucher { width: 100%; }
+@media (min-width: 768px) {
+  .sa-grid > .sa-wide { grid-column: 1 / -1; flex-direction: row; }
+  .sa-wide .sa-photo { width: 28%; aspect-ratio: auto; min-height: 13rem; }
+}
+@media (min-width: 1024px) {
+  .sa-wide .sa-text { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 25rem); gap: .5rem 2rem; align-content: center; padding: 1.5rem; }
+  .sa-wide .sa-text > * { grid-column: 1; }
+  .sa-wide .sa-end { grid-column: 2; grid-row: 1 / span 4; align-self: center; margin: 0; padding: 0; }
+}
 @container (min-width: 700px) {
   .sa-trio { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sa-trio .sa-clock { grid-column: 1 / -1; grid-row: 1; }

@@ -421,3 +421,110 @@ def test_gift_amount_follows_the_length(salon, menu, monkeypatch):
     assert "?betrag=98" in html.split('data-sp-part="geschenk"')[1]
     ServiceVariant.objects.filter(pk=lang.pk).update(price_delta_cents=2050)
     assert "?betrag=" not in _detail(salon, menu[1], f"?variante={lang.pk}")
+
+
+# FB-34.50.12: одна услуга — несколько длин, тема «Massage»
+
+
+@pytest.fixture
+def massage(menu):
+    """60 минут — сама услуга, 30 и 90 — варианты с разницей в цене и времени."""
+    back = menu[1]
+    for n, (name, cents, minutes) in enumerate(
+        [("30 Min.", -3000, -30), ("60 Min.", 0, 0), ("90 Min.", 3000, 30)]
+    ):
+        ServiceVariant.objects.create(
+            service=back,
+            name=name,
+            price_delta_cents=cents,
+            duration_delta_minutes=minutes,
+            sort_order=n,
+        )
+    return back
+
+
+def _variant(service, name):
+    return ServiceVariant.objects.get(service=service, name=name)
+
+
+def test_service_with_lengths_stands_in_every_step(salon, massage):
+    steps = {s["key"]: s["rows"] for s in salon_time.home(salon)["steps"]}
+    found = {key: next(r for r in rows if r["service"] == massage) for key, rows in steps.items()}
+    assert {k: (r["minutes"], r["cents"]) for k, r in found.items()} == {
+        "kurz": (30, 4800),
+        "mittel": (60, 7800),
+        "lang": (90, 10800),
+    }
+    assert str(_variant(massage, "90 Min.").pk) in found["lang"]["query"]
+
+
+def test_time_is_promised_only_for_the_length_it_was_counted_for(salon, massage):
+    home = _home(salon)
+    assert f'data-frei="s-{massage.pk}"' in home
+    long = _home(salon, "?zeit=lang")
+    assert "Honig" in long and f'data-frei="s-{massage.pk}"' not in long
+    fresh = _get(booking_views.wer_frei, salon, "/termin/frei/").content.decode()
+    part = fresh.split(f'data-frei="s-{massage.pk}"')[1].split("</div>")[0]
+    assert "78 €" in part and "ab" not in re.sub(r"<[^>]*>", " ", part).split()
+    assert str(_variant(massage, "60 Min.").pk) in part
+
+
+def test_list_puts_prices_of_all_lengths_side_by_side(salon, massage):
+    html = _list(salon)
+    card = next(c for c in html.split('class="sa-card sa-wide')[1:] if "Honig" in c)
+    assert [x in card for x in ("48 €", "78 €", "108 €")] == [True] * 3
+    for name in ("30 Min.", "60 Min.", "90 Min."):
+        assert str(_variant(massage, name).pk) in card
+    for step in ("kurz", "mittel", "lang"):
+        assert "Honig" in _names(_list(salon, f"?zeit={step}"))
+
+
+def test_names_that_are_not_minutes_stay_names(salon, menu):
+    """«Langhaar» минутами не подписать: у услуги прежний «ab» и список вариантов."""
+    ServiceVariant.objects.create(
+        service=menu[1], name="Langhaar", price_delta_cents=2000, duration_delta_minutes=30
+    )
+    assert salon_time.durations(menu[1], _day(1)) == []
+    assert "sa-wide" not in _list(salon)
+    assert "Langhaar" in _detail(salon, menu[1])
+
+
+def test_length_is_chosen_on_both_pages(salon, massage):
+    long = _variant(massage, "90 Min.")
+    html = _detail(salon, massage, f"?variante={long.pk}")
+    me = html.split('data-sp-part="besuch"')[1].split("</section>")[0]
+    assert re.search(r'aria-current="true"[^>]*>.*?<strong>90</strong>', me, re.S)
+    assert "108 €" in me and "sp-v-1" not in html
+    page = _book(salon, massage, f"?variante={long.pk}")
+    assert 'id="sa-lang"' in page and "108 €" in page
+    assert str(long.pk) in re.search(r'<input[^>]*name="variante"[^>]*>', page)[0]
+
+
+def test_few_services_with_lengths_are_offered_all(salon, massage, menu):
+    """Длина выбрана рядом — услуги не отбираем: иначе у короткой не найти длинную."""
+    short = _variant(massage, "30 Min.")
+    html = _book(salon, massage, f"?variante={short.pk}")
+    offers = html.split('class="sa-offers"')[1].split("</ul>")[0]
+    assert all(s.name in offers for s in menu) and "48 €" in offers
+    assert 'class="sa-filter"' not in html
+
+
+def test_massage_is_a_theme_of_the_same_pages():
+    from apps.tenants import demo_kits
+
+    look = next(f for f in sitetemplates.LOOK_FAMILIES if f["key"] == "salon_massage")
+    assert look["layout"] == KEY and "salon_massage" not in sitetemplates.SALON_LAYOUTS
+    kit = demo_kits.KITS["handwarm"]
+    assert (kit.look, kit.bundle) == ("salon_massage", KEY)
+    words = " ".join(str(x) for s in kit.services for x in s[:4]).lower()
+    assert not re.search(r"heil|schmerz|therap|lindert|hilft|verspann", words)
+
+
+def test_list_with_lengths_has_no_lonely_short_card(salon, massage, menu):
+    html = _list(salon)
+    assert html.count("sa-card sa-wide") == len(menu) and "sa-card sa-kurz" not in html
+
+
+def test_chosen_length_is_named_once(salon, massage):
+    page = _book(salon, massage, f"?variante={_variant(massage, '30 Min.').pk}")
+    assert "30 Min., 30" not in re.sub(r"\s+", " ", re.sub(r"<[^>]*>", "", page))

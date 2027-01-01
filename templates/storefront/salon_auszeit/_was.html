@@ -4,6 +4,10 @@
   {% if zeit.filters %}<ul role="list" class="sa-filter" aria-label="{% trans "Nach Dauer" %}">{% for r in zeit.filters %}<li><a href="{{ r.href }}" data-sp-go id="sa-z-{{ r.key }}" rel="nofollow"{% if r.selected %} aria-current="true"{% endif %}>{% include "storefront/salon_auszeit/_minuten.html" %}</a></li>{% endfor %}</ul>{% endif %}</div>
   <ul role="list" class="sa-offers">{% for r in zeit.offers %}<li><a href="{{ r.href }}" data-sp-go data-sp-whole id="sa-o-{{ r.service.pk }}" rel="nofollow" class="sa-offer"{% if r.selected %} aria-current="true"{% endif %}>{% if r.photo %}<img src="{{ r.photo }}" alt="" width="64" height="64" loading="lazy">{% endif %}<strong{% if r.name_lang %} lang="{{ r.name_lang }}"{% endif %}>{{ r.name }}</strong><span class="sa-row-price">{% include "storefront/salon_auszeit/_preis.html" %}</span></a></li>{% endfor %}</ul>
 </section>{% endif %}
+{% if zeit.lengths %}<section class="sp-step" aria-labelledby="sa-lang">
+  <h2 class="sp-h3" id="sa-lang">{% trans "Wie lange?" %}</h2>
+  {% include "storefront/salon_auszeit/_dauer.html" with rows=zeit.lengths go=True %}
+</section>{% endif %}
 {% if people %}<section class="sp-step" aria-labelledby="sp-wer">
   <h2 class="sp-h3" id="sp-wer">{% trans "Bei wem?" %}</h2>
   <ul role="list" class="sa-people">{% for p in people %}<li><a href="{{ p.href }}" data-sp-go rel="nofollow" id="sp-r-{{ forloop.counter }}"{% if p.selected %} aria-current="true"{% endif %}>{% if p.resource %}{% if p.resource.photo_url %}<img src="{{ p.resource.photo_url }}" alt="" width="40" height="40">{% endif %}{{ p.resource.name_localized }}{% else %}{% trans "Egal, bei wem" %}{% endif %}{% if not p.free %} <small>{% trans "gerade nichts frei" %}</small>{% endif %}</a></li>{% endfor %}</ul>

@@ -832,3 +832,8 @@ FB-34.50.7 (2026-12-26, демо «Kurz & Gut»): кадрировано до г
 - `burger-rosa-zwiebel.webp` — https://commons.wikimedia.org/wiki/File:Gourmet_Hamburger_(Unsplash).jpg — CC0 1.0 — фон вырезан, сам бургер не менялся
 - `falafel-teller.webp` — https://commons.wikimedia.org/wiki/File:Falafel_-_Sheppy's_2025-07-27.jpg — CC0 1.0 — обрезка по тарелке
 - `sushi-lachs-dreierlei.webp` — https://commons.wikimedia.org/wiki/File:%E7%84%BC%E3%81%8D%E3%82%B5%E3%83%BC%E3%83%A2%E3%83%B3%E3%80%81%E3%82%B5%E3%83%BC%E3%83%A2%E3%83%B3%E3%80%81%E3%81%A8%E3%82%8D%E3%82%B5%E3%83%BC%E3%83%A2%E3%83%B3.jpg — CC0 1.0 — тарелка вырезана, нигири расставлены шире, сами не менялись
+- `massage-schultern.webp` — https://stocksnap.io/photo/woman-massage-ZTASYNHMPV — CC0 1.0 (stocksnap, автор: Authentic Stock)
+- `massage-arm.webp` — https://stocksnap.io/photo/woman-massage-XVEZDYZASS — CC0 1.0 (stocksnap, автор: Authentic Stock)
+- `massage-kopf.webp` — https://stocksnap.io/photo/woman-massage-I6JSEMNOBS — CC0 1.0 (stocksnap, автор: Authentic Stock)
+- `massage-ruhe.webp` — https://stocksnap.io/photo/woman-massage-6GEXW8YLKF — CC0 1.0 (stocksnap, автор: Authentic Stock)
+- `steine-kerzen.webp` — https://stocksnap.io/photo/spa-wellness-PL9R5H2KKH — CC0 1.0 (stocksnap, автор: Healthy Living)

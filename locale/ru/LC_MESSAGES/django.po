@@ -44030,6 +44030,12 @@ msgstr "Свободные часы"
 msgid "Wem schenken Sie Zeit?"
 msgstr "Кому вы дарите время?"
 
+msgid "Flieder und Violett, Geschenke in Lindgrün, kräftige Überschriften."
+msgstr "Сиреневый и фиолетовый, подарки светло-зелёные, крупные заголовки."
+
+msgid "Massagen"
+msgstr "Массажи"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

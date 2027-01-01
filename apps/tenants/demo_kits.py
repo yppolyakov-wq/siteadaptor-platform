@@ -25671,6 +25671,165 @@ def _time_kit() -> DemoKit:
 KITS["feineweile"] = _time_kit()
 
 
+def _by_minutes(*prices) -> dict:
+    """Длины массажа: цена за 30 / 60 / 90 минут; сама услуга — 60 минут (у короткой — 30)."""
+    own = 60 if dict(prices).get(60) else 30
+    base = dict(prices)[own]
+    return {"variants": [(f"{m} Min.", str(p - base), m - own) for m, p in prices]}
+
+
+_MASSAGE_SERVICES = [
+    (
+        "Schultern und Nacken",
+        60,
+        "68",
+        "Für alle, die viel sitzen. Wir beginnen an den Schultern und arbeiten uns langsam zum "
+        "Nacken vor.",
+        "massage-schultern",
+        {"skills": ["Ines", "Paul"], **_by_minutes((30, 38), (60, 68), (90, 98))},
+    ),
+    (
+        "Rücken",
+        60,
+        "68",
+        "Lange Striche mit warmem Öl, von den Schultern bis zum Kreuz.",
+        "massage-ruhe",
+        {"skills": ["Ines", "Paul"], **_by_minutes((30, 38), (60, 68), (90, 98))},
+    ),
+    (
+        "Einmal überall",
+        60,
+        "72",
+        "Rücken, Arme, Beine, Füße und zum Schluss der Kopf.",
+        "massage-arm",
+        {"skills": ["Tamara"], **_by_minutes((60, 72), (90, 104))},
+    ),
+    (
+        "Kopf und Gesicht",
+        30,
+        "36",
+        "Schläfen, Stirn, Kopfhaut, ohne Öl im Haar. Kurz genug für die Mittagspause.",
+        "massage-kopf",
+        {"skills": ["Tamara"]},
+    ),
+    (
+        "Füße und Waden",
+        60,
+        "66",
+        "Nach einem Tag im Stehen, mit warmem Fußbad vorweg. Hosenbeine hoch genügt.",
+        "pflege-bad-uebersicht",
+        {"skills": ["Paul", "Tamara"], **_by_minutes((30, 36), (60, 66))},
+    ),
+    (
+        "Warme Steine",
+        60,
+        "82",
+        "Basalt, auf 50 Grad erwärmt. Die Steine liegen erst still auf dem Rücken, dann "
+        "massieren wir damit.",
+        "steine-kerzen",
+        {"skills": ["Ines"], **_by_minutes((60, 82), (90, 118))},
+    ),
+]
+
+_MASSAGE_COLLECTIONS = [
+    ("Rücken und Schultern", {"services": [0, 1, 5], "photos": ["massage-schultern"]}),
+    ("Kopf, Füße und alles", {"services": [2, 3, 4], "photos": ["massage-kopf"]}),
+]
+
+_MASSAGE_PEOPLE = [  # (Name, Schwerpunkt, Satz, Foto)
+    ("Ines", "Rücken, Schultern, Steine", "Arbeitet am liebsten fest.", "tour-guide-woman"),
+    (
+        "Paul",
+        "Rücken, Schultern, Füße",
+        "Fragt einmal nach dem Druck und merkt ihn sich.",
+        "waiter-man",
+    ),
+    (
+        "Tamara",
+        "Kopf, Füße, einmal überall",
+        "Bei ihr schlafen die meisten ein.",
+        "barista-woman",
+    ),
+]
+
+
+def _massage_menus() -> dict:
+    menus = _time_menus()
+    for item in (menus["top"]["items"][0], menus["bottom"]["items"][0]):
+        item["label"] = "Massagen"
+    return menus
+
+
+def _massage_kit() -> DemoKit:
+    """FB-34.50.12: массаж «Handwarm» — тема «Massage» на устройстве «Auszeit», свой адрес.
+
+    Макет — `docs/design/fb34-salon/E-thema-massage/`; имена, цены и часы придуманы. Массаж для
+    отдыха: о болях и лечении тексты не говорят (HWG), о здоровье просим позвонить."""
+    sat = ("10:00", "18:00")
+    return replace(
+        KITS["feineweile"],
+        key="handwarm",
+        label="Handwarm",
+        subdomain="handwarm",
+        look="salon_massage",
+        accent="#4d3490",
+        city="Bamberg",
+        address="Fischergasse 12, 96049 Bamberg",
+        phone="0171 3920062",
+        hero_title="Wo sind Sie müde?",
+        hero_text="Schultern, Rücken, Füße oder einmal alles: Sie wählen die Stelle und wie lange. "
+        "Massage in Bamberg, nur zum Entspannen.",
+        hero_image_kw="massage-arm",
+        about_title="Was ziehe ich an?",
+        about_text="Sie ziehen aus, was Sie möchten, und sind dabei allein im Raum. Danach liegt "
+        "ein großes Tuch über Ihnen.",
+        opening_hours_text="Di–Fr 10:00–19:00, Sa 10:00–18:00",
+        opening_hours={**{d: ("10:00", "19:00") for d in range(1, 5)}, 5: sat},
+        services=_MASSAGE_SERVICES,
+        collections=_MASSAGE_COLLECTIONS,
+        resources=[
+            {
+                "name": name,
+                "type": "staff",
+                "capacity": 1,
+                "start": "10:00",
+                "end": "19:00",
+                "slot": 30,
+                "weekdays": range(1, 6),
+                "hours": {5: sat},
+                "title": title,
+                "bio": bio,
+                "photo_kw": photo,
+            }
+            for name, title, bio, photo in _MASSAGE_PEOPLE
+        ],
+        team=[(name, title, photo) for name, title, _bio, photo in _MASSAGE_PEOPLE],
+        extras=[
+            ("Kopf zum Schluss", "18", "booking", False, None, 15),
+            ("Fußbad vorweg", "9", "booking", False, None, 10),
+        ],
+        faq=[
+            (
+                "Wie fest wird massiert?",
+                "So, wie Sie es mögen: sanft, mittel oder fest. Schreiben Sie es in die Anmerkung "
+                "oder sagen Sie es, wenn Sie liegen.",
+            ),
+            (
+                "Ich bin schwanger, hatte Fieber oder wurde operiert. Was nun?",
+                "Bitte rufen Sie vor dem Buchen kurz an. Schreiben Sie nichts dazu ins Formular.",
+            ),
+            (
+                "Zählt das Umziehen zur Zeit?",
+                "Nein. Die Minuten beginnen, wenn Sie liegen.",
+            ),
+        ],
+        menus=_massage_menus(),
+    )
+
+
+KITS["handwarm"] = _massage_kit()
+
+
 def _klassik_kit() -> DemoKit:
     """FB-34 F3: дом одежды «Hallmann» — витрина дизайна «Klassik»."""
     from .demo_klassik import klassik_kit

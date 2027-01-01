@@ -847,6 +847,26 @@ LOOK_FAMILIES = [
         "highlight": "#ade3e8",
         "theme": "",
     },
+    # FB-34.50.12: тема «Massage» на том же устройстве — другие цвета и шрифт, разметка та же.
+    {
+        "key": "salon_massage",
+        "label": _("Massage"),
+        "description_de": _("Flieder und Violett, Geschenke in Lindgrün, kräftige Überschriften."),
+        "font": "bricolage",
+        "typography": {"weight_head": 700, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 40,
+            "card_shadow": False,
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "layout": "salon_auszeit",
+        "accent": "#4d3490",
+        "highlight": "#d9cff6",
+        "theme": "",
+    },
 ]
 
 #: FB-34: дизайны с магазинной страницей товара и корзины (`templates/storefront/katalog/`):

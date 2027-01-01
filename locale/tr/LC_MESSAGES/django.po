@@ -43723,6 +43723,12 @@ msgstr "Boş saatler"
 msgid "Wem schenken Sie Zeit?"
 msgstr "Kime zaman hediye ediyorsunuz?"
 
+msgid "Flieder und Violett, Geschenke in Lindgrün, kräftige Überschriften."
+msgstr "Leylak ve mor, hediyeler açık yeşil, güçlü başlıklar."
+
+msgid "Massagen"
+msgstr "Masajlar"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"
