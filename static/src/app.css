@@ -4764,7 +4764,7 @@ html:not(.dark) :is([data-sf-look="burger"], [data-sf-look="sushi"], [data-sf-lo
 .sw-cap h3 { font-size: 1.25rem; font-weight: 700; line-height: 1.2; letter-spacing: -.02em; overflow-wrap: anywhere; hyphens: auto; }
 .sw-cap h3 a::after { content: ""; position: absolute; inset: 0; }
 .sw-cap h3 a:hover { text-decoration: underline; text-underline-offset: 4px; }
-.sw-cap h3 a:focus-visible { outline: none; }
+@supports selector(:has(a)) { [data-sf-layout="salon_arbeiten"] .sw-work .sw-cap h3 a:focus-visible { outline: none; } }
 .sw-work:has(h3 a:focus-visible) { outline: 3px solid var(--sp-link); outline-offset: 6px; border-radius: 34px; }
 .sw-facts { margin-top: .25rem; color: var(--sp-ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .sw-free { color: var(--sp-link); font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -4822,39 +4822,50 @@ html:not(.dark) :is([data-sf-look="burger"], [data-sf-look="sushi"], [data-sf-lo
 .sw-menu-pics .sw-tear { border-radius: 44px 18px; }
 .sw-menu-pics .sw-turn { border-radius: 18px 44px; }
 .sw-menu-pics .sw-oval { border-radius: 999px; }
-:is(.sw-wishes, .sw-filter, .sw-rest, .sw-lengths, .sw-gaps, .sw-menu, .sw-wide) a:focus-visible { outline: 3px solid var(--sp-link); outline-offset: 3px; }
+:is(.sw-wishes, .sw-filter, .sw-rest, .sw-one, .sw-gaps, .sw-menu, .sw-wide, .sw-own) a:focus-visible { outline: 3px solid var(--sp-link); outline-offset: 3px; }
+.dark :is(.sw-filter, .sw-gaps) a[aria-current] { box-shadow: inset 0 0 0 2px var(--sp-link); }
+.sw-else { margin-top: .875rem; }
+@media (forced-colors: active) {
+  :is(.sw-filter, .sw-lengths, .sw-gaps) a { border: 1px solid ButtonText; }
+  :is(.sw-filter, .sw-gaps) a[aria-current]:not(:focus-visible) { outline: 3px solid Highlight; outline-offset: -3px; }
+}
 @media (min-width: 768px) {
-  .sw-start { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 2rem 2.75rem; }
-  .sw-lead { grid-row: 1 / 3; }
+  .sw-start { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr; gap: 2rem 2.75rem; }
+  .sw-lead { grid-column: 1; grid-row: 1 / 3; }
   .sw-start .sw-head { grid-column: 2; grid-row: 1; padding-top: .5rem; }
-  .sw-start .sw-lead { grid-column: 1; }
   .sw-two { grid-column: 2; align-self: end; }
-  .sw-wide { position: relative; border-radius: 34px 190px 34px 34px; }
-  .sw-wide .sw-pic { aspect-ratio: 2.1; }
-  .sw-wide-text { position: absolute; right: 2.5rem; bottom: 2.5rem; width: min(26rem, 45%); padding: 1.75rem; border-radius: 34px; background: var(--sp-paper); }
-  .sw-own { display: flex; align-items: center; justify-content: space-between; gap: 2rem; padding: 2.5rem 3rem; border-radius: 190px 34px; padding-left: 5.5rem; }
+  .sw-own { display: flex; align-items: center; justify-content: space-between; gap: 2rem; padding: 2.5rem 3rem 2.5rem 5.5rem; border-radius: 190px 34px; }
   .sw-own .sp-button { flex: none; margin-top: 0; }
-  .sw-kind { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 2.5rem 2.5rem; margin-top: 6rem; align-items: end; }
+  .sw-kind { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.25rem 1.75rem; margin-top: 5rem; align-items: end; }
+  .sw-kind-head { grid-column: 1 / -1; }
+  .sw-rest { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 2rem 3.5rem; }
+  .sw-rest ul { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2rem; }
+  .sw-one { grid-template-columns: minmax(0, 13fr) minmax(0, 11fr); gap: clamp(1.75rem, 4vw, 3.5rem); align-items: center; }
+  .sw-similar { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(1rem, 2.5vw, 2.25rem); }
+  .sw-visit { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 2.75rem; align-items: center; }
+}
+@media (min-width: 1100px) {
+  /* снимок и текст в одной ячейке: длинный текст растит блок, а не режется */
+  .sw-wide { display: grid; border-radius: 34px 190px 34px 34px; }
+  .sw-wide > * { grid-area: 1 / 1; }
+  .sw-wide .sw-pic { height: 100%; min-height: 0; aspect-ratio: 2.1; }
+  .sw-wide-text { place-self: end; width: min(26rem, 45%); margin: 2.5rem; padding: 1.75rem; border-radius: 34px; background: var(--sp-paper); }
+  .sw-kind { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 2.5rem; margin-top: 6rem; }
   .sw-kind > .sw-work { grid-column: span 4; }
   .sw-kind-a > .sw-kind-head { grid-column: 7 / 13; grid-row: 1; align-self: start; }
   .sw-kind-a > .sw-work:nth-of-type(1) { grid-column: 1 / 7; grid-row: 1 / 3; }
   .sw-kind-a > .sw-work:nth-of-type(1) .sw-pic { aspect-ratio: 1 / 1.05; }
-  .sw-kind-a > .sw-work:nth-of-type(2) { grid-column: 7 / 11; grid-row: 2; }
-  .sw-kind-a > .sw-work:nth-of-type(3) { grid-column: 11 / 13; grid-row: 2; }
-  .sw-kind-a > .sw-work:nth-of-type(3) .sw-pic { aspect-ratio: 1 / 2; }
+  .sw-kind-a > .sw-work:nth-of-type(2) { grid-column: 7 / 10; grid-row: 2; }
+  .sw-kind-a > .sw-work:nth-of-type(3) { grid-column: 10 / 13; grid-row: 2; }
+  .sw-kind-a > .sw-work:nth-of-type(3) .sw-pic { aspect-ratio: 1 / 1.35; }
   .sw-kind-a > .sw-work:nth-of-type(2):last-child { grid-column: 7 / 13; }
-  .sw-kind > .sw-work:nth-of-type(4):last-child { grid-column: 3 / 13; display: grid; grid-template-columns: 2fr 1fr; gap: 1.75rem; align-items: end; }
-  .sw-kind > .sw-work:nth-of-type(4):last-child .sw-pic { aspect-ratio: 1.9; }
+  .sw-kind-a > .sw-work:nth-of-type(4):last-child { grid-column: 3 / 13; display: grid; grid-template-columns: 2fr 1fr; gap: 1.75rem; align-items: end; }
+  .sw-kind-a > .sw-work:nth-of-type(4):last-child .sw-pic { aspect-ratio: 1.9; }
   .sw-kind-b > .sw-kind-head { grid-column: 1 / 6; grid-row: 1; align-self: start; }
   .sw-kind-b > .sw-work:nth-of-type(1) { grid-column: 6 / 13; grid-row: 1 / 3; }
   .sw-kind-b > .sw-work:nth-of-type(1) .sw-pic { aspect-ratio: 1.35; }
   .sw-kind-b > .sw-work:nth-of-type(2) { grid-column: 1 / 6; grid-row: 2; }
   .sw-kind-1 > .sw-work:nth-of-type(1) { grid-row: 1; }
-  .sw-rest { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 2rem 3.5rem; }
-  .sw-rest ul { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2rem; }
-  .sw-one { grid-template-columns: minmax(0, 13fr) minmax(0, 11fr); gap: 3.5rem; align-items: center; }
-  .sw-similar { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2.25rem; }
-  .sw-visit { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 2.75rem; align-items: center; }
   .sw-menu-row { grid-template-columns: 11rem minmax(0, 1fr); align-items: center; gap: 1.25rem; }
   .sw-menu-pics .sw-pic { height: 120px; }
 }

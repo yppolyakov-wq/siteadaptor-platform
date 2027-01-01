@@ -17,6 +17,7 @@ from apps.core.pagecache import bump_storefront_cache
 
 from . import works
 from .models import Resource, Service, ServiceVariant, Work
+from .salon_works import MAX_WORKS
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +41,8 @@ def work_list(request):
     page = Paginator(found, PER_PAGE).get_page(request.GET.get("page"))
     for work in page:
         work.hidden_reason = works.hidden_reason(work)
-    return render(request, "booking/works.html", {"nav": "works", "page": page, "q": q})
+    ctx = {"nav": "works", "page": page, "q": q, "max_works": MAX_WORKS}
+    return render(request, "booking/works.html", ctx)
 
 
 def _offers(work) -> list[dict]:

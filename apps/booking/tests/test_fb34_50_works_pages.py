@@ -249,6 +249,13 @@ def test_note_reaches_the_booking_and_survives_a_refusal(salon, shop):
     refused = _html(_send(salon, shop.cut, **sent, name=""))
     assert "So soll es werden" in refused and "Etwas kürzer." in refused
     assert refused.count("Wie im Bild „Bob“.") == 1
+    # страница после отказа стоит на адресе отправки: ссылки промежутков ведут на страницу записи
+    links = (
+        re.findall(r'id="sw-g-', refused),
+        re.findall(r'href="([^"]+)" data-sp-go[^>]*id="sw-g-', refused),
+    )
+    assert links[0] and all(x.startswith(f"/termin/leistung/{shop.cut.pk}/?") for x in links[1])
+    assert len(links[0]) == len(links[1])
     _send(salon, shop.cut, **sent, name="Katrin", phone="0151 5550762", email="k@example.com")
     assert Booking.objects.get().note == "Wie im Bild „Bob“. Etwas kürzer."
 
@@ -301,3 +308,70 @@ def test_works_demo_stands_in_this_design():
     sources = open("static/demo/photos/SOURCES.md", encoding="utf-8").read()
     for work in demo_kits.KITS["schopf"].works:
         assert f"`{work[2]}.webp`" in sources, work[2]
+
+
+@pytest.mark.parametrize("shared", [False, True])
+def test_work_without_a_length_says_from_and_names_none(salon, shop, shared):
+    """Владелец длину не назвал: «ab» по всем, хоть длины общие у двух услуг, хоть нет."""
+    if shared:
+        ServiceVariant.objects.create(service=shop.cut, name="Lang")
+        ServiceVariant.objects.create(service=shop.cut, name="Schulterlang", sort_order=1)
+    Work.objects.filter(pk=shop.kupfer.pk).update(variant=None, with_variant=False)
+    for html in (_list(salon), _one(salon, shop.kupfer)):
+        facts = html.split('class="sw-facts"')[1].split("</p>")[0]
+        assert "150–210 Min." in facts and "ab 128 €" in facts and "Lang" not in facts
+    assert salon_works.menu(salon)["arbeiten"][0]["many"] is True
+    # без длины запись открывается на обычной — её время и обещаем
+    assert "frei ab" in _list(salon).split(">Kupfer</a></h3>")[1].split("</article>")[0]
+
+
+def test_time_beside_the_name_belongs_to_that_person(salon, shop, fenja):
+    carla = Resource.objects.create(name="Carla", type="staff")
+    _rule(carla, timezone.localdate() + timezone.timedelta(days=1), "07:00", "19:00")
+    Work.objects.filter(pk=shop.bob.pk).update(resource=fenja)
+    by = _one(salon, shop.bob).split('class="sw-by"')[1].split("</section>")[0]
+    assert "von Fenja gemacht" in by and "morgen 09:00" in by and "07:00" not in by
+    assert f"resource={fenja.pk}" in _one(salon, shop.bob).split('class="sw-go"')[1]
+    shop.cut.resources.set([carla])  # Фенья эту услугу не ведёт: имя есть, время — отдельно
+    html = _one(salon, shop.bob)
+    by = html.split('class="sw-by"')[1].split("</section>")[0]
+    assert "von Fenja gemacht" in by and "frei ab" not in by
+    assert (
+        "morgen 07:00" in html
+        and "resource=" not in html.split('class="sw-go"')[1].split("</a>")[0]
+    )
+
+
+def test_link_to_a_work_beyond_the_limit_still_opens(salon, shop, monkeypatch):
+    monkeypatch.setattr(salon_works, "MAX_WORKS", 1)
+    assert _titles(_list(salon)) == ["Kupfer"]
+    assert "Bob" in _one(salon, shop.bob)
+
+
+def test_menu_editor_offers_works_only_in_this_design(salon, shop):
+    def offered(tenant):
+        return "works" in {p["value"] for p in menu.target_sets(tenant)["pages"]}
+
+    assert offered(salon)
+    assert not offered(TenantFactory(business_type="baeckerei"))
+
+
+def test_home_brings_the_time_without_its_services_block(salon, shop):
+    config = salon.site_config
+    for row in config["sections"]:
+        row["enabled"] = row["key"] == "hero"
+    salon.site_config = config
+    salon.save()
+    raw = _get(public_views.storefront_home, Tenant.objects.get(pk=salon.pk)).content.decode()
+    assert "sw-start" in raw and "spFrei" in raw
+
+
+def test_removing_the_demo_takes_its_works_and_leaves_the_owners():
+    from apps.tenants import demo, demo_kits
+
+    tenant = TenantFactory(business_type="friseur")
+    assert demo_kits.apply_kit(tenant, "schopf")
+    tenant.refresh_from_db()
+    own = _work("Eigene", Work.objects.first().service)
+    demo.clear_demo(tenant)
+    assert list(Work.objects.values_list("pk", flat=True)) == [own.pk]

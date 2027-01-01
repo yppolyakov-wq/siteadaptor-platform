@@ -25923,6 +25923,14 @@ _WORK_SERVICES = [  # (Name, Minuten, Preis, Text, Foto, {"skills": wer es kann,
         "",
         {"skills": ["Carla"]},
     ),
+    (
+        "Spitzen schneiden",
+        30,
+        "32",
+        "Nur so viel, wie nötig ist.",
+        "",
+        {"skills": ["Carla", "Tomma"]},
+    ),
 ]
 
 _WORK_COLLECTIONS = [
@@ -25935,7 +25943,7 @@ _WORK_COLLECTIONS = [
     ),
     (
         "Schneiden",
-        {"services": [5, 6, 7, 8], "text": "Waschen und Föhnen gehören zum Schnitt dazu."},
+        {"services": [5, 6, 13, 7, 8], "text": "Waschen und Föhnen gehören zum Schnitt dazu."},
     ),
     (
         "Flechten",

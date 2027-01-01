@@ -14,4 +14,3 @@
     <a href="{% url 'storefront-arbeit' c.pk %}{{ c.query }}" class="sp-button">{% trans "Zur Arbeit" %}<span class="sr-only">: <span{% if c.title_lang %} lang="{{ c.title_lang }}"{% endif %}>{{ c.title }}</span></span></a></div>
 </section>{% endif %}{% endwith %}
 {% if sw.own_photo %}<section data-reveal class="sp-block sw-own" aria-labelledby="sw-eigenes"><div><h2 class="sp-h2" id="sw-eigenes">{% trans "Ihr Bild ist nicht dabei?" %}</h2><p class="sp-lead">{% trans "Schicken Sie uns eins, dazu ein Foto, wie es heute aussieht. Wir antworten, ob es geht, wie lange es dauert und was es kostet." %}</p></div><a href="{% url 'storefront-anfrage' %}" class="sp-button">{% trans "Foto schicken" %}</a></section>{% endif %}
-{% include "storefront/salon_preise/_frei_script.html" %}

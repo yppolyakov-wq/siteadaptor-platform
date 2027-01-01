@@ -23,7 +23,7 @@
   <input autocomplete="tel" id="id_phone" name="phone" type="tel"{% if typed.phone %} value="{{ typed.phone }}"{% endif %} class="w-full rounded-lg border border-gray-300 px-3 py-2" form="buybox-form">
 </div>
 <div>
-  <label class="block text-sm font-medium mb-1" for="id_note">{% if arbeit %}{% trans "Was soll anders sein als im Bild?" %}{% else %}{% trans "Note (optional)" %}{% endif %}</label>
+  <label class="block text-sm font-medium mb-1" for="id_note">{% if arbeit %}{% trans "Was soll anders sein als im Bild? (optional)" %}{% else %}{% trans "Note (optional)" %}{% endif %}</label>
   <textarea id="id_note" name="note" rows="2" class="w-full rounded-lg border border-gray-300 px-3 py-2" form="buybox-form">{% if arbeit and not typed %}{% blocktrans with name=arbeit.work.title %}Wie im Bild „{{ name }}“.{% endblocktrans %} {% else %}{{ typed.note }}{% endif %}</textarea>
 </div>
 {% comment %}PMS-B1 (UWG §7): согласие на рассылки — НЕ предотмечено;

@@ -1,7 +1,7 @@
 {% extends "storefront/_base.html" %}
 {% load i18n siteui %}
 {% comment %}FB-34.50.13: все работы по видам; у видов по очереди две раскладки снимков.{% endcomment %}
-{% block title %}{% trans "Arbeiten" %} — {{ request.tenant.name }}{% endblock %}
+{% block title %}{% trans "Arbeiten" %}{% if sw.chosen %}: {{ sw.kinds.0.name }}{% endif %} — {{ request.tenant.name }}{% endblock %}
 {% block meta_description %}{% blocktrans with salon=request.tenant.name %}Arbeiten von {{ salon }}: auf jedem Bild stehen Leistung, Dauer und Preis.{% endblocktrans %}{% endblock %}
 {% block content %}
 <div class="sw-page">

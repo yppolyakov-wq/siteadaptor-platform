@@ -11,6 +11,7 @@
 <p class="text-sm text-gray-600 mb-4 max-w-2xl">{% trans "Ein Bild, dazu die Leistung und wer es gemacht hat. Auf der Website erscheinen die Arbeiten im Design „Arbeiten“." %}</p>
 {% for m in messages %}<div role="{% if m.tags == 'error' %}alert{% else %}status{% endif %}" class="mb-3 rounded-lg px-4 py-2 text-sm {% if m.tags == 'error' %}bg-red-50 text-red-700{% else %}bg-green-50 text-green-800{% endif %}">{{ m }}</div>{% endfor %}
 {% if q or page.paginator.count > 20 %}<form method="get" role="search" class="mb-4 flex gap-2 max-w-md"><label class="sr-only" for="works-q">{% trans "Suchen" %}</label><input id="works-q" type="search" name="q" value="{{ q }}" class="ui-input"><button class="ui-btn ui-btn-secondary">{% trans "Suchen" %}</button></form>{% endif %}
+{% if page.paginator.count > max_works and not q %}<p class="text-sm text-gray-600 mb-4 max-w-2xl">{% blocktrans with n=max_works %}Die Website zeigt die ersten {{ n }} Arbeiten nach Ihrer Reihenfolge.{% endblocktrans %}</p>{% endif %}
 {% if page.object_list %}
 <ul role="list" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
   {% for w in page %}<li class="ui-card p-0 overflow-hidden flex flex-col">

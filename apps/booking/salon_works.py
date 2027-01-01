@@ -5,9 +5,10 @@ from datetime import timedelta
 
 from django.core.exceptions import ValidationError
 from django.http import QueryDict
+from django.urls import reverse
 from django.utils import timezone
 
-from . import availability, next_free, price_menu, pricing, works
+from . import availability, next_free, price_menu, pricing, salon_termin, works
 from .models import Service
 
 #: Снимков на странице: больше никто не листает, а каждая строка — фото.
@@ -25,11 +26,18 @@ def _sections(tenant, tail="") -> list[dict]:
     base = Service.objects.filter(is_active=True)
     services = pricing.with_active_variants(base)
     data = price_menu.context(services, base, tenant, QueryDict(), tail=tail, with_times=False)
+    day = timezone.localdate()
+    for row in (r for s in data["price_sections"] for r in s["rows"]):
+        # переключателя длины здесь нет: услуга с вариантами — честное «ab», без имени длины
+        if pricing.active_variants(row["service"]):
+            row.update(
+                price_menu.price_range(row["service"], day), variant_name="", variant_lang=""
+            )
     return data["price_sections"]
 
 
 def _card(work, row, day, tail="") -> dict:
-    """Работа с ценой того варианта, что на фото; вариант не назван — «ab» по услуге, как в прайсе."""
+    """Работа с ценой того варианта, что на фото; вариант не назван — «ab» по услуге."""
     service, variant = row["service"], None
     if work.with_variant:
         choices = pricing.active_variants(service)
@@ -61,11 +69,13 @@ _PRICE = ("cents", "price", "minutes", "minutes_to", "from", "season", "season_l
 _PRICE += ("variant_name", "variant_lang")
 
 
-def groups(tenant, *, tail="") -> list[dict]:
+def groups(tenant, *, tail="", also=None) -> list[dict]:
     """Разделы прайса, в которых есть работы; внутри — порядок владельца. `rest` — услуги раздела,
-    которых на фото нет."""
-    shown = {}
-    for work in works.visible()[:MAX_WORKS]:
+    которых на фото нет; `also` — работа, которую открыли по ссылке, даже сверх предела."""
+    shown, found = {}, list(works.visible()[:MAX_WORKS])
+    if also is not None and all(w.pk != also for w in found):
+        found += works.visible().filter(pk=also)
+    for work in found:
         shown.setdefault(work.service_id, []).append(work)
     day, out = timezone.localdate(), []
     for section in _sections(tenant, tail):
@@ -78,18 +88,28 @@ def groups(tenant, *, tail="") -> list[dict]:
     return out
 
 
-def _with_free(cards, tenant) -> list[dict]:
-    """Ближайшее время. Оно посчитано для обычной длины услуги: другой длине его не обещаем."""
-    found = availability.earliest_by_service(next_free.current(tenant))
+def _own_minutes(card) -> bool:
+    """Запись по ссылке длится столько же, сколько сама услуга: ближайшее время посчитано для неё."""
+    service = card["service"]
+    variant = card["variant"] or salon_termin.default_variant(service)
+    return pricing.effective_minutes(service, variant) == service.duration_minutes
+
+
+def _with_free(cards, tenant, *, by_master=None) -> list[dict]:
+    """Ближайшее время у любого мастера; у `by_master` — у того, кто сделал работу, если он эту
+    услугу ведёт онлайн (`own_time`): рядом с именем чужое время не ставим."""
+    times = next_free.current(tenant)
+    found = availability.earliest_by_service(times)
     today = timezone.localdate()
     for c in cards:
         start = None
-        if not c["request"] and c["minutes"] == c["service"].duration_minutes:
+        if not c["request"] and _own_minutes(c):
             start = found.get(c["service"].pk)
+            if c is by_master and c["master"] is not None:
+                own = times.get((c["service"].pk, c["master"].pk))
+                c["own_time"], start = own is not None, own or start
         day = timezone.localtime(start).date() if start else None
         c.update(free=start, today=day == today, tomorrow=day == today + timedelta(days=1))
-        if start:
-            c["book"] = price_menu._query(c["variant"], f"&arbeit={c['pk']}", start)
     return cards
 
 
@@ -152,7 +172,7 @@ def page(tenant, asked="", *, tail="", with_times=True) -> dict | None:
 
 def detail(tenant, pk, *, tail="", with_times=True) -> dict | None:
     """Страница одной работы: цена по длине, кто сделал, похожие. None — работы на сайте нет."""
-    found = [g for g in groups(tenant, tail=tail) if g["works"]]
+    found = [g for g in groups(tenant, tail=tail, also=pk) if g["works"]]
     kind = next((g for g in found if any(c["pk"] == pk for c in g["works"])), None)
     if kind is None:
         return None
@@ -160,11 +180,14 @@ def detail(tenant, pk, *, tail="", with_times=True) -> dict | None:
     others = [c for g in (kind, *(g for g in found if g is not kind)) for c in g["works"]]
     similar = [c for c in others if c is not card][:SIMILAR]
     if with_times:
-        _with_free([card, *similar], tenant)
+        _with_free([card, *similar], tenant, by_master=card)
+    mine = f"&arbeit={pk}{tail}"
+    if card.get("own_time"):  # «von Fenja» с её временем — к ней и записываем
+        mine = f"&resource={card['master'].pk}{mine}"
     service, day = card["service"], timezone.localdate()
     lengths = []
     for v in price_menu.choices(pricing.active_variants(service)):
-        query = price_menu._query(v, f"&arbeit={pk}{tail}")
+        query = price_menu._query(v, mine)
         on_photo = v == card["variant"] and card["work"].with_variant
         offer = {**price_menu.price_on(service, v, day), "query": query, "on_photo": on_photo}
         lengths.append(offer)
@@ -172,7 +195,7 @@ def detail(tenant, pk, *, tail="", with_times=True) -> dict | None:
         "w": card,
         "kind": kind,
         "lengths": lengths if len(lengths) > 1 else [],
-        "book": price_menu._query(card["variant"], f"&arbeit={pk}{tail}"),
+        "book": price_menu._query(card["variant"], mine),
         "similar": similar,
         "tail": tail,
     }
@@ -186,8 +209,9 @@ def menu(tenant) -> dict | None:
     rows = []
     for g in found:
         cents = [c["cents"] for c in g["works"] if c["cents"] and not c["request"]]
+        many = len(set(cents)) > 1 or any(c["from"] for c in g["works"])
         few = {"photos": g["works"][:MENU_PHOTOS], "count": len(g["works"])}
-        rows.append({**g, **few, "low": min(cents, default=0) / 100, "many": len(set(cents)) > 1})
+        rows.append({**g, **few, "low": min(cents, default=0) / 100, "many": many})
     return {"arbeiten": rows, "total": sum(r["count"] for r in rows)}
 
 
@@ -201,6 +225,8 @@ def booking(raw, data, tenant) -> dict | None:
         work = None
     if work is None:
         return None
+    # страницу рисует и отказ в записи — со своего адреса: путь пишем целиком
+    here = reverse("storefront-service-slots", args=[service.pk])
     gaps, when = [], visit["when"]
     for d in (when or {}).get("days", ()):
         if not d["starts"] or len(gaps) == GAPS:
@@ -212,7 +238,8 @@ def booking(raw, data, tenant) -> dict | None:
                 "start": start,
                 "end": start + timedelta(minutes=visit["minutes"]),
                 "picked": picked,
-                "href": price_menu.link(
+                "href": here
+                + price_menu.link(
                     data["choice"],
                     tag=timezone.localtime(start).date().isoformat(),
                     slot=start.isoformat(),

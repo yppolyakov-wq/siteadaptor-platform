@@ -43791,9 +43791,6 @@ msgstr "as in the picture"
 msgid "Ähnliche Arbeiten"
 msgstr "Similar work"
 
-msgid "Was soll anders sein als im Bild?"
-msgstr "What should be different from the picture?"
-
 #, python-format
 msgid "Wie im Bild „%(name)s“."
 msgstr "As in the picture “%(name)s”."
@@ -43809,6 +43806,16 @@ msgid "%(n)s Arbeit"
 msgid_plural "%(n)s Arbeiten"
 msgstr[0] "%(n)s work"
 msgstr[1] "%(n)s works"
+
+msgid "Was soll anders sein als im Bild? (optional)"
+msgstr "What should be different from the picture? (optional)"
+
+msgid "Nichts Passendes dabei? Darunter stehen alle Tage."
+msgstr "Nothing that suits you? All days are listed below."
+
+#, python-format
+msgid "Die Website zeigt die ersten %(n)s Arbeiten nach Ihrer Reihenfolge."
+msgstr "The website shows the first %(n)s works in your order."
 
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"

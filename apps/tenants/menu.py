@@ -74,6 +74,22 @@ PAGE_TARGET_LABELS = {
 }
 
 
+def _offers_works(tenant) -> bool:
+    """FB-34.50.13: «Arbeiten» есть только в своём устройстве страниц; стоящий пункт не теряем."""
+    from apps.tenants import sitetemplates
+
+    config = siteconfig.normalize(tenant.site_config)
+    items = [
+        row
+        for part in (config.get("menus") or {}).values()
+        if isinstance(part, dict)
+        for item in part.get("items") or []
+        for row in (item, *(item.get("children") or []))
+    ]
+    placed = any(r.get("type") == "page" and r.get("target") == "works" for r in items)
+    return placed or sitetemplates.layout_of(config) == "salon_arbeiten"
+
+
 def page_target_choices() -> list[dict]:
     """[{value, label}] всех страниц-целей меню — для селекта в редакторе.
     `offers` не показываем: это легаси-алиас главной."""
@@ -1031,6 +1047,8 @@ def target_sets(tenant) -> dict:
     # селекте, браузер выбирал первый пункт, и после Save пункт вёл на главную.
     # Источник — реестр страниц меню: новая страница появляется здесь сама.
     page_targets = page_target_choices()
+    if not _offers_works(tenant):
+        page_targets = [p for p in page_targets if p["value"] != "works"]
     promo_group_targets = []
     if modules.is_module_active(tenant, "promotions"):
         from apps.promotions.models import Promotion

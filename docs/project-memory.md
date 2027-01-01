@@ -1048,6 +1048,8 @@ FB-33 стопка 20 (после выката, 2026-12-05):
   `durations` (варианты-минуты рядом) (FB-34.50.10–.12).
 - `apps/booking/works.py` — фото работ с согласием: `visible` (единственная выборка для сайта), `master` (кого назвать рядом),
   `hidden_reason`, `parse`, `store_photo` (без EXIF), `delete` (запись и файл) (FB-34.50.31).
+- `apps/booking/salon_works.py` — устройство «Arbeiten»: работы по видам с ценой и временем (`home`, `fresh`, `page`, `detail`, `menu`,
+  `booking` — фото в записи); что видно, решает `works.visible` (FB-34.50.13).
 
 ### apps/stays
 
