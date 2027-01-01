@@ -62,13 +62,19 @@ def _marks(product) -> str:
     return " · ".join(part for part in (letters, numbers) if part)
 
 
-def _row(product) -> dict:
-    prices = {_price(product, v) for v in list(product.active_variants) or [None]}
+def _words(product) -> dict:
     return {
         "product": product,
         "lang": text_lang(product.name),
         "desc_lang": text_lang(product.description),
         "marks": _marks(product),
+    }
+
+
+def _row(product) -> dict:
+    prices = {_price(product, v) for v in list(product.active_variants) or [None]}
+    return {
+        **_words(product),
         "price": min(prices),
         "varies": len(prices) > 1,  # «ab»: с акцией цены вариантов расходятся и у равных цен
     }
@@ -148,6 +154,96 @@ def tiles(groups) -> list[dict]:
         big = big and section["rows_only"]
         out.append(section)
     return out
+
+
+# --- вечерняя карта «Abend» (FB-34.60.10.5) --------------------------------------------------
+
+#: Кусок × вес: больше столбцов на телефоне не прочесть; с пяти блюд раздел идёт мелкими фото.
+GRID_COLUMNS = 4
+SMALL_FROM = 5
+PAIR_MAX = 2
+
+
+def _by_size(product) -> dict:
+    """{подпись на языке бизнеса: выбор} — варианты блюда; {} — сеткой его не показать."""
+    if product.price_on_request or not product.has_variants:
+        return {}
+    choices = size_choices(product)
+    sizes = {c["variant"].label.strip(): c for c in choices}
+    return sizes if len(sizes) == len(choices) >= 2 else {}
+
+
+def grid(products) -> dict | None:
+    """Таблица «кусок × вес»: блюда с одинаковыми подписями вариантов. {columns, rows}; None —
+    таких меньше двух. Цена ячейки — та же, что возьмёт корзина (`size_choices`)."""
+    sized = [(p, _by_size(p)) for p in products]
+    lead = next((sizes for _p, sizes in sized if sizes), None)
+    if lead is None or len(lead) > GRID_COLUMNS:
+        return None
+    fits = [(p, sizes) for p, sizes in sized if sizes and set(sizes) <= set(lead)]
+    if len(fits) < 2:
+        return None
+    return {
+        "columns": [choice["variant"].label_localized for choice in lead.values()],
+        "rows": [{**_row(p), "cells": [sizes.get(label) for label in lead]} for p, sizes in fits],
+    }
+
+
+def evening(groups) -> list[dict]:
+    """Разделы вечерней карты. Вид выбирают сами данные: `grid` — куски по весу, `volumes` —
+    напитки по объёмам, `cards` — остальные блюда с фото. Каждое блюдо стоит ровно один раз.
+    Короткий раздел перед напитками (десерты) делит с ними ряд: `beside`."""
+    out: list = []
+    for group in groups or []:
+        if not group.get("items"):
+            continue
+        section = _section(group)
+        section["grid"] = None if section["volumes"] else grid(section["items"])
+        in_grid = {r["product"].pk for r in section["grid"]["rows"]} if section["grid"] else set()
+        section["cards"] = [
+            r for r in section["rows"] if not section["volumes"] and r["product"].pk not in in_grid
+        ]
+        section["small"] = len(section["cards"]) >= SMALL_FROM
+        before = out[-1] if out else None
+        short = before and not before["volumes"] and not before["grid"]
+        if section["volumes"] and short and len(before["cards"]) <= PAIR_MAX:
+            before["beside"] = section
+            continue
+        out.append(section)
+    return out
+
+
+#: Шагов у «Abend in Gängen»: меньше трёх — это не вечернее меню; сколько наборов смотрим.
+COURSES_MIN, COURSES_MAX = 3, 5
+COMBOS_SEEN = 5
+
+
+def courses() -> dict | None:
+    """Первый действующий набор не меньше чем из трёх шагов: блюдо шага и замены к нему."""
+    from .combos import active_combos
+
+    for combo in active_combos()[:COMBOS_SEEN]:
+        steps = []
+        for group in combo.groups_active:
+            dishes = [option.product for option in group.options_active]
+            if dishes:
+                steps.append({"dish": _words(dishes[0]), "or": dishes[1:3]})
+        if COURSES_MIN <= len(steps) <= COURSES_MAX:
+            return {"combo": combo, "courses": steps}
+    return None
+
+
+def siblings(product) -> list[dict]:
+    """«Welches Stück?»: блюда той же сетки раздела, само блюдо — среди них. [] — сетки нет."""
+    from .models import Product
+    from .prefetch import prefetch_cards
+
+    if not product.category_id or not product.has_variants:
+        return []
+    found = Product.objects.filter(is_active=True, category=product.category_id)
+    table = grid(_with_prices(prefetch_cards(found.order_by("created_at", "pk")[:SHEET_ROWS])))
+    rows = table["rows"] if table else []
+    return rows if any(r["product"].pk == product.pk for r in rows) else []
 
 
 #: Кольца размеров: «26 cm» в подписи варианта; больше четырёх колец на фото не прочесть.

@@ -50,5 +50,5 @@
   </div>
   {% confirmation_after %}{% include "storefront/_telegram_cta.html" %}
   {% include "storefront/_problem_cta.html" with pc_kind="booking" pc_id=booking.reference_code %}
-</div>
+</div>{% if storefront_layout == "abend" %}<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>try { sessionStorage.removeItem("sf-abend"); } catch (e) {}</script>{% endif %}
 {% endblock %}

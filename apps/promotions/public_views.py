@@ -2282,7 +2282,10 @@ def product_list(request, slug=None):
         from apps.catalog import menu_card
         from apps.tenants.templatetags.siteui import price_groups_from
 
-        if sitetemplates.layout_of(cfg) in sitetemplates.ORDER_LAYOUTS:
+        if sitetemplates.layout_of(cfg) == "abend":
+            template = "storefront/abend/karte.html"
+            menu_sheets = menu_card.evening(price_groups_from(page.items))
+        elif sitetemplates.layout_of(cfg) in sitetemplates.ORDER_LAYOUTS:
             template = "storefront/lieferung/bestellen.html"
             menu_sheets = [menu_card.tiles(price_groups_from(page.items))]
         else:

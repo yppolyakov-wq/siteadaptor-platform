@@ -750,6 +750,29 @@ LOOK_FAMILIES = [
         "highlight": "#dcee8c",
         "theme": "",
     },
+    # FB-34.60.10: вечерний ресторан «Abend» — светлое вечернее небо, винные кнопки, узкий крупный шрифт.
+    {
+        "key": "abend",
+        "label": _("Abend"),
+        "description_de": _(
+            "Für Restaurants am Abend: Tisch zuerst, heller Abendhimmel, Weinrot, schmale große Schrift."
+        ),
+        "font": "condensed",
+        "typography": {"weight_head": 700, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 10,
+            "card_shadow": False,
+            "card_bg": "#ffffff",
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "layout": "abend",
+        "accent": "#7b1d46",
+        "highlight": "#fde6d4",
+        "theme": "",
+    },
 ]
 
 #: FB-34: дизайны с магазинной страницей товара и корзины (`templates/storefront/katalog/`):
@@ -1232,7 +1255,7 @@ def look_accent(business_type, family_key) -> str:
 
 
 #: Устройства с заказом: корзина, касса и форма блюда у них общие (`storefront/lieferung/`).
-ORDER_LAYOUTS = ("lieferung", "mittagstisch")
+ORDER_LAYOUTS = ("lieferung", "mittagstisch", "abend")
 
 
 def layout_keys() -> frozenset:
@@ -1638,6 +1661,7 @@ COMPOSITIONS = {
     "speisekarte": _("Gericht des Tages → Karte → Tisch → Anfahrt"),
     "lieferung": _("Postleitzahl → Bereiche → Beliebt → Liefergebiet"),
     "mittagstisch": _("Woche → Immer da → Stempelkarte und Büro → Anfahrt"),
+    "abend": _("Tisch am Abend → Karte → Plätze → Team → Anfahrt"),
 }
 
 
@@ -2610,6 +2634,41 @@ BUNDLES += [
 ]
 
 BUNDLES += [_theme_of("mittagstisch", "vegan")]
+BUNDLES += [
+    {
+        # FB-34.60.10, дизайн C «Abend» (владелец, 2026-12-25): главное — стол на вечер.
+        "key": "abend",
+        "label": _("Abend"),
+        "description_de": _(
+            "Für Restaurants am Abend: Tisch zuerst, heller Abendhimmel, Weinrot, schmale große Schrift."
+        ),
+        "recommended_for": ("restaurant",),
+        "look": "abend",
+        "layout": "abend",
+        "composition": "abend",
+        "config": {
+            "hero_style": "split",
+            "nav_style": "panel",
+            "nav_cta": True,
+            "hero_widget": "none",
+            "catalog_layout": {"preset": "preisliste"},
+            "sections_on": ("hero", "products", "gallery", "team", "about", "contact"),
+            "sections_off": (
+                "archetypes",
+                "usp_bar",
+                "categories",
+                "promotions",
+                "before_after",
+                "process",
+                "testimonials",
+                "reviews",
+                "trust",
+            ),
+            "sections_order": ("hero", "products", "gallery", "team", "about", "contact"),
+            "section_styles": {"products": ""},
+        },
+    },
+]
 
 _BUNDLE_BY_KEY = {b["key"]: b for b in BUNDLES}
 

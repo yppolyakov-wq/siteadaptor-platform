@@ -90,6 +90,7 @@ SKIP_FILES = (
     "apps/tenants/demo_pizzeria.py",
     "apps/tenants/demo_kuechen.py",
     "apps/tenants/demo_mittag.py",
+    "apps/tenants/demo_abend.py",
     "apps/tenants/demo.py",
     "apps/tenants/demo_i18n.py",
     "apps/tenants/archetype_pages.py",

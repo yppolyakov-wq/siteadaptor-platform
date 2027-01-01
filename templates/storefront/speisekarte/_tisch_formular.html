@@ -1,0 +1,26 @@
+{% load i18n attribution %}{% comment %}Поля брони стола — одни у «Speisekarte» и «Abend». Имена полей — как в `_booking_slots_box.html`.{% endcomment %}{% csrf_token %}{% portal_attribution_fields %}
+    <input type="hidden" name="start" value="{{ selected.0.isoformat }}">
+    <input type="hidden" name="end" value="{{ selected.1.isoformat }}">
+    <input type="hidden" name="party_size" value="{{ party }}">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    <input type="text" name="website" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true">
+    <fieldset>
+      <legend><h2 class="sk-step">{% trans "Dürfen wir etwas vorbereiten?" %}</h2></legend>
+      <div class="sk-chips">{% for key, label in wishes %}<label class="sk-chip sk-wish"><input type="checkbox" name="wunsch" value="{{ key }}"{% if key in sent_wishes %} checked{% endif %}>{{ label }}</label>{% endfor %}</div>
+      <label class="sk-label mt-4" for="id_note">{% trans "Note (optional)" %}</label>
+      <textarea id="id_note" name="note" rows="2" maxlength="1900" class="sk-input">{{ sent.note }}</textarea>
+    </fieldset>
+    <fieldset>
+      <legend><h2 class="sk-step">{% trans "Wer kommt?" %}</h2></legend>
+      {% include "storefront/_required_legend.html" %}
+      <div class="sk-fields">
+        <div><label class="sk-label" for="id_name">{% trans "Name" %} {% include "storefront/_required_mark.html" %}</label><input id="id_name" name="name" type="text" required maxlength="200" autocomplete="name" value="{{ sent.name }}"{% if error_field == "name" %} aria-invalid="true" aria-describedby="sk-error"{% endif %} class="sk-input">{% if error_field == "name" %}<p class="sk-error" id="sk-error">{{ error_text }}</p>{% endif %}</div>
+        <div><label class="sk-label" for="id_phone">{% trans "Phone" %}</label><input id="id_phone" name="phone" type="tel" maxlength="40" autocomplete="tel" value="{{ sent.phone }}"{% if error_field == "phone" %} aria-invalid="true" aria-describedby="sk-error"{% endif %} class="sk-input">{% if error_field == "phone" %}<p class="sk-error" id="sk-error">{{ error_text }}</p>{% endif %}</div>
+        <div><label class="sk-label" for="id_email">{% trans "Email" %}{% if no_show_terms %} {% include "storefront/_required_mark.html" %}{% endif %}</label><input id="id_email" name="email" type="email" maxlength="254" autocomplete="email" value="{{ sent.email }}"{% if no_show_terms %} required{% endif %}{% if error_field == "email" %} aria-invalid="true" aria-describedby="sk-error"{% endif %} class="sk-input">{% if error_field == "email" %}<p class="sk-error" id="sk-error">{{ error_text }}</p>{% endif %}</div>
+      </div>
+      {% if passes_enabled %}<div class="mt-4"><label class="sk-label" for="id_pass">{% trans "Pass code (optional)" %}</label><input id="id_pass" name="pass_code" type="text" placeholder="K-XXXXXX" value="{{ sent.pass_code }}" aria-describedby="sk-pass" class="sk-input"><p class="sk-note" id="sk-pass">{% trans "Have a multi-visit pass? Enter the code to redeem one visit." %}</p></div>{% endif %}
+    </fieldset>
+    {% include "storefront/_extras.html" %}
+    {% comment %}PMS-B1 (UWG §7): согласие не предотмечено, подтверждается Double-Opt-In.{% endcomment %}
+    <label class="sk-consent"><input type="checkbox" name="marketing" value="on"><span>{% trans "Email me news and offers (optional) — a confirmation email follows, unsubscribe anytime." %}</span></label>
+    <div class="mt-3">{% include "storefront/_privacy_note.html" %}</div>

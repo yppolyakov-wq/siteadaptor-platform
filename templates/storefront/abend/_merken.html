@@ -1,0 +1,26 @@
+{% load i18n %}{% comment %}«Ihr Abend»: выбранное время помнит вкладка — место оно не держит. Карта, блюдо и меню ведут
+по нему на бронь; прошедшее или на другом языке — забываем. После брони стирает `booking_confirmation`.{% endcomment %}<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
+(function () {
+  if (window.abAbend) return;
+  window.abAbend = true;
+  var KEY = "sf-abend", lang = document.documentElement.lang;
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest("[data-ab-start]");
+    if (!a) return;
+    try { sessionStorage.setItem(KEY, JSON.stringify({ at: a.dataset.abStart, text: a.dataset.abText, url: new URL(a.href).search, lang: lang })); } catch (err) {}
+  }, true);
+  function show() {
+    var it = null;
+    try { it = JSON.parse(sessionStorage.getItem(KEY)); } catch (err) {}
+    if (!it || it.lang !== lang || !(new Date(it.at) > new Date()) || String(it.url).charAt(0) !== "?") return;
+    document.querySelectorAll("[data-ab-evening]").forEach(function (box) {
+      box.querySelector("[data-ab-none]").hidden = true;
+      box.querySelector("[data-ab-words]").textContent = it.text;
+      box.querySelector("[data-ab-some]").hidden = false;
+    });
+    document.querySelectorAll("[data-ab-tisch]").forEach(function (a) { a.href = a.pathname + it.url; });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", show); else show();
+  window.addEventListener("pageshow", function (e) { if (e.persisted) show(); });
+})();
+</script>

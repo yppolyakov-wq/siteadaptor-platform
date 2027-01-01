@@ -1,0 +1,5 @@
+{% load i18n siteui %}{% comment %}Главная: фото зала с подписями (`alt` фото галереи) — первое крупно.{% endcomment %}{% with photos=section_row.photos|default:"" %}{% with gallery=site.gallery|photos_limit:photos %}
+<section data-reveal class="ab-section" data-sf-media-slot="gallery"><h2 class="ab-h2">{% trans "So sieht es bei uns aus" %}</h2>
+  <ul role="list" class="ab-places">{% for img in gallery|slice:":3" %}<li><button type="button" data-lightbox="{{ img.url }}" aria-label="{% blocktrans with n=forloop.counter %}Foto {{ n }} vergrößern{% endblocktrans %}" class="ab-photo"><img src="{{ img.url }}" alt="" loading="lazy"></button>{% photo_caption img as words %}{% if words %}<p>{{ words }}</p>{% endif %}</li>{% endfor %}</ul>
+  {% if site.gallery|length > 3 %}<p class="mt-6"><a href="{% url 'storefront-gallery' %}" class="lf-link">{% trans "Alle Fotos" %}</a></p>{% endif %}
+</section>{% endwith %}{% endwith %}

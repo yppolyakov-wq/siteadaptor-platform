@@ -1,0 +1,1 @@
+{% load i18n %}{% if evening.near %}{{ evening.chosen.start|date:"l" }}{% else %}{{ evening.chosen.start|date:"l, j. E" }}{% endif %}

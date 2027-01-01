@@ -109,6 +109,7 @@ def test_every_archetype_sees_exactly_one_fokus():
             "falafel",
             "mittagstisch",
             "vegan",
+            "abend",
         ]
         own = {"bakery": ["theke"], "restaurant": restaurant}.get(bt, [])  # FB-34
         assert [k for k in keys if k in own] == own, (bt, keys)

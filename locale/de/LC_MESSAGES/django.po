@@ -43029,6 +43029,96 @@ msgstr "Ihre ganze Bestellung gilt jetzt für %(day)s."
 msgid "Lieferung oder Zeit erst an der Kasse"
 msgstr "Lieferung oder Zeit erst an der Kasse"
 
+#, python-format
+msgid "%(guests)s anfragen"
+msgstr "%(guests)s anfragen"
+
+#, python-format
+msgid "%(guests)s reservieren"
+msgstr "%(guests)s reservieren"
+
+#, python-format
+msgid "%(n)s. Gang"
+msgstr "%(n)s. Gang"
+
+#, python-format
+msgid "%(t)s Uhr"
+msgstr "%(t)s Uhr"
+
+msgid "Abend"
+msgstr "Abend"
+
+msgid "An welchem Abend?"
+msgstr "An welchem Abend?"
+
+msgid "Bis dahin gehört der Tisch Ihnen"
+msgstr "Bis dahin gehört der Tisch Ihnen"
+
+msgid "Diese Reservierung bestätigen wir persönlich."
+msgstr "Diese Reservierung bestätigen wir persönlich."
+
+msgid "Freie Tage und Zeiten zeigen"
+msgstr "Freie Tage und Zeiten zeigen"
+
+msgid "Für Restaurants am Abend: Tisch zuerst, heller Abendhimmel, Weinrot, schmale große Schrift."
+msgstr "Für Restaurants am Abend: Tisch zuerst, heller Abendhimmel, Weinrot, schmale große Schrift."
+
+msgid "Gericht"
+msgstr "Gericht"
+
+msgid "Ihr Abend"
+msgstr "Ihr Abend"
+
+#, python-format
+msgid "Ihr Tisch bis %(t)s Uhr."
+msgstr "Ihr Tisch bis %(t)s Uhr."
+
+msgid "Lieber bei uns essen?"
+msgstr "Lieber bei uns essen?"
+
+msgid "Menü ansehen"
+msgstr "Menü ansehen"
+
+msgid "Namen und Wünsche tragen Sie im nächsten Schritt ein."
+msgstr "Namen und Wünsche tragen Sie im nächsten Schritt ein."
+
+msgid "Noch keinen Tisch? Tag und Uhrzeit wählen Sie in einer Minute."
+msgstr "Noch keinen Tisch? Tag und Uhrzeit wählen Sie in einer Minute."
+
+msgid "Ruhetag"
+msgstr "Ruhetag"
+
+msgid "So sieht es bei uns aus"
+msgstr "So sieht es bei uns aus"
+
+msgid "Sofort bestätigt."
+msgstr "Sofort bestätigt."
+
+msgid "Tisch am Abend → Karte → Plätze → Team → Anfahrt"
+msgstr "Tisch am Abend → Karte → Plätze → Team → Anfahrt"
+
+msgid "Tisch anfragen"
+msgstr "Tisch anfragen"
+
+#, python-format
+msgid "Unser Vorschlag: %(t)s Uhr."
+msgstr "Unser Vorschlag: %(t)s Uhr."
+
+msgid "Wann dürfen wir Sie erwarten?"
+msgstr "Wann dürfen wir Sie erwarten?"
+
+msgid "Welches Stück?"
+msgstr "Welches Stück?"
+
+msgid "Wir erwarten Sie"
+msgstr "Wir erwarten Sie"
+
+msgid "noch nicht reserviert"
+msgstr "noch nicht reserviert"
+
+msgid "„Voll“ und „ausgebucht“ gelten für die Tische, die wir online vergeben."
+msgstr "„Voll“ und „ausgebucht“ gelten für die Tische, die wir online vergeben."
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

@@ -1,0 +1,21 @@
+{% extends "storefront/speisekarte/karte.html" %}
+{% load i18n siteui richtext %}
+{% comment %}FB-34.60.10.5: «Die Karte am Abend» — куски по весу таблицей, блюда с крупными фото, вина по
+объёмам. Раскладка — `menu_card.evening`; шапка, отбор и пустое состояние — от печатной карты.{% endcomment %}
+
+{% block listing_header %}<div class="ab-sky ab-head">{{ block.super }}
+  {% if menu_sheets|length > 1 %}<nav aria-label="{% trans 'Abschnitte' %}"><ul role="list" class="ab-jump">{% for s in menu_sheets %}<li><a href="#{{ s.anchor }}"{% if s.lang %} lang="{{ s.lang }}"{% endif %}>{{ s.name }}</a></li>{% if s.beside %}<li><a href="#{{ s.beside.anchor }}"{% if s.beside.lang %} lang="{{ s.beside.lang }}"{% endif %}>{{ s.beside.name }}</a></li>{% endif %}{% endfor %}</ul></nav>{% endif %}
+</div>{% include "storefront/abend/_ihr_abend.html" %}{% endblock %}
+
+{% block listing_grid %}
+{% if menu_sheets %}
+{% menu_labels_active as show_labels %}
+{% price_groups_from page.items as price_groups %}
+<div data-sf-section="catalog" data-abend-karte>
+  {% if catalog_show_filters and menu_filters %}<h2 class="sr-only" id="sk-only">{% trans "Nur zeigen" %}</h2>
+  <ul role="list" class="ab-only" aria-labelledby="sk-only">{% for f in menu_filters %}<li><a href="{{ request.path }}{% if f.qs %}?{{ f.qs }}{% endif %}"{% if f.on %} aria-current="true"{% endif %}>{{ f.label }}{% if f.on %}<span aria-hidden="true"> ✕</span><span class="sr-only">, {% trans "Remove filter" %}</span>{% endif %}</a></li>{% endfor %}</ul>{% endif %}
+  {% for s in menu_sheets %}{% if s.beside %}<div class="ab-pair">{% include "storefront/abend/_abschnitt.html" %}{% include "storefront/abend/_abschnitt.html" with s=s.beside %}</div>{% else %}{% include "storefront/abend/_abschnitt.html" %}{% endif %}{% endfor %}
+  {% if show_labels %}<div id="karte-legende" class="sk-legends">{% include "storefront/speisekarte/_legende.html" %}<p class="ab-hint">{% trans "Bei einer starken Allergie sprechen Sie uns bitte vor dem Bestellen an." %}</p></div>{% endif %}
+</div>
+{% else %}{{ block.super }}{% endif %}
+{% endblock %}

@@ -1,0 +1,19 @@
+{% load i18n siteui %}{% comment %}FB-34.60.10.3: первый экран «Abend» — вопрос, фото и выбор стола. Главная в кэше, поэтому
+столы считает отдельный кусок (`_wahl.html`); без скриптов форма ведёт на страницу брони. Столов
+онлайн нет — слова и кнопка владельца.{% endcomment %}{% table_party_choices as parties %}
+<section class="ab-start ab-sky" data-hero-split>
+  <div class="ab-in {{ storefront_page_width }} mx-auto px-4">
+    <div class="ab-lead{% if not lead.image %} ab-plain{% endif %}">
+      <div class="ab-words">
+        <h1 class="ab-title"{% if not lead.from_banner %} data-edit="hero_title"{% endif %}>{{ lead.title|default:request.tenant.name }}</h1>
+        {% if lead.text %}<p class="ab-intro whitespace-pre-line"{% if not lead.from_banner and "hero" not in sample_wrapped %} data-edit="hero_text"{% endif %}>{{ lead.text }}</p>{% endif %}
+        {% if not parties %}{% include "storefront/sections/_hero_cta.html" with cta_label=lead.button_label cta_href=lead.href %}{% endif %}
+      </div>
+      {% if lead.image %}<div class="ab-hero-photo"><img src="{{ lead.image }}" alt="" fetchpriority="high"{% if not lead.from_banner %} data-sf-media-slot="hero"{% endif %}></div>{% endif %}
+    </div>
+    {% if parties %}{% url 'storefront-tisch' as tisch %}<div class="ab-card" data-ab-wahl="{{ tisch }}" data-fail="{% trans "Die Zeiten konnten nicht geladen werden." %}">
+      <form method="get" action="{{ tisch }}" class="ab-plain-form"><h2 class="ab-h3">{% trans "Tisch reservieren" %}</h2><label for="ab-party">{% trans "Wie viele Gäste?" %}</label><select id="ab-party" name="gaeste" class="lf-input">{% for n in parties %}<option value="{{ n }}"{% if n == 2 %} selected{% endif %}>{{ n }}</option>{% endfor %}</select><button type="submit" class="lf-btn">{% trans "Freie Tage und Zeiten zeigen" %}</button></form>
+    </div>
+    <p class="sr-only" role="status" data-ab-live></p>{% include "storefront/abend/_wahl_script.html" %}{% endif %}
+  </div>
+</section>

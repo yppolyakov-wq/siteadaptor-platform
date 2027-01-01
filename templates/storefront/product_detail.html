@@ -108,9 +108,9 @@
 
   {# UA3-1 слайс 2: buy-box — единый партиал, mode=cart из контракта sellable. #}
   {% sold_badge sellable.kind sellable.pk %}
-  {% if storefront_shop_page %}<div class="relative" data-kt-buy>{% endif %}{% if not theke %}{% include "storefront/_buybox.html" %}{% endif %}{% if storefront_shop_page %}{% include "storefront/_wish_heart.html" with p=product pos="absolute right-0 bottom-0" heart_size="w-14 h-14 text-2xl" heart_idle="text-gray-900" %}</div>{% endif %}
+  {% if storefront_shop_page %}<div class="relative" data-kt-buy>{% endif %}{% if storefront_layout == "abend" %}{% include "storefront/abend/_stueck_wahl.html" %}{% endif %}{% if not theke %}{% include "storefront/_buybox.html" %}{% endif %}{% if storefront_shop_page %}{% include "storefront/_wish_heart.html" with p=product pos="absolute right-0 bottom-0" heart_size="w-14 h-14 text-2xl" heart_idle="text-gray-900" %}</div>{% endif %}
   {# DL-16.6 (D3): полоса доверия под buy-box — Abholung/Lieferung/часы сегодня из данных #}
-  {% if 'trust' not in product_detail_hidden %}<div data-sf-section="product_trust">{% if storefront_shop_page %}{% include "storefront/katalog/_buy_info.html" %}{% else %}{% include "storefront/_trust_strip.html" %}{% endif %}</div>{% endif %}{% if storefront_shop_page %}{% include "storefront/katalog/_combo_teaser.html" %}{% endif %}{% if storefront_layout == "speisekarte" %}{% include "storefront/speisekarte/_gericht_tisch.html" %}{% endif %}
+  {% if 'trust' not in product_detail_hidden %}<div data-sf-section="product_trust">{% if storefront_shop_page %}{% include "storefront/katalog/_buy_info.html" %}{% else %}{% include "storefront/_trust_strip.html" %}{% endif %}</div>{% endif %}{% if storefront_shop_page %}{% include "storefront/katalog/_combo_teaser.html" %}{% endif %}{% if storefront_layout == "speisekarte" %}{% include "storefront/speisekarte/_gericht_tisch.html" %}{% elif storefront_layout == "abend" %}{% include "storefront/abend/_tisch_knopf.html" %}{% endif %}
   {% comment %}M4-C: «отложить» на детали — под кнопкой покупки, статичной
   строкой (не абсолютным сердечком, как на карточке).{% endcomment %}
   {% if not storefront_shop_page %}{% include "storefront/_wish_heart.html" with p=product pos="mt-3 inline-flex" %}{% endif %}

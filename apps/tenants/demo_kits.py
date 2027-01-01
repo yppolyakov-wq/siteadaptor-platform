@@ -24858,6 +24858,16 @@ def _mittag_kits() -> list[DemoKit]:
 KITS.update({kit.key: kit for kit in _mittag_kits()})
 
 
+def _abend_kit() -> DemoKit:
+    """FB-34.60.10: стейкхаус «Abendrot» — витрина дизайна «Abend»."""
+    from .demo_abend import abendrot_kit
+
+    return abendrot_kit(DemoKit)
+
+
+KITS["steak_evening"] = _abend_kit()
+
+
 #: Бюджет ширины строки меню в пикселях. Контейнер шапки — `max-w-7xl`, и на меню
 #: приходится ~788 px на широком экране (замер 1280/1440/1920), но на 1024 px
 #: остаётся заметно меньше. Берём с запасом, чтобы `fitNav` не уводил хвост в

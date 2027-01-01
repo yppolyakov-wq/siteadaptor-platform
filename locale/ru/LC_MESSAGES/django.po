@@ -43384,6 +43384,96 @@ msgstr "Весь заказ теперь на %(day)s."
 msgid "Lieferung oder Zeit erst an der Kasse"
 msgstr "Доставка или время при оформлении"
 
+#, python-format
+msgid "%(guests)s anfragen"
+msgstr "Отправить запрос: %(guests)s"
+
+#, python-format
+msgid "%(guests)s reservieren"
+msgstr "забронировать, %(guests)s"
+
+#, python-format
+msgid "%(n)s. Gang"
+msgstr "%(n)s-е блюдо"
+
+#, python-format
+msgid "%(t)s Uhr"
+msgstr "%(t)s"
+
+msgid "Abend"
+msgstr "Вечер"
+
+msgid "An welchem Abend?"
+msgstr "В какой вечер?"
+
+msgid "Bis dahin gehört der Tisch Ihnen"
+msgstr "До этого времени стол ваш"
+
+msgid "Diese Reservierung bestätigen wir persönlich."
+msgstr "Эту бронь мы подтверждаем лично."
+
+msgid "Freie Tage und Zeiten zeigen"
+msgstr "Показать свободные дни и время"
+
+msgid "Für Restaurants am Abend: Tisch zuerst, heller Abendhimmel, Weinrot, schmale große Schrift."
+msgstr "Для вечерних ресторанов: сначала стол, светлое вечернее небо, винный цвет, крупный узкий шрифт."
+
+msgid "Gericht"
+msgstr "Блюдо"
+
+msgid "Ihr Abend"
+msgstr "Ваш вечер"
+
+#, python-format
+msgid "Ihr Tisch bis %(t)s Uhr."
+msgstr "Ваш стол до %(t)s."
+
+msgid "Lieber bei uns essen?"
+msgstr "Хотите поесть у нас?"
+
+msgid "Menü ansehen"
+msgstr "Посмотреть меню"
+
+msgid "Namen und Wünsche tragen Sie im nächsten Schritt ein."
+msgstr "Имя и пожелания — на следующем шаге."
+
+msgid "Noch keinen Tisch? Tag und Uhrzeit wählen Sie in einer Minute."
+msgstr "Ещё нет стола? День и время выбираются за минуту."
+
+msgid "Ruhetag"
+msgstr "Выходной"
+
+msgid "So sieht es bei uns aus"
+msgstr "Так у нас выглядит"
+
+msgid "Sofort bestätigt."
+msgstr "Подтверждается сразу."
+
+msgid "Tisch am Abend → Karte → Plätze → Team → Anfahrt"
+msgstr "Стол на вечер → меню → места → команда → как добраться"
+
+msgid "Tisch anfragen"
+msgstr "Запросить стол"
+
+#, python-format
+msgid "Unser Vorschlag: %(t)s Uhr."
+msgstr "Мы предлагаем %(t)s."
+
+msgid "Wann dürfen wir Sie erwarten?"
+msgstr "Когда вас ждать?"
+
+msgid "Welches Stück?"
+msgstr "Какой отруб?"
+
+msgid "Wir erwarten Sie"
+msgstr "Мы вас ждём"
+
+msgid "noch nicht reserviert"
+msgstr "ещё не забронирован"
+
+msgid "„Voll“ und „ausgebucht“ gelten für die Tische, die wir online vergeben."
+msgstr "«Занято» относится к столам, которые мы отдаём онлайн."
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

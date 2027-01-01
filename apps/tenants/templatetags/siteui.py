@@ -2088,6 +2088,50 @@ def lang_name(obj):
     return format_html('<span lang="{}">{}</span>', lang, text) if lang else text
 
 
+@register.simple_tag
+def evening_cuts(groups):
+    """FB-34.60.10.3: «кусок × вес» для главной — первый раздел, где такая таблица есть."""
+    from apps.catalog import menu_card
+
+    return _menu_part(lambda: next((s for s in menu_card.evening(groups) if s["grid"]), None))
+
+
+@register.simple_tag
+def photo_caption(image):
+    """Подпись фото галереи на языке гостя; перевода нет — исходник с `lang`."""
+    from django.utils.html import format_html
+    from django.utils.translation import get_language
+
+    from apps.catalog.week_plan import text_lang
+
+    words = image.get("alt") if isinstance(image, dict) else None
+    words = words if isinstance(words, dict) else {}
+    lang = text_lang(words)
+    text = words.get(lang or (get_language() or "de")[:2]) or ""
+    return format_html('<span lang="{}">{}</span>', lang, text) if lang else text
+
+
+@register.simple_tag
+def dish_siblings(product):
+    """FB-34.60.10.6: «Welches Stück?» — блюда той же таблицы (`menu_card.siblings`)."""
+    from apps.catalog import menu_card
+
+    return _menu_part(lambda: menu_card.siblings(product), [])
+
+
+@register.simple_tag(takes_context=True)
+def evening_menu(context):
+    """FB-34.60.10.3: «Ein Abend in vier Gängen» — действующий набор по шагам: блюдо шага и то,
+    что можно взять вместо него. None — заказов или набора с тремя шагами нет."""
+    from apps.catalog import menu_card
+    from apps.core import modules
+
+    tenant = getattr(context.get("request"), "tenant", None)
+    if tenant is None or not modules.is_module_active(tenant, "orders"):
+        return None
+    return _menu_part(menu_card.courses)
+
+
 @register.simple_tag(takes_context=True)
 def menu_neighbours(context, product):
     """FB-34.20.4: «Davor/Danach auf der Karte» (`menu_card.neighbours`)."""

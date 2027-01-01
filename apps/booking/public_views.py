@@ -1538,7 +1538,7 @@ def tisch_slots(request):
     if request.method == "POST":
         # FB-34.20.4: форма «Speisekarte» шлёт сюда же — после отказа та же страница с набранным.
         # Дизайн сменили, пока гость писал, — бронь всё равно принимаем, а не теряем молча.
-        return tisch_book(request, here=_is_menu_layout(request) and not _is_embed(request))
+        return tisch_book(request, here=bool(_table_layout(request)) and not _is_embed(request))
     return _tisch_page(request)
 
 
@@ -1577,8 +1577,12 @@ def _tisch_page(request, status=200):
     from apps.core import page_settings
 
     preview = request.GET.get("preview") == "1" and page_settings._may_preview(request)
+    picker = request.GET.get("box") == "wahl"  # выбор стола на главной «Abend» — свой лимит
     if not preview and ratelimit.hit(
-        "tisch_slots", ratelimit.client_ip(request), limit=120, window=60
+        "tisch_wahl" if picker else "tisch_slots",
+        ratelimit.client_ip(request),
+        limit=120,
+        window=60,
     ):
         return HttpResponse(status=429)
     day = _parse_day(asked.get("tag"))
@@ -1588,6 +1592,16 @@ def _tisch_page(request, status=200):
     top = max(1, min(biggest, rule_max, 12))
     party = min(_party_from(asked.get("gaeste")), top)
     today = timezone.localdate()
+    if _table_layout(request) == "abend" and not _is_embed(request):
+        from . import evening
+
+        asked_day = day if asked.get("tag") else None
+        found = evening.choice(tenant, party, tables, day=asked_day, slot=asked.get("slot", ""))
+        if picker:
+            return _picker(request, found, list(range(1, top + 1)))
+        day = found["day"]
+    else:
+        found = None
     fitting = table_rules.fitting_tables(party, tables)
     slots = [(s, e, len(t)) for s, e, t in table_rules.table_slots(day, party, fitting)]
     selected = None
@@ -1598,14 +1612,20 @@ def _tisch_page(request, status=200):
 
     max_day = today + timedelta(days=MAX_DAYS_AHEAD)
     embed = _is_embed(request)
-    sheet = not embed and _is_menu_layout(request)
+    layout = "" if embed else _table_layout(request)
+    sheet = bool(layout)
 
     def has_slots(d):
         return table_rules.has_table_slot(d, party, fitting)
 
+    if found is not None:
+        slots = [(t["start"], t["end"], 1) for t in found["times"] if not t["full"]]
+        selected = found["chosen"] and (found["chosen"]["start"], found["chosen"]["end"])
     # FB-34.20.4: у «Speisekarte» дни идут полосой — месяц не считаем
     cal = (
-        _day_strip(fitting, day, today, max_day)
+        {key: found[key] for key in ("strip", "strip_prev", "strip_next", "today")}
+        if found is not None
+        else _day_strip(fitting, day, today, max_day)
         if sheet
         else _slot_month(has_slots, _cal_first(request, day), today, max_day)
     )
@@ -1637,7 +1657,7 @@ def _tisch_page(request, status=200):
     }
     box, page = "storefront/_booking_slots_box.html", "storefront/booking_slots.html"
     if sheet:
-        box, page = "storefront/speisekarte/_tisch_box.html", "storefront/speisekarte/tisch.html"
+        box, page = f"storefront/{layout}/_tisch_box.html", f"storefront/{layout}/tisch.html"
         wrong = getattr(request, "booking_error", ("", ""))
         ctx.update(
             wishes=table_wishes.WISHES,
@@ -1645,6 +1665,7 @@ def _tisch_page(request, status=200):
             form_token=uuid.uuid4().hex,  # повторная отправка — та же бронь (`_once`)
             # время из ссылки уже заняли — сказать, а не молча снять выбор
             slot_gone=bool(raw_slot) and selected is None and sent is None,
+            evening=found,
             error_field=wrong[0],
             error_text=wrong[1],
             **(_sent_fields(sent) if sent is not None else {}),
@@ -1674,11 +1695,16 @@ STRIP_DAYS = 10
 EVENING_HOUR = 15
 
 
-def _is_menu_layout(request) -> bool:
+#: Устройства со своей страницей стола: всё на одной странице, после отказа — набранное на месте.
+TABLE_LAYOUTS = ("speisekarte", "abend")
+
+
+def _table_layout(request) -> str:
     from apps.tenants import siteconfig, sitetemplates
 
     cfg = siteconfig.normalize(getattr(request.tenant, "site_config", None))
-    return sitetemplates.layout_of(sitetemplates.layout_config(request, cfg)) == "speisekarte"
+    layout = sitetemplates.layout_of(sitetemplates.layout_config(request, cfg))
+    return layout if layout in TABLE_LAYOUTS else ""
 
 
 def _day_strip(fitting, day, today, max_day) -> dict:
@@ -1696,6 +1722,18 @@ def _day_strip(fitting, day, today, max_day) -> dict:
         "today": today,
         "max_day": max_day,
     }
+
+
+def _picker(request, found, parties):
+    """FB-34.60.10: выбор дня, гостей и времени для главной «Abend» — мимо кэша страниц."""
+    response = render(
+        request,
+        "storefront/abend/_wahl.html",
+        {"evening": found, "party_choices": parties, "base": reverse("storefront-tisch")},
+    )
+    response["Cache-Control"] = "private, no-store"
+    response["X-Robots-Tag"] = "noindex"
+    return response
 
 
 def tisch_heute(request):

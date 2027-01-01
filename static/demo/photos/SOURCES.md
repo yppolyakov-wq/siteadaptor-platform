@@ -799,3 +799,8 @@ Slots ohne ehrliches Foto behalten den thematischen SVG-Platzhalter.
 - `burger-rosa-zwiebel.webp` — https://commons.wikimedia.org/wiki/File:Gourmet_Hamburger_(Unsplash).jpg — CC0 1.0 — фон вырезан, сам бургер не менялся
 - `falafel-teller.webp` — https://commons.wikimedia.org/wiki/File:Falafel_-_Sheppy's_2025-07-27.jpg — CC0 1.0 — обрезка по тарелке
 - `sushi-lachs-dreierlei.webp` — https://commons.wikimedia.org/wiki/File:%E7%84%BC%E3%81%8D%E3%82%B5%E3%83%BC%E3%83%A2%E3%83%B3%E3%80%81%E3%82%B5%E3%83%BC%E3%83%A2%E3%83%B3%E3%80%81%E3%81%A8%E3%82%8D%E3%82%B5%E3%83%BC%E3%83%A2%E3%83%B3.jpg — CC0 1.0 — тарелка вырезана, нигири расставлены шире, сами не менялись
+- `garstufe-rare.webp` — собственный рисунок (градиент, скрипт), FB-34.60.10 — CC0
+- `garstufe-medium-rare.webp` — собственный рисунок (градиент, скрипт), FB-34.60.10 — CC0
+- `garstufe-medium.webp` — собственный рисунок (градиент, скрипт), FB-34.60.10 — CC0
+- `garstufe-medium-well.webp` — собственный рисунок (градиент, скрипт), FB-34.60.10 — CC0
+- `garstufe-durch.webp` — собственный рисунок (градиент, скрипт), FB-34.60.10 — CC0

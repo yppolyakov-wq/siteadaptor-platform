@@ -8,6 +8,7 @@ from datetime import timedelta
 from django.utils import timezone
 
 from . import availability, table_rules
+from .models import Resource
 
 #: Дней в полосе; с какого часа предлагаем время сами, пока гость не выбрал.
 STRIP_DAYS = 7
@@ -18,16 +19,28 @@ FREE, FULL, REST, SHUT, NONE = "free", "full", "rest", "shut", "none"
 
 def _times(by_table: dict, fitting) -> list[dict]:
     """Времена дня по порядку, каждое один раз. Свободно — если свободен хоть один годный стол
-    (конец — у того, что достанется первым); `full` — время есть, но все столы на него заняты."""
+    (конец — у того, что достанется первым). `full` — все годные столы в это время заняты
+    бронями; стол свободен, но начинает в другое время — такого времени просто нет в списке."""
     found: dict = {}
     for table in fitting:
         if not table.capacity:  # стол без мест под брони занят не гостями
             continue
         for start, end, left in by_table.get(table.pk, ()):
-            row = found.setdefault(start, {"start": start, "end": end, "full": True})
+            row = found.setdefault(start, {"start": start, "end": end, "full": True, "sure": False})
             if left > 0 and row["full"]:
-                row.update(end=end, full=False)
-    return [found[start] for start in sorted(found)]
+                # стол без своих правил живёт сеткой по полчаса: её конец — не конец ужина
+                row.update(end=end, full=False, sure=bool(table.rules.all()))
+    return [found[s] for s in sorted(found) if not (found[s]["full"] and _idle(s, by_table))]
+
+
+def _idle(start, by_table) -> bool:
+    """Есть ли стол, который в `start` открыт и свободен, хотя сам начинает в другое время."""
+    return any(
+        left > 0 and begin < start < end
+        for slots in by_table.values()
+        if all(begin != start for begin, _end, _left in slots)
+        for begin, end, left in slots
+    )
 
 
 def _state(day, times, hours, closed) -> str:
@@ -49,13 +62,19 @@ def _suggest(times):
 
 def _band(times, chosen) -> dict | None:
     """Полоса вечера: от первого времени до конца последнего стола, в процентах от длины."""
-    if not times or chosen is None:
+    if not times or chosen is None or not chosen["sure"]:
         return None
     begin, finish = times[0]["start"], max(t["end"] for t in times)
     whole = (finish - begin).total_seconds()
     left = round((chosen["start"] - begin).total_seconds() * 100 / whole, 1)
     width = round((chosen["end"] - chosen["start"]).total_seconds() * 100 / whole, 1)
     return {"from": begin, "to": finish, "left": left, "width": min(width, 100 - left)}
+
+
+def _request_only(tenant, party, fitting) -> bool:
+    """Бронь подтверждает хозяин: кнопка обещает «anfragen», а не «reservieren»."""
+    outcome = table_rules.decide(tenant, Resource(type=Resource.TYPE_TABLE), party)
+    return outcome == table_rules.REQUEST or any(t.require_manual_confirm for t in fitting[:1])
 
 
 def choice(tenant, party: int, tables, *, day=None, slot="", suggest=True) -> dict:
@@ -79,6 +98,7 @@ def choice(tenant, party: int, tables, *, day=None, slot="", suggest=True) -> di
     times = by_day[shown]
     chosen = next((t for t in times if slot and t["start"].isoformat() == slot), None)
     lost = bool(slot) and (chosen is None or chosen["full"])
+    asked = bool(slot) and not lost
     if lost:
         chosen = None
     elif chosen is None and suggest:
@@ -92,6 +112,10 @@ def choice(tenant, party: int, tables, *, day=None, slot="", suggest=True) -> di
         "free": any(not t["full"] for t in times),
         "chosen": chosen,
         "lost": lost,
+        "suggested": chosen is not None and not asked,
+        "any_full": any(t["full"] for t in times) or any(c["state"] == FULL for c in strip),
+        "request_only": _request_only(tenant, party, fitting),
+        "near": (shown - today).days < STRIP_DAYS,  # хватает дня недели, дату не повторяем
         "band": _band(times, chosen),
         "strip_prev": first - timedelta(days=STRIP_DAYS) if first > today else None,
         "strip_next": after if after <= horizon else None,

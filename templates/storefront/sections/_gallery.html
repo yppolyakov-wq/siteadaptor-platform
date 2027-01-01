@@ -1,5 +1,5 @@
 {% load i18n siteui %}{# Секция «галерея фото/видео» (M20 ⑤b + T1): сетка изображений + опц. видео. #}
-{% if site.gallery or site.gallery_video %}
+{% if storefront_layout == "abend" and site.gallery|length > 2 and not site.gallery_video and not as_page and not section_row.style %}{% include "storefront/abend/_plaetze.html" %}{% elif site.gallery or site.gallery_video %}
 {% comment %}STU-12f: слот медиа — клик по галерее в Студии открывает её фото. Имя
    атрибута ОТДЕЛЬНОЕ: `data-sf-media` уже занято формой фото витрины (round|wide).{% endcomment %}
 <section data-reveal class="mb-10" data-sf-media-slot="gallery">

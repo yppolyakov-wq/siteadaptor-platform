@@ -171,3 +171,32 @@ def test_strip_goes_on_by_weeks(house):
     far = _choice(house, day=WED.date() + timedelta(days=30))
     assert far["strip_next"] is None and len(far["strip"]) == 3
     assert far["strip_prev"] == WED.date() + timedelta(days=21)
+
+
+def test_free_table_with_other_starts_is_not_full(house):
+    """Один стол сидит с 18 и 20 Uhr и свободен, другой занят в 19:30 — это не «voll»."""
+    _table(2, time(18), length=120)
+    other = _table(2, time(19, 30), length=120)
+    _book(other, _at(19, 30), 120)
+    found = _choice(house, day=WED.date())
+    assert _full(found) == []
+    assert [timezone.localtime(t["start"]).strftime("%H:%M") for t in found["times"]] == [
+        "18:00",
+        "20:00",
+        "21:30",
+    ]
+
+
+def test_table_without_own_rules_promises_no_end(house):
+    _table(2)
+    found = _choice(house)
+    assert found["chosen"] and found["band"] is None
+
+
+def test_suggestion_and_request_are_told(house):
+    _table(6, time(19))
+    house.site_config = {"booking": {"tables": {"instant_max": 2, "online_max": 6}}}
+    found = _choice(house)
+    assert found["suggested"] and not found["request_only"] and not found["any_full"]
+    found = _choice(house, party=4, slot=timezone.localtime(_at(19)).isoformat())
+    assert not found["suggested"] and found["request_only"]

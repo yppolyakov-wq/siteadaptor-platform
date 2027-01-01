@@ -43089,6 +43089,96 @@ msgstr "Siparişinizin tamamı artık %(day)s günü için."
 msgid "Lieferung oder Zeit erst an der Kasse"
 msgstr "Teslimat veya saati kasada seçin"
 
+#, python-format
+msgid "%(guests)s anfragen"
+msgstr "%(guests)s için talep gönder"
+
+#, python-format
+msgid "%(guests)s reservieren"
+msgstr "%(guests)s için ayırt"
+
+#, python-format
+msgid "%(n)s. Gang"
+msgstr "%(n)s. servis"
+
+#, python-format
+msgid "%(t)s Uhr"
+msgstr "saat %(t)s"
+
+msgid "Abend"
+msgstr "Akşam"
+
+msgid "An welchem Abend?"
+msgstr "Hangi akşam?"
+
+msgid "Bis dahin gehört der Tisch Ihnen"
+msgstr "O saate kadar masa sizin"
+
+msgid "Diese Reservierung bestätigen wir persönlich."
+msgstr "Bu rezervasyonu bizzat onaylıyoruz."
+
+msgid "Freie Tage und Zeiten zeigen"
+msgstr "Boş gün ve saatleri göster"
+
+msgid "Für Restaurants am Abend: Tisch zuerst, heller Abendhimmel, Weinrot, schmale große Schrift."
+msgstr "Akşam restoranları için: önce masa, açık akşam göğü, şarap kırmızısı, dar ve büyük yazı."
+
+msgid "Gericht"
+msgstr "Yemek"
+
+msgid "Ihr Abend"
+msgstr "Akşamınız"
+
+#, python-format
+msgid "Ihr Tisch bis %(t)s Uhr."
+msgstr "Masanız saat %(t)s’e kadar."
+
+msgid "Lieber bei uns essen?"
+msgstr "Bizde yemek ister misiniz?"
+
+msgid "Menü ansehen"
+msgstr "Menüye bak"
+
+msgid "Namen und Wünsche tragen Sie im nächsten Schritt ein."
+msgstr "Adınızı ve isteklerinizi bir sonraki adımda yazın."
+
+msgid "Noch keinen Tisch? Tag und Uhrzeit wählen Sie in einer Minute."
+msgstr "Henüz masanız yok mu? Gün ve saati bir dakikada seçin."
+
+msgid "Ruhetag"
+msgstr "Kapalı"
+
+msgid "So sieht es bei uns aus"
+msgstr "Mekânımız böyle görünüyor"
+
+msgid "Sofort bestätigt."
+msgstr "Anında onaylanır."
+
+msgid "Tisch am Abend → Karte → Plätze → Team → Anfahrt"
+msgstr "Akşam masası → menü → yerler → ekip → yol tarifi"
+
+msgid "Tisch anfragen"
+msgstr "Masa talep et"
+
+#, python-format
+msgid "Unser Vorschlag: %(t)s Uhr."
+msgstr "Önerimiz: saat %(t)s."
+
+msgid "Wann dürfen wir Sie erwarten?"
+msgstr "Sizi ne zaman bekleyelim?"
+
+msgid "Welches Stück?"
+msgstr "Hangi parça?"
+
+msgid "Wir erwarten Sie"
+msgstr "Sizi bekliyoruz"
+
+msgid "noch nicht reserviert"
+msgstr "henüz ayırtılmadı"
+
+msgid "„Voll“ und „ausgebucht“ gelten für die Tische, die wir online vergeben."
+msgstr "“Dolu”, çevrim içi verdiğimiz masalar için geçerlidir."
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

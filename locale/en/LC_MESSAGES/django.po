@@ -42942,6 +42942,96 @@ msgstr "Your whole order is now for %(day)s."
 msgid "Lieferung oder Zeit erst an der Kasse"
 msgstr "Delivery, or choose the time at checkout"
 
+#, python-format
+msgid "%(guests)s anfragen"
+msgstr "Request a table for %(guests)s"
+
+#, python-format
+msgid "%(guests)s reservieren"
+msgstr "book for %(guests)s"
+
+#, python-format
+msgid "%(n)s. Gang"
+msgstr "Course %(n)s"
+
+#, python-format
+msgid "%(t)s Uhr"
+msgstr "%(t)s"
+
+msgid "Abend"
+msgstr "Evening"
+
+msgid "An welchem Abend?"
+msgstr "Which evening?"
+
+msgid "Bis dahin gehört der Tisch Ihnen"
+msgstr "The table is yours until then"
+
+msgid "Diese Reservierung bestätigen wir persönlich."
+msgstr "We confirm this booking personally."
+
+msgid "Freie Tage und Zeiten zeigen"
+msgstr "Show free days and times"
+
+msgid "Für Restaurants am Abend: Tisch zuerst, heller Abendhimmel, Weinrot, schmale große Schrift."
+msgstr "For evening restaurants: table first, a light evening sky, wine red, tall narrow type."
+
+msgid "Gericht"
+msgstr "Dish"
+
+msgid "Ihr Abend"
+msgstr "Your evening"
+
+#, python-format
+msgid "Ihr Tisch bis %(t)s Uhr."
+msgstr "Your table until %(t)s."
+
+msgid "Lieber bei uns essen?"
+msgstr "Rather eat in?"
+
+msgid "Menü ansehen"
+msgstr "View the menu"
+
+msgid "Namen und Wünsche tragen Sie im nächsten Schritt ein."
+msgstr "Add your name and wishes in the next step."
+
+msgid "Noch keinen Tisch? Tag und Uhrzeit wählen Sie in einer Minute."
+msgstr "No table yet? Pick a day and time in a minute."
+
+msgid "Ruhetag"
+msgstr "Closed"
+
+msgid "So sieht es bei uns aus"
+msgstr "This is what it looks like here"
+
+msgid "Sofort bestätigt."
+msgstr "Confirmed straight away."
+
+msgid "Tisch am Abend → Karte → Plätze → Team → Anfahrt"
+msgstr "Evening table → menu → seats → team → directions"
+
+msgid "Tisch anfragen"
+msgstr "Request a table"
+
+#, python-format
+msgid "Unser Vorschlag: %(t)s Uhr."
+msgstr "Our suggestion: %(t)s."
+
+msgid "Wann dürfen wir Sie erwarten?"
+msgstr "When may we expect you?"
+
+msgid "Welches Stück?"
+msgstr "Which cut?"
+
+msgid "Wir erwarten Sie"
+msgstr "We look forward to seeing you"
+
+msgid "noch nicht reserviert"
+msgstr "not booked yet"
+
+msgid "„Voll“ und „ausgebucht“ gelten für die Tische, die wir online vergeben."
+msgstr "“Full” and “fully booked” refer to the tables we offer online."
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

@@ -1,0 +1,48 @@
+{% load i18n %}{% comment %}Выбор стола на главной: кусок страницы брони подменяется на месте. Сбой, лимит или старый
+браузер — остаётся форма, а нажатая ссылка ведёт на страницу брони.{% endcomment %}<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
+(function () {
+  var box = document.querySelector("[data-ab-wahl]"), live = document.querySelector("[data-ab-live]"), turn = 0;
+  if (!box || !window.fetch) return;
+  // предпросмотр дизайна: кусок должен прийти от того же дизайна
+  var extra = ["preview", "bundle", "look"].map(function (k) {
+    var v = new URLSearchParams(location.search).get(k);
+    return v ? "&" + k + "=" + encodeURIComponent(v) : "";
+  }).join("");
+  function load(url, from) {
+    var mine = ++turn, stop = window.AbortController && new AbortController();
+    var timer = setTimeout(function () { if (stop) stop.abort(); }, 8000);
+    box.setAttribute("aria-busy", "true");
+    fetch(url + (url.indexOf("?") < 0 ? "?" : "&") + "box=wahl" + extra, { credentials: "same-origin", signal: stop ? stop.signal : undefined }).then(function (r) {
+      if (!r.ok || r.redirected) throw new Error(r.status);
+      return r.text();
+    }).then(function (html) {
+      clearTimeout(timer);
+      if (mine !== turn) return;
+      box.removeAttribute("aria-busy");
+      box.innerHTML = html;
+      if (!from) return;
+      var gone = box.querySelector(".sk-alert"), href = from.getAttribute("href");
+      var step = from.closest("section"), name = step && step.getAttribute("aria-labelledby");
+      var same = name && box.querySelector('[aria-labelledby="' + name + '"]') || box;
+      var to = gone || [].filter.call(same.querySelectorAll("a"), function (a) { return a.getAttribute("href") === href; })[0] || same.querySelector("[aria-current]") || same;
+      if (!to.matches("a")) to.setAttribute("tabindex", "-1");
+      to.focus({ preventScroll: true });
+      var said = box.querySelector("[data-ab-status]");
+      live.textContent = "";
+      setTimeout(function () { if (mine === turn && !gone) live.textContent = said ? said.textContent : ""; }, 60);
+    }).catch(function () {
+      clearTimeout(timer);
+      if (mine !== turn) return;
+      box.removeAttribute("aria-busy");
+      if (from) location.href = from.href; // страница брони скажет сама
+    });
+  }
+  box.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest(".ab-pick a[href*='?tag=']");
+    if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    load(a.getAttribute("href"), a);
+  });
+  load(box.getAttribute("data-ab-wahl") + "?gaeste=2");
+})();
+</script>
