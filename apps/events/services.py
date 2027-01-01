@@ -572,13 +572,23 @@ def _add_months(dt, n):
 
 
 def _shift(dt, interval, i):
-    from datetime import timedelta
+    """Дата повтора с тем же МЕСТНЫМ временем: курс «19:00» остаётся в 19:00 и после перевода
+    часов (FB-34.70.0). Из базы время приходит в UTC — недели, прибавленные к UTC, сдвигали час,
+    а месяц у полуночных событий считался по чужой дате. Часа, которого в эту ночь нет,
+    не бывает — запись уходит на час вперёд; повторённый час берётся первый."""
+    from datetime import UTC, timedelta
 
+    from django.utils import timezone
+
+    zone = timezone.get_default_timezone()  # Europe/Berlin; не зависит от activate() запроса
+    wall = timezone.localtime(dt, zone).replace(tzinfo=None, fold=0)
     if interval == "weekly":
-        return dt + timedelta(weeks=i)
-    if interval == "biweekly":
-        return dt + timedelta(weeks=2 * i)
-    return _add_months(dt, i)  # monthly
+        wall += timedelta(weeks=i)
+    elif interval == "biweekly":
+        wall += timedelta(weeks=2 * i)
+    else:  # monthly
+        wall = _add_months(wall, i)
+    return wall.replace(tzinfo=zone).astimezone(UTC)
 
 
 def create_series(source, *, interval, count):
