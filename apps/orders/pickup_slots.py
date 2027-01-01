@@ -143,7 +143,9 @@ def parse(raw):
         dt = datetime.fromisoformat(value)
         if timezone.is_naive(dt):
             dt = timezone.make_aware(dt)
-        return _utc(dt)
+        slot = _utc(dt)
+        timezone.localtime(slot)  # край календаря бывает и в местном времени: 31.12.9999 23:30 UTC
+        return slot
     except (ValueError, OverflowError):  # и «0001-01-01T00:00» — дата за краем календаря
         return None
 

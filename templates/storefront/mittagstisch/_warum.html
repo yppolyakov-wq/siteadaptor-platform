@@ -1,0 +1,1 @@
+{% load i18n %}{% comment %}Почему на этот день не заказать (`lunch_week._refusal`). Вход: d.{% endcomment %}{% if d.refusal == "sold_out" %}{% trans "ausverkauft" %}{% elif d.refusal == "full" %}{% trans "keine Abholzeit frei" %}{% elif d.refusal == "lead" %}{% trans "nur auf Vorbestellung" %}{% else %}{% trans "noch nicht bestellbar" %}{% endif %}

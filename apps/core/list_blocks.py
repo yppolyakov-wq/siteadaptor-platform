@@ -1015,6 +1015,14 @@ def section_data(row: dict) -> dict:
     return data
 
 
+def own_choice(row: dict) -> bool:
+    """Владелец сам выбрал, ЧТО показывает секция товаров: категория, «только…» или порядок."""
+    data = section_data(row)
+    if data.get("only") or data.get("category") or data.get("collection"):
+        return True
+    return (data.get("sort") or "featured") != "featured"
+
+
 def section_limit(cfg: dict, row: dict):
     """Сколько карточек у встроенной строки: лимит секции (и её «ряды», LAY-3c), а у
     услуг и номеров, где лимита нет, — все или «колонки × ряды», если ряды заданы

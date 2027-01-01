@@ -91,10 +91,10 @@ def test_the_link_of_a_day_opens_the_dish_on_that_day_and_the_cart_takes_it(shop
 def test_a_lost_day_is_said_and_not_silently_changed(shop):
     _dish("Suppe", 0, 1, 2, 3, 4)
     page = _dish_page(shop(), "Suppe", "?tag=2027-01-11")
-    assert "Am Mo, 11.01. geht es nicht mehr" in page and "Abholen am Mi, 13.01. um" in page
+    assert "Am Mo, 11.01. geht es nicht." in page and "Abholen am Mi, 13.01. um" in page
     assert 'id="mi-asked"' in page and 'aria-describedby="mi-asked"' in page
     assert 'href="?tag=2027-01-14#mi-wann"' in page
-    assert "geht es nicht mehr" not in _dish_page(shop(), "Suppe", "?tag=quatsch")
+    assert "geht es nicht." not in _dish_page(shop(), "Suppe", "?tag=quatsch")
 
 
 def test_a_dish_without_a_free_time_has_no_button(shop):

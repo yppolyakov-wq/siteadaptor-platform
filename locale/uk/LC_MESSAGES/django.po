@@ -43310,8 +43310,8 @@ msgid "Abholen am %(day)s um"
 msgstr "Забрати %(day)s о"
 
 #, python-format
-msgid "Am %(day)s geht es nicht mehr. Das ist der nächste freie Tag."
-msgstr "На %(day)s вже не можна. Це найближчий вільний день."
+msgid "Am %(day)s geht es nicht. Das ist der nächste freie Tag."
+msgstr "На %(day)s не можна. Це найближчий вільний день."
 
 msgid "Lieber an einem anderen Tag?"
 msgstr "Краще іншого дня?"
@@ -43331,9 +43331,6 @@ msgstr "Веганські обіди"
 msgid "Erbsengrün und Karotte, sehr kräftige Schrift, runde Knöpfe."
 msgstr "Горошковий зелений і морква, дуже щільний шрифт, круглі кнопки."
 
-msgid "Hier ist alles vegan"
-msgstr "Тут усе веганське"
-
 msgid "Was sollen wir ausblenden?"
 msgstr "Що прибрати?"
 
@@ -43346,6 +43343,33 @@ msgstr "містить: %(names)s"
 
 msgid "Allergene: keine Angabe"
 msgstr "Алергени: немає відомостей"
+
+msgid "nur auf Vorbestellung"
+msgstr "лише за попереднім замовленням"
+
+msgid "noch nicht bestellbar"
+msgstr "замовлення ще не відкрите"
+
+#, python-format
+msgid "„%(item)s“ gibt es am %(day)s nicht."
+msgstr "«%(item)s» %(day)s не готують."
+
+msgid "Diese Gerichte gibt es nicht am selben Tag. Eine Bestellung gilt für einen Tag – bitte nehmen Sie eines heraus und bestellen Sie es getrennt."
+msgstr "Ці страви готують у різні дні. Одне замовлення — на один день: приберіть одну й замовте її окремо."
+
+msgid "keine Abholzeit frei"
+msgstr "немає вільного часу"
+
+#, python-format
+msgid "Ihre Zeit %(when)s ist nicht mehr möglich. Bitte wählen Sie eine andere."
+msgstr "Ваш час %(when)s більше не підходить. Виберіть, будь ласка, інший."
+
+#, python-format
+msgid "Ihre ganze Bestellung gilt jetzt für %(day)s."
+msgstr "Усе замовлення тепер на %(day)s."
+
+msgid "Lieferung oder Zeit erst an der Kasse"
+msgstr "Доставка або час під час оформлення"
 
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"

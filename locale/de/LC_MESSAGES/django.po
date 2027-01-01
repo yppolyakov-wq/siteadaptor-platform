@@ -42968,8 +42968,8 @@ msgid "Abholen am %(day)s um"
 msgstr "Abholen am %(day)s um"
 
 #, python-format
-msgid "Am %(day)s geht es nicht mehr. Das ist der nächste freie Tag."
-msgstr "Am %(day)s geht es nicht mehr. Das ist der nächste freie Tag."
+msgid "Am %(day)s geht es nicht. Das ist der nächste freie Tag."
+msgstr "Am %(day)s geht es nicht. Das ist der nächste freie Tag."
 
 msgid "Lieber an einem anderen Tag?"
 msgstr "Lieber an einem anderen Tag?"
@@ -42989,9 +42989,6 @@ msgstr "Veganes Mittagessen"
 msgid "Erbsengrün und Karotte, sehr kräftige Schrift, runde Knöpfe."
 msgstr "Erbsengrün und Karotte, sehr kräftige Schrift, runde Knöpfe."
 
-msgid "Hier ist alles vegan"
-msgstr "Hier ist alles vegan"
-
 msgid "Was sollen wir ausblenden?"
 msgstr "Was sollen wir ausblenden?"
 
@@ -43004,6 +43001,33 @@ msgstr "enthält %(names)s"
 
 msgid "Allergene: keine Angabe"
 msgstr "Allergene: keine Angabe"
+
+msgid "nur auf Vorbestellung"
+msgstr "nur auf Vorbestellung"
+
+msgid "noch nicht bestellbar"
+msgstr "noch nicht bestellbar"
+
+#, python-format
+msgid "„%(item)s“ gibt es am %(day)s nicht."
+msgstr "„%(item)s“ gibt es am %(day)s nicht."
+
+msgid "Diese Gerichte gibt es nicht am selben Tag. Eine Bestellung gilt für einen Tag – bitte nehmen Sie eines heraus und bestellen Sie es getrennt."
+msgstr "Diese Gerichte gibt es nicht am selben Tag. Eine Bestellung gilt für einen Tag – bitte nehmen Sie eines heraus und bestellen Sie es getrennt."
+
+msgid "keine Abholzeit frei"
+msgstr "keine Abholzeit frei"
+
+#, python-format
+msgid "Ihre Zeit %(when)s ist nicht mehr möglich. Bitte wählen Sie eine andere."
+msgstr "Ihre Zeit %(when)s ist nicht mehr möglich. Bitte wählen Sie eine andere."
+
+#, python-format
+msgid "Ihre ganze Bestellung gilt jetzt für %(day)s."
+msgstr "Ihre ganze Bestellung gilt jetzt für %(day)s."
+
+msgid "Lieferung oder Zeit erst an der Kasse"
+msgstr "Lieferung oder Zeit erst an der Kasse"
 
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"

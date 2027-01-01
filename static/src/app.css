@@ -3537,6 +3537,7 @@ html:not(.dark) [data-sf-look="vegan"] :is(.text-indigo-600:not(.bg-indigo-600),
 .mi-days a { display: flex; align-items: center; min-height: 44px; padding: 0 .875rem; border-radius: 14px; background: var(--lf-sky); font-weight: 600; }
 .mi-days a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .mi-days a[aria-current] { background: var(--mi-sun); color: var(--mi-sun-ink); font-weight: 700; box-shadow: inset 0 0 0 2px currentColor; }
+.mi-later { margin-top: .75rem; }
 .lf-form .mi-times { margin-bottom: .5rem; }
 :is(.lf-form .mi-time span, .lf-form .mi-seg) { background: var(--lf-sky); }
 .lf-form .mi-time input:checked + span { background: var(--lf-btn); }

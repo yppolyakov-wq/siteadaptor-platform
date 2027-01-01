@@ -470,7 +470,7 @@ def erbsen_kit(kit_cls):
         subdomain="erbsenzeit",
         look="vegan",
         title="Jeden Mittag ein anderes Gericht",
-        text="Ein kleiner Salat ist immer dabei.",
+        text="Hier ist alles vegan. Ein kleiner Salat ist immer dabei.",
         photo="vegan-food",
         menus=_menus("Hier essen", "Für Teams", "🫛"),
         categories=_erbsen_categories(),

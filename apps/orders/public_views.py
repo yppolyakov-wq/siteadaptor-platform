@@ -14,7 +14,8 @@ from django.core.exceptions import ValidationError
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils.formats import number_format
+from django.utils import timezone
+from django.utils.formats import date_format, number_format
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET, require_POST
 
@@ -857,16 +858,22 @@ def cart_add(request):
     # FB-34.60.9.3: время, выбранное у блюда; не подошло — ни корзина, ни прежний выбор не меняются
     slot = None
     if raw_slot := request.POST.get("pickup_slot"):
-        there = preorder.cart_products(
+        # мусор — без чтения корзины: отказ назовёт `check`, день остальных товаров уже не важен
+        there = pickup_slots.parse(raw_slot) and preorder.cart_products(
             _cart_items(request), _combo_items(request), _pool_items(request)
         )
-        slot, error = pickup_choice.check(request, raw_slot, [product, *there])
+        slot, error = pickup_choice.check(request, raw_slot, [product, *(there or ())])
         if error:
             return _add_error(request, error, product_pk=product.pk)
     cart[key] = min(cart.get(key, 0) + qty, MAX_QTY)
     request.session[CART_SESSION_KEY] = cart
     if slot is not None:
+        before = pickup_choice.current(request)
         request.session[pickup_choice.SESSION_KEY] = slot.isoformat()
+        day = timezone.localtime(slot).date()
+        if there and before is not None and before.date() != day:
+            said = _("Ihre ganze Bestellung gilt jetzt für %(day)s.")
+            messages.info(request, said % {"day": date_format(day, "D, d.m.")})
     _remember_attribution(request)
     if request.headers.get(
         "X-Tk-Bag"
@@ -1351,6 +1358,13 @@ def cart_view(request):
             products=lead_products,
         )
     )
+    from apps.tenants import sitetemplates
+
+    if sitetemplates.layout_of(_cfg) == "mittagstisch":
+        from apps.catalog import lunch_week
+
+        chosen = pickup_choice.stored(request)
+        ctx.update(lunch_week.cart_days(tenant, lead_products, ctx, chosen))
     # FB-33 M2i (ревью): введённое до ошибки оформления — один раз в поля формы
     kept = request.session.pop(CHECKOUT_INPUT_KEY, None)
     if isinstance(kept, dict):

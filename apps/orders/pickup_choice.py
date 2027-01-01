@@ -58,6 +58,12 @@ def check(request, raw, products) -> tuple:
     range_ = DayRange(tenant)
     wrong = next((p for p in products if not range_.has(p, day)), None)
     if wrong is not None and day >= timezone.localdate():
+        need = preorder.need([wrong])
+        if wrong.available_on(day) and need is not None and day < need.first_day():
+            return None, preorder.first_day_text(str(wrong), need.first_day())
+        if len(products) == 1:
+            said = _("„%(item)s“ gibt es am %(day)s nicht.")
+            return None, said % {"item": wrong, "day": date_format(day, "D, d.m.")}
         return None, _(
             "„%(item)s“ gibt es am %(day)s nicht. Eine Bestellung gilt für einen Tag – "
             "bitte bestellen Sie es getrennt."
@@ -79,6 +85,13 @@ def current(request, now=None):
     if cfg is None or slot < (now or timezone.now()) + timedelta(minutes=cfg["lead"]):
         return None
     return timezone.localtime(slot)
+
+
+def stored(request):
+    """Сохранённое время как есть, и просроченное тоже: касса говорит, что оно больше не подходит."""
+    session = getattr(request, "session", None)
+    raw = session.get(SESSION_KEY) if session is not None else None
+    return pickup_slots.parse(raw) if isinstance(raw, str) else None
 
 
 def as_input(request) -> dict:

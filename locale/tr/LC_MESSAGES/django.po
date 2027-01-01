@@ -43028,8 +43028,8 @@ msgid "Abholen am %(day)s um"
 msgstr "%(day)s günü teslim alma saati"
 
 #, python-format
-msgid "Am %(day)s geht es nicht mehr. Das ist der nächste freie Tag."
-msgstr "%(day)s artık mümkün değil. En yakın uygun gün bu."
+msgid "Am %(day)s geht es nicht. Das ist der nächste freie Tag."
+msgstr "%(day)s mümkün değil. En yakın boş gün bu."
 
 msgid "Lieber an einem anderen Tag?"
 msgstr "Başka bir gün mü olsun?"
@@ -43049,9 +43049,6 @@ msgstr "Vegan öğle yemeği"
 msgid "Erbsengrün und Karotte, sehr kräftige Schrift, runde Knöpfe."
 msgstr "Bezelye yeşili ve havuç, çok kalın yazı, yuvarlak düğmeler."
 
-msgid "Hier ist alles vegan"
-msgstr "Burada her şey vegan"
-
 msgid "Was sollen wir ausblenden?"
 msgstr "Neyi gizleyelim?"
 
@@ -43064,6 +43061,33 @@ msgstr "%(names)s içerir"
 
 msgid "Allergene: keine Angabe"
 msgstr "Alerjenler: bilgi yok"
+
+msgid "nur auf Vorbestellung"
+msgstr "yalnızca ön siparişle"
+
+msgid "noch nicht bestellbar"
+msgstr "henüz sipariş alınmıyor"
+
+#, python-format
+msgid "„%(item)s“ gibt es am %(day)s nicht."
+msgstr "“%(item)s” %(day)s günü yok."
+
+msgid "Diese Gerichte gibt es nicht am selben Tag. Eine Bestellung gilt für einen Tag – bitte nehmen Sie eines heraus und bestellen Sie es getrennt."
+msgstr "Bu yemekler aynı gün yok. Bir sipariş tek bir gün içindir; lütfen birini çıkarıp ayrı sipariş verin."
+
+msgid "keine Abholzeit frei"
+msgstr "boş teslim saati yok"
+
+#, python-format
+msgid "Ihre Zeit %(when)s ist nicht mehr möglich. Bitte wählen Sie eine andere."
+msgstr "Seçtiğiniz saat (%(when)s) artık mümkün değil. Lütfen başka bir saat seçin."
+
+#, python-format
+msgid "Ihre ganze Bestellung gilt jetzt für %(day)s."
+msgstr "Siparişinizin tamamı artık %(day)s günü için."
+
+msgid "Lieferung oder Zeit erst an der Kasse"
+msgstr "Teslimat veya saati kasada seçin"
 
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"

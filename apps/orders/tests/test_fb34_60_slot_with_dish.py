@@ -81,7 +81,7 @@ def test_second_day_does_not_silently_move_the_first_dish(cook):
     assert "„Paneer“ gibt es am Do, 14.01. nicht" in said
 
 
-@pytest.mark.parametrize("kind", ["full", "gone", "off_grid", "junk"])
+@pytest.mark.parametrize("kind", ["full", "gone", "off_grid", "junk", "edge"])
 def test_time_that_is_not_free_is_refused(cook, kind):
     tenant, dish = cook(), ProductFactory()
     at = WED.replace(hour=13)
@@ -97,6 +97,7 @@ def test_time_that_is_not_free_is_refused(cook, kind):
         "gone": WED.replace(hour=11, minute=45),
         "off_grid": at.replace(minute=7),
         "junk": "morgen\x00",
+        "edge": "9999-12-31T23:30:00+00:00",
     }[kind]
     cart, choice, said = _add(tenant, dish, raw)
     assert cart == {} and choice is None and said
@@ -124,3 +125,23 @@ def test_without_the_field_everything_is_as_before(cook):
     dish = ProductFactory(available_weekdays=[3])
     cart, choice, _said = _add(cook(), dish)
     assert cart == {f"{dish.pk}:": 1} and choice is None
+
+
+def test_a_single_dish_is_refused_without_talk_of_a_second_one(cook):
+    tenant = cook()
+    said = str(_add(tenant, ProductFactory(available_weekdays=[2]), THU.replace(hour=13))[2])
+    assert "gibt es am Do, 14.01. nicht" in said and "getrennt" not in said
+    said = str(_add(tenant, ProductFactory(order_lead_days=3), THU.replace(hour=13))[2])
+    assert "frühestens" in said and "getrennt" not in said
+
+
+def test_a_new_day_moves_the_whole_order_and_says_so(cook):
+    tenant, dal, korma = cook(), ProductFactory(), ProductFactory(available_weekdays=[3])
+    session = {
+        "cart": {f"{dal.pk}:": 1},
+        "pickup_choice": WED.replace(hour=13).isoformat(),
+    }
+    said = str(_add(tenant, korma, THU.replace(hour=13), session)[2])
+    assert "ganze Bestellung gilt jetzt für Do, 14.01." in said
+    said = str(_add(tenant, dal, WED.replace(hour=13, minute=15), session)[2])
+    assert "ganze Bestellung" not in said

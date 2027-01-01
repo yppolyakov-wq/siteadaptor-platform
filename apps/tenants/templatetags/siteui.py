@@ -1886,10 +1886,11 @@ def lunch_times(context, product):
             chosen=pickup_choice.current(request),
             table=_at_table(request),
         )
-        if found and not found["days"]:
-            if any(m.kind != "pickup" for m in shipping.methods(request.tenant)):
-                return None
-        return found
+        if not found:
+            return found
+        # с доставкой время самовывоза не обязательно: его спросит касса
+        found["optional"] = any(m.kind != "pickup" for m in shipping.methods(request.tenant))
+        return found if found["days"] or not found["optional"] else None
 
     memo = request.__dict__.setdefault("_lunch_times", {})
     if product.pk not in memo:
@@ -1936,10 +1937,15 @@ def lunch_hidden(product, off):
 
 @register.simple_tag(takes_context=True)
 def lunch_daily(context, products):
-    """FB-34.60.9: «Immer da» — столько блюд, сколько владелец выбрал карточек секции."""
+    """FB-34.60.9: «Immer da» — столько блюд, сколько владелец выбрал карточек секции. Своя
+    выборка секции (категория, «только…», порядок) сильнее: из неё — те, что есть каждый день."""
     from apps.catalog import lunch_week as weeks
+    from apps.core import list_blocks
 
     tenant = context["request"].tenant
+    row = context.get("section_row")
+    if row and list_blocks.own_choice(row):
+        return _menu_part(lambda: weeks.daily_of(tenant, products), [])
     return _menu_part(lambda: weeks.daily(tenant, len(products)), [])
 
 

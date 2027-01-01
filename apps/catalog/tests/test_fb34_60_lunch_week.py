@@ -158,3 +158,117 @@ def test_queries_do_not_grow_with_dishes(cook):
     with CaptureQueriesContext(connection) as many:
         lunch_week.week(tenant)
     assert len(many) == len(few)
+
+
+def test_a_dish_out_of_stock_gives_way_to_the_second_one(cook):
+    _dish("Paneer", 2, badge="tagesgericht", stock_quantity=0)
+    _dish("Aloo", 2)
+    day = lunch_week.week(cook())["open"]
+    assert str(day["dish"]["product"]) == "Aloo" and day["order"] and day["date"] == WED.date()
+
+
+@pytest.mark.parametrize(
+    "fields, said",
+    [
+        ({"stock_quantity": 0}, "sold_out"),
+        ({"sold_out_until": WED.date()}, "sold_out"),
+        ({"order_lead_days": 1}, "lead"),
+    ],
+)
+def test_sold_out_is_said_only_when_it_is_sold_out(cook, fields, said):
+    _dish("Paneer", 2, **fields)
+    _dish("Korma", 3)
+    days = lunch_week.week(cook())["days"]
+    assert days[2]["refusal"] == said and not days[2]["order"]
+    assert days[3]["refusal"] == "" and days[3]["order"]
+
+
+def test_a_dish_too_far_ahead_is_not_sold_out(cook):
+    _dish("Fisch", 4, order_ahead_days=1)
+    _dish("Korma", 3)
+    assert lunch_week.week(cook())["days"][4]["refusal"] == "ahead"
+
+
+def test_next_week_opens_when_the_last_slot_of_friday_is_gone(cook, monkeypatch):
+    _plan()
+    _at(monkeypatch, WED + timedelta(days=2, minutes=45))
+    shown = lunch_week.week(cook(slots={**SLOTS, "lead": 120, "days": 14}))
+    assert shown["open"]["date"] == WED.date() + timedelta(days=5)
+    assert shown["open"]["order"]
+
+
+def test_all_dishes_of_a_closed_day_stay_in_the_sections():
+    rows = [{"product": ProductFactory(name={"de": n})} for n in "ab"]
+    day = {"dish": rows[0], "also": rows[1:], "closed": True}
+    assert len(lunch_week.without_week({"days": [day]}, [{"rows": rows}])[0]["rows"]) == 2
+
+
+def test_the_next_free_day_counts_from_the_asked_one(cook):
+    dish = _dish("Suppe", 0, 1, 2, 4)
+    when = lunch_week.times_for(cook(), dish, day=WED.date() + timedelta(days=1))
+    assert when["day"] == WED.date() + timedelta(days=2) and when["asked"]
+
+
+def test_a_far_day_is_among_the_links(cook):
+    dish = ProductFactory()
+    far = WED.date() + timedelta(days=12)
+    when = lunch_week.times_for(cook(slots={**SLOTS, "days": 14}), dish, day=far)
+    assert when["day"] == far and [d["date"] for d in when["days"] if d["on"]] == [far]
+
+
+def test_checkout_keeps_only_days_that_have_every_dish(cook):
+    from apps.orders import pickup_slots
+
+    tenant = cook()
+    both, late, early = _dish("Suppe", 3, 4), _dish("Korma", 3), _dish("Dal", 0)
+    ctx = pickup_slots.context(tenant, products=[both, late])
+    left = lunch_week.cart_days(tenant, [both, late], ctx)
+    assert {day.weekday() for day, _row in left["pickup_slot_days"]} == {3}
+    assert "preorder_text" not in left
+    none = lunch_week.cart_days(tenant, [late, early], ctx)
+    assert none["pickup_slot_days"] == [] and "nicht am selben Tag" in none["preorder_text"]
+    assert lunch_week.cart_days(tenant, [ProductFactory()], ctx) == {}
+
+
+def _full(day, hours=range(11, 15)):
+    guest = Customer.objects.create(name="Anna")
+    for hour in hours:
+        for minute in (0, 15, 30, 45):
+            for n in range(2):
+                at = day.replace(hour=hour, minute=minute)
+                Order.objects.create(
+                    reference_code=f"{day:%d}{hour}{minute}{n}",
+                    customer=guest,
+                    fulfillment=Order.FULFILLMENT_PICKUP,
+                    pickup_slot=at,
+                )
+
+
+def test_a_full_day_says_why(cook):
+    _plan()
+    _full(WED + timedelta(days=1))
+    days = lunch_week.week(cook())["days"]
+    assert days[3]["refusal"] == "full" and not days[3]["order"]
+
+
+def test_a_chosen_time_that_is_gone_is_told(cook):
+    _plan()
+    tenant, at = cook(), WED.replace(hour=13)
+    assert lunch_week.week(tenant, chosen=at)["lost"] is None
+    dish = _dish("Suppe", 2, 3)
+    assert lunch_week.times_for(tenant, dish, chosen=at)["lost"] is None
+    _full(WED, hours=(13,))
+    assert lunch_week.week(tenant, chosen=at)["lost"] == at
+    assert lunch_week.times_for(tenant, dish, chosen=at)["lost"] == at
+    assert lunch_week.times_for(tenant, dish, chosen=at, day=WED.date())["lost"] is None
+
+
+def test_checkout_tells_that_the_chosen_time_is_gone(cook):
+    from apps.orders import pickup_slots
+
+    tenant, dish = cook(), _dish("Suppe", 2, 3)
+    ctx = pickup_slots.context(tenant, products=[dish])
+    at = WED.replace(hour=13)
+    assert "preorder_text" not in lunch_week.cart_days(tenant, [dish], ctx, at)
+    gone = lunch_week.cart_days(tenant, [dish], ctx, at - timedelta(hours=2))
+    assert "nicht mehr möglich" in gone["preorder_text"]
