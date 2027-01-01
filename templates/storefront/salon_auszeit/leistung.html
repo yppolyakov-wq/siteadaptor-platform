@@ -8,11 +8,8 @@
     <h1 class="sp-title" data-edit-model="service" data-edit-pk="{{ service.pk }}" data-edit-field="name"{% if visit.name_lang %} lang="{{ visit.name_lang }}"{% endif %}>{{ service.name_localized }}</h1></div>
   <div class="sa-trio{% if not gift %} sa-duo{% endif %}{% if not service.image_url %} sa-solo{% endif %}">
     <div data-sp-part="besuch">{% include "storefront/salon_preise/_leistung_besuch.html" %}</div>
-    {% if service.image_url %}{% include "storefront/salon_auszeit/_uhr.html" with photo=service.image_url alt=service.name_localized %}{% endif %}
-    {% if gift %}<section class="sa-present" aria-labelledby="sa-present-h"><h2 class="sp-visit-title" id="sa-present-h">{% trans "Zum Verschenken" %}</h2>
-      <p>{% trans "Als Gutschein über den Betrag, mit Ihrem Gruß. Er kommt per E-Mail zu Ihnen." %}</p>
-      {% include "storefront/salon_auszeit/_karte_geschenk.html" %}
-      <a href="{% url 'storefront-gutschein' %}{% if gift_eur %}?betrag={{ gift_eur }}{% endif %}" class="sp-button">{% trans "Verschenken" %}</a></section>{% endif %}
+    {% if service.image_url %}{% include "storefront/salon_auszeit/_uhr.html" with photo=service.image_url %}{% endif %}
+    {% if gift %}<section class="sa-present" aria-labelledby="sa-present-h" data-sp-part="geschenk">{% include "storefront/salon_auszeit/_verschenken.html" %}</section>{% endif %}
   </div>
   <div data-sp-part="wahl" class="sa-choice">{% include "storefront/salon_preise/_leistung_wahl.html" %}</div>
   {% if jobs_active %}<button type="button" data-quick-url="{% url 'storefront-anfrage-modal' %}?betreff={{ service.name|urlencode }}" class="sp-soft-button">{% trans "Request a quote" %}</button>{% endif %}

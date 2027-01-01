@@ -60,7 +60,7 @@
       if (!twin && a.id.indexOf("st-l-") === 0) { // к кому теперь; на компьютере имя стоит в итоге
         var bei = document.getElementById("st-bei"); if (bei && bei.offsetParent) twin = bei;
       }
-      if (!twin && a.closest(".sp-more")) twin = document.querySelector(".sp-days a[aria-current]"); // «Spätere Tage» ушла вместе с кнопкой
+      if (!twin && a.closest(".sp-more")) twin = document.querySelector(".sp-days a[aria-current], .sa-line a[aria-current]"); // «Spätere Tage» ушла вместе с кнопкой
       var shut = twin && twin.closest("details:not([open])"); // выбор ушёл в закрытый список фразы
       if (shut && a.closest(".sp-more")) shut.open = true; // листает дни — список остаётся открытым
       else if (shut) twin = shut.querySelector("summary");
@@ -73,7 +73,9 @@
       var said = set && !document.querySelector(".sp-on") ? set.getAttribute("aria-label") + ": " + a.textContent : status ? status.textContent : "";
       var when = document.querySelector("[data-besuch-when]");
       if (when && status && !(set && !document.querySelector(".sp-on"))) said += ", " + when.textContent;
-      var who = document.querySelector("[data-besuch-who]");
+      var dauer = a.closest(".sa-filter"); // «Auszeit»: сменился список услуг, визит прежний
+      if (dauer) said = dauer.getAttribute("aria-label") + ": " + a.textContent;
+      var who = !dauer && document.querySelector("[data-besuch-who]");
       if (who) said = who.textContent + ", " + said;
       live.textContent = "";
       setTimeout(function () { if (turn === last) live.textContent = said.replace(/\s+/g, " ").trim(); }, 60);

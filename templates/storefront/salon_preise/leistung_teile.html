@@ -1,3 +1,4 @@
 <div data-sp-part="wahl">{% include "storefront/salon_preise/_leistung_wahl.html" %}</div>
 <div data-sp-part="besuch">{% include "storefront/salon_preise/_leistung_besuch.html" %}</div>
-<div data-sp-part="leiste">{% if till_open %}{% include "storefront/salon_preise/_leiste.html" %}{% endif %}</div>
+{% if storefront_layout == "salon_auszeit" %}{% load seo %}{% gift_link_active as gift %}{% if gift %}<div data-sp-part="geschenk">{% include "storefront/salon_auszeit/_verschenken.html" %}</div>
+{% endif %}{% endif %}<div data-sp-part="leiste">{% if till_open %}{% include "storefront/salon_preise/_leiste.html" %}{% endif %}</div>

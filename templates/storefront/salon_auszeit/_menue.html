@@ -7,7 +7,7 @@
     <ul role="list">{% for r in s.rows %}<li><a href="{% url 'storefront-service-detail' r.service.pk %}{{ r.query }}" class="sa-row">{% if r.photo %}<img src="{{ r.photo }}" alt="" width="64" height="64" loading="lazy">{% endif %}<strong{% if r.name_lang %} lang="{{ r.name_lang }}"{% endif %}>{{ r.name }}</strong><span class="sa-row-price">{% include "storefront/salon_auszeit/_preis.html" %}</span></a></li>{% endfor %}</ul>
     {% if s.more > 0 %}<a href="{{ list_url }}?zeit={{ s.key }}" rel="nofollow" class="sp-remove">{% blocktrans count n=s.more %}{{ n }} weitere Behandlung{% plural %}{{ n }} weitere Behandlungen{% endblocktrans %}</a>{% endif %}
   </li>{% endfor %}</ul>
-  <div class="sa-menu-next" data-frei="sa-next"></div>
+  <div class="sa-menu-next" data-frei="menu-next"></div>
   {% if gift %}<p class="sa-menu-gift"><strong>{% trans "Zeit kann man verschenken" %}</strong><a href="{% url 'storefront-gutschein' %}" class="sp-button">{% trans "Gutschein gestalten" %}</a></p>{% endif %}
   <a href="{{ list_url }}" class="sp-button md:hidden">{% blocktrans count n=price_menu.total %}{{ n }} Behandlung ansehen{% plural %}Alle {{ n }} Behandlungen{% endblocktrans %}</a>
 </div>

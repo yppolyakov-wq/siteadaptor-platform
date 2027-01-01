@@ -1000,9 +1000,11 @@ def _salon_service(
     data["busy"] = busy
     if by_time and detail:  # FB-34.50.11: процедура — «для себя» и «в подарок» рядом
         data["fuer_mich"] = salon_time.for_me(data)
-        # сертификат — на целые евро; с центами сумму выбирает гость
-        cents = data["visit"]["cents"]
-        data["gift_eur"] = cents // 100 if cents % 100 == 0 else 0
+        # сертификат — на целые евро в своих границах; иначе сумму выбирает гость
+        from apps.loyalty.public_views import GIFT_MAX_EUR, GIFT_MIN_EUR
+
+        euros, rest = divmod(data["visit"]["cents"], 100)
+        data["gift_eur"] = euros if not rest and GIFT_MIN_EUR <= euros <= GIFT_MAX_EUR else 0
     elif by_time:
         data["zeit"] = salon_time.booking(data, tenant, tail=_flow_qs(request, False))
     data["visit"]["nobody_online"] = not resources

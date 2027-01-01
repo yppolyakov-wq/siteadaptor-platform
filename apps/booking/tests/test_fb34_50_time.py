@@ -24,6 +24,7 @@ from apps.booking.models import (
     ServiceVariant,
 )
 from apps.booking.tests.test_services import _rule, _service
+from apps.core.models import Extra
 from apps.promotions import public_views
 from apps.tenants import sitetemplates
 from apps.tenants.models import Tenant
@@ -227,9 +228,9 @@ def test_menu_opens_the_same_steps(salon, menu):
         {"price_menu": salon_time.menu(salon), "storefront_layout": KEY, "s": {"label": "x"}},
     )
     assert "?zeit=kurz" in html and "#preise-" not in html and "/gutschein/" not in html
-    assert html.count('class="sa-row"') == 4 and 'data-frei="sa-next"' in html
+    assert html.count('class="sa-row"') == 4 and 'data-frei="menu-next"' in html
     fresh = _get(booking_views.wer_frei, salon, "/termin/frei/").content.decode()
-    assert "Als Nächstes frei" in fresh.split('data-frei="sa-next"')[1].split("</div>")[0]
+    assert "Als Nächstes frei" in fresh.split('data-frei="menu-next"')[1].split("</div>")[0]
 
 
 def test_steps_lead_to_the_list_when_home_has_no_services_block(salon, menu):
@@ -325,12 +326,12 @@ def test_other_day_price_is_named(salon, menu, doris):
 def test_axis_shows_each_free_hour_and_all_times(salon, menu):
     html = _book(salon, menu[0])
     axis = html.split('class="sa-line"')[1].split("</ul>")[0]
-    assert re.findall(r">(\d\d:\d\d)</a>", axis) == ["10:00", "11:00", "12:00", "13:00"]
+    assert re.findall(r">(\d\d:\d\d)<", axis) == ["10:00", "11:00", "12:00", "13:00"]
     assert "Alle Zeiten am" in html and "10:30" in html.split("Alle Zeiten am")[1]
     half = next(x for x in _links(html, 'id="sp-t-1130"'))
     again = _book(salon, menu[0], "?" + half.split("?")[1])
     axis = again.split('class="sa-line"')[1].split("</ul>")[0]
-    assert re.search(r'aria-current="true"[^>]*>11:30</a>', axis) and "11:00" not in axis
+    assert re.search(r'aria-current="true"[^>]*>11:30<', axis) and "11:00" not in axis
 
 
 def test_booking_page_switches_service_of_the_same_length(salon, menu):
@@ -375,3 +376,48 @@ def test_gift_side_follows_the_sale_of_vouchers(salon, menu, monkeypatch):
             )
         )
         assert 'required value="100"' in page, wrong
+
+
+def test_other_time_total_counts_people_extras_and_promo(salon, menu, doris, monkeypatch):
+    """Сумма у другого времени — тот же итог, что покажет страница по ссылке."""
+    from apps.promotions import price_layer
+
+    _rule(doris, _day(2), "11:00", "14:00")
+    Service.objects.filter(pk=menu[1].pk).update(pricing_mode="per_person")
+    menu[1].refresh_from_db()
+    extra = Extra.objects.create(label="Tee", price_cents=500, scope="booking")
+    first = _day(1)
+    promo = SimpleNamespace(title_text="Früh")
+
+    def hit(service, start, resource_pk=None, promos=None):
+        return (promo, 6000) if timezone.localtime(start).date() == first else None
+
+    monkeypatch.setattr(price_layer, "promo_for_service", hit)
+    query = f"?personen=2&extra={extra.pk}"
+    html = _detail(salon, menu[1], query)
+    times = html.split('class="sa-times"')[1].split("</ul>")[0]
+    assert "161 €" in times and "125 €" not in times  # 2 × 78 + 5; выбранное: 2 × 60 + 5
+    link = next(x for x in _links(times, 'class="sa-time"') if _day(2).isoformat() in x)
+    assert "161 €" in _book(salon, menu[1], "?" + link.split("?")[1])
+
+
+def test_home_times_are_not_hidden_behind_the_menu():
+    """Скрипт ждёт первый `data-frei` не из меню: узел в закрытой панели его бы остановил."""
+    from pathlib import Path
+
+    for path in Path("templates/storefront").rglob("_menue*.html"):
+        for key in re.findall(r'data-frei="([^"]*)"', path.read_text()):
+            assert key.startswith("menu"), (str(path), key)
+
+
+def test_gift_amount_follows_the_length(salon, menu, monkeypatch):
+    from apps.loyalty import public_views as loyalty_views
+
+    monkeypatch.setattr(loyalty_views, "gift_purchase_active", lambda tenant: True)
+    lang = ServiceVariant.objects.create(
+        service=menu[1], name={"de": "Lang"}, price_delta_cents=2000, duration_delta_minutes=30
+    )
+    html = _detail(salon, menu[1], f"?variante={lang.pk}")
+    assert "?betrag=98" in html.split('data-sp-part="geschenk"')[1]
+    ServiceVariant.objects.filter(pk=lang.pk).update(price_delta_cents=2050)
+    assert "?betrag=" not in _detail(salon, menu[1], f"?variante={lang.pk}")

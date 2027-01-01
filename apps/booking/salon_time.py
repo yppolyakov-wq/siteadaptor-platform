@@ -201,24 +201,36 @@ def _rows_at(service) -> str:
 
 
 def for_me(data) -> list[dict]:
-    """Страница процедуры: первое время ближайших дней. Цена другого дня названа, если она иная —
-    ссылка ведёт ровно на это время с выбранными вариантом и доплатами."""
+    """Страница процедуры: первое время ближайших дней. Итог другого времени назван, если он иной:
+    считается как у выбранного (сезон, акция, люди, доплаты), ссылка ведёт ровно на это время."""
+    from apps.promotions.price_layer import service_promos
+
     visit = data["visit"]
-    when, variant, out = visit["when"], data["variant"], []
+    when, variant, chosen, out = visit["when"], data["variant"], data["chosen_resource"], []
     if not when:
         return []
     today = timezone.localdate()
     days = [d for d in when["days"] if d["starts"]]
-    for d in [d for d in days if d["day"] >= when["day"]][:NEXT_DAYS]:
-        start = when["slot"] if d["selected"] and when["slot"] else d["starts"][0]
-        cents = price_menu.amounts(visit["service"], variant, d["day"])["cents"]
+    at = next((i for i, d in enumerate(days) if d["day"] >= when["day"]), 0)
+    at = min(at, max(0, len(days) - NEXT_DAYS))  # выбран последний день — видны и прежние
+    service, promos = visit["service"], service_promos(visit["service"])
+    for d in days[at : at + NEXT_DAYS]:
+        picked = bool(d["selected"] and when["slot"])
+        start = when["slot"] if picked else d["starts"][0]
+        cents = price_menu.amounts(service, variant, d["day"])["cents"]
+        promo = price_menu.promo_of(
+            service, variant, start, cents, chosen and chosen.pk, promos=promos
+        )
+        total = promo.get("price", cents / 100) * visit["persons"]
+        total += sum(e["price"] for e in visit["extras"])
         out.append(
             {
                 "start": start,
+                "picked": picked,
                 "today": d["day"] == today,
                 "tomorrow": d["day"] == today + timedelta(days=1),
-                "price": cents / 100 if cents != visit["cents"] else None,
-                "href": _rows_at(visit["service"])
+                "price": total if round(total * 100) != round(visit["total"] * 100) else None,
+                "href": _rows_at(service)
                 + price_menu.link(
                     data["choice"],
                     variante=str(variant.pk) if variant is not None else "",
