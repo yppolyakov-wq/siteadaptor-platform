@@ -1,10 +1,10 @@
 {% load i18n siteui attribution %}{% comment %}Время и заказ блюда дня. Поля — как у обычной формы корзины плюс `pickup_slot`: подходит ли время, решает
 `orders/pickup_choice.py::check`. Время на кнопку дописывает скрипт. Вход: p, r, times, later.{% endcomment %}<form method="post" action="{% url 'storefront-cart-add' %}" class="mi-form" data-mi-form>
   {% csrf_token %}{% portal_attribution_fields %}<input type="hidden" name="product" value="{{ p.pk }}"><input type="hidden" name="qty" value="1">
-  {% table_party_choices as parties %}{% if parties and times %}<p class="mi-seg"><b>{% trans "Mitnehmen" %}</b><a href="{% url 'storefront-tisch' %}">{% trans "Hier essen" %}</a></p>{% endif %}
-  {% if times %}<fieldset><legend>{% trans "Wann holen Sie ab?" %}</legend>
+  {% table_party_choices as parties %}{% if parties and times %}<p class="mi-seg"><b>{% trans "Mitnehmen" %}<span class="sr-only">, {% trans "ausgewählt" %}</span></b><a href="{% url 'storefront-tisch' %}">{% trans "Hier essen" %}</a></p>{% endif %}
+  {% if times %}<fieldset><legend>{% if week.today %}{% trans "Wann holen Sie ab?" %}{% else %}{% blocktrans with day=day.date|date:"D, d.m." %}Abholen am {{ day }} um{% endblocktrans %}{% endif %}</legend>
     <div class="mi-times">{% for t in times %}{% include "storefront/mittagstisch/_zeit.html" %}{% endfor %}</div>
     {% if later %}{% with last=later|last %}<details{% for t in later %}{% if t.chosen %} open{% endif %}{% endfor %}><summary>{% blocktrans with time=last.at|time:"H:i" %}Später, bis {{ time }} Uhr{% endblocktrans %}</summary><div class="mi-times">{% for t in later %}{% include "storefront/mittagstisch/_zeit.html" %}{% endfor %}</div></details>{% endwith %}{% endif %}
   </fieldset>{% endif %}
-  <button type="submit" class="lf-btn"><span data-mi-label data-text="{% trans "Für {time} Uhr bestellen" %}">{% trans "Bestellen" %}</span><span class="lf-num">{{ r.price|floatformat:2 }} {{ p.currency|cursym }}</span></button>
+  <button type="submit" class="lf-btn" aria-describedby="mi-heute"><span data-mi-label data-text="{% trans "Für {time} Uhr bestellen" %}">{% trans "Bestellen" %}</span><span class="lf-num">{{ r.price|floatformat:2 }} {{ p.currency|cursym }}</span></button>
 </form>

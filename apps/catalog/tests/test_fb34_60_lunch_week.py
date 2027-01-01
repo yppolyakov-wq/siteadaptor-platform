@@ -3,7 +3,7 @@
 from datetime import datetime, timedelta
 
 import pytest
-from django.db import connection
+from django.db import connection, connections
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
@@ -40,7 +40,7 @@ def cook(monkeypatch):
             site_config={"pickup_slots": slots} if slots else {},
         )
         tenant.schema_name = connection.schema_name
-        monkeypatch.setattr(connection, "tenant", tenant)
+        monkeypatch.setattr(connections["default"], "tenant", tenant)
         return tenant
 
     return make

@@ -2217,7 +2217,7 @@ section#termine, section[id^="land-"] { scroll-margin-top: 6rem; }
    запас сверху по её высоте (как `scroll-margin-top` якорей тура 24a). Без липкой шапки — как раньше. */
 :root:has(header[data-sf-section="header"].sticky) { scroll-padding-top: 6rem; }
 /* …а свой `scroll-margin-top` якорей под ней снимаем: отступы складываются (≈ 12rem, ревью a11y L4) */
-:root:has(header[data-sf-section="header"].sticky) :is(.scroll-mt-24, .scroll-mt-28, .sk-section-title, section#termine, section[id^="land-"]) { scroll-margin-top: 0; }
+:root:has(header[data-sf-section="header"].sticky) :is(.scroll-mt-24, .scroll-mt-28, .sk-section-title, .mi-sec, .mi-without, section#termine, section[id^="land-"]) { scroll-margin-top: 0; }
 
 /* Wegweiser (a11y-ревью 2026-11-08): явное фокус-кольцо — тёмный контур с белой
    подложкой виден и на акцентной заливке вкладки, и на светлых чипах. */
@@ -3409,7 +3409,7 @@ html:not(.dark) :is([data-sf-look="burger"], [data-sf-look="sushi"], [data-sf-lo
 [data-sf-layout="mittagstisch"] {
   --lf-sky: color-mix(in srgb, var(--accent, #0b5d5f) 9%, #fff);
   --lf-ink: #10302f; --lf-title: #10302f; --lf-muted: #4c6664; --lf-line: rgb(16 48 47 / 0.6);
-  --lf-red: var(--accent-text, #0b5d5f);
+  --lf-red: color-mix(in srgb, var(--accent-text, #0b5d5f) 85%, var(--lf-ink));
   --lf-cart: var(--lf-sky); --lf-cart-home: var(--lf-sky); --lf-cart-ink: var(--lf-ink);
   --lf-cta: var(--lf-sky); --lf-cta-ink: var(--lf-ink);
   --lf-photo: 4 / 3; --lf-round-r: 20px;
@@ -3439,6 +3439,9 @@ html:not(.dark) :is([data-sf-look="burger"], [data-sf-look="sushi"], [data-sf-lo
 [data-sf-look="vegan"] :is(.mi-name, .mi-dow-name) { font-size: 1.25rem; }
 [data-sf-look="vegan"] .mi-dow-name { font-size: 1.875rem; }
 [data-sf-look="vegan"] :is(.lf-link, .mi-also a, .mi-second) { text-decoration-color: var(--accent, #ff8138); text-decoration-thickness: 2.5px; }
+/* акцент светлый: белое на нём и он сам на белом — 2,5:1; общие блоки берут тёмные чернила */
+[data-sf-look="vegan"] :is(.bg-indigo-600, [style*="background-color: var(--accent"], [style*="background: var(--accent"]) { color: var(--accent-ink, #232a12) !important; }
+html:not(.dark) [data-sf-look="vegan"] :is(.text-indigo-600:not(.bg-indigo-600), [style*="color: var(--accent"]:not([style*="background"])) { color: var(--lf-ink) !important; }
 /* штампы — горошины в двух стручках */
 [data-sf-look="vegan"] .mi-stamps { gap: 1.25rem .5rem; }
 [data-sf-look="vegan"] .mi-stamps span { border-radius: 50%; background: var(--lf-sky); box-shadow: 0 0 0 .5rem var(--lf-paper); }
@@ -3447,7 +3450,7 @@ html:not(.dark) :is([data-sf-look="burger"], [data-sf-look="sushi"], [data-sf-lo
 .mi-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .75rem 2.25rem; margin-bottom: 1.75rem; }
 .mi-title { font-size: clamp(2.75rem, 6vw, 5.5rem); line-height: 1.04; letter-spacing: -.03em; color: var(--lf-title); text-wrap: balance; overflow-wrap: anywhere; hyphens: auto; }
 .mi-intro { margin-top: .75rem; max-width: 40rem; font-size: 1.125rem; }
-.mi-facts { display: flex; gap: 2.25rem; padding-bottom: .375rem; }
+.mi-facts { display: flex; flex-wrap: wrap; gap: 2.25rem; padding-bottom: .375rem; }
 .mi-facts b { display: block; font-family: var(--font-head, inherit); font-weight: var(--fw-head, 700); font-size: clamp(1.625rem, 2.4vw, 2.125rem); line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mi-facts span, .mi-date { font-size: .9375rem; font-weight: 400; color: var(--lf-muted); }
 .mi-muted { color: var(--lf-muted); }
@@ -3464,9 +3467,9 @@ html:not(.dark) :is([data-sf-look="burger"], [data-sf-look="sushi"], [data-sf-lo
 .mi-name a:hover, a.mi-name:hover { text-decoration: underline; text-underline-offset: 4px; }
 .mi-marks { margin-top: .375rem; }
 .mi-marks:empty { display: none; }
-.mi-marks .sk-diet { display: inline-block; padding: 1px .5625rem; border-radius: 8px; background: #d5ecd0; color: #1c5324; font-size: .875rem; font-weight: 600; }
+.mi-marks .sk-diet:not(.sk-raw) { display: inline-block; padding: 1px .5625rem; border-radius: 8px; background: #d5ecd0; color: #1c5324; font-size: .875rem; font-weight: 600; }
 .mi-marks .sk-marks { color: var(--lf-muted); font-size: .875rem; }
-.dark .mi-marks .sk-diet { background: #1c4a24; color: #dcf5d8; }
+.dark .mi-marks .sk-diet:not(.sk-raw) { background: #1c4a24; color: #dcf5d8; }
 .mi-day-foot { margin-top: auto; padding-top: .875rem; }
 .mi-price { font-weight: 700; font-size: 1.25rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mi-over { min-height: 48px; display: flex; align-items: center; color: var(--lf-muted); }
@@ -3499,7 +3502,7 @@ html:not(.dark) :is([data-sf-look="burger"], [data-sf-look="sushi"], [data-sf-lo
 .mi-full, .mi-full input { cursor: not-allowed; }
 .mi-full span { background: none !important; box-shadow: none !important; color: var(--lf-muted); font-weight: 450; }
 .mi-time small { font-size: .875rem; font-weight: 450; }
-.mi-form summary { display: inline-flex; min-height: 44px; align-items: center; cursor: pointer; font-weight: 650; text-decoration: underline; text-underline-offset: 5px; }
+:is(.mi-form, [data-mi-when]) summary { display: inline-flex; min-height: 44px; align-items: center; cursor: pointer; font-weight: 650; text-decoration: underline; text-underline-offset: 5px; }
 .mi-note { margin-top: 1rem; }
 .mi-plain { display: grid; gap: 2rem; align-items: center; }
 .mi-photo { border-radius: 28px; overflow: hidden; aspect-ratio: 4 / 3; }
@@ -3533,7 +3536,7 @@ html:not(.dark) :is([data-sf-look="burger"], [data-sf-look="sushi"], [data-sf-lo
 .mi-days { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; }
 .mi-days a { display: flex; align-items: center; min-height: 44px; padding: 0 .875rem; border-radius: 14px; background: var(--lf-sky); font-weight: 600; }
 .mi-days a:hover { text-decoration: underline; text-underline-offset: 4px; }
-.mi-days a[aria-current] { background: var(--mi-sun); color: var(--mi-sun-ink); }
+.mi-days a[aria-current] { background: var(--mi-sun); color: var(--mi-sun-ink); font-weight: 700; box-shadow: inset 0 0 0 2px currentColor; }
 .lf-form .mi-times { margin-bottom: .5rem; }
 :is(.lf-form .mi-time span, .lf-form .mi-seg) { background: var(--lf-sky); }
 .lf-form .mi-time input:checked + span { background: var(--lf-btn); }
@@ -3548,14 +3551,17 @@ html:not(.dark) :is([data-sf-look="burger"], [data-sf-look="sushi"], [data-sf-lo
 .mi-wact .mi-pre { margin: 0; }
 .mi-wact .lf-btn { width: 100%; justify-content: center; }
 .mi-past-row .mi-row-photo { opacity: .6; }
-@media (max-width: 767px) { .mi-past-row { display: none; } }
+/* прошедший день на узком экране короче, но не исчезает: его блюд нет больше нигде на странице */
+@media (max-width: 767px) { .mi-past-row :is(.mi-row-photo, [data-mi-desc]) { display: none; } .mi-past-row .mi-row-photo + .mi-wmain { grid-column: 1 / -1; } .mi-past-row .mi-over { min-height: 0; } }
 .mi-menu { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr) auto; gap: .875rem; align-items: center; min-height: 64px; padding: .375rem .5rem; border-radius: 16px; }
+.mi-menu:not(:has(img)) { grid-template-columns: minmax(0, 1fr) auto; }
 .mi-menu:hover { background: var(--lf-sky); }
 .mi-menu:focus-visible { outline: 2px solid var(--lf-ink); outline-offset: -2px; }
 .mi-menu img { width: 3.5rem; height: 3.5rem; border-radius: 12px; object-fit: cover; }
 .mi-menu .mi-muted { display: block; font-size: .875rem; }
 .mi-others { display: grid; gap: 1rem; }
 .mi-others > li { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 1.25rem; align-items: center; padding: .875rem; border-radius: 28px; background: var(--lf-sky); }
+.mi-others > li:not(:has(.mi-row-photo)) { grid-template-columns: minmax(0, 1fr); }
 [data-mi-week] > .mi-sec > .mi-h2 { margin-bottom: 1.75rem; }
 :is(.mi-start, .mi-sec, .mi-pair, .mi-wrows, .mi-others, .mi-days) :is(a, summary):focus-visible { outline: 2px solid var(--lf-ink); outline-offset: 2px; }
 @media (min-width: 768px) {
@@ -3593,7 +3599,7 @@ html:not(.dark) :is([data-sf-look="burger"], [data-sf-look="sushi"], [data-sf-lo
   .mi-day article > .mi-over { grid-column: 3; min-height: 0; }
 }
 @media (max-width: 767px) { .mi-day-foot { grid-column: 2 / 4; grid-row: 3; display: flex; align-items: center; justify-content: space-between; gap: .75rem; } .mi-pre { margin: .375rem 0 0; padding: 0 1rem; } .mi-facts { gap: 1.5rem; } }
-@media (forced-colors: active) { .mi-time input:checked + span { outline: 2px solid CanvasText; outline-offset: -2px; } .mi-seg b, .mi-pre { border: 1px solid ButtonText; } }
+@media (forced-colors: active) { :is(.mi-time input:checked + span, .mi-days a[aria-current], .mi-without a[aria-current]) { outline: 2px solid CanvasText; outline-offset: -2px; } :is(.mi-seg b, .mi-pre, .mi-time span, .mi-days a, .mi-without a) { border: 1px solid ButtonText; } .mi-full span { border-color: GrayText; } }
 
 /* M21.10: разметка страниц сайта и правовых текстов (редактор «Seiten»). Только классы
    белого списка richtext.PAGE_CLASS_SOURCE; без position/vw — пользовательский HTML не

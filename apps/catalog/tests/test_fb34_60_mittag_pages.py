@@ -2,12 +2,14 @@
 
 import re
 from datetime import date
+from pathlib import Path
 
 import pytest
+from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.contrib.sessions.backends.db import SessionStore
-from django.db import connection
+from django.db import connections
 from django.test import RequestFactory
 from django.utils import translation
 
@@ -18,6 +20,7 @@ from apps.catalog.tests.test_fb34_60_lunch_week import HOURS, SLOTS, WED, _at, _
 from apps.orders import public_views as orders
 from apps.promotions import public_views
 from apps.tenants import sitetemplates
+from apps.tenants.templatetags import siteui
 from apps.tenants.tests.factories import TenantFactory
 
 pytestmark = pytest.mark.django_db
@@ -25,7 +28,7 @@ THU = date(2027, 1, 14)
 
 
 @pytest.fixture(autouse=True)
-def _setup(settings, monkeypatch):
+def _setup(settings, monkeypatch):  # noqa: F811
     settings.ROOT_URLCONF = "config.urls_tenant"
     _at(monkeypatch, WED)
     with translation.override("de"):
@@ -41,7 +44,7 @@ def shop(monkeypatch):
         )
         sitetemplates.apply_bundle(tenant, "mittagstisch")
         tenant.refresh_from_db()
-        monkeypatch.setattr(connection, "tenant", tenant)
+        monkeypatch.setattr(connections["default"], "tenant", tenant)
         return tenant
 
     return make
@@ -89,7 +92,8 @@ def test_a_lost_day_is_said_and_not_silently_changed(shop):
     _dish("Suppe", 0, 1, 2, 3, 4)
     page = _dish_page(shop(), "Suppe", "?tag=2027-01-11")
     assert "Am Mo, 11.01. geht es nicht mehr" in page and "Abholen am Mi, 13.01. um" in page
-    assert 'href="?tag=2027-01-14#kaufen"' in page
+    assert 'id="mi-asked"' in page and 'aria-describedby="mi-asked"' in page
+    assert 'href="?tag=2027-01-14#mi-wann"' in page
     assert "geht es nicht mehr" not in _dish_page(shop(), "Suppe", "?tag=quatsch")
 
 
@@ -159,3 +163,33 @@ def test_menu_shows_the_days_that_are_left(shop):
     page = _page(public_views.product_list, shop(), "/sortiment/")
     box = page.split("data-mi-menu", 1)[1].split("</ul>")[0]
     assert [n in box for n in ("Dal", "Paneer", "Korma", "Fisch")] == [False, True, True, True]
+
+
+def _css():
+    return (Path(settings.BASE_DIR) / "static/src/app.css").read_text(encoding="utf-8")
+
+
+def test_raw_warning_is_not_painted_like_a_diet_mark():
+    css = _css()
+    assert css.count(".mi-marks .sk-diet:not(.sk-raw)") == 2
+    assert ".mi-marks .sk-diet {" not in css
+
+
+def test_past_days_stay_on_the_card_of_a_phone(shop):
+    """`without_week` убирает блюда недели из разделов ниже — спрятанный день терял бы их совсем."""
+    assert not re.search(r"\.mi-past-row\s*\{[^}]*display:\s*none", _css())
+    _plan()
+    page = _page(public_views.product_list, shop(), "/sortiment/")
+    past = page.split("mi-past-row", 1)[1].split("</li>", 1)[0]
+    assert "Dal" in past and "vorbei" in past
+
+
+def test_rows_without_a_photo_give_the_text_the_whole_width():
+    css = _css()
+    assert ".mi-menu:not(:has(img))" in css and ".mi-others > li:not(:has(.mi-row-photo))" in css
+
+
+def test_the_layout_writes_the_anchor_from_the_registry():
+    source = Path(settings.BASE_DIR) / "templates/storefront/mittagstisch/_immer.html"
+    anchor = siteui.LAYOUT_ANCHOR_ID["mittagstisch"]["products"]
+    assert f'id="{anchor}"' in source.read_text(encoding="utf-8")

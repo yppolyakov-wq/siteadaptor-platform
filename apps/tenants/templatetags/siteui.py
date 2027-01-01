@@ -66,6 +66,8 @@ _BLOCK_ANCHOR_ID = {
     "before_after": "referenzen",
     "contact": "kontakt",
 }
+#: FB-34.60.9: устройство, которое рисует секцию своим шаблоном, ставит id само.
+LAYOUT_ANCHOR_ID = {"mittagstisch": {"products": "immer-da"}}
 # Секции с обёрткой scroll-mt-24 без id (плавная прокрутка, без якоря меню).
 _BLOCK_WRAP_NOID = {"archetypes"}
 

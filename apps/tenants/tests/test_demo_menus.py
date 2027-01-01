@@ -13,7 +13,7 @@
 
 import pytest
 
-from apps.tenants import demo_kits, menu
+from apps.tenants import demo_kits, menu, sitetemplates
 from apps.tenants.templatetags import siteui
 
 
@@ -84,7 +84,9 @@ def test_anchors_point_at_sections_present_on_home(key):
     ТОЛЬКО если соответствующая секция включена у кита (см. `_kit_sections`) —
     иначе клик по пункту меню не делает ничего."""
     kit = demo_kits.KITS[key]
-    anchor_to_section = {v: k for k, v in siteui._BLOCK_ANCHOR_ID.items()}
+    layout = (sitetemplates.get_bundle(kit.bundle) or {}).get("layout", "")
+    own = siteui.LAYOUT_ANCHOR_ID.get(layout, {})
+    anchor_to_section = {v: k for k, v in (siteui._BLOCK_ANCHOR_ID | own).items()}
     enabled = {row["key"] for row in demo_kits._kit_sections(kit) if row.get("enabled")}
 
     dead = []

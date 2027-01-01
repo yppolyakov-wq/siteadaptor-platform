@@ -43021,7 +43021,7 @@ msgstr "Hafta → Her gün var → Damga kartı ve ofis → Yol tarifi"
 
 #, python-format
 msgid "%(dish)s bestellen"
-msgstr "%(dish)s sipariş et"
+msgstr "%(dish)s: Sipariş ver"
 
 #, python-format
 msgid "Abholen am %(day)s um"

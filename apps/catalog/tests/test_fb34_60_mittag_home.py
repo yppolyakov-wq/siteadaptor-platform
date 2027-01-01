@@ -3,7 +3,7 @@
 import re
 
 import pytest
-from django.db import connection
+from django.db import connections
 from django.utils import translation
 
 from apps.catalog.models import Product, ProductVariant
@@ -34,7 +34,7 @@ def home(monkeypatch):
         )
         sitetemplates.apply_bundle(tenant, "mittagstisch")
         tenant.refresh_from_db()
-        monkeypatch.setattr(connection, "tenant", tenant)
+        monkeypatch.setattr(connections["default"], "tenant", tenant)
         return _call(public_views.storefront_home, tenant, session)[1].content.decode()
 
     return render
