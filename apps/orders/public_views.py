@@ -809,6 +809,22 @@ def _add_error(request, msg, *, product_pk=None, fallback="storefront-cart"):
     return redirect(fallback)
 
 
+def _keep_bake_day(request, product) -> bool:
+    """FB-34.33: «Für Freitag zurücklegen» — запомнить день вместе с хлебом. False — в этот день его
+    уже не отложить: время заняли или страница устарела. Окон у магазина нет или гость за
+    столиком — дня не выбирают, хлеб кладём без него."""
+    from apps.catalog.day_range import DayRange
+
+    from . import pickup_slots
+
+    if pickup_slots.config(request.tenant) is None or request.session.get("table"):
+        return True
+    day = pickup_choice.parse_day(request.POST["bake_day"])
+    if day is None or not DayRange(request.tenant).has(product, day):
+        return False
+    return pickup_choice.remember_day(request, request.POST["bake_day"], [product])
+
+
 @require_POST
 def cart_add(request):
     _require_orders_active(request)
@@ -857,15 +873,13 @@ def cart_add(request):
     cart = _cart(request)
     if inscription.too_many(cart, key):
         return _add_error(request, _("Zu viele verschiedene Aufschriften in einem Warenkorb."))
+    if request.POST.get("bake_day") and not _keep_bake_day(request, product):
+        # раньше корзины: иначе хлеб лёг бы, а день остался прежним — молча
+        said = _("Für diesen Tag können wir es nicht mehr zurücklegen. Bitte neu wählen.")
+        return _add_error(request, said, product_pk=product.pk)
     cart[key] = min(cart.get(key, 0) + qty, MAX_QTY)
     request.session[CART_SESSION_KEY] = cart
     _remember_attribution(request)
-    if request.POST.get("bake_day"):  # FB-34.33: «Für Freitag zurücklegen» — день вместе с хлебом
-        kept_day = pickup_choice.remember_day(request, request.POST["bake_day"], [product])
-        if not kept_day and not _is_ajax(request):  # время заняли, пока гость выбирал
-            messages.warning(
-                request, _("Für diesen Tag ist keine Abholzeit mehr frei. Bitte neu wählen.")
-            )
     if request.headers.get(
         "X-Tk-Bag"
     ):  # «Theke»: новый пакет — тем же ответом, без второго запроса
@@ -1014,16 +1028,19 @@ def _bag_response(request):
     look = bag.look_of(request)
     slot = bakery_day.slot_for(request, summed) if bag.LOOKS[look]["slot"] else None
     ctx = bag.context(request, summed, slot=slot, look=look)
-    response = JsonResponse(
-        {
-            "ok": True,
-            "bag": render_to_string(bag.LOOKS[look]["template"], ctx, request=request),
-            "steps": ctx["bag_steps"],
-            "count": ctx["bag_count"],
-            "total": ctx["bag_total_text"],
-            "say": ctx["bag_say"],
-        }
-    )
+    data = {
+        "ok": True,
+        "bag": render_to_string(bag.LOOKS[look]["template"], ctx, request=request),
+        "steps": ctx["bag_steps"],
+        "count": ctx["bag_count"],
+        "total": ctx["bag_total_text"],
+        "say": ctx["bag_say"],
+    }
+    if look == "backplan":  # день в шапке и на кнопке меняется вместе с корзиной
+        from apps.catalog import backplan_page
+
+        data["day"] = backplan_page.day_words(request)
+    response = JsonResponse(data)
     response["Cache-Control"] = "private, no-store"
     return response
 

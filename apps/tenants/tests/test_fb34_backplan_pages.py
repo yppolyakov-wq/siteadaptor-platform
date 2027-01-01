@@ -1,13 +1,13 @@
 """FB-34.31–.34: дизайн «Backplan» — сетка «хлеб × день» на главной и в витрине, день на странице
 хлеба, общий день в корзине; чужие дизайны прежние."""
 
+import json
 import re
 from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
 from django.db import connection
-from django.template.loader import render_to_string
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from django.utils.formats import date_format
@@ -262,7 +262,10 @@ def test_put_aside_remembers_the_day_but_no_time():
 @pytest.mark.parametrize("raw", ["", "gestern", "2020-01-01", "9999-12-31", "2027-13-40"])
 def test_wrong_day_is_not_remembered(raw):
     req = _add(_shop(), _bread("Roggenlaib", (1,)), bake_day=raw)
-    assert pickup_choice.DAY_KEY not in req.session and req.session["cart"]
+    assert pickup_choice.DAY_KEY not in req.session
+    # пустое поле — дня не спрашивали; невозможный день — отказ словами, а не хлеб без дня
+    assert bool(req.session.get("cart")) is (raw == "")
+    assert any("neu wählen" in str(m) for m in req._messages) is (raw != "")
 
 
 def test_time_of_the_same_day_survives_and_of_another_is_dropped():
@@ -482,12 +485,71 @@ def test_header_and_cart_do_not_promise_a_day_without_everything():
     assert backplan_page.head(request, 1)["day"] is None
 
 
-def test_the_same_weekday_next_week_is_named_with_its_date():
-    from types import SimpleNamespace
+def test_a_day_a_week_away_is_named_with_its_date():
+    from apps.tenants.templatetags.siteui import day_near
 
+    far, near = _day(7), _day(6)
+    assert f"{far.day}.{far.month}." in day_near(far) and "." not in day_near(near)
+
+
+# ревью тихих сбоев
+
+
+def _post_day(tenant, bread, day, session=None):
+    from django.contrib.messages.storage.fallback import FallbackStorage
+    from django.test import RequestFactory
+
+    data = {"product": str(bread.pk), "qty": "1", "bake_day": day.isoformat()}
+    request = RequestFactory().post("/", data, headers={"X-Requested-With": "fetch"})
+    base = _request(tenant, session)
+    request.tenant, request.user, request.session = tenant, base.user, base.session
+    request._messages = FallbackStorage(request)
+    return orders_views.cart_add(request), request
+
+
+@pytest.mark.parametrize("offset", [4, 5])  # 4 — время заняли, 5 — в этот день не пекут
+def test_a_lost_day_is_refused_aloud_and_nothing_is_added(offset, monkeypatch):
+    from apps.orders import pickup_slots
+
+    real, busy = pickup_slots.slots_for, _day(4)
+    monkeypatch.setattr(
+        pickup_slots, "slots_for", lambda *a, **kw: [g for g in real(*a, **kw) if g[0] != busy]
+    )
+    session = {pickup_choice.DAY_KEY: _day(1).isoformat()}
+    response, request = _post_day(_shop(), _bread("Roggenlaib", (1, 4)), _day(offset), session)
+    assert response.status_code == 400 and "neu wählen" in json.loads(response.content)["error"]
+    assert not request.session.get("cart")
+    assert request.session[pickup_choice.DAY_KEY] == _day(1).isoformat()
+
+
+def test_sold_out_bread_is_not_promised_in_the_cart_or_the_headline():
+    _bread("Bauernlaib", (0, 1, 2, 3))
+    gone = _bread("Rosinenbrot", (0,), stock_quantity=0)
+    html = _cart(_shop(), gone)
+    assert "Nicht alles ist noch da" in html and 'name="pickup_slot"' not in html
+    title = re.search(r"<h1[^>]*>(.*?)</h1>", _home(_shop()), re.S).group(1)
+    assert "Rosinenbrot" not in title and "Bauernlaib" in title
+
+
+def test_header_and_phone_button_promise_only_a_day_with_free_time(monkeypatch):
+    from apps.orders import pickup_slots
+
+    bread, real = _bread("Bauernlaib", range(7)), pickup_slots.slots_for
+    session = {"cart": {str(bread.pk): 1}, pickup_choice.DAY_KEY: _day(3).isoformat()}
+    name = date_format(_day(3), "l")
+    assert f"Für {name}: ansehen" in _plan(_shop(), session=session)
+    words = backplan_page.day_words(_request(_shop(), session))
+    assert name in words["head"] and name in words["bar"] and words["short"]
+    monkeypatch.setattr(
+        pickup_slots, "slots_for", lambda *a, **kw: [g for g in real(*a, **kw) if g[0] != _day(3)]
+    )
+    assert f"Für {name}: ansehen" not in _plan(_shop(), session=session)
+    assert backplan_page.day_words(_request(_shop(), session))["short"] == ""
+
+
+def test_a_far_day_from_the_button_is_in_the_strip_and_chosen():
     bread = _bread("Rosinenbrot", (0,))
-    rng = SimpleNamespace(has=lambda _p, d: d == _day(7))
-    base = {"tk_range": rng, "tk_order": True, "bp_by_day": True, "bp_shop_days": []}
-    backplan_page._offer([bread], {**base, "bp_picked": None}, [_day(7)])
-    html = render_to_string("storefront/backplan/_act.html", {"p": bread, "tk_order": True})
-    assert f"{_day(7).day}.{_day(7).month}." in html
+    tenant = _shop(slots={**SLOTS, "days": 10})
+    html = _page(tenant, bread, path=f"/?tag={_day(7).isoformat()}")
+    chosen = re.search(r'name="bake_day" value="([^"]+)"[^>]* checked', html)
+    assert chosen and chosen.group(1) == _day(7).isoformat()

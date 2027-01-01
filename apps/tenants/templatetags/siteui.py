@@ -98,6 +98,22 @@ CBLOCK_TEMPLATES = {
 }
 
 
+@register.filter(name="day_near")
+def day_near(value, style="l"):
+    """FB-34.35: «Freitag», а через неделю и дальше — «Freitag, 8.1.»: в пятницу одно имя дня
+    читалось бы как сегодня. `style` — формат имени («l» или «D»)."""
+    from datetime import datetime
+
+    from django.utils import timezone
+    from django.utils.formats import date_format
+
+    if not value:
+        return ""
+    day = timezone.localdate(value) if isinstance(value, datetime) else value
+    far = (day - timezone.localdate()).days >= 7
+    return date_format(day, f"{style}, j.n." if far else style)
+
+
 @register.filter(name="stars")
 def stars_filter(n):
     """GK-6: 1..5 → «★★★★☆»; мусор/вне диапазона → '' (конфиг не раздуваем —

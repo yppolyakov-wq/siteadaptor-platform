@@ -6,5 +6,5 @@
 </div>{% if picked %}<div role="row" class="bp-more"><div role="cell" aria-colspan="9" class="bp-open">
   <a href="{{ p.get_absolute_url }}" class="bp-oval" tabindex="-1" aria-hidden="true">{% include "storefront/cards/_photo.html" with ratio="bp-photo" %}</a>
   <div class="min-w-0"><p class="bp-days-said">{{ p.bp_weekdays|capfirst }}</p>{% if p.description_text %}<p>{{ p.description_text|plain_text|truncatechars:160 }}</p>{% endif %}<p class="mt-2"><a href="{{ p.get_absolute_url }}" class="tk-link">{% trans "Brot ansehen" %}</a></p></div>
-  <div class="bp-do">{% include "storefront/backplan/_act.html" %}{% if row.until and p.bp_on %}<p class="text-sm">{% blocktrans with day=row.until|date:"l" t=row.until|date:"G:i" %}Bestellen bis {{ day }}, {{ t }} Uhr.{% endblocktrans %}</p>{% endif %}</div>
+  <div class="bp-do">{% include "storefront/backplan/_act.html" %}{% if row.until and p.bp_on %}<p class="text-sm">{% blocktrans with day=row.until|day_near t=row.until|date:"G:i" %}Bestellen bis {{ day }}, {{ t }} Uhr.{% endblocktrans %}</p>{% endif %}</div>
 </div></div>{% endif %}{% endwith %}

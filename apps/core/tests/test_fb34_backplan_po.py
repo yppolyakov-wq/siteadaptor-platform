@@ -38,7 +38,9 @@ MSGIDS = (
     "Keine Abholzeit frei",
     "%(day)s: Das geht nicht. Bitte wählen Sie einen anderen Tag.",
     "Für diese Auswahl ist gerade keine Abholzeit frei. Versuchen Sie es bitte später noch einmal oder rufen Sie uns an.",
-    "Für diesen Tag ist keine Abholzeit mehr frei. Bitte neu wählen.",
+    "Für diesen Tag können wir es nicht mehr zurücklegen. Bitte neu wählen.",
+    "Nicht alles ist noch da",
+    "Davon ist nicht mehr genug da: %(names)s. Bitte nehmen Sie es heraus oder verringern Sie die Menge.",
 )
 
 

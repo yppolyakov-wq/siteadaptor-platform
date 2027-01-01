@@ -53,7 +53,8 @@
     all("[data-tk-total]").forEach(function (el) { el.textContent = d.total; });
     all("[data-tk-bar]").forEach(function (el) { el.hidden = !d.count; });
     all("[data-cart-badge]").forEach(function (b) { b.textContent = d.count; b.classList.toggle("hidden", !d.count); });
-    if (watch) watch.takeRecords();
+{% if bag_look == "backplan" %}    all("[data-bp-say]").forEach(function (el) { el.textContent = (d.day || {})[el.dataset.bpSay] || ""; });
+{% endif %}    if (watch) watch.takeRecords();
     if (quiet) return;
     // пакета на странице не видно — ответ показываем тостом (он сам живая область)
     var toast = document.getElementById("sf-toast");

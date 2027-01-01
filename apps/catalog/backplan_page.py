@@ -86,7 +86,7 @@ def _offer(products, base, free) -> list:
     for p in products:
         p.bp_weekdays = _weekdays(p)
         p.bp_simple = not (p.has_variants or p.has_modifiers or p.inscription_max)
-        p.bp_day, p.bp_next, p.bp_on, p.bp_far = None, None, False, False
+        p.bp_day, p.bp_next, p.bp_on = None, None, False
         if not p.in_stock or not base["tk_order"]:
             continue
         if base.get("tk_table"):  # за столиком — только то, что есть сейчас
@@ -100,11 +100,9 @@ def _offer(products, base, free) -> list:
             p.bp_next = next(iter(able), None)
             if p.bp_next is None and p.order_lead_days:
                 # торту нужно дольше обычного: с ним в корзине откроются и дальние дни
-                p.bp_next = rng.next_day(p, days[-1])
+                p.bp_next = next((d for d in base["bp_own_days"](p) if rng.has(p, d)), None)
             p.bp_day = base["bp_picked"] if base["bp_picked"] in able else p.bp_next
             p.bp_on = p.bp_day is not None
-            # сегодня пятница, а день — следующая пятница: одного имени дня мало
-            p.bp_far = p.bp_on and (p.bp_day - today).days >= DAYS
     return products
 
 
@@ -128,6 +126,8 @@ def _base(request) -> tuple[dict, list]:
     free, base["bp_shop_days"] = _free_days(request) if active else ([], [])
     base["bp_by_day"] = bool(free or base["bp_shop_days"])
     base["bp_picked"] = pickup_choice.current_day(request) if active else None
+    base["bp_own_days"] = lambda p: _last_slots(request, p)
+    base["bp_promised"] = promised_day(request) if active else None
     return base, free
 
 
@@ -135,7 +135,8 @@ def _star(plan) -> tuple:
     """(номер дня, строка) — хлеб дня: ближайший рабочий день, у которого есть свой хлеб, и тот из
     них, кого пекут реже всех; при равенстве — порядок каталога. Нет такого — (None, None)."""
     for i, day in enumerate(plan["days"]):
-        rows = [] if day["closed"] else [r for r in plan["rows"] if r["cells"][i]["on"]]
+        on = [] if day["closed"] else [r for r in plan["rows"] if r["cells"][i]["on"]]
+        rows = [r for r in on if r["product"].in_stock]  # распроданный не обещаем
         if rows:
             return i, min(rows, key=lambda r: len(r["product"]._menu_days()))
     return None, None
@@ -173,17 +174,61 @@ def home(request, site, products) -> dict:
 
 
 def head(request, count: int) -> dict:
-    """Фишка шапки «Freitag zurückgelegt: 5,20 €». День — только если в него есть всё из корзины."""
+    """Фишка шапки «Freitag zurückgelegt: 5,20 €»."""
+    return {**bag_head(request, count), "day": promised_day(request) if count else None}
+
+
+def promised_day(request):
+    """День, который этой корзине ещё можно обещать: назван гостем, в нём есть свободное время, всё
+    из корзины пекут и всего хватает. Один ответ для шапки, кнопки телефона и ответа скрипту."""
     from apps.orders import pickup_choice, preorder
 
     from .day_range import DayRange
 
-    day = pickup_choice.current_day(request) if count else None
-    if day:
-        summed, rng = cart(request), DayRange(request.tenant)
-        goods = preorder.cart_products(summed["items"], summed["combo_items"], summed["pool_items"])
-        day = day if all(rng.has(p, day) for p in goods) else None
-    return {**bag_head(request, count), "day": day}
+    if not hasattr(request, "_bp_promised"):
+        day = pickup_choice.current_day(request)
+        if day:
+            summed, rng = cart(request), DayRange(request.tenant)
+            goods = preorder.cart_products(
+                summed["items"], summed["combo_items"], summed["pool_items"]
+            )
+            kept = (
+                day in [d for d, _row in slot_grid(request, summed)]
+                and all(rng.has(p, day) for p in goods)
+                and not _short(summed)
+            )
+            day = day if kept else None
+        request._bp_promised = day
+    return request._bp_promised
+
+
+def day_words(request) -> dict:
+    """Слова о дне для скрипта пакета — те же шаблоны, что рисуют страницу."""
+    from django.template.loader import render_to_string
+
+    from apps.tenants.templatetags.siteui import day_near
+
+    day = promised_day(request)
+    return {
+        "head": render_to_string("storefront/backplan/_say_head.html", {"day": day}),
+        "bar": render_to_string("storefront/backplan/_say_bar.html", {"day": day}),
+        "short": f"{day_near(day, 'D')} ·" if day else "",
+    }
+
+
+def _short(summed) -> list:
+    """Товары корзины, которых уже не хватает: заказ сервер отклонит, пока их столько."""
+    wanted, units, out = {}, {}, []
+    for row in summed["rows"]:
+        unit = row["variant"] or row["product"]
+        wanted[unit.pk] = wanted.get(unit.pk, 0) + row["qty"]
+        units[unit.pk] = (row["product"], unit)
+    for pk, (product, unit) in units.items():
+        left = unit.stock_quantity
+        gone = product.is_sold_out or (left is not None and left < wanted[pk])
+        if gone and product not in out:
+            out.append(product)
+    return out
 
 
 def _sections() -> list:
@@ -261,6 +306,8 @@ def _strip(request, product, base) -> list[dict]:
 
     asked = (pickup_choice.parse_day(request.GET.get("tag")), base["bp_picked"])
     days = [start + timedelta(days=i) for i in range(DAYS)]
+    if asked[0] in able and asked[0] not in days:
+        days[-1] = asked[0]  # кнопка вела на дальний день — он в полосе, а не молча другой
     offered = [d for d in days if d in able]
     chosen = next((d for d in asked if d in offered), offered[0] if offered else None)
     return [
@@ -318,7 +365,8 @@ def _together(request, summed, days) -> dict:
         if p not in breads:
             breads.append(p)
     rng = DayRange(request.tenant)
-    full = [d for d in days if all(rng.has(p, d) for p in breads)]
+    sold = _short(summed)
+    full = [] if sold else [d for d in days if all(rng.has(p, d) for p in breads)]
     # «не пекут в один день» и «пекут, но времени уже нет» — разные ответы гостю
     span = max(APART_DAYS, (days[-1] - rng.today).days + 1)
     shared = any(
@@ -330,6 +378,7 @@ def _together(request, summed, days) -> dict:
     return {
         "days": shown,
         "full": full,
+        "sold": sold,
         "apart": len(breads) > 1 and not shared,
         "rows": [
             {"product": p, "cells": [{"date": d, "on": rng.has(p, d)} for d in shown]}
