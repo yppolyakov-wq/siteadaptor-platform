@@ -1578,11 +1578,18 @@ def _tisch_page(request, status=200):
 
     preview = request.GET.get("preview") == "1" and page_settings._may_preview(request)
     picker = request.GET.get("box") == "wahl"  # выбор стола на главной «Abend» — свой лимит
-    if not preview and ratelimit.hit(
-        "tisch_wahl" if picker else "tisch_slots",
-        ratelimit.client_ip(request),
-        limit=120,
-        window=60,
+    if picker and (_table_layout(request) != "abend" or _is_embed(request)):
+        raise Http404  # главная из кэша после смены дизайна: целую страницу внутрь не отдаём
+    # ответ на отправку не считаем: у неё свой лимит, а пустая 429 съела бы набранное
+    if (
+        not preview
+        and sent is None
+        and ratelimit.hit(
+            "tisch_wahl" if picker else "tisch_slots",
+            ratelimit.client_ip(request),
+            limit=120,
+            window=60,
+        )
     ):
         return HttpResponse(status=429)
     day = _parse_day(asked.get("tag"))

@@ -125,3 +125,15 @@ def test_wide_table_scrolls_instead_of_overlapping(card):
     """Число колонок знает сама таблица: от него — её наименьшая ширина."""
     main = _call(public_views.product_list, card)[1].content.decode()
     assert 'style="--n:2"' in main and '<th scope="row" abbr="Filet">' in main
+
+
+def test_second_drinks_section_does_not_swallow_the_first(card):
+    beer = _section("Bier", 3)
+    pils = ProductFactory(name={"de": "Pils"}, category=beer, base_price="3.20", unit="l")
+    for litres in ("0.3", "0.5"):
+        ProductVariant.objects.create(
+            product=pils, label=f"{litres} l", price="3.20", content_amount=litres
+        )
+    main = _call(public_views.product_list, card)[1].content.decode().split("<main", 1)[1]
+    for name in ("Crumble", "Riesling", "Pils"):
+        assert main.count(f">{name}</a>") == 1, name

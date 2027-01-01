@@ -10,6 +10,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.core.cache import cache
 from django.db import connection, connections
+from django.http import Http404
 from django.test import RequestFactory
 from django.utils import timezone, translation
 
@@ -29,6 +30,8 @@ def house(monkeypatch, settings):
     cache.clear()
     tenant = TenantFactory(business_type="restaurant", opening_hours_structured=HOURS)
     sitetemplates.apply_bundle(tenant, "abend")
+    rule = {"booking": {"tables": {"instant_max": 6, "online_max": 6}}}
+    type(tenant).objects.filter(pk=tenant.pk).update(site_config={**tenant.site_config, **rule})
     tenant.refresh_from_db()
     monkeypatch.setattr(connections["default"], "tenant", tenant)
     with mock.patch("django.utils.timezone.now", return_value=WED), translation.override("de"):
@@ -149,3 +152,51 @@ def test_today_and_the_suggestion_are_said(house):
     assert '<span class="sr-only">Heute, Mittwoch, 13. Januar' in page
     said = re.search(r"data-ab-status>([^<]*)<", page)[1]
     assert "Unser Vorschlag: 19:30 Uhr." in said
+
+
+def test_picker_belongs_to_this_layout_only(house):
+    """Старая главная из кэша при другом дизайне: не целая страница внутрь карточки, а отказ."""
+    _table(2, time(19))
+    with pytest.raises(Http404):
+        _ask(house, {"box": "wahl", "embed": "1"})
+    sitetemplates.apply_bundle(house, "speisekarte")
+    house.refresh_from_db()
+    with pytest.raises(Http404):
+        _ask(house, {"box": "wahl"})
+
+
+def test_the_page_tells_what_to_remember(house):
+    _table(2, time(17), time(18))
+    _table(4, time(17), time(18))
+    asked = {"tag": "2027-01-13", "gaeste": "4", "slot": _iso(19, 30)}
+    note = re.search(r"<i hidden data-ab-merk([^>]*)>", _html(house, asked))[1]
+    assert f'data-at="{_iso(19, 30)}"' in note and "4 Personen" in note and "gaeste=4" in note
+    # предложение — не выбор; занятое время стирает запись
+    assert "<i hidden data-ab-merk" not in _html(house, {"gaeste": "2"})
+    lost = re.search(r"<i hidden data-ab-merk([^>]*)>", _html(house, {**asked, "slot": "weg"}))[1]
+    assert "data-at" not in lost
+    home = _html(house, view=shop.storefront_home)
+    assert "sf-abend" in home
+
+
+def test_without_a_rule_the_button_promises_a_request(house):
+    """Правила столов нет — бронь ждёт хозяина (`table_rules`): «anfragen», не «reservieren»."""
+    _table(2, time(19))
+    config = {**house.site_config}
+    config.pop("booking", None)
+    type(house).objects.filter(pk=house.pk).update(site_config=config)
+    house.refresh_from_db()
+    assert "2 Gäste anfragen" in _html(house, {"box": "wahl", "gaeste": "2"})
+    page = _html(house, {"tag": "2027-01-13", "gaeste": "2", "slot": _iso(19)})
+    assert "Tisch anfragen" in page and "bestätigen wir persönlich" in page
+
+
+def test_refusal_is_never_an_empty_page(house):
+    """Лимит просмотров исчерпан — ответ на отправку всё равно показывает причину и набранное."""
+    _table(2, time(19))
+    sent = {"start": _iso(19), "end": _iso(21, 30), "party_size": "2"}
+    with mock.patch.object(
+        public_views.ratelimit, "hit", side_effect=lambda scope, *a, **kw: scope == "tisch_slots"
+    ):
+        answer = _ask(house, post={**sent, "name": "Mir", "email": "kaputt", "note": "Nuss"})
+    assert "Nuss" in answer.content.decode()

@@ -205,7 +205,7 @@ def evening(groups) -> list[dict]:
         ]
         section["small"] = len(section["cards"]) >= SMALL_FROM
         before = out[-1] if out else None
-        short = before and not before["volumes"] and not before["grid"]
+        short = before and not (before["volumes"] or before["grid"] or "beside" in before)
         if section["volumes"] and short and len(before["cards"]) <= PAIR_MAX:
             before["beside"] = section
             continue

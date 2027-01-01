@@ -38,7 +38,7 @@
       clearTimeout(timer);
       if (mine !== turn) return;
       box.removeAttribute("aria-busy");
-      if (from) location.href = from.href; // страница брони скажет сама
+      if (from) location.href = from.href + extra; // страница брони скажет сама
     });
   }
   box.addEventListener("click", function (e) {

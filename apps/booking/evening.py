@@ -72,9 +72,9 @@ def _band(times, chosen) -> dict | None:
 
 
 def _request_only(tenant, party, fitting) -> bool:
-    """Бронь подтверждает хозяин: кнопка обещает «anfragen», а не «reservieren»."""
+    """Бронь подтверждает хозяин: кнопка обещает «anfragen», а не «reservieren». Правила нет (None) — тоже ждёт хозяина."""
     outcome = table_rules.decide(tenant, Resource(type=Resource.TYPE_TABLE), party)
-    return outcome == table_rules.REQUEST or any(t.require_manual_confirm for t in fitting[:1])
+    return outcome != table_rules.INSTANT or any(t.require_manual_confirm for t in fitting[:1])
 
 
 def choice(tenant, party: int, tables, *, day=None, slot="", suggest=True) -> dict:

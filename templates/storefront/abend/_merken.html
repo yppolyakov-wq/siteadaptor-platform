@@ -4,11 +4,21 @@
   if (window.abAbend) return;
   window.abAbend = true;
   var KEY = "sf-abend", lang = document.documentElement.lang;
-  document.addEventListener("click", function (e) {
-    var a = e.target.closest && e.target.closest("[data-ab-start]");
-    if (!a) return;
-    try { sessionStorage.setItem(KEY, JSON.stringify({ at: a.dataset.abStart, text: a.dataset.abText, url: new URL(a.href).search, lang: lang })); } catch (err) {}
-  }, true);
+  // что выбрано, говорит сервер узлом `data-ab-merk`; узел без времени — место заняли, забываем
+  function note() {
+    var n = document.querySelector("[data-ab-merk]");
+    if (!n) return;
+    try {
+      if (!n.dataset.at) sessionStorage.removeItem(KEY);
+      else sessionStorage.setItem(KEY, JSON.stringify({ at: n.dataset.at, text: n.dataset.text, url: n.dataset.url, lang: lang }));
+    } catch (err) {}
+  }
+  function start() {
+    var box = document.querySelector("[data-ab-wahl]") || document.getElementById("svc-box");
+    note();
+    show();
+    if (box && window.MutationObserver) new MutationObserver(note).observe(box, { childList: true });
+  }
   function show() {
     var it = null;
     try { it = JSON.parse(sessionStorage.getItem(KEY)); } catch (err) {}
@@ -20,7 +30,7 @@
     });
     document.querySelectorAll("[data-ab-tisch]").forEach(function (a) { a.href = a.pathname + it.url; });
   }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", show); else show();
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
   window.addEventListener("pageshow", function (e) { if (e.persisted) show(); });
 })();
 </script>
