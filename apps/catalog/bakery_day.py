@@ -178,14 +178,16 @@ def head(request, count: int) -> dict:
     return out
 
 
-def found_in(category, limit) -> list:
-    """Товары раздела с подразделами (None — всего каталога) в порядке разделов."""
+def found_in(category, limit, only=None) -> list:
+    """Товары раздела с подразделами (None — всего каталога) в порядке разделов; `only` — Q."""
     from .facets import branch_ids
     from .models import Product
 
     items = Product.objects.filter(is_active=True).select_related("category")
     if category is not None:
         items = items.filter(category_id__in=branch_ids(category.slug))
+    if only is not None:
+        items = items.filter(only)
     return list(
         items.order_by(
             F("category__sort_order").asc(nulls_last=True), "category__slug", "name__de", "pk"

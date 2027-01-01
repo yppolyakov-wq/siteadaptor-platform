@@ -168,7 +168,8 @@ def test_home_starts_with_the_tape():
     assert "Zwölf Gäste, eine Torte" in _h1(html)
     assert _checked(html, "gaeste") == ["12"]
     assert 'method="get" action="/sortiment/"' in html
-    assert html.count('class="vt-mark"') == 4 and "84,00" in html or "84.00" in html
+    assert html.count('class="vt-mark"') == 4
+    assert "84,00" in html or "84.00" in html
 
 
 def test_home_without_sizes_for_guests_stays_usual():
@@ -227,7 +228,9 @@ def test_list_without_guests_shows_from_prices():
     assert re.search(r"38[,.]00", _card(html, "Blutorange")) and "data-vt-cakes" in html
 
 
-@pytest.mark.parametrize("query", ["?gaeste=abc", "?gaeste=-1", "?gaeste=9999", "?tag=quatsch"])
+@pytest.mark.parametrize(
+    "query", ["?gaeste=abc", "?gaeste=-1", "?gaeste=9999", "?tag=quatsch", "?kollektion=%00"]
+)
 def test_garbage_in_the_address_is_ignored(query):
     _cake()
     assert "data-vt-cakes" in _list(_shop(), query)
@@ -279,7 +282,104 @@ def test_canonical_has_no_choice():
     assert "gaeste" not in re.search(r'<link rel="canonical"[^>]*>', html)[0]
 
 
+def _offered(html):
+    return re.findall(r'<option value="(\d{4}-\d\d-\d\d)"', html)
+
+
+def test_every_day_offered_on_the_home_page_works_in_the_list():
+    """Ревью: список знал только самый быстрый и самый долгий торт и молча терял день."""
+    _cake("Drei", order_lead_days=3)
+    _cake("Fuenf", order_lead_days=5)
+    _cake("Weit", order_lead_days=3, order_ahead_days=60, is_featured=True)
+    tenant = _shop()
+    days = _offered(_home(tenant))
+    assert days[-1] >= _day(40).isoformat()
+    for day in (days[0], days[-1]):
+        html = _list(tenant, f"?gaeste=12&tag={day}")
+        assert "zwölf, am" in _h1(html) and f"tag={day}" in _card(html, "Weit")
+
+
+def test_home_offers_the_day_of_the_fastest_cake():
+    _cake("Langsam", order_lead_days=10, is_featured=True)
+    _cake("Schnell", order_lead_days=1, is_featured=True)
+    assert _offered(_home(_shop()))[0] < _day(9).isoformat()
+
+
+def test_day_stays_when_the_occasion_has_only_other_cakes():
+    _cake("Weit", order_ahead_days=60)
+    near = _cake("Nah")
+    Collection.objects.create(name="Taufe", slug="taufe").products.add(near)
+    html = _list(_shop(), f"?kollektion=taufe&tag={_day(40).isoformat()}")
+    assert "an diesem Tag nicht" in _card(html, "Nah") and f"{_day(40).day}." in _h1(html)
+
+
+def test_impossible_day_is_named_not_dropped():
+    _cake(order_lead_days=5)
+    html = _list(_shop(), f"?gaeste=12&tag={_day(1).isoformat()}")
+    assert "Das geht nicht" in html and "Für zwölf Gäste" in _h1(html)
+    assert "Das geht nicht" not in _list(_shop(), f"?gaeste=12&tag={_day(6).isoformat()}")
+
+
+def test_more_goods_than_one_look_still_show_the_cakes(monkeypatch):
+    monkeypatch.setattr(vitrine_page, "SCAN", 2)
+    _cake()
+    for i in range(5):
+        ProductFactory(name={"de": f"A{i}"})
+    html = _list(_shop(), "?gaeste=12")
+    assert "data-vt-cakes" in html and "zwölf" in _h1(html) and "A0" in html
+
+
+def test_card_keeps_the_guests_that_were_asked():
+    _cake()
+    assert "gaeste=30" in _card(_list(_shop(), "?gaeste=30"), "Blutorange")
+
+
 # страница торта
+
+
+def test_cake_page_says_that_the_named_day_is_not_possible():
+    cake = _cake(order_lead_days=10)
+    wanted = _day(4)
+    html = _page(_shop(), cake, f"?tag={wanted.isoformat()}")
+    assert "geht es nicht" in html and date_format(wanted, "l, j. F") in html
+    assert "geht es nicht" not in _page(_shop(), cake, f"?tag={_day(11).isoformat()}")
+    assert "geht es nicht" not in _page(_shop(), cake)
+
+
+def test_cake_page_warns_before_moving_the_day_of_the_cart():
+    fast, slow = _cake("Schnell"), _cake("Langsam", order_lead_days=10)
+    size = fast.variants.first()
+    session = {"cart": {f"{fast.pk}:{size.pk}": 1}, pickup_choice.DAY_KEY: _day(3).isoformat()}
+    html = _page(_shop(), slow, session=session)
+    assert "geht es nicht" in html and "für Ihre ganze Auswahl" in html
+
+
+def test_bigger_size_is_explained():
+    cake = _cake()
+    cake.variants.filter(label__startswith="12 ").update(stock_quantity=0)
+    assert "Für 12 Gäste gibt es gerade keine eigene Größe" in _page(_shop(), cake, "?gaeste=12")
+    assert "keine eigene Größe" not in _page(_shop(), cake, "?gaeste=16")
+
+
+def test_unit_price_is_shown_with_and_without_the_tape():
+    """PAngV: цена за килограмм у размеров, как в «Theke»."""
+    cookies = _cake("Kekse", sizes=(("Klein", "", "5"), ("Groß", "", "5")), unit="g")
+    cake = _cake(unit="g")
+    for p in (cookies, cake):
+        p.variants.update(content_amount=Decimal("500"))
+    assert re.search(r"10[.,]00 €/kg", _page(_shop(), cookies))
+    assert re.search(r"104[.,]00 €/kg", _page(_shop(), cake, "?gaeste=12"))
+    assert re.search(r"104[.,]00 €/kg", _card(_list(_shop(), "?gaeste=12"), "Blutorange"))
+    assert re.search(r"104[.,]00 €/kg", _home(_shop()))
+
+
+def test_cart_asks_for_the_day_only_where_it_can_be_chosen():
+    cake = _cake()
+    session = {"cart": {f"{cake.pk}:{cake.variants.first().pk}": 1}}
+    shops = ((_shop(slots=None), session), (_shop(), {**session, "table": "4"}))
+    for tenant, kept in shops:
+        html = _get(orders_views.cart_view, tenant, "/warenkorb/", session=kept)[1]
+        assert "Wann ist das Fest?" not in _h1(html)
 
 
 def test_tape_picks_the_size_from_the_address():
@@ -422,6 +522,24 @@ def test_queries_do_not_grow_with_cakes(view):
     with CaptureQueriesContext(connection) as many:
         show(tenant)
     assert len(many) <= len(few), {q["sql"][:200] for q in many} - {q["sql"][:200] for q in few}
+
+
+def test_other_goods_with_a_lead_time_cost_no_query_each():
+    """Ревью: прочие товары считали окна каждый сам, пока у окон есть предел."""
+    tenant = _shop()
+    tenant.site_config["pickup_slots"]["capacity"] = 6
+    _cake()
+    day = f"?tag={_day(3).isoformat()}"
+    for i in range(3):
+        ProductFactory(name={"de": f"Alt {i}"}, order_lead_days=20)
+    _list(tenant, day)
+    with CaptureQueriesContext(connection) as few:
+        _list(tenant, day)
+    for i in range(15):
+        ProductFactory(name={"de": f"Neu {i}"}, order_lead_days=20)
+    with CaptureQueriesContext(connection) as many:
+        _list(tenant, day)
+    assert len(many) <= len(few)
 
 
 @pytest.mark.parametrize("look", ["", "theke", "backplan"])

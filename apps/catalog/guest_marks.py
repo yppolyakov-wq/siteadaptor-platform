@@ -14,7 +14,6 @@ from django.db.models import prefetch_related_objects
 AXIS_NAMES = frozenset({"gäste", "gaeste", "personen"})
 #: делений на ленте: больше не помещается в ряд — тогда обычный выбор
 MAX_MARKS = 8
-MAX_GUESTS = 999
 _WORD = r"(?:gäste|gaeste|personen|pers\.)"
 _PLAIN = re.compile(rf"(\d{{1,3}})(?:\s*{_WORD})?", re.I)
 _NAMED = re.compile(rf"(\d{{1,3}})\s*{_WORD}(?![\w-])[\s,·(].*|(\d{{1,3}})\s*{_WORD}", re.I)

@@ -42841,11 +42841,6 @@ msgstr "Опишите нам свой торт"
 msgid "Das gibt es nicht am selben Tag. Nehmen Sie bitte eines heraus oder bestellen Sie zweimal."
 msgstr "В один день этого не бывает. Уберите, пожалуйста, что-то одно или сделайте два заказа."
 
-#: templates/storefront/vitrine/_form.html
-#, python-format
-msgid "Der größte reicht für %(n)s Gäste. Für mehr nehmen Sie zwei."
-msgstr "Самого большого хватит на %(n)s гостей. Если будет больше — возьмите два."
-
 #: templates/storefront/vitrine/_start.html
 msgid "Einfach so"
 msgstr "Просто так"
@@ -42957,6 +42952,30 @@ msgstr[0] "Заказывайте минимум за %(n)s день"
 msgstr[1] "Заказывайте минимум за %(n)s дня"
 msgstr[2] "Заказывайте минимум за %(n)s дней"
 msgstr[3] "Заказывайте минимум за %(n)s дней"
+
+#: templates/storefront/vitrine/_form.html
+#, python-format
+msgid "Der größte verfügbare reicht für %(n)s Gäste. Für mehr nehmen Sie mehrere."
+msgstr "Самого большого из доступных хватит на %(n)s гостей. Если будет больше — возьмите несколько."
+
+#: templates/storefront/vitrine/_form.html
+#, python-format
+msgid "Für %(n)s Gäste gibt es gerade keine eigene Größe. Unser Vorschlag: %(m)s Gäste."
+msgstr "Размера на %(n)s гостей сейчас нет. Предлагаем на %(m)s гостей."
+
+#: templates/storefront/vitrine/_days.html
+#, python-format
+msgid "Am %(day)s geht es nicht. Unser Vorschlag: %(next)s."
+msgstr "%(day)s не получится. Предлагаем: %(next)s."
+
+#: templates/storefront/vitrine/_days.html
+msgid "Der Tag gilt dann für Ihre ganze Auswahl."
+msgstr "Тогда этот день будет для всего, что вы выбрали."
+
+#: templates/storefront/vitrine/listing.html
+#, python-format
+msgid "%(n)s bis %(m)s Tage vorher bestellen"
+msgstr "Заказывайте за %(n)s–%(m)s дней"
 
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"

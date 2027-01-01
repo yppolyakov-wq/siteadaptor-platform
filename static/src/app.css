@@ -4188,6 +4188,17 @@ html:not(.dark) :is([data-sf-look="burger"], [data-sf-look="sushi"], [data-sf-lo
 [data-sf-layout="vitrine"] [data-sf-section="process"] .grid > div > .rounded-full { display: none; }
 [data-sf-layout="vitrine"] [data-sf-section="process"] h3 { font-size: 1.375rem; }
 [data-sf-layout="vitrine"] [data-sf-section="process"] p { margin-top: 0.5rem; font-size: 1rem; color: inherit; }
+.dark [data-sf-layout="vitrine"] .tk-card > .bg-gray-50 { background: transparent !important; }
+/* длинное «свободно»: на узком экране неделя в два ряда */
+@media (max-width: 479px) { [data-sf-layout="vitrine"]:not(:lang(de)) .bp-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 0.5rem; } }
+.dark .vt-mark input:checked + label b { box-shadow: inset 0 0 0 3px var(--accent-ink, #fff); }
+.vt-unit { color: var(--tk-mute); font-size: 0.8125rem; }
+.vt-later > summary::after { content: "▾"; margin-left: 0.375rem; }
+.vt-later[open] > summary::after { content: "▴"; }
+[data-sf-layout="vitrine"] [data-tk-cart] aside .text-amber-700 { color: #7c2d12; }
+[data-sf-layout="vitrine"] [data-tk-cart] aside .text-green-700 { color: #14532d; }
+.dark [data-sf-layout="vitrine"] [data-tk-cart] aside .text-amber-700 { color: #fcd34d; }
+.dark [data-sf-layout="vitrine"] [data-tk-cart] aside .text-green-700 { color: #86efac; }
 @media (forced-colors: active) { .vt-chips :is(a[aria-current]), .vt-chips input:checked + label, .vt-mark input:checked + label b { outline: 3px solid Highlight; outline-offset: -3px; } .vt-mark { border-left: 1px solid CanvasText; }
   .vt-chips input:checked:focus-visible + label, .vt-mark input:checked:focus-visible + label b { outline: 3px solid CanvasText; outline-offset: 3px; } }
 

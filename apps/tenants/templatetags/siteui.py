@@ -2060,13 +2060,19 @@ def desc_lang(obj) -> str:
 
 
 @register.simple_tag
-def lang_name(obj):
-    """FB-34.20.4: имя объекта; не переведённое на язык гостя — с `lang` (читает верный голос)."""
+def lang_name(obj, field=""):
+    """FB-34.20.4: имя объекта; не переведённое на язык гостя — с `lang` (читает верный голос).
+    `field` — поле с переводами рядом (`label` + `label_i18n` у варианта и опции)."""
     from django.utils.html import format_html
 
     from apps.catalog.week_plan import text_lang
 
-    if hasattr(obj, "name_localized"):  # набор: база — поле, переводы — рядом
+    if field:
+        text, base = getattr(obj, f"{field}_localized"), getattr(obj, field)
+        text = text() if callable(text) else text
+        # собрано из переведённых осей — уже язык страницы
+        names = {"de": base, **(getattr(obj, f"{field}_i18n") or {})} if text == base else {}
+    elif hasattr(obj, "name_localized"):  # набор: база — поле, переводы — рядом
         text, names = obj.name_localized(), {"de": obj.name, **(obj.name_i18n or {})}
     else:
         text, names = str(obj), getattr(obj, "name", None)

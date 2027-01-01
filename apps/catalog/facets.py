@@ -174,7 +174,7 @@ class CatalogFacets(FacetProvider):
             "zustand": (params.get("zustand") or "").strip(),
             "marke": (params.get("marke") or "").strip(),
             # M4-B Lookbook: подборка товаров владельца (M2M Collection).
-            "kollektion": (params.get("kollektion") or "").strip(),
+            "kollektion": (params.get("kollektion") or "").replace("\x00", "").strip(),
             "bewertung": bewertung if bewertung in RATING_THRESHOLDS else 0,
             # 2026-09-03: «Nur reduzierte» — товары с действующей акцией. Считаем
             # тем же резолвером, что рисует промо-цену на карточке (иначе фильтр

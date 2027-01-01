@@ -18,7 +18,6 @@ MSGIDS = (
     "Außerdem bei uns",
     "Beschreiben Sie uns Ihre Torte",
     "Das gibt es nicht am selben Tag. Nehmen Sie bitte eines heraus oder bestellen Sie zweimal.",
-    "Der größte reicht für %(n)s Gäste. Für mehr nehmen Sie zwei.",
     "Einfach so",
     "Foto oder Skizze anhängen",
     "Für %(day)s",
@@ -44,6 +43,11 @@ MSGIDS = (
     "für %(n)s Gäste",
     "reicht für %(n)s Gäste",
     "Mindestens einen Tag vorher bestellen",
+    "Der größte verfügbare reicht für %(n)s Gäste. Für mehr nehmen Sie mehrere.",
+    "Für %(n)s Gäste gibt es gerade keine eigene Größe. Unser Vorschlag: %(m)s Gäste.",
+    "Am %(day)s geht es nicht. Unser Vorschlag: %(next)s.",
+    "Der Tag gilt dann für Ihre ganze Auswahl.",
+    "%(n)s bis %(m)s Tage vorher bestellen",
 )
 
 

@@ -42558,11 +42558,6 @@ msgstr "Pastanızı bize anlatın"
 msgid "Das gibt es nicht am selben Tag. Nehmen Sie bitte eines heraus oder bestellen Sie zweimal."
 msgstr "Bunlar aynı gün bulunmuyor. Lütfen birini çıkarın veya iki ayrı sipariş verin."
 
-#: templates/storefront/vitrine/_form.html
-#, python-format
-msgid "Der größte reicht für %(n)s Gäste. Für mehr nehmen Sie zwei."
-msgstr "En büyüğü %(n)s kişiye yeter. Daha fazlası için iki tane alın."
-
 #: templates/storefront/vitrine/_start.html
 msgid "Einfach so"
 msgstr "Öylesine"
@@ -42672,6 +42667,30 @@ msgid "Mindestens einen Tag vorher bestellen"
 msgid_plural "Mindestens %(n)s Tage vorher bestellen"
 msgstr[0] "En az %(n)s gün önceden sipariş verin"
 msgstr[1] "En az %(n)s gün önceden sipariş verin"
+
+#: templates/storefront/vitrine/_form.html
+#, python-format
+msgid "Der größte verfügbare reicht für %(n)s Gäste. Für mehr nehmen Sie mehrere."
+msgstr "Mevcut en büyüğü %(n)s kişiye yeter. Daha fazlası için birkaç tane alın."
+
+#: templates/storefront/vitrine/_form.html
+#, python-format
+msgid "Für %(n)s Gäste gibt es gerade keine eigene Größe. Unser Vorschlag: %(m)s Gäste."
+msgstr "Şu anda %(n)s kişilik boyut yok. Önerimiz: %(m)s kişilik."
+
+#: templates/storefront/vitrine/_days.html
+#, python-format
+msgid "Am %(day)s geht es nicht. Unser Vorschlag: %(next)s."
+msgstr "%(day)s mümkün değil. Önerimiz: %(next)s."
+
+#: templates/storefront/vitrine/_days.html
+msgid "Der Tag gilt dann für Ihre ganze Auswahl."
+msgstr "Bu gün o zaman seçtiğiniz her şey için geçerli olur."
+
+#: templates/storefront/vitrine/listing.html
+#, python-format
+msgid "%(n)s bis %(m)s Tage vorher bestellen"
+msgstr "%(n)s–%(m)s gün önceden sipariş verin"
 
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"

@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+from django.db.models import Q
+from django.utils import timezone
 from django.utils.translation import get_language
 from django.utils.translation import gettext as _
 
@@ -31,7 +33,7 @@ LAYOUT = "vitrine"
 FOLDER = "storefront/vitrine"
 #: тортов «In der Vitrine» на главной
 HOME_TILES = 4
-#: столько товаров каталога смотрим в поисках тортов с лентой; дальше — обычный список
+#: столько товаров с размерами смотрим в поисках тортов с лентой
 SCAN = 120
 #: прочих товаров под тортами
 REST_TILES = 24
@@ -69,6 +71,13 @@ def _cakes(products) -> list:
     return [p for p in products if p.vt_marks]
 
 
+def _sized() -> Q:
+    """Товары с размерами — только у них бывает лента; прочие предел поиска не занимают."""
+    from .models import ProductVariant
+
+    return Q(pk__in=ProductVariant.objects.values("product_id"))
+
+
 def _tape(marks, chosen) -> list[dict]:
     """Деления для показа: номер (его знает CSS), слово числа, выбранное."""
     return [
@@ -84,7 +93,7 @@ def _asked(request) -> dict:
     return {
         "vt_guests": guest_marks.parse(request.GET.get("gaeste")),
         "vt_day": pickup_choice.parse_day(request.GET.get("tag")),
-        "vt_occasion": (request.GET.get("kollektion") or "").strip(),
+        "vt_occasion": (request.GET.get("kollektion") or "").replace("\x00", "").strip(),
     }
 
 
@@ -107,9 +116,21 @@ def _occasions(products) -> list:
     return collection_chips("products", [p.pk for p in products]) if products else []
 
 
-def _free_for(request, product, base) -> list:
-    """Дни, на которые торт ещё можно заказать."""
-    return [d for d in last_slots(request, product) if base["tk_range"].has(product, d)]
+def _able(request, product, base) -> list:
+    """Дни, на которые торт можно заказать. Окна считаем по разу на срок: тортов много, сроков
+    два-три — один ответ главной, списку и карточкам."""
+    known = request.__dict__.setdefault("_vt_windows", {})
+    key = (product.order_lead_days, product.order_ahead_days, product.sold_out_until)
+    if key not in known:
+        known[key] = list(last_slots(request, product))
+    return [d for d in known[key] if base["tk_range"].has(product, d)]
+
+
+def _days_of(request, cakes, base) -> list:
+    """Дни, в которые есть хоть один из тортов."""
+    if not base["tk_order"]:
+        return []
+    return sorted({d for p in cakes for d in _able(request, p, base)})
 
 
 def home(request, site, products) -> dict:
@@ -117,8 +138,9 @@ def home(request, site, products) -> dict:
     if not is_on(site, request):
         return {}
     shown = prepare(list(products))
-    cakes = _cakes(shown) or _cakes(prepare(found_in(None, SCAN)))
-    star = next((c for c in cakes if c.in_stock and guest_marks.pick(c.vt_marks, None)[0]), None)
+    cakes = _cakes(shown) or _cakes(prepare(found_in(None, SCAN, only=_sized())))
+    able = (c for c in cakes if c.in_stock and c.primary_action != "request")
+    star = next((c for c in able if guest_marks.pick(c.vt_marks, None)[0]), None)
     if star is None:  # размеров «на сколько гостей» ещё нет — главная обычная
         return {}
     base, _free = base_with_days(request)
@@ -133,28 +155,24 @@ def home(request, site, products) -> dict:
         "vt_tape": _tape(star.vt_marks, chosen),
         "vt_mark": chosen,
         "vt_words": words(chosen["n"]),
-        "vt_days": _free_for(request, star, base) if base["tk_order"] else [],
+        "vt_days": _days_of(request, cakes, base),
         "vt_occasions": _occasions(cakes),
         "vt_tiles": rest[:HOME_TILES],
     }
 
 
 def _place(request, products, guests, day, base) -> None:
-    """Торту в списке: размер на названное число, цена, успевает ли к дню, ссылка с выбором.
-    Дни окон считаем по разу на срок: тортов много, сроков два-три."""
-    known = {}
+    """Торту в списке: размер на названное число, цена, успевает ли к дню, ссылка с выбором."""
     for p in products:
         p.vt_mark, p.vt_fit = guest_marks.pick(p.vt_marks, guests) if guests else (None, "")
         p.vt_from, p.vt_off, on_day = None, False, day
         if day:
-            key = (p.order_lead_days, p.order_ahead_days, p.sold_out_until)
-            if key not in known:
-                known[key] = list(last_slots(request, p))
-            able = [d for d in known[key] if base["tk_range"].has(p, d)]
+            able = _able(request, p, base)
             if day not in able:
                 on_day, p.vt_off = None, True
                 p.vt_from = able[0] if able and able[0] > day else None
-        p.vt_query = _query(p.vt_mark["n"] if p.vt_mark else guests, on_day)
+        # число — какое назвали: что торта на столько нет, скажет его страница
+        p.vt_query = _query(guests, on_day)
 
 
 def listing(request, cfg, category, *, narrowed: bool) -> dict:
@@ -163,30 +181,26 @@ def listing(request, cfg, category, *, narrowed: bool) -> dict:
     if narrowed or not is_on(cfg, request):
         return {}
     asked = _asked(request)
-    found = found_in(category, SCAN + 1)
-    if len(found) > SCAN:
-        return {}
-    found = prepare(found)
-    cakes = _cakes(found)
+    cakes = _cakes(prepare(found_in(category, SCAN, only=_sized())))
     if not cakes:
         return {}
-    base, free = base_with_days(request)
+    base, _free = base_with_days(request)
     occasions = _occasions(cakes)
     picked = next((c for c in occasions if c["slug"] == asked["vt_occasion"]), None)
     if asked["vt_occasion"] and picked is None:  # такой подборки нет — о ней скажет каталог
         return {}
-    rest = offer([p for p in found if not p.vt_marks], base, free)
+    days = _days_of(request, cakes, base)
+    others = ~Q(pk__in=[p.pk for p in cakes])
     if picked:
-        inside = set(
-            type(cakes[0])
-            .objects.filter(pk__in=[p.pk for p in found], collections__slug=picked["slug"])
-            .values_list("pk", flat=True)
-        )
-        cakes, rest = ([p for p in row if p.pk in inside] for row in (cakes, rest))
-    day, guests = asked["vt_day"], asked["vt_guests"]
-    days = _days_ahead(request, cakes, base) if base["tk_order"] else []
-    day = day if day in days else None
+        inside = _in_collection([p.pk for p in cakes], picked["slug"])
+        cakes = [p for p in cakes if p.pk in inside]
+        others &= Q(pk__in=_in_collection(None, picked["slug"]))
+    rest = prepare(found_in(category, REST_TILES + 1, only=others))
+    guests, wanted = asked["vt_guests"], asked["vt_day"]
+    day = wanted if wanted in days else None
     _place(request, cakes, guests, day, base)
+    for p in rest:
+        p.vt_query = _query(None, day)
     leads = [p.order_lead_days for p in cakes]
     return {
         **base,
@@ -194,6 +208,8 @@ def listing(request, cfg, category, *, narrowed: bool) -> dict:
         "vt_guests": guests,
         "vt_guest_words": words(guests) if guests else "",
         "vt_day": day,
+        # названный день не выходит ни у одного торта — говорим, а не теряем молча
+        "vt_lost": wanted if wanted and not day and _can_choose(request, wanted, base) else None,
         "vt_days": days,
         "vt_numbers": sorted({m["n"] for p in cakes for m in p.vt_marks}),
         "vt_occasions": [
@@ -206,16 +222,26 @@ def listing(request, cfg, category, *, narrowed: bool) -> dict:
         "vt_more": len(rest) > REST_TILES,
         "vt_idea": idea(request, cfg),
         "vt_lead": min(leads) if leads else 0,
+        "vt_lead_most": max(leads) if leads else 0,
     }
 
 
-def _days_ahead(request, cakes, base) -> list:
-    """Дни, в которые есть хоть один из тортов: окна самого быстрого и самого долгого."""
-    if not cakes:
-        return []
-    by_lead = sorted(cakes, key=lambda p: p.order_lead_days)
-    days = {d for p in (by_lead[0], by_lead[-1]) for d in last_slots(request, p)}
-    return [d for d in sorted(days) if any(base["tk_range"].has(p, d) for p in cakes)]
+def _in_collection(pks, slug):
+    """Номера товаров подборки; `pks` — только из этих."""
+    from .models import Product
+
+    found = Product.objects.filter(collections__slug=slug, collections__is_active=True)
+    if pks is not None:
+        return set(found.filter(pk__in=pks).values_list("pk", flat=True))
+    return found.values("pk")
+
+
+def _can_choose(request, day, base) -> bool:
+    """Магазин вообще выдаёт по дням, и день не прошёл: иначе о дне гость не спрашивал."""
+    from apps.orders import pickup_slots
+
+    asks = base["tk_order"] and not base.get("tk_table") and pickup_slots.config(request.tenant)
+    return bool(asks) and day >= timezone.localdate()
 
 
 def idea(request, cfg) -> dict:
@@ -228,14 +254,14 @@ def idea(request, cfg) -> dict:
     return {"photos": form_spec.mode_of(cfg, "anfrage", "photos") != "off"}
 
 
-def _strip(request, product, base) -> tuple[list, list]:
-    """(неделя с первого возможного дня, дальние дни). Полный день — «voll»: гость видит, что он
+def _strip(request, product, base) -> tuple[list, list, dict]:
+    """(неделя с первого возможного дня, дальние дни, что сказать о дне). Полный день — «voll»: гость видит, что он
     занят, а не что магазин закрыт."""
     from apps.orders import pickup_choice, pickup_slots, preorder
 
     cfg = pickup_slots.config(request.tenant)
     if not cfg or base.get("tk_table") or not product.in_stock:
-        return [], []
+        return [], [], {}
     cfg = preorder.slot_config(cfg, preorder.need([product]))
     grid = pickup_slots.slots_for(request.tenant, cfg=cfg, with_full=True)
     rng = base["tk_range"]
@@ -247,9 +273,17 @@ def _strip(request, product, base) -> tuple[list, list]:
     full = {d for d, row in grid if row and d not in slots}
     able = [d for d in slots if rng.has(product, d)]
     if not able:
-        return [], []
-    asked = (pickup_choice.parse_day(request.GET.get("tag")), base["bp_picked"])
+        return [], [], {}
+    asked = [d for d in (pickup_choice.parse_day(request.GET.get("tag")), base["bp_picked"]) if d]
     chosen = next((d for d in asked if d in able), able[0])
+    promised = base["bp_promised"]
+    say = {
+        "day": chosen,
+        # назван другой день: предлагаем свой вслух, а не переставляем молча
+        "lost": asked[0] if asked and asked[0] != chosen and asked[0] >= rng.today else None,
+        # день у корзины один — новый сдвинет и то, что уже выбрано
+        "moves": bool(promised and promised != chosen and request.session.get("cart")),
+    }
 
     def cell(d):
         return {
@@ -264,7 +298,7 @@ def _strip(request, product, base) -> tuple[list, list]:
     week = [able[0] + timedelta(days=i) for i in range(DAYS)]
     later = [d for d in able if d > week[-1]]
     later = [d for i, d in enumerate(later) if i < LATER_DAYS or d == chosen]
-    return [cell(d) for d in week], [cell(d) for d in later]
+    return [cell(d) for d in week], [cell(d) for d in later], say
 
 
 def product(request, cfg, item, related) -> dict:
@@ -274,17 +308,20 @@ def product(request, cfg, item, related) -> dict:
     base, free = base_with_days(request)
     _cakes(prepare([item]))
     offer([item], base, free)
-    week, later = _strip(request, item, base) if base["tk_order"] else ([], [])
+    week, later, say = _strip(request, item, base) if base["tk_order"] else ([], [], {})
     item.tk_on = bool(week) if base["bp_by_day"] else item.bp_on
     asked = guest_marks.parse(request.GET.get("gaeste"))
     chosen, fit = guest_marks.pick(item.vt_marks, asked)
     near = mark(list(related), base)
+    for p in near:
+        p.vt_query = _query(asked, say.get("day") if request.GET.get("tag") else None)
     return {
         **base,
         "theke": True,
         "vitrine": True,
         "vt_days": week if item.tk_on else [],
         "vt_later": later if item.tk_on else [],
+        "vt_say": say if item.tk_on else {},
         "vt_tape": _tape(item.vt_marks, chosen),
         "vt_mark": chosen,
         "vt_fit": fit if asked else "",
