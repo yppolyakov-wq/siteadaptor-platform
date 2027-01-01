@@ -35,6 +35,10 @@ MSGIDS = (
     "%(day)s gibt es alles",
     "Diese Brote backen wir nicht am selben Tag. Nehmen Sie bitte eines heraus oder bestellen Sie zweimal.",
     "Wann gibt es …?",
+    "Keine Abholzeit frei",
+    "%(day)s: Das geht nicht. Bitte wählen Sie einen anderen Tag.",
+    "Für diese Auswahl ist gerade keine Abholzeit frei. Versuchen Sie es bitte später noch einmal oder rufen Sie uns an.",
+    "Für diesen Tag ist keine Abholzeit mehr frei. Bitte neu wählen.",
 )
 
 

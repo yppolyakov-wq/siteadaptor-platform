@@ -2824,6 +2824,8 @@ BUNDLES += [
             "hero_style": "split",
             "nav_style": "panel",
             "hero_widget": "none",
+            # «Morgen aus dem Ofen» — три плитки в ряд
+            "section_layouts": {"products": {"preset": "cols3"}},
             # неделя живёт в приветственном экране, «Morgen aus dem Ofen» — в секции «Produkte»
             "sections_on": ("hero", "products", "contact"),
             "sections_off": (

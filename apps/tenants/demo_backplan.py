@@ -10,6 +10,7 @@ from __future__ import annotations
 from .demo_theke import _piece, _translated
 
 _ADDRESS = "Speicherweg 14, 48155 Münster"
+_LEAD = "Acht Brote, jedes hat seine Tage. Suchen Sie Ihres, wir legen es zurück."
 _CUT = {
     "name": "Schneiden?",
     "min": 1,
@@ -47,7 +48,7 @@ def _categories(p) -> list:
             p,
             "Roggenlaib",
             "Nur Roggenvollkorn, Wasser und Salz. Dunkle Kruste, feuchte Krume, hält gut eine Woche.",
-            "markt-backtuete",
+            "sourdough",
             "3.50",
             "6.80",
             1000,
@@ -71,7 +72,7 @@ def _categories(p) -> list:
             p,
             "Bauernlaib",
             "Weizen und Roggen zu gleichen Teilen. Unser Brot für jeden Tag.",
-            "markt-bauernbrot",
+            "bread-loaf",
             "3.20",
             "6.20",
             1000,
@@ -82,7 +83,7 @@ def _categories(p) -> list:
             p,
             "Walnussbrot",
             "Mit ganzen Walnüssen. Gut zu Käse.",
-            "markt-backwaren",
+            "bread-bakery",
             "3.40",
             "6.60",
             750,
@@ -94,7 +95,7 @@ def _categories(p) -> list:
             p,
             "Weizenkruste",
             "Kühl geführt, große Poren, kräftige Kruste.",
-            "bread-loaf",
+            "bakery-oven",
             "2.90",
             "5.60",
             800,
@@ -105,7 +106,7 @@ def _categories(p) -> list:
             p,
             "Sesamlaib",
             "Rundum in Sesam gewälzt, mild im Geschmack.",
-            "wholegrain-roll",
+            "bakery",
             "2.40",
             "4.60",
             500,
@@ -139,24 +140,21 @@ def _categories(p) -> list:
         )
     ]
     rolls = [
-        _piece(p, "Weizenbrötchen", "0.60", "Außen knusprig.", "markt-broetchen", 60, ["gluten"]),
+        _piece(p, "Weizenbrötchen", "0.60", "Außen knusprig.", "bread-rolls", 60, ["gluten"]),
         _piece(
             p,
             "Körnerbrötchen",
             "1.10",
             "Mit Kürbiskernen und Sesam.",
-            "markt-galerie-backwaren",
+            "wholegrain-roll",
             80,
             ["gluten", "sesam"],
-        ),
-        _piece(
-            p, "Laugenbrötchen", "0.90", "Weich und glänzend.", "markt-hero-tueten", 70, ["gluten"]
         ),
         _piece(p, "Laugenbrezel", "1.30", "Mit grobem Salz.", "pretzel", 85, ["gluten"]),
     ]
     extras = [
         _piece(p, "Butter", "3.40", "Gesalzen, im Stück.", "butter", 250, ["milch"]),
-        _piece(p, "Bergkäse", "5.90", "Acht Monate gereift.", "markt-bergkaese", 200, ["milch"]),
+        _piece(p, "Bergkäse", "5.90", "Acht Monate gereift.", "cheese-wheel", 200, ["milch"]),
         _piece(p, "Honig", "7.20", "Vom Imker am Kanal.", "honey-jar", 500, []),
     ]
     return [
@@ -188,7 +186,7 @@ def _categories(p) -> list:
             [],
             "Montag bis Samstag ab 7 Uhr.",
             "",
-            "markt-broetchen",
+            "bread-rolls",
         ),
         ("Dazu", "dazu", extras, [], "Was aufs Brot gehört.", "", "butter"),
     ]
@@ -207,7 +205,8 @@ def backplan_kit(kit_cls, product):
         hero_image_kw="bread-bakery",
         # заголовок главной выводит план: у какого хлеба сегодня день
         hero_title="",
-        hero_text="Acht Brote, jedes hat seine Tage. Suchen Sie Ihres, wir legen es zurück.",
+        heroes=[{"image_kw": "bread-bakery", "title": "", "text": _LEAD}],
+        hero_text=_LEAD,
         nav_style="panel",
         categories=_categories(product),
         featured=("Roggenlaib", "Bauernlaib", "Saatenbrot", "Weizenbrötchen", "Laugenbrezel"),
@@ -234,9 +233,9 @@ def backplan_kit(kit_cls, product):
                 "pin": True,
                 "key": "image_text",
                 "data": {
-                    "url": "/static/demo/photos/markt-hero-tueten.webp",
+                    "url": "/static/demo/photos/bread-rolls.webp",
                     "title": "Brötchen gibt es immer",
-                    "body": "Montag bis Samstag ab 7 Uhr, vier Sorten. Dafür brauchen Sie keinen "
+                    "body": "Montag bis Samstag ab 7 Uhr, drei Sorten. Dafür brauchen Sie keinen "
                     "Plan.",
                 },
             },
@@ -256,7 +255,7 @@ def backplan_kit(kit_cls, product):
             ),
         ],
         config_patch={
-            "pickup_slots": {"on": True, "step": 60, "capacity": 20, "lead": 60, "days": 7}
+            "pickup_slots": {"on": True, "step": 60, "capacity": 20, "lead": 60, "days": 8}
         },
         sections_off=["reviews", "promotions"],
         menus=_translated(_menus()),

@@ -24,6 +24,8 @@ DAYS = 7
 NEXT_TILES = 3
 #: товаров без своих дней под сеткой; остальные — в обычном списке
 DAILY_TILES = 24
+#: за столько дней ищем общий день выпечки: неделя повторяется, вторая — на срок и каникулы
+APART_DAYS = 14
 #: хлебов в панели меню
 MENU_ROWS = 10
 
@@ -58,35 +60,51 @@ def _prepare(products) -> list:
     return products
 
 
-def _free_days(request) -> list:
-    """Дни, в которые есть свободное окно выдачи; пусто — дня не выбирают."""
-    return [day for day, _row in slot_grid(request, cart(request))]
+def _free_days(request) -> tuple[list, list]:
+    """(дни корзины, дни магазина) со свободным окном выдачи. Корзина сужает дни (срок торта,
+    предел); хлеб, которому подходит только день магазина, не закрываем — о споре скажет корзина.
+    Пусто — дня не выбирают: окон нет, всё занято или гость за столиком."""
+    from apps.orders import pickup_slots, preorder
+
+    summed = cart(request)
+    free = [day for day, _row in slot_grid(request, summed)]
+    if request.session.get("table"):
+        return [], []
+    goods = preorder.cart_products(summed["items"], summed["combo_items"], summed["pool_items"])
+    if preorder.need(goods) is None:
+        return free, free
+    return free, [day for day, _row in pickup_slots.slots_for(request.tenant)]
 
 
 def _offer(products, base, free) -> list:
     """Хлебу: первый день, на который его можно отложить (`bp_day`), можно ли вообще (`bp_on`), дни
-    словами. День — только тот, где есть и хлеб, и свободное время."""
+    словами. День — только тот, где есть и хлеб, и свободное время: сначала названный гостем
+    (`bp_picked`), потом ближайший (`bp_next`)."""
     from apps.orders import preorder
 
     rng, today = base["tk_range"], timezone.localdate()
     for p in products:
         p.bp_weekdays = _weekdays(p)
         p.bp_simple = not (p.has_variants or p.has_modifiers or p.inscription_max)
-        p.bp_day, p.bp_on = None, False
+        p.bp_day, p.bp_next, p.bp_on, p.bp_far = None, None, False, False
         if not p.in_stock or not base["tk_order"]:
             continue
         if base.get("tk_table"):  # за столиком — только то, что есть сейчас
             p.bp_on = rng.has(p, today) and not p.is_sold_out_today
-        elif not base[
-            "bp_by_day"
-        ]:  # окон нет: продаём как сайт без них, день и срок назовёт корзина
+        elif not base["bp_by_day"]:
+            # окон нет или все заняты: продаём как сайт без них, день и срок назовёт корзина
             p.bp_on = bool(preorder.ready_day([p])) or p.available_on(today) and not p.is_sold_out
         else:
-            p.bp_day = next((d for d in free if rng.has(p, d)), None)
-            if p.bp_day is None and p.order_lead_days and free:
+            days = [*free, *(d for d in base["bp_shop_days"] if d not in free)]
+            able = [d for d in days if rng.has(p, d)]
+            p.bp_next = next(iter(able), None)
+            if p.bp_next is None and p.order_lead_days:
                 # торту нужно дольше обычного: с ним в корзине откроются и дальние дни
-                p.bp_day = rng.next_day(p, free[-1])
+                p.bp_next = rng.next_day(p, days[-1])
+            p.bp_day = base["bp_picked"] if base["bp_picked"] in able else p.bp_next
             p.bp_on = p.bp_day is not None
+            # сегодня пятница, а день — следующая пятница: одного имени дня мало
+            p.bp_far = p.bp_on and (p.bp_day - today).days >= DAYS
     return products
 
 
@@ -103,13 +121,14 @@ def _plan(request, base, free, category=None) -> dict:
 
 def _base(request) -> tuple[dict, list]:
     from apps.core.storefront_state import orders_active
-    from apps.orders import pickup_choice, pickup_slots
+    from apps.orders import pickup_choice
 
     base = base_of(request)
     active = orders_active(request.tenant)
-    base["bp_by_day"] = pickup_slots.config(request.tenant) is not None
+    free, base["bp_shop_days"] = _free_days(request) if active else ([], [])
+    base["bp_by_day"] = bool(free or base["bp_shop_days"])
     base["bp_picked"] = pickup_choice.current_day(request) if active else None
-    return base, _free_days(request) if active else []
+    return base, free
 
 
 def _star(plan) -> tuple:
@@ -154,10 +173,17 @@ def home(request, site, products) -> dict:
 
 
 def head(request, count: int) -> dict:
-    """Фишка шапки «Freitag zurückgelegt: 5,20 €»."""
-    from apps.orders import pickup_choice
+    """Фишка шапки «Freitag zurückgelegt: 5,20 €». День — только если в него есть всё из корзины."""
+    from apps.orders import pickup_choice, preorder
 
-    return {**bag_head(request, count), "day": pickup_choice.current_day(request)}
+    from .day_range import DayRange
+
+    day = pickup_choice.current_day(request) if count else None
+    if day:
+        summed, rng = cart(request), DayRange(request.tenant)
+        goods = preorder.cart_products(summed["items"], summed["combo_items"], summed["pool_items"])
+        day = day if all(rng.has(p, day) for p in goods) else None
+    return {**bag_head(request, count), "day": day}
 
 
 def _sections() -> list:
@@ -255,11 +281,14 @@ def product(request, cfg, item, related) -> dict:
     """Страница хлеба: первым — день, потом размер и нарезка."""
     if not is_on(cfg, request):
         return {}
+    from .prefetch import prefetch_cards
+
     base, free = _base(request)
-    _offer([item], base, free)
+    _offer(prefetch_cards([item]), base, free)
     days = _strip(request, item, base)
     chosen = next((d["date"] for d in days if d["chosen"]), None)
-    item.tk_on = item.bp_on and (chosen is not None or not base["bp_by_day"])
+    # окна есть — решает полоса дней самого хлеба; нет (или столик) — как сайт без них
+    item.tk_on = chosen is not None if base["bp_by_day"] else item.bp_on
     variants = list(item.active_variants) if item.has_variants else []
     near = _offer(mark(list(related), {**base, "tk_day": chosen or base["tk_day"]}), base, free)
     beside = [p for p in near if p.tk_on] if chosen else []  # «Freitag liegt daneben» — только это
@@ -290,12 +319,18 @@ def _together(request, summed, days) -> dict:
             breads.append(p)
     rng = DayRange(request.tenant)
     full = [d for d in days if all(rng.has(p, d) for p in breads)]
+    # «не пекут в один день» и «пекут, но времени уже нет» — разные ответы гостю
+    span = max(APART_DAYS, (days[-1] - rng.today).days + 1)
+    shared = any(
+        all(rng.has(p, rng.today + timedelta(days=i)) for p in breads) for i in range(span)
+    )
     shown = days[:DAYS]
     if full and full[0] not in shown:
         shown = [*shown[: DAYS - 1], full[0]]
     return {
         "days": shown,
         "full": full,
+        "apart": len(breads) > 1 and not shared,
         "rows": [
             {"product": p, "cells": [{"date": d, "on": rng.has(p, d)} for d in shown]}
             for p in breads
@@ -325,9 +360,26 @@ def checkout(request, cfg, summed, *, two_fields=False, table=False, kept=None) 
     )
     for group in groups:
         group["chosen"] = group is opened
-    plan["day"] = opened["date"] if opened else (plan["full"][0] if plan["full"] else None)
+    sent = pickup_choice.parse_day(kept.get("pickup_day")) if kept is not None else None
+    wanted = sent or wanted
+    if opened:
+        plan["day"] = opened["date"]
+    else:
+        plan["day"] = wanted if wanted in plan["full"] else next(iter(plan["full"]), None)
+    # день назван, а всего вместе в него нет — говорим, а не переставляем молча
+    if wanted and plan["full"] and wanted not in plan["full"]:
+        plan["lost"] = wanted
     if "tk_slots" in out:
         out["tk_slots"] = groups
+        if out.get("bag_slot") and timezone.localdate(out["bag_slot"]) not in plan["full"]:
+            out["bag_slot"] = request._tk_slot = None  # часа этого дня в форме больше нет
+    if two_fields:
+        out["pickup_dates"] = plan["full"]
+        if kept is None and plan["day"]:
+            out["checkout_input"] = {
+                **out.get("checkout_input", {}),
+                "pickup_day": plan["day"].isoformat(),
+            }
     return out
 
 

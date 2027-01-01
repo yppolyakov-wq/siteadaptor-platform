@@ -42475,6 +42475,23 @@ msgstr "Bu ekmekleri aynı gün pişirmiyoruz. Lütfen birini çıkarın veya ik
 msgid "Wann gibt es …?"
 msgstr "Ne zaman var?"
 
+#: templates/storefront/backplan/_cart_title.html
+msgid "Keine Abholzeit frei"
+msgstr "Boş teslim saati yok"
+
+#: templates/storefront/backplan/_cart_week.html
+#, python-format
+msgid "%(day)s: Das geht nicht. Bitte wählen Sie einen anderen Tag."
+msgstr "%(day)s: mümkün değil. Lütfen başka bir gün seçin."
+
+#: templates/storefront/backplan/_cart_week.html
+msgid "Für diese Auswahl ist gerade keine Abholzeit frei. Versuchen Sie es bitte später noch einmal oder rufen Sie uns an."
+msgstr "Bu seçim için şu anda boş teslim saati yok. Lütfen daha sonra tekrar deneyin veya bizi arayın."
+
+#: apps/orders/public_views.py
+msgid "Für diesen Tag ist keine Abholzeit mehr frei. Bitte neu wählen."
+msgstr "Bu gün için boş teslim saati kalmadı. Lütfen yeniden seçin."
+
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"
 msgstr "fb33-stack-anchor-fb34"

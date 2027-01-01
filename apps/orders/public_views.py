@@ -861,7 +861,11 @@ def cart_add(request):
     request.session[CART_SESSION_KEY] = cart
     _remember_attribution(request)
     if request.POST.get("bake_day"):  # FB-34.33: «Für Freitag zurücklegen» — день вместе с хлебом
-        pickup_choice.remember_day(request, request.POST["bake_day"], [product])
+        kept_day = pickup_choice.remember_day(request, request.POST["bake_day"], [product])
+        if not kept_day and not _is_ajax(request):  # время заняли, пока гость выбирал
+            messages.warning(
+                request, _("Für diesen Tag ist keine Abholzeit mehr frei. Bitte neu wählen.")
+            )
     if request.headers.get(
         "X-Tk-Bag"
     ):  # «Theke»: новый пакет — тем же ответом, без второго запроса

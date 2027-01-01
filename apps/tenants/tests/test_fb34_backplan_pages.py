@@ -2,23 +2,25 @@
 хлеба, общий день в корзине; чужие дизайны прежние."""
 
 import re
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
 from django.db import connection
+from django.template.loader import render_to_string
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from django.utils.formats import date_format
 
 from apps.catalog import backplan_page
-from apps.catalog.models import Category, ProductVariant
+from apps.catalog.models import Category, Product, ProductVariant
 from apps.catalog.tests.factories import ProductFactory
 from apps.core import closures
 from apps.orders import pickup_choice, preorder
 from apps.orders import public_views as orders_views
 from apps.promotions import public_views
 from apps.tenants import siteconfig, sitetemplates
+from apps.tenants.tests.test_fb34_theke_design import _request
 from apps.tenants.tests.test_fb34_theke_pages import SLOTS, _get, _tenant
 
 pytestmark = pytest.mark.django_db
@@ -403,3 +405,89 @@ def test_untranslated_name_is_marked_german():
     with translation.override("ru"):
         for html in (_home(_shop()), _plan(_shop())):
             assert '<span lang="de">' in html
+
+
+# ревью .35: «можно ли положить» — одно правило для столика, занятых окон и корзины с пределом
+
+
+def _form(html):
+    return 'name="qty"' in html
+
+
+def test_guest_at_a_table_can_order_from_the_bread_page():
+    bread = _bread("Roggenlaib", (0,))
+    assert _form(_page(_shop(), bread, session={"table": "4"}))
+
+
+@pytest.mark.parametrize("why", ["voll", "keine Zeiten"])
+def test_no_free_window_does_not_close_the_shop(why, monkeypatch):
+    bread, tenant = _bread("Bauernlaib", range(7)), _shop()
+    if why == "voll":
+        monkeypatch.setattr("apps.orders.pickup_slots.slots_for", lambda *a, **kw: [])
+    else:
+        tenant.opening_hours_structured = {}
+    html = _page(tenant, bread)
+    assert _form(html) and "Zurzeit nicht zum Zurücklegen" not in html
+
+
+def test_the_chosen_day_stays_when_another_bread_is_added():
+    _bread("Saatenbrot", (1, 4))
+    chosen = {pickup_choice.DAY_KEY: _day(4).isoformat()}
+    html = _plan(_shop(), path=f"/sortiment/?brot={Product.objects.get().pk}", session=chosen)
+    assert set(re.findall(r'name="bake_day" value="([^"]+)"', html)) == {_day(4).isoformat()}
+
+
+def test_a_limited_item_in_the_cart_does_not_close_other_breads():
+    roll = _bread("Brezel", order_ahead_days=2)
+    rye = _bread("Roggenlaib", (4,))
+    assert _form(_page(_shop(), rye, session={"cart": {str(roll.pk): 1}}))
+
+
+def test_a_site_without_orders_does_not_refuse_every_bread():
+    bread, tenant = _bread("Roggenlaib", (1,)), _shop()
+    tenant.disabled_modules = [*(tenant.disabled_modules or []), "orders"]
+    html = _page(tenant, bread)
+    assert not _form(html) and "Zurzeit nicht zum Zurücklegen" not in html
+
+
+def test_full_windows_are_not_called_a_baking_conflict(monkeypatch):
+    from apps.orders import pickup_slots
+
+    real = pickup_slots.slots_for
+    busy = _day(4)
+    monkeypatch.setattr(
+        pickup_slots, "slots_for", lambda *a, **kw: [g for g in real(*a, **kw) if g[0] != busy]
+    )
+    rye, raisin = _bread("Roggenlaib", (4,)), _bread("Rosinenbrot", (4,))
+    for breads in ((rye,), (rye, raisin)):
+        html = _cart(_shop(), *breads)
+        assert "Keine Abholzeit frei" in html and "nicht am selben Tag" not in html
+
+
+def test_far_cake_keeps_the_chosen_day_and_offers_only_days_with_everything():
+    cake = _bread("Torte", order_lead_days=10)
+    rye = _bread("Roggenlaib", (13,))
+    html = _cart(_shop(), cake, rye, **{pickup_choice.DAY_KEY: _day(13).isoformat()})
+    picker = html.split('name="pickup_day"', 1)[1].split("</select>")[0]
+    days = [d for d in re.findall(r'value="([^"]+)"', picker) if d]
+    assert days and {date.fromisoformat(d).weekday() for d in days} == {_day(13).weekday()}
+    assert f'value="{_day(13).isoformat()}" selected' in picker
+
+
+def test_header_and_cart_do_not_promise_a_day_without_everything():
+    rye, raisin = _bread("Roggenlaib", (1, 4)), _bread("Rosinenbrot", (4,))
+    html = _cart(_shop(), rye, raisin, **{pickup_choice.DAY_KEY: _day(1).isoformat()})
+    assert "Das geht nicht" in html
+    request = _request(_shop(), {"cart": {str(raisin.pk): 1}, "pickup_day": _day(1).isoformat()})
+    assert backplan_page.head(request, 1)["day"] is None
+
+
+def test_the_same_weekday_next_week_is_named_with_its_date():
+    from types import SimpleNamespace
+
+    bread = _bread("Rosinenbrot", (0,))
+    rng = SimpleNamespace(has=lambda _p, d: d == _day(7))
+    base = {"tk_range": rng, "tk_order": True, "bp_by_day": True, "bp_shop_days": []}
+    backplan_page._offer([bread], {**base, "bp_picked": None}, [_day(7)])
+    html = render_to_string("storefront/backplan/_act.html", {"p": bread, "tk_order": True})
+    assert f"{_day(7).day}.{_day(7).month}." in html
