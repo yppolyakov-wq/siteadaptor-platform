@@ -111,6 +111,7 @@ EXPECTED_UNLISTED = frozenset(
         "blog-new",  # UX-D D7.4: «＋ Neuer Beitrag» (кнопка списка блога)
         "promotions:campaign-new",  # UX-D D8.2: «＋ New campaign» (кнопка списка кампаний)
         "catalog:category-city-map",  # UX-D D8.3: карточка «Stadtkatalog» на списке категорий
+        "booking:work-new",  # FB-34.50.31: «Neue Arbeit» (кнопка списка «Arbeiten»)
         "booking:service-inline-edit",
         "booking:service-photo-edit",
         "catalog:category-create",

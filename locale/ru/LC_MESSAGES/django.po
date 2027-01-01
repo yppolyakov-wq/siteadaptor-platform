@@ -44036,6 +44036,133 @@ msgstr "Сиреневый и фиолетовый, подарки светло-
 msgid "Massagen"
 msgstr "Массажи"
 
+msgid "Die Person hat schriftlich zugestimmt"
+msgstr "Человек дал письменное согласие"
+
+msgid "Auf dem Bild ist kein Mensch zu erkennen"
+msgstr "На фото нельзя узнать человека"
+
+msgid "Leistung fehlt"
+msgstr "нет услуги"
+
+msgid "Leistung ist nicht aktiv"
+msgstr "услуга выключена"
+
+msgid "Variante fehlt"
+msgstr "нет варианта"
+
+msgid "Bild fehlt"
+msgstr "нет фото"
+
+msgid "Höchstens 120 Zeichen."
+msgstr "Не больше 120 знаков."
+
+msgid "Bitte die Leistung wählen, die auf dem Bild zu sehen ist."
+msgstr "Выберите услугу, которая видна на фото."
+
+msgid "Diese Person gibt es nicht mehr."
+msgstr "Этого сотрудника больше нет."
+
+msgid "Ohne diese Angabe zeigen wir das Bild nicht."
+msgstr "Без этого ответа мы не покажем фото."
+
+msgid "Bitte das Datum der Einwilligung angeben."
+msgstr "Укажите дату согласия."
+
+msgid "Das Datum liegt in der Zukunft."
+msgstr "Эта дата ещё не наступила."
+
+msgid "Bitte eine ganze Zahl von 0 bis 999."
+msgstr "Введите целое число от 0 до 999."
+
+msgid "Dieses Bild konnten wir nicht lesen. Bitte ein anderes wählen."
+msgstr "Не удалось прочитать это фото. Выберите другое."
+
+msgid "Arbeit gespeichert."
+msgstr "Работа сохранена."
+
+msgid "Arbeit und Bild sind gelöscht."
+msgstr "Работа и фото удалены."
+
+msgid "Die Arbeit ist gelöscht, die Bilddatei aber noch da: Sie wird an anderer Stelle benutzt oder ließ sich nicht löschen. Bitte sehen Sie unter „Medien“ nach."
+msgstr "Работа удалена, но файл фото остался: он используется в другом месте или его не удалось удалить. Проверьте раздел «Медиа»."
+
+msgid "Arbeiten"
+msgstr "Работы"
+
+msgid "Neue Arbeit"
+msgstr "Новая работа"
+
+msgid "Darf auf die Website"
+msgstr "Можно показывать на сайте"
+
+msgid "Noch keine Arbeiten."
+msgstr "Работ пока нет."
+
+msgid "Bitte prüfen Sie die markierten Felder."
+msgstr "Проверьте отмеченные поля."
+
+msgid "Das Bild müssen Sie noch einmal wählen."
+msgstr "Фото нужно выбрать ещё раз."
+
+msgid "Für ein anderes Bild legen Sie bitte eine neue Arbeit an: Die Einwilligung gilt für dieses Bild."
+msgstr "Для другого фото создайте новую работу: согласие дано на это фото."
+
+msgid "Darf das Bild auf Ihre Website?"
+msgstr "Можно ли показать фото на сайте?"
+
+msgid "Zugestimmt am"
+msgstr "Дата согласия"
+
+msgid "Auch von hinten ist ein Mensch oft zu erkennen. Bei Kindern stimmen die Eltern zu. Heben Sie die Einwilligung auf."
+msgstr "Человека часто можно узнать и со спины. За детей согласие дают родители. Сохраните письменное согласие."
+
+msgid "z. B. Kupfer im Verlauf"
+msgstr "напр. медный градиент"
+
+msgid "Was wurde gemacht?"
+msgstr "Что сделано?"
+
+msgid "Preis und Dauer kommen von hier."
+msgstr "Цена и время берутся отсюда."
+
+msgid "Gemacht von"
+msgstr "Кто сделал"
+
+msgid "Auf der Website zeigen"
+msgstr "Показывать на сайте"
+
+msgid "Auch wenn die Person ihre Einwilligung zurückzieht. Das Bild verschwindet sofort von der Website."
+msgstr "Также если человек отозвал согласие. Фото сразу исчезнет с сайта."
+
+msgid "Arbeit und Bild löschen"
+msgstr "Удалить работу и фото"
+
+#, python-format
+msgid "Nicht sichtbar: %(why)s"
+msgstr "Не видно: %(why)s"
+
+msgid "Ein Bild, dazu die Leistung und wer es gemacht hat. Auf der Website erscheinen die Arbeiten im Design „Arbeiten“."
+msgstr "Фото, услуга и кто её сделал. На сайте работы видны в дизайне «Arbeiten»."
+
+msgid "Ausblenden nimmt die Arbeit von der Seite. Zieht jemand die Einwilligung zurück, löschen Sie die Arbeit: Nur so verschwindet auch die Bilddatei."
+msgstr "Скрытие убирает работу со страницы. Если согласие отозвали, удалите работу: только так исчезнет и файл фото."
+
+msgid "Höchstens 500 Zeichen."
+msgstr "Не больше 500 знаков."
+
+msgid "Eine Übersetzung ist zu lang."
+msgstr "Один из переводов слишком длинный."
+
+msgid "Variante ist nicht aktiv"
+msgstr "вариант выключен"
+
+msgid "Das Bild ließ sich gerade nicht speichern. Bitte noch einmal."
+msgstr "Фото сейчас не сохранилось. Попробуйте ещё раз."
+
+msgid "Nötig, wenn die Person schriftlich zugestimmt hat."
+msgstr "Нужна, если человек дал письменное согласие."
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

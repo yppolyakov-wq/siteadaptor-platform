@@ -43669,6 +43669,133 @@ msgstr "Flieder und Violett, Geschenke in Lindgrün, kräftige Überschriften."
 msgid "Massagen"
 msgstr "Massagen"
 
+msgid "Die Person hat schriftlich zugestimmt"
+msgstr "Die Person hat schriftlich zugestimmt"
+
+msgid "Auf dem Bild ist kein Mensch zu erkennen"
+msgstr "Auf dem Bild ist kein Mensch zu erkennen"
+
+msgid "Leistung fehlt"
+msgstr "Leistung fehlt"
+
+msgid "Leistung ist nicht aktiv"
+msgstr "Leistung ist nicht aktiv"
+
+msgid "Variante fehlt"
+msgstr "Variante fehlt"
+
+msgid "Bild fehlt"
+msgstr "Bild fehlt"
+
+msgid "Höchstens 120 Zeichen."
+msgstr "Höchstens 120 Zeichen."
+
+msgid "Bitte die Leistung wählen, die auf dem Bild zu sehen ist."
+msgstr "Bitte die Leistung wählen, die auf dem Bild zu sehen ist."
+
+msgid "Diese Person gibt es nicht mehr."
+msgstr "Diese Person gibt es nicht mehr."
+
+msgid "Ohne diese Angabe zeigen wir das Bild nicht."
+msgstr "Ohne diese Angabe zeigen wir das Bild nicht."
+
+msgid "Bitte das Datum der Einwilligung angeben."
+msgstr "Bitte das Datum der Einwilligung angeben."
+
+msgid "Das Datum liegt in der Zukunft."
+msgstr "Das Datum liegt in der Zukunft."
+
+msgid "Bitte eine ganze Zahl von 0 bis 999."
+msgstr "Bitte eine ganze Zahl von 0 bis 999."
+
+msgid "Dieses Bild konnten wir nicht lesen. Bitte ein anderes wählen."
+msgstr "Dieses Bild konnten wir nicht lesen. Bitte ein anderes wählen."
+
+msgid "Arbeit gespeichert."
+msgstr "Arbeit gespeichert."
+
+msgid "Arbeit und Bild sind gelöscht."
+msgstr "Arbeit und Bild sind gelöscht."
+
+msgid "Die Arbeit ist gelöscht, die Bilddatei aber noch da: Sie wird an anderer Stelle benutzt oder ließ sich nicht löschen. Bitte sehen Sie unter „Medien“ nach."
+msgstr "Die Arbeit ist gelöscht, die Bilddatei aber noch da: Sie wird an anderer Stelle benutzt oder ließ sich nicht löschen. Bitte sehen Sie unter „Medien“ nach."
+
+msgid "Arbeiten"
+msgstr "Arbeiten"
+
+msgid "Neue Arbeit"
+msgstr "Neue Arbeit"
+
+msgid "Darf auf die Website"
+msgstr "Darf auf die Website"
+
+msgid "Noch keine Arbeiten."
+msgstr "Noch keine Arbeiten."
+
+msgid "Bitte prüfen Sie die markierten Felder."
+msgstr "Bitte prüfen Sie die markierten Felder."
+
+msgid "Das Bild müssen Sie noch einmal wählen."
+msgstr "Das Bild müssen Sie noch einmal wählen."
+
+msgid "Für ein anderes Bild legen Sie bitte eine neue Arbeit an: Die Einwilligung gilt für dieses Bild."
+msgstr "Für ein anderes Bild legen Sie bitte eine neue Arbeit an: Die Einwilligung gilt für dieses Bild."
+
+msgid "Darf das Bild auf Ihre Website?"
+msgstr "Darf das Bild auf Ihre Website?"
+
+msgid "Zugestimmt am"
+msgstr "Zugestimmt am"
+
+msgid "Auch von hinten ist ein Mensch oft zu erkennen. Bei Kindern stimmen die Eltern zu. Heben Sie die Einwilligung auf."
+msgstr "Auch von hinten ist ein Mensch oft zu erkennen. Bei Kindern stimmen die Eltern zu. Heben Sie die Einwilligung auf."
+
+msgid "z. B. Kupfer im Verlauf"
+msgstr "z. B. Kupfer im Verlauf"
+
+msgid "Was wurde gemacht?"
+msgstr "Was wurde gemacht?"
+
+msgid "Preis und Dauer kommen von hier."
+msgstr "Preis und Dauer kommen von hier."
+
+msgid "Gemacht von"
+msgstr "Gemacht von"
+
+msgid "Auf der Website zeigen"
+msgstr "Auf der Website zeigen"
+
+msgid "Auch wenn die Person ihre Einwilligung zurückzieht. Das Bild verschwindet sofort von der Website."
+msgstr "Auch wenn die Person ihre Einwilligung zurückzieht. Das Bild verschwindet sofort von der Website."
+
+msgid "Arbeit und Bild löschen"
+msgstr "Arbeit und Bild löschen"
+
+#, python-format
+msgid "Nicht sichtbar: %(why)s"
+msgstr "Nicht sichtbar: %(why)s"
+
+msgid "Ein Bild, dazu die Leistung und wer es gemacht hat. Auf der Website erscheinen die Arbeiten im Design „Arbeiten“."
+msgstr "Ein Bild, dazu die Leistung und wer es gemacht hat. Auf der Website erscheinen die Arbeiten im Design „Arbeiten“."
+
+msgid "Ausblenden nimmt die Arbeit von der Seite. Zieht jemand die Einwilligung zurück, löschen Sie die Arbeit: Nur so verschwindet auch die Bilddatei."
+msgstr "Ausblenden nimmt die Arbeit von der Seite. Zieht jemand die Einwilligung zurück, löschen Sie die Arbeit: Nur so verschwindet auch die Bilddatei."
+
+msgid "Höchstens 500 Zeichen."
+msgstr "Höchstens 500 Zeichen."
+
+msgid "Eine Übersetzung ist zu lang."
+msgstr "Eine Übersetzung ist zu lang."
+
+msgid "Variante ist nicht aktiv"
+msgstr "Variante ist nicht aktiv"
+
+msgid "Das Bild ließ sich gerade nicht speichern. Bitte noch einmal."
+msgstr "Das Bild ließ sich gerade nicht speichern. Bitte noch einmal."
+
+msgid "Nötig, wenn die Person schriftlich zugestimmt hat."
+msgstr "Nötig, wenn die Person schriftlich zugestimmt hat."
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

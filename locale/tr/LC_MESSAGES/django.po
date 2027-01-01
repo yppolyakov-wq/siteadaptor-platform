@@ -43729,6 +43729,133 @@ msgstr "Leylak ve mor, hediyeler açık yeşil, güçlü başlıklar."
 msgid "Massagen"
 msgstr "Masajlar"
 
+msgid "Die Person hat schriftlich zugestimmt"
+msgstr "Kişi yazılı olarak onay verdi"
+
+msgid "Auf dem Bild ist kein Mensch zu erkennen"
+msgstr "Resimde kimse tanınmıyor"
+
+msgid "Leistung fehlt"
+msgstr "hizmet eksik"
+
+msgid "Leistung ist nicht aktiv"
+msgstr "hizmet etkin değil"
+
+msgid "Variante fehlt"
+msgstr "seçenek eksik"
+
+msgid "Bild fehlt"
+msgstr "resim eksik"
+
+msgid "Höchstens 120 Zeichen."
+msgstr "En fazla 120 karakter."
+
+msgid "Bitte die Leistung wählen, die auf dem Bild zu sehen ist."
+msgstr "Lütfen resimde görülen hizmeti seçin."
+
+msgid "Diese Person gibt es nicht mehr."
+msgstr "Bu kişi artık yok."
+
+msgid "Ohne diese Angabe zeigen wir das Bild nicht."
+msgstr "Bu bilgi olmadan resmi göstermiyoruz."
+
+msgid "Bitte das Datum der Einwilligung angeben."
+msgstr "Lütfen onay tarihini girin."
+
+msgid "Das Datum liegt in der Zukunft."
+msgstr "Bu tarih gelecekte."
+
+msgid "Bitte eine ganze Zahl von 0 bis 999."
+msgstr "Lütfen 0 ile 999 arasında bir tam sayı girin."
+
+msgid "Dieses Bild konnten wir nicht lesen. Bitte ein anderes wählen."
+msgstr "Bu resmi okuyamadık. Lütfen başka birini seçin."
+
+msgid "Arbeit gespeichert."
+msgstr "Çalışma kaydedildi."
+
+msgid "Arbeit und Bild sind gelöscht."
+msgstr "Çalışma ve resmi silindi."
+
+msgid "Die Arbeit ist gelöscht, die Bilddatei aber noch da: Sie wird an anderer Stelle benutzt oder ließ sich nicht löschen. Bitte sehen Sie unter „Medien“ nach."
+msgstr "Çalışma silindi, ancak resim dosyası hâlâ duruyor: başka bir yerde kullanılıyor ya da silinemedi. Lütfen “Medya” bölümüne bakın."
+
+msgid "Arbeiten"
+msgstr "Çalışmalar"
+
+msgid "Neue Arbeit"
+msgstr "Yeni çalışma"
+
+msgid "Darf auf die Website"
+msgstr "Web sitesinde gösterilebilir"
+
+msgid "Noch keine Arbeiten."
+msgstr "Henüz çalışma yok."
+
+msgid "Bitte prüfen Sie die markierten Felder."
+msgstr "Lütfen işaretli alanları kontrol edin."
+
+msgid "Das Bild müssen Sie noch einmal wählen."
+msgstr "Resmi yeniden seçmeniz gerekiyor."
+
+msgid "Für ein anderes Bild legen Sie bitte eine neue Arbeit an: Die Einwilligung gilt für dieses Bild."
+msgstr "Başka bir resim için lütfen yeni bir çalışma ekleyin: onay bu resim için geçerli."
+
+msgid "Darf das Bild auf Ihre Website?"
+msgstr "Resim web sitenizde gösterilebilir mi?"
+
+msgid "Zugestimmt am"
+msgstr "Onay tarihi"
+
+msgid "Auch von hinten ist ein Mensch oft zu erkennen. Bei Kindern stimmen die Eltern zu. Heben Sie die Einwilligung auf."
+msgstr "Bir kişi çoğu zaman arkadan da tanınabilir. Çocuklar için ebeveynler onay verir. Yazılı onayı saklayın."
+
+msgid "z. B. Kupfer im Verlauf"
+msgstr "örn. bakır geçişli"
+
+msgid "Was wurde gemacht?"
+msgstr "Ne yapıldı?"
+
+msgid "Preis und Dauer kommen von hier."
+msgstr "Fiyat ve süre buradan alınır."
+
+msgid "Gemacht von"
+msgstr "Yapan"
+
+msgid "Auf der Website zeigen"
+msgstr "Web sitesinde göster"
+
+msgid "Auch wenn die Person ihre Einwilligung zurückzieht. Das Bild verschwindet sofort von der Website."
+msgstr "Kişi onayını geri çektiğinde de. Resim web sitesinden hemen kalkar."
+
+msgid "Arbeit und Bild löschen"
+msgstr "Çalışmayı ve resmi sil"
+
+#, python-format
+msgid "Nicht sichtbar: %(why)s"
+msgstr "Görünmüyor: %(why)s"
+
+msgid "Ein Bild, dazu die Leistung und wer es gemacht hat. Auf der Website erscheinen die Arbeiten im Design „Arbeiten“."
+msgstr "Bir resim, hizmet ve kimin yaptığı. Çalışmalar web sitesinde “Arbeiten” tasarımında görünür."
+
+msgid "Ausblenden nimmt die Arbeit von der Seite. Zieht jemand die Einwilligung zurück, löschen Sie die Arbeit: Nur so verschwindet auch die Bilddatei."
+msgstr "Gizlemek çalışmayı sayfadan kaldırır. Biri onayını geri çekerse çalışmayı silin: resim dosyası ancak böyle kalkar."
+
+msgid "Höchstens 500 Zeichen."
+msgstr "En fazla 500 karakter."
+
+msgid "Eine Übersetzung ist zu lang."
+msgstr "Bir çeviri çok uzun."
+
+msgid "Variante ist nicht aktiv"
+msgstr "seçenek etkin değil"
+
+msgid "Das Bild ließ sich gerade nicht speichern. Bitte noch einmal."
+msgstr "Resim şu anda kaydedilemedi. Lütfen tekrar deneyin."
+
+msgid "Nötig, wenn die Person schriftlich zugestimmt hat."
+msgstr "Kişi yazılı onay verdiyse gerekli."
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

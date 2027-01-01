@@ -40,6 +40,7 @@ PALETTE_ONLY_OK = {
     "crm:company-list": "фирмы — вход из «Kunden»",
     "events:teacher-list": "ведущие — вход с события",
     "gbp-merchant": "вход с экрана каналов",
+    "booking:works": "вход с «Leistungen» у салона",  # FB-34.50.31
     "gbp-sync": "вход с экрана каналов",
     "google-reviews-settings": "вход из «Integrationen»",
     "imports:website": "вход с экрана импорта",

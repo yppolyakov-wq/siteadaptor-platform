@@ -65,6 +65,8 @@ def crop_page_image(src: str, values) -> str:
     from apps.catalog.images import _MIME, MAX_STRIP_PIXELS, save_product_image
 
     path = _media_path(src)
+    if path.startswith("works/"):  # FB-34.50.31: копия пережила бы отзыв согласия
+        raise CropError(_("Dieses Bild kann nicht zugeschnitten werden."))
     x, y, w, h = _box(values)
     try:
         if not default_storage.exists(path):

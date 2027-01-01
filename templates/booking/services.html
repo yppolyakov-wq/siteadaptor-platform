@@ -16,6 +16,7 @@
     <a href="{% url 'booking:service-new' %}" data-drawer aria-haspopup="dialog" class="ui-btn ui-btn-primary ui-btn-sm"><span aria-hidden="true">＋ </span>{% trans "New service" %}</a>
     <a href="{% url 'booking:availability' %}" class="text-sm text-indigo-600 hover:underline">📅 {% trans "Availability" %} →</a>
     <a href="{% url 'booking:resources' %}" class="text-sm text-indigo-600 hover:underline">🕒 {% trans "Öffnungszeiten & Ressourcen" %} →</a>
+    {% if request.tenant.business_type == "friseur" %}<a href="{% url 'booking:works' %}" class="text-sm text-indigo-600 hover:underline">{% trans "Arbeiten" %} →</a>{% endif %}
     <a href="{% url 'booking:calendar' %}" class="text-sm text-indigo-600 hover:underline">← {% trans "Calendar" %}</a>
   </div>
 </div>

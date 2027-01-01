@@ -44023,6 +44023,133 @@ msgstr "Бузковий і фіолетовий, подарунки світл�
 msgid "Massagen"
 msgstr "Масажі"
 
+msgid "Die Person hat schriftlich zugestimmt"
+msgstr "Людина дала письмову згоду"
+
+msgid "Auf dem Bild ist kein Mensch zu erkennen"
+msgstr "На фото неможливо впізнати людину"
+
+msgid "Leistung fehlt"
+msgstr "немає послуги"
+
+msgid "Leistung ist nicht aktiv"
+msgstr "послугу вимкнено"
+
+msgid "Variante fehlt"
+msgstr "немає варіанта"
+
+msgid "Bild fehlt"
+msgstr "немає фото"
+
+msgid "Höchstens 120 Zeichen."
+msgstr "Не більше 120 знаків."
+
+msgid "Bitte die Leistung wählen, die auf dem Bild zu sehen ist."
+msgstr "Виберіть послугу, яку видно на фото."
+
+msgid "Diese Person gibt es nicht mehr."
+msgstr "Цього працівника більше немає."
+
+msgid "Ohne diese Angabe zeigen wir das Bild nicht."
+msgstr "Без цієї відповіді ми не покажемо фото."
+
+msgid "Bitte das Datum der Einwilligung angeben."
+msgstr "Вкажіть дату згоди."
+
+msgid "Das Datum liegt in der Zukunft."
+msgstr "Ця дата ще не настала."
+
+msgid "Bitte eine ganze Zahl von 0 bis 999."
+msgstr "Введіть ціле число від 0 до 999."
+
+msgid "Dieses Bild konnten wir nicht lesen. Bitte ein anderes wählen."
+msgstr "Не вдалося прочитати це фото. Виберіть інше."
+
+msgid "Arbeit gespeichert."
+msgstr "Роботу збережено."
+
+msgid "Arbeit und Bild sind gelöscht."
+msgstr "Роботу та фото видалено."
+
+msgid "Die Arbeit ist gelöscht, die Bilddatei aber noch da: Sie wird an anderer Stelle benutzt oder ließ sich nicht löschen. Bitte sehen Sie unter „Medien“ nach."
+msgstr "Роботу видалено, але файл фото залишився: він використовується в іншому місці або його не вдалося видалити. Перевірте розділ «Медіа»."
+
+msgid "Arbeiten"
+msgstr "Роботи"
+
+msgid "Neue Arbeit"
+msgstr "Нова робота"
+
+msgid "Darf auf die Website"
+msgstr "Можна показувати на сайті"
+
+msgid "Noch keine Arbeiten."
+msgstr "Робіт поки немає."
+
+msgid "Bitte prüfen Sie die markierten Felder."
+msgstr "Перевірте позначені поля."
+
+msgid "Das Bild müssen Sie noch einmal wählen."
+msgstr "Фото потрібно вибрати ще раз."
+
+msgid "Für ein anderes Bild legen Sie bitte eine neue Arbeit an: Die Einwilligung gilt für dieses Bild."
+msgstr "Для іншого фото створіть нову роботу: згоду дано на це фото."
+
+msgid "Darf das Bild auf Ihre Website?"
+msgstr "Чи можна показати фото на сайті?"
+
+msgid "Zugestimmt am"
+msgstr "Дата згоди"
+
+msgid "Auch von hinten ist ein Mensch oft zu erkennen. Bei Kindern stimmen die Eltern zu. Heben Sie die Einwilligung auf."
+msgstr "Людину часто можна впізнати й зі спини. За дітей згоду дають батьки. Збережіть письмову згоду."
+
+msgid "z. B. Kupfer im Verlauf"
+msgstr "напр. мідний градієнт"
+
+msgid "Was wurde gemacht?"
+msgstr "Що зроблено?"
+
+msgid "Preis und Dauer kommen von hier."
+msgstr "Ціна та час беруться звідси."
+
+msgid "Gemacht von"
+msgstr "Хто зробив"
+
+msgid "Auf der Website zeigen"
+msgstr "Показувати на сайті"
+
+msgid "Auch wenn die Person ihre Einwilligung zurückzieht. Das Bild verschwindet sofort von der Website."
+msgstr "Також якщо людина відкликала згоду. Фото одразу зникне з сайту."
+
+msgid "Arbeit und Bild löschen"
+msgstr "Видалити роботу та фото"
+
+#, python-format
+msgid "Nicht sichtbar: %(why)s"
+msgstr "Не видно: %(why)s"
+
+msgid "Ein Bild, dazu die Leistung und wer es gemacht hat. Auf der Website erscheinen die Arbeiten im Design „Arbeiten“."
+msgstr "Фото, послуга та хто її зробив. На сайті роботи видно в дизайні «Arbeiten»."
+
+msgid "Ausblenden nimmt die Arbeit von der Seite. Zieht jemand die Einwilligung zurück, löschen Sie die Arbeit: Nur so verschwindet auch die Bilddatei."
+msgstr "Приховування прибирає роботу зі сторінки. Якщо згоду відкликали, видаліть роботу: лише так зникне й файл фото."
+
+msgid "Höchstens 500 Zeichen."
+msgstr "Не більше 500 знаків."
+
+msgid "Eine Übersetzung ist zu lang."
+msgstr "Один із перекладів задовгий."
+
+msgid "Variante ist nicht aktiv"
+msgstr "варіант вимкнено"
+
+msgid "Das Bild ließ sich gerade nicht speichern. Bitte noch einmal."
+msgstr "Фото зараз не збереглося. Спробуйте ще раз."
+
+msgid "Nötig, wenn die Person schriftlich zugestimmt hat."
+msgstr "Потрібна, якщо людина дала письмову згоду."
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

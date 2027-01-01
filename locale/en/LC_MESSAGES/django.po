@@ -43582,6 +43582,133 @@ msgstr "Lilac and violet, gifts in light lime, strong headings."
 msgid "Massagen"
 msgstr "Massages"
 
+msgid "Die Person hat schriftlich zugestimmt"
+msgstr "The person has agreed in writing"
+
+msgid "Auf dem Bild ist kein Mensch zu erkennen"
+msgstr "Nobody can be recognised in the picture"
+
+msgid "Leistung fehlt"
+msgstr "service missing"
+
+msgid "Leistung ist nicht aktiv"
+msgstr "service is not active"
+
+msgid "Variante fehlt"
+msgstr "variant missing"
+
+msgid "Bild fehlt"
+msgstr "picture missing"
+
+msgid "Höchstens 120 Zeichen."
+msgstr "120 characters at most."
+
+msgid "Bitte die Leistung wählen, die auf dem Bild zu sehen ist."
+msgstr "Please choose the service shown in the picture."
+
+msgid "Diese Person gibt es nicht mehr."
+msgstr "This person no longer exists."
+
+msgid "Ohne diese Angabe zeigen wir das Bild nicht."
+msgstr "Without this answer we do not show the picture."
+
+msgid "Bitte das Datum der Einwilligung angeben."
+msgstr "Please enter the date of consent."
+
+msgid "Das Datum liegt in der Zukunft."
+msgstr "This date is in the future."
+
+msgid "Bitte eine ganze Zahl von 0 bis 999."
+msgstr "Please enter a whole number from 0 to 999."
+
+msgid "Dieses Bild konnten wir nicht lesen. Bitte ein anderes wählen."
+msgstr "We could not read this picture. Please choose another one."
+
+msgid "Arbeit gespeichert."
+msgstr "Work saved."
+
+msgid "Arbeit und Bild sind gelöscht."
+msgstr "The work and its picture have been deleted."
+
+msgid "Die Arbeit ist gelöscht, die Bilddatei aber noch da: Sie wird an anderer Stelle benutzt oder ließ sich nicht löschen. Bitte sehen Sie unter „Medien“ nach."
+msgstr "The work has been deleted, but the picture file is still there: it is used elsewhere or could not be deleted. Please check under “Media”."
+
+msgid "Arbeiten"
+msgstr "Our work"
+
+msgid "Neue Arbeit"
+msgstr "New work"
+
+msgid "Darf auf die Website"
+msgstr "Allowed on the website"
+
+msgid "Noch keine Arbeiten."
+msgstr "No work added yet."
+
+msgid "Bitte prüfen Sie die markierten Felder."
+msgstr "Please check the marked fields."
+
+msgid "Das Bild müssen Sie noch einmal wählen."
+msgstr "You need to choose the picture again."
+
+msgid "Für ein anderes Bild legen Sie bitte eine neue Arbeit an: Die Einwilligung gilt für dieses Bild."
+msgstr "For another picture, please add a new work: the consent covers this picture."
+
+msgid "Darf das Bild auf Ihre Website?"
+msgstr "May the picture go on your website?"
+
+msgid "Zugestimmt am"
+msgstr "Consent given on"
+
+msgid "Auch von hinten ist ein Mensch oft zu erkennen. Bei Kindern stimmen die Eltern zu. Heben Sie die Einwilligung auf."
+msgstr "A person can often be recognised from behind too. For children, the parents give consent. Keep the written consent."
+
+msgid "z. B. Kupfer im Verlauf"
+msgstr "e.g. copper balayage"
+
+msgid "Was wurde gemacht?"
+msgstr "What was done?"
+
+msgid "Preis und Dauer kommen von hier."
+msgstr "Price and duration come from here."
+
+msgid "Gemacht von"
+msgstr "Done by"
+
+msgid "Auf der Website zeigen"
+msgstr "Show on the website"
+
+msgid "Auch wenn die Person ihre Einwilligung zurückzieht. Das Bild verschwindet sofort von der Website."
+msgstr "Also when the person withdraws consent. The picture disappears from the website at once."
+
+msgid "Arbeit und Bild löschen"
+msgstr "Delete work and picture"
+
+#, python-format
+msgid "Nicht sichtbar: %(why)s"
+msgstr "Not visible: %(why)s"
+
+msgid "Ein Bild, dazu die Leistung und wer es gemacht hat. Auf der Website erscheinen die Arbeiten im Design „Arbeiten“."
+msgstr "A picture, the service and who did it. On the website the works appear in the “Arbeiten” design."
+
+msgid "Ausblenden nimmt die Arbeit von der Seite. Zieht jemand die Einwilligung zurück, löschen Sie die Arbeit: Nur so verschwindet auch die Bilddatei."
+msgstr "Hiding takes the work off the page. If someone withdraws consent, delete the work: only then is the picture file gone too."
+
+msgid "Höchstens 500 Zeichen."
+msgstr "500 characters at most."
+
+msgid "Eine Übersetzung ist zu lang."
+msgstr "A translation is too long."
+
+msgid "Variante ist nicht aktiv"
+msgstr "variant is not active"
+
+msgid "Das Bild ließ sich gerade nicht speichern. Bitte noch einmal."
+msgstr "The picture could not be saved just now. Please try again."
+
+msgid "Nötig, wenn die Person schriftlich zugestimmt hat."
+msgstr "Needed if the person has agreed in writing."
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

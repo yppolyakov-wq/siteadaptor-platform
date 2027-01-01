@@ -1,0 +1,27 @@
+{% extends "tenant/_base_dashboard.html" %}
+{% load i18n cabinet %}
+{% block dash_title %}{% trans "Arbeiten" %}{% endblock %}
+
+{% block dash_content %}
+{% comment %}FB-34.50.31: снимки работ с услугой и мастером.{% endcomment %}
+<div class="flex items-center justify-between mb-2 gap-3 flex-wrap">
+  <h1 class="ui-h1">{% nav_title _("Arbeiten") %}</h1>
+  <a href="{% url 'booking:work-new' %}" class="ui-btn ui-btn-primary">{% trans "Neue Arbeit" %}</a>
+</div>
+<p class="text-sm text-gray-600 mb-4 max-w-2xl">{% trans "Ein Bild, dazu die Leistung und wer es gemacht hat. Auf der Website erscheinen die Arbeiten im Design „Arbeiten“." %}</p>
+{% for m in messages %}<div role="{% if m.tags == 'error' %}alert{% else %}status{% endif %}" class="mb-3 rounded-lg px-4 py-2 text-sm {% if m.tags == 'error' %}bg-red-50 text-red-700{% else %}bg-green-50 text-green-800{% endif %}">{{ m }}</div>{% endfor %}
+{% if q or page.paginator.count > 20 %}<form method="get" role="search" class="mb-4 flex gap-2 max-w-md"><label class="sr-only" for="works-q">{% trans "Suchen" %}</label><input id="works-q" type="search" name="q" value="{{ q }}" class="ui-input"><button class="ui-btn ui-btn-secondary">{% trans "Suchen" %}</button></form>{% endif %}
+{% if page.object_list %}
+<ul role="list" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+  {% for w in page %}<li class="ui-card p-0 overflow-hidden flex flex-col">
+    {% if w.photo_url %}<img src="{{ w.photo_url }}" alt="" width="320" height="240" loading="lazy" class="w-full aspect-[4/3] object-cover">{% endif %}
+    <div class="p-4 flex flex-col gap-1 text-sm">
+      <a href="{% url 'booking:work-edit' w.pk %}" class="font-semibold underline break-words">{{ w.title }}</a>
+      <span class="text-gray-600">{% if w.service %}{{ w.service.name }}{% if w.variant %}, {{ w.variant.name }}{% endif %}{% else %}–{% endif %}</span>
+      {% if w.resource %}<span class="text-gray-600">{{ w.resource.name }}</span>{% endif %}
+      <span class="font-medium {% if w.hidden_reason %}text-amber-800{% else %}text-green-800{% endif %}">{% if w.hidden_reason %}{% blocktrans with why=w.hidden_reason %}Nicht sichtbar: {{ why }}{% endblocktrans %}{% else %}{% trans "Darf auf die Website" %}{% endif %}</span>
+    </div></li>{% endfor %}
+</ul>
+{% if page.has_other_pages %}<nav class="mt-4 flex gap-4 text-sm" aria-label="{% trans "Seiten" %}">{% if page.has_previous %}<a class="underline" href="?page={{ page.previous_page_number }}&q={{ q|urlencode }}">{% trans "Zurück" %}</a>{% endif %}{% if page.has_next %}<a class="underline" href="?page={{ page.next_page_number }}&q={{ q|urlencode }}">{% trans "Weiter" %}</a>{% endif %}</nav>{% endif %}
+{% else %}<p class="ui-card p-6 text-sm text-gray-700">{% if q %}{% trans "Nichts gefunden." %}{% else %}{% trans "Noch keine Arbeiten." %}{% endif %}</p>{% endif %}
+{% endblock %}
