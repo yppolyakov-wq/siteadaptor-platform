@@ -4020,7 +4020,7 @@ html:not(.dark) [data-sf-soft] aside[data-sf-section="summary"] input { border-c
 [data-sf-soft] footer[data-sf-section="footer"] [data-sf-footer-inner] { padding-top: 3rem; padding-bottom: 2.25rem; }
 [data-sf-soft] main a.text-indigo-600, [data-sf-soft] [data-sf-list-all] { color: var(--hl-a) !important; font-weight: 650; text-decoration: underline; text-underline-offset: 5px; }
 .dark body[data-sf-soft] :is(.text-indigo-600:not(.bg-indigo-600), main a[style*="color: var(--accent"]:not([style*="background"]), .text-rose-700) { color: var(--hl-a) !important; }
-@media (forced-colors: active) { :is(.hl-step, .hl-way, .hl-ways li, .hl-out, [data-sf-look="hofladen"] .hl-card) { border: 1px solid CanvasText; } .hl-step[data-on], [data-sf-look="hofladen"] [data-kt-qty] button[aria-pressed="true"], [data-hl-rounds] a[aria-current] .hl-round { outline: 3px solid Highlight; } }
+@media (forced-colors: active) { :is(.hl-step, .hl-way, .hl-ways li, .hl-out, [data-sf-look="hofladen"] .hl-card) { border: 1px solid CanvasText; } .hl-step[data-on], [data-sf-soft] [data-kt-qty] button[aria-pressed="true"], [data-hl-rounds] a[aria-current] .hl-round { outline: 3px solid Highlight; } }
 /* процент от UVP: на цветных карточках и в тёмной теме общий красный не дотягивал до 4,5:1 */
 [data-sf-soft] .hl-price .text-rose-600 { color: #a82a15; }
 .dark [data-sf-soft] .hl-price .text-rose-600 { color: var(--hl-a); }
@@ -4030,8 +4030,8 @@ html:not(.dark) [data-sf-soft] aside[data-sf-section="summary"] input { border-c
 
 /* FB-34, дизайн «Berater» — белый, салатовый, абрикосовый, лимонный, зелёные круглые кнопки, Quicksand. Первый экран — вопрос,
    товары — строками, шкалы вкуса. Общее с «Hofladen» — выше, под признаком [data-sf-soft]. */
-[data-sf-look="berater"] { --hl-ink: #24382f; --hl-mute: #55665d; --hl-li: #e6f2de; --hl-bu: #fff5d1; --hl-pe: #ffe6cd; --hl-soft: #f1f5ee; --hl-box: #fff; --hl-on: #1f6b4a; --hl-bar: #e58a3a; --hl-a: var(--accent-text, var(--accent)); --hl-as: var(--hl-a); --be-line: #e4e9e1; --be-off: #e6e9e5; --be-btn: var(--accent); --be-btn-ink: var(--accent-ink, #fff); --lf-cart: var(--hl-soft); --lf-cart-home: var(--hl-soft); --lf-cart-ink: var(--hl-ink); --tk-focus: var(--hl-ink); }
-.dark [data-sf-look="berater"] { --hl-ink: #eef4ef; --hl-mute: #b9c7be; --hl-li: #20382c; --hl-bu: #41370f; --hl-pe: #4a3017; --hl-soft: #26302b; --hl-box: #1f2937; --hl-on: #2f8a61; --hl-bar: #f0a45f; --hl-a: #8fd6b1; --hl-as: #8fd6b1; --be-line: #3b4740; --be-off: #4a554f; }
+[data-sf-look="berater"] { --hl-ink: #24382f; --hl-mute: #55665d; --hl-li: #e6f2de; --hl-bu: #fff5d1; --hl-pe: #ffe6cd; --hl-soft: #f1f5ee; --hl-box: #fff; --hl-on: #1f6b4a; --hl-bar: #e58a3a; --be-bar-edge: #a5540f; --hl-a: var(--accent-text, var(--accent)); --hl-as: var(--hl-a); --be-line: #e4e9e1; --be-off: #e6e9e5; --be-btn: var(--accent); --be-btn-ink: var(--accent-ink, #fff); --lf-cart: var(--hl-soft); --lf-cart-home: var(--hl-soft); --lf-cart-ink: var(--hl-ink); --tk-focus: var(--hl-ink); }
+.dark [data-sf-look="berater"] { --hl-ink: #eef4ef; --hl-mute: #b9c7be; --hl-li: #20382c; --hl-bu: #41370f; --hl-pe: #4a3017; --hl-soft: #26302b; --hl-box: #1f2937; --hl-on: #2a7d57; --hl-bar: #f0a45f; --be-bar-edge: #f0a45f; --hl-a: #8fd6b1; --hl-as: #8fd6b1; --be-line: #3b4740; --be-off: #4a554f; }
 [data-sf-look="berater"] main :is(h1, h2, h3) { letter-spacing: -0.015em; hyphens: manual; }
 [data-sf-look="berater"] main h1 { font-size: clamp(2.3rem, 1.7rem + 2.6vw, 4.1rem); line-height: 1.1; }
 [data-sf-look="berater"] [data-sf-menu-open] { border-radius: 999px; padding-inline: 1.35rem; min-height: 50px; }
@@ -4045,6 +4045,7 @@ html:not(.dark) [data-sf-soft] aside[data-sf-section="summary"] input { border-c
 .be-dots { display: none; gap: 6px; }
 .be-dots i { width: 62px; height: 8px; border-radius: 8px; background: color-mix(in srgb, var(--hl-ink) 16%, transparent); }
 .be-dots i[data-on] { background: var(--hl-on); }
+[data-sf-look="berater"] .be-ask-h { font-size: clamp(1.4rem, 1.2rem + 0.9vw, 2rem); margin-top: 0.7rem; }
 .be-ask-text { margin-top: 0.7rem; font-size: 1.15rem; line-height: 1.5; max-width: 44rem; }
 .be-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; margin-top: 1.5rem; }
 .be-tiles a { display: block; height: 100%; background: var(--hl-box); border-radius: 26px; padding: 0.7rem 0.7rem 1.1rem; color: var(--hl-ink); }
@@ -4066,8 +4067,9 @@ html:not(.dark) [data-sf-soft] aside[data-sf-section="summary"] input { border-c
 .be-scales li { display: grid; grid-template-columns: minmax(5.25rem, auto) minmax(0, 1fr); align-items: center; gap: 0.75rem; font-size: 0.95rem; }
 .be-scale-name { overflow-wrap: anywhere; }
 .be-bar { display: flex; gap: 5px; }
-.be-bar i { flex: 1; height: 9px; border-radius: 9px; background: var(--be-off); }
-.be-bar i[data-on] { background: var(--hl-bar); }
+.be-bar i { flex: 1; height: 9px; border-radius: 9px; background: var(--be-off); box-shadow: inset 0 0 0 1px #7f8c85; }
+.be-bar i[data-on] { background: var(--hl-bar); box-shadow: inset 0 0 0 1px var(--be-bar-edge); }
+@container (max-width: 299.98px) { .be-scales li { grid-template-columns: minmax(0, 1fr); gap: 0.25rem; } .be-bar { gap: 3px; } }
 /* карточка: столбик, на широком месте — строка */
 .be-card { container-type: inline-size; height: 100%; }
 .be-in { display: flex; flex-direction: column; gap: 0.75rem; height: 100%; color: var(--hl-ink); }
@@ -4153,7 +4155,7 @@ html:not(.dark) [data-sf-soft] aside[data-sf-section="summary"] input { border-c
 .be-instead li:nth-child(2) { background: var(--hl-bu); }
 .be-instead img { flex: none; width: 7.5rem; height: 7.5rem; object-fit: cover; border-radius: 22px; }
 .be-instead :is(.hl-per, .hl-small) { color: inherit; }
-.be-instead .hl-per { display: block; }
+.be-instead .hl-price b { display: block; }
 [data-sf-look="berater"] .be-instead h2 { font-size: 1.5rem; }
 .be-instead h2 a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .be-two { display: grid; gap: 3rem 4rem; margin-top: 4.5rem; }
@@ -4191,7 +4193,7 @@ html:not(.dark) [data-sf-soft] aside[data-sf-section="summary"] input { border-c
   .be-dots { display: flex; }
   .be-tiles { grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr)); gap: 1rem; }
 }
-@media (forced-colors: active) { :is(.be-in, .be-tiles a, .be-answers a, .be-chip, .be-menu-tiles a, .be-menu-start, .be-ask, .be-instead li, .be-how li) { border: 1px solid CanvasText; } .be-bar i { border: 1px solid CanvasText; } .be-bar i[data-on], .be-dots i[data-on] { background: Highlight; forced-color-adjust: none; } }
+@media (forced-colors: active) { :is(.be-in, .be-tiles a, .be-answers a, .be-chip, .be-menu-tiles a, .be-menu-start, .be-ask, .be-instead li, .be-how li) { border: 1px solid CanvasText; } .be-bar i { border: 1px solid CanvasText; } .be-bar i[data-on], .be-box .be-bar i[data-on], .be-dots i[data-on] { background: Highlight; forced-color-adjust: none; } [data-sf-look="berater"] main a.rounded-full[aria-current="true"] { outline: 3px solid Highlight; } }
 
 /* M21.10: разметка страниц сайта и правовых текстов (редактор «Seiten»). Только классы
    белого списка richtext.PAGE_CLASS_SOURCE; без position/vw — пользовательский HTML не

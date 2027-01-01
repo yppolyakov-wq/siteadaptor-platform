@@ -10,12 +10,17 @@
 from __future__ import annotations
 
 import re
+import zlib
 from decimal import Decimal
 from urllib.parse import quote
 
+from django.conf import settings
+from django.db import connection
+from django.db.models import Q
 from django.urls import reverse
 from django.utils.formats import number_format
 from django.utils.text import slugify
+from django.utils.translation import get_language
 from django.utils.translation import gettext as _
 
 SCALES_MAX = 3
@@ -28,6 +33,8 @@ KEY_LEN = 40
 PRICE_STEPS = (5, 10, 15, 20, 30, 50, 100, 200, 500, 1000)
 PRICE_CHIPS = 3
 INSTEAD = 2
+#: ответов на вопрос о выборе: у своей оси бывает и 60 значений
+CHOICES_MAX = 12
 #: это количество, а не вкус: «250 g или 500 g» выбирают на странице товара
 _AMOUNTS = ("weight", "volume", "length", "pack")
 _SCALE = re.compile(r"^(\d{1,2})\s*(?:/|von|of|из|з|із)\s*(\d{1,2})$", re.IGNORECASE)
@@ -107,13 +114,14 @@ def instead(product) -> list[dict]:
 
 
 def shelf() -> dict:
-    """Товары в продаже — без самих объектов: {order, price, cats, cols, choices, …}.
+    """Товары в продаже — без самих объектов: {order, units, groups, cats, collections, choices, …}.
 
-    Число запросов не зависит от числа товаров."""
+    Число запросов не зависит от числа товаров. `units` — что можно взять прямо сейчас: цена и
+    значения осей каждого размера в наличии; `groups` — доплаты обязательного выбора."""
     from apps.collections.models import Collection
 
-    from .facets import CatalogFacets, _on_request_q, lowest_paid
-    from .models import Category, ModifierOption, Product, VariantOption
+    from .facets import CatalogFacets, _on_request_q, sale_prices
+    from .models import Category, ModifierOption, Product
 
     items = CatalogFacets._only_available(Product.objects.filter(is_active=True))
     items = items.exclude(_on_request_q())
@@ -141,6 +149,7 @@ def shelf() -> dict:
     for col_id, pk in links.values_list("collection_id", "product_id"):
         collections[col_id]["pks"].add(pk)
     choices: dict = {}
+    groups: dict = {}
 
     def choice(pk, group, group_label, value, label):
         row = choices.setdefault(group, {"label": group_label, "values": {}})
@@ -157,6 +166,10 @@ def shelf() -> dict:
         .order_by("group__sort_order", "sort_order", "created_at")
     ):
         group = o.group
+        extra = groups.setdefault(group.product_id, {}).setdefault(
+            group.pk, {"need": group.min_select, "key": group.name.casefold(), "add": {}}
+        )
+        extra["add"][o.label.casefold()] = o.price_delta or Decimal(0)
         choice(
             group.product_id,
             group.name.casefold(),
@@ -164,10 +177,13 @@ def shelf() -> dict:
             o.label.casefold(),
             o.label_localized,
         )
-    _variant_choices(pks, choice, VariantOption)
+    prices = dict(goods.values_list("pk", "base_price"))
+    prices.update(sale_prices(goods))
+    units = _units(pks, prices, choice)
     return {
         "order": pks,
-        "price": lowest_paid(goods),
+        "units": units,
+        "groups": {pk: list(rows.values()) for pk, rows in groups.items()},
         "cats": cats,
         "homes": homes,
         "slugs": {pk: {cats[c].slug for c in line_} for pk, line_ in homes.items()},
@@ -176,43 +192,95 @@ def shelf() -> dict:
     }
 
 
-def _variant_choices(pks, choice, model) -> None:
-    """Свои оси вариантов («Material», «Geschmack») — тоже выбор; вес и объём — нет."""
+def _units(pks, prices, choice) -> dict:
+    """{товар: [(цена, {(ось, значение)})]} — размеры в наличии; без размеров — сам товар.
+
+    Свои оси вариантов («Material», «Geschmack») — тоже выбор; вес и объём — нет."""
     from apps.core.models import resolve_overlay
 
     from . import option_types
+    from .models import OptionType, OptionValue, ProductVariant, VariantOption
 
-    rows = (
-        model.objects.filter(
-            variant__product_id__in=pks, variant__is_active=True, option_type__is_active=True
-        )
-        .exclude(option_type__code__in=_AMOUNTS)
-        .select_related("option_type", "value")
-        .order_by("option_type__sort_order", "value__sort_order", "value__value")
-        .values_list("variant__product_id", "option_type_id", "value_id")
+    in_stock = ProductVariant.objects.filter(product_id__in=pks, is_active=True).filter(
+        Q(stock_quantity__isnull=True) | Q(stock_quantity__gt=0)
     )
-    rows = list(rows)
-    if not rows:
-        return
-    from .models import OptionType, OptionValue
-
-    types = {t.pk: t for t in OptionType.objects.filter(pk__in={r[1] for r in rows})}
-    values = {v.pk: v for v in OptionValue.objects.filter(pk__in={r[2] for r in rows})}
-    for pk, type_id, value_id in rows:
+    sizes = {
+        pk: (product_id, prices[product_id] if own is None else own, set())
+        for pk, product_id, own in in_stock.values_list("pk", "product_id", "price")
+    }
+    rows = list(
+        VariantOption.objects.filter(variant__in=in_stock, option_type__is_active=True)
+        .exclude(option_type__code__in=_AMOUNTS)
+        .order_by("option_type__sort_order", "value__sort_order", "value__value")
+        .values_list("variant_id", "option_type_id", "value_id")
+    )
+    if rows:
+        types = {t.pk: t for t in OptionType.objects.filter(pk__in={r[1] for r in rows})}
+        values = {v.pk: v for v in OptionValue.objects.filter(pk__in={r[2] for r in rows})}
+    for variant_id, type_id, value_id in rows:
         kind, value = types[type_id], values[value_id]
+        product_id, _price, marks = sizes[variant_id]
+        group, key = f"axis:{kind.code}", value.value.casefold()
+        marks.add((group, key))
         label = resolve_overlay(value.value, value.value_i18n or {})
-        choice(
-            pk, f"axis:{kind.code}", option_types.type_label(kind), value.value.casefold(), label
-        )
+        choice(product_id, group, option_types.type_label(kind), key, label)
+    out: dict = {}
+    for product_id, price, marks in sizes.values():
+        out.setdefault(product_id, []).append((price, marks))
+    return {pk: out.get(pk) or [(prices[pk], set())] for pk in pks}
+
+
+def _price(ix, pk, chosen=None):
+    """Сколько товар стоит на самом деле: самый дешёвый размер в наличии (с выбранным значением
+    оси) плюс обязательный выбор; None — такого сейчас нет."""
+    found = [price for price, marks in ix["units"][pk] if _has(ix, pk, marks, chosen)]
+    if not found:
+        return None
+    total = min(found)
+    for row in ix["groups"].get(pk, ()):
+        add, need = dict(row["add"]), row["need"]
+        if chosen and chosen[0] == row["key"] and chosen[1] in add:
+            total += add.pop(chosen[1])
+            need -= 1
+        total += sum(sorted(add.values())[:need], Decimal(0))
+    return total
+
+
+def _has(ix, pk, marks, chosen) -> bool:
+    if not chosen:
+        return True
+    if chosen[0].startswith("axis:"):
+        return chosen in marks
+    return pk in ix["choices"][chosen[0]]["values"][chosen[1]]["pks"]
+
+
+def _cached(name, build):
+    """Меню и первый вопрос нужны почти на каждой странице, а считаются по всему каталогу:
+    живут в кэше столько же, сколько страница главной (0 в тестах — без кэша)."""
+    from apps.core import pagecache
+
+    ttl = getattr(settings, "PUBLIC_PAGE_CACHE_TTL", 0)
+    if not ttl:
+        return build()
+    schema = connection.schema_name
+    key = f"berater:{schema}:v{pagecache._sf_version(schema)}:{get_language()}:{name}"
+    found = pagecache._cache_get(key)
+    if found is None:
+        found = [build()]
+        pagecache._cache_set(key, found, ttl)
+    return found[0]
 
 
 # --- вопросы -----------------------------------------------------------------
 
 
 def _key(text, used=()) -> str:
-    """Ключ ответа в адресе; у слов без латиницы — номер, чтобы ключ не пропал."""
-    key = slugify(text)[:KEY_LEN]
-    return key if key and key not in used else f"{key[: KEY_LEN - 4]}-{len(used) + 1}"
+    """Ключ ответа в адресе; слова без латиницы и совпавшие — с меткой самого текста, а не с
+    номером: после перестановки старая ссылка означает тот же ответ."""
+    key = slugify(text)
+    if key and len(key) <= KEY_LEN and key not in used:
+        return key
+    return f"{key[: KEY_LEN - 9]}-{zlib.crc32(str(text).encode()):08x}".lstrip("-")
 
 
 def _chip(key, label, match, **more) -> dict:
@@ -237,7 +305,7 @@ def _sections(ix, pool) -> list[dict]:
     worth = [c for c in level if count[c.pk] > 1]
     level = worth if len(worth) > 1 else level
     return [
-        _chip(c.slug[:KEY_LEN], str(c), {"category": c.slug}, category=c, count=count[c.pk])
+        _chip(_key(c.slug), str(c), {"category": c.slug}, category=c, count=count[c.pk])
         for c in level
     ]
 
@@ -255,7 +323,10 @@ def _choice_question(ix, pool) -> dict | None:
     if best is None:
         return None
     chips: list = []
+    common = sorted(best[3], key=lambda v: -len(best[3][v]["pks"] & pool))[:CHOICES_MAX]
     for value, row in best[3].items():
+        if value not in common:
+            continue
         key = _key(value, [c["key"] for c in chips])
         match = {"choice": (best[1], value)}
         chips.append(_chip(key, row["label"], match, count=len(row["pks"] & pool)))
@@ -263,7 +334,7 @@ def _choice_question(ix, pool) -> dict | None:
 
 
 def _price_chips(ix, pool) -> list[dict]:
-    prices = [ix["price"][pk] for pk in pool if pk in ix["price"]]
+    prices = [p for p in (_price(ix, pk) for pk in pool) if p is not None]
     chips, before = [], 0
     for limit in PRICE_STEPS:
         count = sum(1 for p in prices if p <= limit)
@@ -295,9 +366,7 @@ def questions(ix, answers, custom=()) -> tuple[list[dict], set]:
     if wahl:
         out.append(wahl)
     tastes = [
-        _chip(
-            c["slug"][:KEY_LEN], c["label"], {"collection": c["slug"]}, count=len(c["pks"] & pool)
-        )
+        _chip(_key(c["slug"]), c["label"], {"collection": c["slug"]}, count=len(c["pks"] & pool))
         for c in ix["collections"]
         if c["pks"] & pool
     ]
@@ -352,14 +421,14 @@ def read_answers(request) -> dict:
 # --- предложения -------------------------------------------------------------
 
 
-def _verdict(ix, pk, label, match, texts) -> tuple[bool, str, Decimal]:
-    """(подходит, слова, на сколько дороже) — один ответ покупателя против одного товара."""
+def _verdict(ix, pk, label, match, texts, chosen) -> tuple[bool, str, Decimal]:
+    """(подходит, слова, на сколько дороже) — один ответ покупателя против одного товара.
+    `chosen` — выбор из другого ответа: бюджет сверяем с ценой именно этого выбора."""
     from apps.tenants.templatetags.siteui import cursym
 
     over, good = Decimal(0), True
     if match.get("choice"):
-        group, value = match["choice"]
-        good = pk in ix["choices"][group]["values"][value]["pks"]
+        good = _price(ix, pk, match["choice"]) is not None
     if match.get("collection"):
         good = good and any(
             pk in c["pks"] for c in ix["collections"] if c["slug"] == match["collection"]
@@ -368,7 +437,9 @@ def _verdict(ix, pk, label, match, texts) -> tuple[bool, str, Decimal]:
         good = good and match["category"] in ix["slugs"][pk]
     if match.get("words"):
         good = good and any(w.casefold() in texts.get(pk, "") for w in match["words"])
-    price = ix["price"].get(pk)
+    price = _price(ix, pk, chosen)
+    if price is None:  # выбранного нет — сверяем с тем, что есть
+        price = _price(ix, pk)
     low, high = match.get("price_min"), match.get("price_max")
     if price is not None and low and price < Decimal(str(low)):
         good = False
@@ -380,21 +451,22 @@ def _verdict(ix, pk, label, match, texts) -> tuple[bool, str, Decimal]:
 
 
 def _texts(custom) -> dict:
-    """Имя и описание товаров — только когда свои вопросы владельца ищут по словам."""
+    """Имя и описание на языке страницы — только когда свои вопросы владельца ищут по словам."""
     if not any(c.get("match", {}).get("words") for q in custom for c in q["chips"]):
         return {}
     from .models import Product
 
-    rows = Product.objects.filter(is_active=True).values_list("pk", "name", "description")
-    return {pk: f"{name} {text}".casefold() for pk, name, text in rows}
+    rows = Product.objects.filter(is_active=True).only("pk", "sku", "name", "description")
+    return {p.pk: f"{p} {p.description_text}".casefold() for p in rows}
 
 
 def _judge(ix, pk, said, texts) -> dict:
     good, bad, over = [], [], Decimal(0)
+    chosen = next((m["choice"] for _l, m in said if m.get("choice")), None)
     for label, match in said:
         if not match:
             continue
-        ok, words, more = _verdict(ix, pk, label, match, texts)
+        ok, words, more = _verdict(ix, pk, label, match, texts, chosen)
         over += more
         if not ok:
             bad.append(words)
@@ -471,6 +543,8 @@ def _suggest(ix, pool, said, texts) -> dict:
             word = _("Passt am besten") if fits else _("Kommt am nächsten")
         picks.append({"product": product, "fits": fits, "word": word, **marks[pk]})
     section = next((m["category"] for _l, m in said if m.get("category")), "")
+    if section not in {c.slug for c in ix["cats"].values()}:  # свой вопрос старше раздела
+        section = ""
     more = reverse("storefront-category", args=[section]) if section else ""
     return {
         "picks": picks,
@@ -478,6 +552,11 @@ def _suggest(ix, pool, said, texts) -> dict:
         "more_url": more or reverse("storefront-products"),
         "more_count": len(pool),
     }
+
+
+def start(tenant) -> dict | None:
+    """Первый вопрос — для главной и шторки меню."""
+    return _cached("start", lambda: resolve(tenant, {}))
 
 
 def fit_line(request, product) -> list[str]:
@@ -495,8 +574,15 @@ def fit_line(request, product) -> list[str]:
 
 def menu_groups(tenant, slugs) -> dict:
     """{раздел: [{label, tone, links}]} для панели меню: вкусы — в каталог, выбор — в Finder."""
-    ix = shelf()
     advice = active(tenant) and not _own(tenant)
+    name = f"menu:{int(advice)}:{zlib.crc32(','.join(slugs).encode()):08x}"
+    return _cached(name, lambda: _menu_groups(slugs, advice))
+
+
+def _menu_groups(slugs, advice) -> dict:
+    ix = shelf()
+    known = {c["match"]["category"]: c["key"] for c in _sections(ix, set(ix["order"]))}
+    known = known if len(known) > 1 else {}
     out = {}
     for slug in slugs:
         pool = {pk for pk in ix["order"] if slug in ix["slugs"][pk]}
@@ -513,10 +599,13 @@ def menu_groups(tenant, slugs) -> dict:
         ]
         if len(tastes) > 1:
             groups.append({"label": _("Was mögen Sie?"), "tone": "a", "links": tastes})
-        wahl = _choice_question(ix, pool) if advice else None
+        wahl = _choice_question(ix, pool) if advice and slug in known else None
         if wahl:
-            start = [("art", slug[:KEY_LEN])]
-            links = [{**c, "url": link([*start, ("wahl", c["key"])])} for c in wahl["chips"]]
+            first = ("art", known[slug])
+            links = [
+                {"label": c["label"], "count": c["count"], "url": link([first, ("wahl", c["key"])])}
+                for c in wahl["chips"]
+            ]
             groups.append({"label": wahl["label"], "tone": "b", "links": links})
         if groups:
             out[slug] = groups

@@ -1,4 +1,4 @@
 {% load i18n %}{% comment %}FB-34, дизайн «Berater»: ответы покупателя; клик по ответу задаёт этот вопрос снова, остальные ответы остаются.{% endcomment %}
 <nav class="be-said" aria-label="{% trans "Ihre Antworten" %}"><span aria-hidden="true">{% trans "Ihre Antworten" %}:</span>
-  <ul role="list">{% for s in said %}<li><a href="{{ s.url }}" class="be-chip">{{ s.label }}<span class="sr-only">: {% trans "ändern" %}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></a></li>{% endfor %}</ul>
+  <ul role="list">{% for s in said %}<li><a href="{{ s.url }}" class="be-chip">{{ s.label }}<span class="sr-only">: {% trans "ändern" %}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></a></li>{% endfor %}</ul>
   <a href="{% url 'storefront-finder' %}" class="be-again">{% trans "Neu beginnen" %}</a></nav>

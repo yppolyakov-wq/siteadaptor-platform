@@ -1,5 +1,5 @@
-{% comment %}FB-34 D4: цифры о товаре плитками («320 ml — genug für einen großen Kaffee»). Вход: product.{% endcomment %}
-{% with tiles=product.fact_tiles %}{% if tiles %}
+{% load siteui %}{% comment %}FB-34 D4: цифры о товаре плитками («320 ml — genug für einen großen Kaffee»). Вход: product.{% endcomment %}
+{% fact_tiles product as tiles %}{% if tiles %}
 <ul role="list" class="mt-12 grid grid-cols-2 gap-3 md:gap-4 {% if tiles|length == 3 %}lg:grid-cols-3{% elif tiles|length > 3 %}lg:grid-cols-4{% endif %}" data-product-facts>
   {% for t in tiles %}
   <li class="min-w-0 rounded-[20px] bg-gray-100 p-4 md:p-6">
@@ -8,4 +8,4 @@
   </li>
   {% endfor %}
 </ul>
-{% endif %}{% endwith %}
+{% endif %}

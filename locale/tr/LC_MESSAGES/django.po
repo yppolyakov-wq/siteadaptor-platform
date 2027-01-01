@@ -43196,6 +43196,14 @@ msgstr "Neyi seversiniz?"
 msgid "Zurück zu den Vorschlägen"
 msgstr "Önerilere dön"
 
+#: templates/storefront/berater/finder.html
+msgid "Unsere Vorschläge"
+msgstr "Önerilerimiz"
+
+#: templates/storefront/berater/finder.html
+msgid "Passt zu:"
+msgstr "Şu yanıta uyuyor:"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

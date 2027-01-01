@@ -60,7 +60,7 @@ def _categories(p) -> list:
             "Morgenlicht",
             ("8.90", "16.90", "31.90"),
             "Haselnuss, Kakao, Karamell. Der Kaffee, bei dem niemand am Tisch die Nase rümpft.",
-            ["coffee", "markt-kaffee-aktion", "kaffee-bohnen-schale"],
+            ["coffee", "kaffee-morgenlicht-filter", "kaffee-bohnen-schale"],
             ("handfilter", "maschine", "automat", "bohne"),
             "So gelingt er im Handfilter\n15 g | mittelfein gemahlen, das sind zwei gehäufte "
             "Löffel\n94 °C | Wasser aufkochen und eine halbe Minute stehen lassen\n"
@@ -72,7 +72,7 @@ def _categories(p) -> list:
             "Werkbank",
             ("9.50", "17.90", "33.90"),
             "Zartbitter, geröstete Mandel. Für Espresso und alles mit Milch.",
-            ["kaffee-werkbank-espresso", "espresso"],
+            "kaffee-werkbank-espresso",
             ("automat", "herd", "bohne"),
             "So gelingt er in der Herdkanne\n16 g | fein gemahlen, nicht andrücken\n"
             "5 min | bei mittlerer Hitze, bis es gluckert\n5 von 5 | Kräftig\n"
@@ -104,7 +104,7 @@ def _categories(p) -> list:
             "Kohlenkeller",
             ("8.50", "15.90", "29.90"),
             "Lakritz, dunkle Schokolade. Lang geröstet, für den Vollautomaten.",
-            "ol-sub-kaffee",
+            "espresso",
             ("automat", "herd", "bohne"),
             "4 von 5 | Kräftig\n1 von 5 | Fruchtig\nTipp | Mit heißer Milch wird er rund und süß.",
             origin="Brasilien und Uganda",
@@ -167,10 +167,10 @@ def _categories(p) -> list:
             vat="19.00",
         ),
         item(
-            "Wasserkessel",
-            "45.00",
-            "Edelstahl, pfeift, für alle Herde.",
-            "ol-kettle",
+            "Handfilter mit Glaskanne",
+            "39.00",
+            "Weiße Keramik, für zwei Becher.",
+            "handfilter-kegel-keramik",
             vat="19.00",
         ),
         item(

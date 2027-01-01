@@ -110,7 +110,7 @@
     var hit = start(label);
     menu.showModal();
     expanded(true);
-    (hit || menu.querySelector("[data-sf-menu-row-link]") || menu.querySelector("[data-sf-menu-close]")).focus();
+    (hit || menu.querySelector("[data-sf-menu-first]") || menu.querySelector("[data-sf-menu-row-link]") || menu.querySelector("[data-sf-menu-close]")).focus();
   }
   document.querySelectorAll("[data-sf-menu-open]").forEach(function (b) {
     b.setAttribute("role", "button");

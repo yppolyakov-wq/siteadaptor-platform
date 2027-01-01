@@ -43136,6 +43136,14 @@ msgstr "Was mögen Sie?"
 msgid "Zurück zu den Vorschlägen"
 msgstr "Zurück zu den Vorschlägen"
 
+#: templates/storefront/berater/finder.html
+msgid "Unsere Vorschläge"
+msgstr "Unsere Vorschläge"
+
+#: templates/storefront/berater/finder.html
+msgid "Passt zu:"
+msgstr "Passt zu:"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

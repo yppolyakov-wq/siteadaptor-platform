@@ -8,7 +8,14 @@ from django.http import Http404
 
 from apps.catalog import advisor
 from apps.catalog.forms import ProductForm
-from apps.catalog.models import ModifierGroup, ModifierOption, ProductVariant
+from apps.catalog.models import (
+    ModifierGroup,
+    ModifierOption,
+    OptionType,
+    OptionValue,
+    ProductVariant,
+    VariantOption,
+)
 from apps.catalog.tests.factories import CategoryFactory, ProductFactory
 from apps.collections.models import Collection
 from apps.orders import public_views as shop
@@ -223,11 +230,117 @@ def test_sold_out_is_not_suggested(shop_goods):
     assert "Morgenlicht" not in [str(p["product"]) for p in got["picks"] + got["rest_goods"]]
 
 
+def _wood_or_silver(**silver):
+    """Кольцо: «Holz» 8 €, «Silber» 50 €; ось — своя, не вес."""
+    kind = OptionType.objects.create(code="material", name="Material")
+    shelf = CategoryFactory(slug="schmuck")
+    ring = ProductFactory(name={"de": "Ring"}, base_price=D("8"), category=shelf)
+    other = ProductFactory(name={"de": "Kette"}, base_price=D("60"), category=shelf)
+    for good, rows in ((ring, {"Holz": "8", "Silber": "50"}), (other, {"Silber": "60"})):
+        for name, price in rows.items():
+            more = silver if good is ring and name == "Silber" else {}
+            size = ProductVariant.objects.create(
+                product=good, label=name, price=D(price), is_active=True, **more
+            )
+            value, _new = OptionValue.objects.get_or_create(option_type=kind, value=name)
+            VariantOption.objects.create(variant=size, option_type=kind, value=value)
+    return ring, other
+
+
+def _row(got, name):
+    return next(p for p in got["picks"] if str(p["product"]) == name)
+
+
+def test_budget_is_checked_against_the_chosen_variant():
+    """Ревью, HIGH: «Silber» и «Bis 10 €» — не про деревянное кольцо за 8 €."""
+    _wood_or_silver()
+    row = _row(_state(wahl="silber", preis="10"), "Ring")
+    assert "Silber" in row["good"] and "Bis 10 €" not in row["good"]
+    assert any("40,00" in b for b in row["bad"])
+
+
+def test_sold_out_variant_is_neither_a_choice_nor_a_price():
+    """Ревью, HIGH: распроданный размер не даёт ни ответа, ни цены «от»."""
+    ring, _other = _wood_or_silver(stock_quantity=0)
+    ix = advisor.shelf()
+    assert advisor._price(ix, ring.pk, ("axis:material", "silber")) is None
+    assert advisor._price(ix, ring.pk) == D("8")
+    good = ProductFactory(name={"de": "Tüte"}, base_price=D("6.50"))
+    for price, left in (("6.50", 0), ("11.90", 5)):
+        ProductVariant.objects.create(
+            product=good, label=price, price=D(price), stock_quantity=left, is_active=True
+        )
+    assert advisor._price(advisor.shelf(), good.pk) == D("11.90")
+
+
+def test_required_extra_counts_into_the_budget(shop_goods):
+    """Ревью, HIGH: «Vollautomat» +5 € к 9,50 € — это 14,50 €, а не «Bis 10 €»."""
+    ModifierOption.objects.filter(group__product=shop_goods["dark"], label="Vollautomat").update(
+        price_delta=D("5")
+    )
+    row = _row(_state(art="kaffee", wahl="vollautomat", preis="10", kollektion="egal"), "Werkbank")
+    assert "Bis 10 €" not in row["good"] and any("4,50" in b for b in row["bad"])
+
+
+def test_own_question_about_a_gone_section_leads_to_the_catalogue(shop_goods):
+    own = [
+        {
+            "key": "q",
+            "label": "Was?",
+            "chips": [{"key": "a", "label": "Alt", "match": {"category": "weg"}}],
+        },
+    ]
+    got = advisor.resolve(
+        _t(config={**BERATER, "finder": {"enabled": True, "questions": own}}), {"q": "a"}
+    )
+    assert got["more_url"] == "/sortiment/"
+
+
+def test_menu_and_first_question_come_from_the_cache(
+    shop_goods, settings, django_assert_num_queries
+):
+    settings.PUBLIC_PAGE_CACHE_TTL = 60
+    tenant = _t(config=BERATER)
+    first, menu = advisor.start(tenant), advisor.menu_groups(tenant, ["kaffee", "tee"])
+    with django_assert_num_queries(0):
+        assert advisor.start(tenant)["question"]["key"] == first["question"]["key"]
+        assert advisor.menu_groups(tenant, ["kaffee", "tee"]) == menu
+
+
+def test_keys_do_not_depend_on_the_order():
+    assert advisor._key("Кофе") == advisor._key("Кофе", ["a", "b"]) != advisor._key("Чай")
+    long = "a" * 60
+    assert len(advisor._key(long)) <= advisor.KEY_LEN and advisor._key(long) != advisor._key(
+        long + "b"
+    )
+
+
+def test_empty_title_can_still_be_edited(shop_goods):
+    assert 'data-edit="hero_title"' in _home()
+
+
 def test_page_has_answers_as_links_and_base_price(shop_goods):
     html = _finder("art.kaffee,wahl.handfilter,kollektion.nussig,preis.10")
     assert "Passt am besten" in html and "Kostet 1,90" in html
     assert 'href="/finder/?a=art.kaffee,kollektion.nussig,preis.10"' in html  # изменить один ответ
     assert "35,60 €/kg" in html and 'content="noindex' in html
+
+
+def test_page_says_where_you_are_and_why(shop_goods):
+    """Ревью доступности: имя страницы — вопрос и шаг, галочка — словами, пустых заголовков нет."""
+    html = _finder("art.kaffee")
+    title = html[html.index("<title>") : html.index("</title>")]
+    assert "Womit kochen Sie?" in title and "Frage 2 von" in title
+    html = _finder("art.kaffee,wahl.handfilter,kollektion.nussig,preis.10")
+    assert "Das passt zu Ihnen" in html[html.index("<title>") : html.index("</title>")]
+    assert '<span class="sr-only">Passt zu: </span>Handfilter' in html
+    assert "<h2></h2>" not in html and "Unsere Vorschläge</h2>" in html
+
+
+def test_own_greeting_keeps_the_question_visible(shop_goods):
+    """Заголовок владельца не вопрос — вопрос стоит под ним, иначе плитки без смысла."""
+    html = _home({**BERATER, "hero_title": "Willkommen"})
+    assert 'class="be-ask-h">Was suchen Sie?</h2>' in html
 
 
 def test_page_of_another_design_and_switched_off(shop_goods):

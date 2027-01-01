@@ -1,4 +1,4 @@
 {% load i18n siteui %}{% comment %}FB-34, дизайн «Berater»: вход в вопросы вверху меню; Finder выключен или спрашивать не о чем — ничего.{% endcomment %}{% advisor_start as ask %}{% if ask %}
-<div class="be-menu-start"><p class="be-menu-title">{% trans "Hilfe beim Aussuchen?" %}</p>
+<div class="be-menu-start"><h3 class="be-menu-title">{% trans "Hilfe beim Aussuchen?" %}</h3>
   <p>{% trans "Ein paar Fragen, dann schlagen wir etwas vor." %}</p>
-  <a href="{% url 'storefront-finder' %}">{% trans "Beratung starten" %}</a></div>{% endif %}
+  <a data-sf-menu-first href="{% url 'storefront-finder' %}">{% trans "Beratung starten" %}</a></div>{% endif %}

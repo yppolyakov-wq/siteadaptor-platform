@@ -1,4 +1,4 @@
 {% load i18n siteui %}{% comment %}FB-34, дизайн «Berater»: первый экран — первый вопрос Finder. Finder выключен или спрашивать не о чем —
 обычный первый экран с фото. Вход: lead.{% endcomment %}{% advisor_start as ask %}
-{% if ask %}<div class="mb-10">{% include "storefront/berater/_question.html" with q=ask.question step=ask.step total=ask.total dots=ask.dots title=lead.title text=lead.text edit=lead.title %}</div>
+{% if ask %}{% with edit=lead.from_banner|yesno:",1" %}<div class="mb-10">{% include "storefront/berater/_question.html" with q=ask.question step=ask.step total=ask.total dots=ask.dots title=lead.title text=lead.text %}</div>{% endwith %}
 {% else %}{% include "storefront/hofladen/_hero.html" %}{% endif %}

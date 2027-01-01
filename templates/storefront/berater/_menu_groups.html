@@ -1,5 +1,5 @@
 {% load i18n %}{% comment %}FB-34, дизайн «Berater»: вкусы и способы раздела — плитками-ссылками. Вход: s.groups.{% endcomment %}
-{% for g in s.groups %}<p class="be-menu-h" id="be-g{{ s.slug }}{{ forloop.counter }}">{{ g.label }}</p>
+{% for g in s.groups %}<h3 class="be-menu-h" id="be-g{{ s.slug }}{{ forloop.counter }}">{{ g.label }}</h3>
 <ul role="list" class="be-menu-tiles" data-tone="{{ g.tone }}" aria-labelledby="be-g{{ s.slug }}{{ forloop.counter }}">
   {% for l in g.links %}<li><a href="{{ l.url }}"><b>{{ l.label }}</b>{% if l.count %} <span>{% blocktrans count n=l.count %}{{ n }} Artikel{% plural %}{{ n }} Artikel{% endblocktrans %}</span>{% endif %}</a></li>{% endfor %}
 </ul>{% endfor %}

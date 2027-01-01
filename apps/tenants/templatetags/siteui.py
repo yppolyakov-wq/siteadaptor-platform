@@ -2625,7 +2625,7 @@ def advisor_start(context):
         return None
     memo = getattr(request, "_be_start", None)
     if memo is None:
-        memo = request._be_start = [quietly(advisor.resolve, None, tenant, {})]
+        memo = request._be_start = [quietly(advisor.start, None, tenant)]
     return memo[0]
 
 
@@ -2635,6 +2635,16 @@ def advisor_fit(context, product) -> list[str]:
     from apps.catalog.bargains import quietly
 
     return quietly(advisor.fit_line, [], context["request"], product)
+
+
+@register.simple_tag(takes_context=True)
+def fact_tiles(context, product) -> list[dict]:
+    """Плитки с цифрами о товаре; у «Berater» шкалы и совет показаны отдельно — в плитки не идут."""
+    if context.get("storefront_look") == "berater":
+        from apps.catalog import advisor
+
+        return advisor.of(product)["plain"]
+    return product.fact_tiles
 
 
 @register.simple_tag

@@ -1011,7 +1011,7 @@ FB-33 стопка 20 (после выката, 2026-12-05):
 - `apps/orders/inscription.py` — надпись к позиции (`Product.inscription_max`, `OrderItem.inscription`): чистка, предел, часть ключа корзины; `apps/orders/refusal.py::text` — тексты отказов кассы и акции; `apps/catalog/week_plan.py::grid` — сетка «товар × день».
 - `apps/orders/preorder.py` — срок заказа у товара (`Product.order_lead_days`, `order_ahead_days`): `need` — самый строгий товар корзины, `slot_config` — окна с первым днём и горизонтом, `first_day_text` — текст отказа; отказ до списаний — `services.TooEarly`, `Order.ready_from` — «не раньше» для доставки (FB-34.12).
 - `apps/catalog/advisor.py` (FB-34.E) — дизайн «Berater»: шкалы и совет из `Product.facts` (`parts`), вопросы из товаров и подбор с причинами (`questions`, `resolve`), что взять вместо (`instead`); страница — прежний Finder `/finder/`, второй не заводить.
-- `apps/catalog/farm_shop.py` (FB-34.G) — дизайн «Hofladen»: способ и порог доставки в шапке, расстояние до поля, подписи из слов владельца.
+- `apps/catalog/farm_shop.py` (FB-34.G) — дизайн «Hofladen»: вес и цена за кг на карточке (`weight`, `row_weight`), сколько уже в корзине для «− 2 +» (`steps`).
 - apps/orders/shipping_admin.py — единственный писатель способов доставки (под advisory-блокировкой, SHP).
 - apps/orders/totals.py — итоги заказа (брутто → НДС, скидка, доставка, §19).
 - `apps/orders/public_views.py` `checkout` (FB-33 M2i-34) — `form_spec.missing` до расчёта и брони склада; `_refused` возвращает введённое и ответы; `_checkout_fields` — контекст формы (None без настройки).
