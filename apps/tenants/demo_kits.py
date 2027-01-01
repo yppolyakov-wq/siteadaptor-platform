@@ -24847,6 +24847,16 @@ def _outlet_kit() -> DemoKit:
 KITS["bargain_shop"] = _outlet_kit()
 
 
+def _hofladen_kit() -> DemoKit:
+    """FB-34: ферма с лавкой «Hof Lindner» — витрина дизайна «Hofladen»."""
+    from .demo_hofladen import hofladen_kit
+
+    return hofladen_kit(DemoKit, _p)
+
+
+KITS["farm_shop"] = _hofladen_kit()
+
+
 def _gasthaus_kit() -> DemoKit:
     """FB-34.20.5: `restaurant` — гастхаус дизайна «Speisekarte» поверх «Bella Vista»."""
     from .demo_gasthaus import gasthaus_kit

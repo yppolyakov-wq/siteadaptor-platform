@@ -1,0 +1,7 @@
+{% load i18n %}{% comment %}FB-34, дизайн «Hofladen»: разделы каталога круглыми фото. Вход: `chips` (категории), `current_category`, `carry`.{% endcomment %}
+<nav class="mt-5" aria-label="{% trans 'Kategorien' %}" data-lb-chips data-hl-rounds>
+  <ul role="list">
+    {% for c in chips %}<li><a href="{% url 'storefront-category' c.slug %}{{ carry }}"{% if current_category.pk == c.pk %} aria-current="page"{% endif %}><span class="hl-round" aria-hidden="true">{% if c.image_url %}<img src="{{ c.image_url }}" alt="" loading="lazy">{% else %}{{ c.icon }}{% endif %}</span><span>{{ c }}</span></a></li>{% endfor %}
+    {% if current_category %}<li><a href="{% url 'storefront-products' %}{{ carry }}"><span class="hl-round" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg></span><span>{% trans "Alles" %}</span></a></li>{% endif %}
+  </ul>
+</nav>

@@ -43044,6 +43044,33 @@ msgstr "Çiğ"
 msgid "Gegart"
 msgstr "Pişmiş"
 
+#. FB-34, дизайн «Hofladen»
+msgid "Hofladen"
+msgstr "Çiftlik dükkânı"
+
+msgid "Für Gemüse, Obst und Selbstgemachtes: helle Farben, Gewicht und Menge auf der Karte."
+msgstr "Sebze, meyve ve ev yapımı ürünler için: açık renkler, kartta ağırlık ve miktar."
+
+msgid "Frisch vom Feld → Selbst gemacht → Hofladen"
+msgstr "Tarladan taze → Ev yapımı → Çiftlik dükkânı"
+
+msgid "Ihr Korb"
+msgstr "Sepetiniz"
+
+msgid "Ihr Korb ist leer."
+msgstr "Sepetiniz boş."
+
+msgid "In den Korb"
+msgstr "Sepete ekle"
+
+#, python-format
+msgid "%(name)s: im Korb ändern"
+msgstr "%(name)s: sepette değiştir"
+
+#, python-format
+msgid "%(name)s: in den Korb"
+msgstr "%(name)s: sepete ekle"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

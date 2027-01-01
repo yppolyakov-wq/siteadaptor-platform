@@ -2456,7 +2456,10 @@ def buy_facts(context, product) -> list[dict]:
     sells = product.in_stock and product.primary_action != "request"
     if tenant.delivery_enabled and sells:
         when = delivery_date.soonest(tenant, product=product)
-        out.append({"icon": "shipping", "strong": f"{_('Lieferung')} {when}".strip(), "text": ""})
+        # даты нет (дни не заданы) — слова владельца о доставке, а не голое «Lieferung»
+        said = "" if when else _delivery_words(tenant)
+        strong = f"{_('Lieferung')} {when}".strip()
+        out.append({"icon": "shipping", "strong": strong, "text": said})
     if sells and any(m.kind == ShippingMethod.KIND_PICKUP for m in shipping.methods(tenant)):
         left = None if product.has_variants else product.stock_quantity
         text = ngettext("%(n)s Stück im Laden", "%(n)s Stück im Laden", left or 0) % {"n": left}
@@ -2471,6 +2474,17 @@ def buy_facts(context, product) -> list[dict]:
             out.append({"icon": "returns", "strong": _usp_text(tenant, row), "text": ""})
             break
     return out
+
+
+def _delivery_words(tenant) -> str:
+    """Срок первого способа доставки, как его написал владелец; пусто — не написал."""
+    from apps.orders import delivery_date, shipping
+    from apps.orders.models import ShippingMethod
+
+    for method in shipping.methods(tenant):
+        if method.kind != ShippingMethod.KIND_PICKUP:
+            return delivery_date.general_text(method)
+    return ""
 
 
 def _pickup_today(tenant, product) -> bool:
@@ -2559,3 +2573,28 @@ def wordmark_width(name) -> int:
     narrow, wide = set("iIjlt.,'’ -|1"), set("MWmwШЩЖМЮшщжмю&@")
     total = sum(30 if c in narrow else 92 if c in wide else 68 if c.isupper() else 58 for c in name)
     return max(total - 5 * len(name), 1)
+
+
+@register.simple_tag
+def farm_weight(product):
+    """FB-34 («Hofladen»): содержимое и цена за кг/л у цены карточки (`farm_shop.weight`)."""
+    from apps.catalog import farm_shop
+
+    return farm_shop.weight(product)
+
+
+@register.simple_tag
+def farm_row_weight(row):
+    """FB-34 («Hofladen»): вес и цена за кг/л строки корзины (`farm_shop.row_weight`)."""
+    from apps.catalog import farm_shop
+
+    return farm_shop.row_weight(row)
+
+
+@register.simple_tag(takes_context=True)
+def farm_step(context, product):
+    """FB-34 («Hofladen»): сколько этого товара уже в корзине (`farm_shop.steps`); None — нет."""
+    from apps.catalog import farm_shop
+
+    request = context.get("request")
+    return farm_shop.steps(request).get(str(product.pk)) if request is not None else None

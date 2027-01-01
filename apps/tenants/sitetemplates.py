@@ -767,11 +767,34 @@ LOOK_FAMILIES = [
         "highlight": "#a9dfe4",
         "theme": "",
     },
+    # FB-34, дизайн G (владелец, 2026-12-23): «Hofladen» — овощи, фрукты, своё производство: белый,
+    # салатовый, сливочный и персиковый, томатные кнопки, количество прямо на карточке.
+    {
+        "key": "hofladen",
+        "label": _("Hofladen"),
+        "description_de": _(
+            "Für Gemüse, Obst und Selbstgemachtes: helle Farben, Gewicht und Menge auf der Karte."
+        ),
+        "font": "schibsted",
+        "typography": {"weight_head": 700, "line_height": 1.55},
+        "site_defaults": {
+            "card_radius": 22,
+            "card_shadow": False,
+            "card_bg": "#ffffff",
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "accent": "#c8371f",
+        "highlight": "#fff0bf",
+        "theme": "",
+    },
 ]
 
 #: FB-34: дизайны с магазинной страницей товара и корзины (`templates/storefront/katalog/`):
 #: число кнопками, сумма на кнопке, правка корзины на месте. Новый дизайн магазина — строка здесь.
-SHOP_PAGE_LOOKS = ("katalog", "klassik", "lookbook", "marke", "outlet")
+SHOP_PAGE_LOOKS = ("katalog", "klassik", "lookbook", "marke", "outlet", "hofladen")
 
 
 def is_shop_page(cfg) -> bool:
@@ -1743,6 +1766,7 @@ COMPOSITIONS = {
     "outlet": _("Fund der Woche → nach Preis → Neues → letzte Stücke"),
     "speisekarte": _("Gericht des Tages → Karte → Tisch → Anfahrt"),
     "lieferung": _("Postleitzahl → Bereiche → Beliebt → Liefergebiet"),
+    "hofladen": _("Frisch vom Feld → Selbst gemacht → Hofladen"),
 }
 
 
@@ -2772,6 +2796,40 @@ BUNDLES = [
                 "categories": {"preset": "custom", "cols": 6, "mobile": 2},
                 "products": {"preset": "custom", "cols": 4, "mobile": 1},
             },
+        },
+    },
+    {
+        # FB-34, дизайн G «Hofladen» (владелец, 2026-12-23): вес и количество на карточке, своё — крупно.
+        "key": "hofladen",
+        "label": _("Hofladen"),
+        "description_de": _(
+            "Für Gemüse, Obst und Selbstgemachtes: helle Farben, Gewicht und Menge auf der Karte."
+        ),
+        "recommended_for": ("grocery", "online_shop", "retail"),
+        "look": "hofladen",
+        "composition": "hofladen",
+        "config": {
+            "hero_style": "split",
+            "nav_style": "panel",
+            "hero_widget": "none",
+            "media_shape": "square",
+            "card_style": "katalog",
+            "catalog_layout": {"cols": 5},
+            "sections_on": ("hero", "products", "contact"),
+            "sections_off": (
+                "archetypes",
+                "categories",
+                "team",
+                "gallery",
+                "before_after",
+                "testimonials",
+                "trust",
+                "usp_bar",
+                "process",
+            ),
+            "sections_order": ("hero", "products", "promotions", "reviews", "contact"),
+            "section_layouts": {"products": {"cols": 5, "rows": 2}},
+            "page_presets": {"cart": "vertrauen"},
         },
     },
 ]

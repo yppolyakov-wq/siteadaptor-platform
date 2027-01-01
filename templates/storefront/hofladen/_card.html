@@ -1,0 +1,26 @@
+{% load i18n siteui richtext %}{% comment %}FB-34, дизайн «Hofladen»: фото, имя, цена с весом и ценой за кг/л, «In den Korb» → «− n +». В списке из двух колонок
+стили кладут карточку набок и показывают описание. Обязательное по закону — как у карточки `cards/_product_katalog.html`.{% endcomment %}
+<div class="hl-card group relative flex flex-col [&>.sf-edit-link]:top-14 [&>.sf-photo-edit]:top-14" data-card-form="katalog">
+  {% include "storefront/cards/_canvas_edit.html" %}
+  {% include "storefront/_wish_heart.html" with p=p pos="absolute top-2.5 right-2.5" heart_size="w-10 h-10" heart_idle="text-gray-900" wish_name=p %}
+  <a href="{{ p.get_absolute_url }}" tabindex="-1" aria-hidden="true" class="hl-photo relative block overflow-hidden">
+    {% include "storefront/cards/_photo.html" with ratio="aspect-[10/9]" %}
+    {% if p.promo_badge %}<span class="hl-tag" data-sale>{{ p.promo_badge }}</span>{% elif p.badge_label %}<span class="hl-tag">{{ p.badge_label }}</span>{% endif %}
+  </a>
+  <div class="hl-text min-w-0 flex-1 flex flex-col">
+    <h3 class="break-words" data-edit-model="product" data-edit-pk="{{ p.pk }}" data-edit-field="name"><a href="{{ p.get_absolute_url }}" class="hover:underline"><span class="line-clamp-2">{{ p }}</span></a></h3>
+    {% if p.promo_badge %}<p class="sr-only">{{ p.promo_badge }}</p>{% elif p.badge_label %}<p class="sr-only">{{ p.badge_label }}</p>{% endif %}
+    {% with text=p.description_text|plain_text %}{% if text %}<p class="hl-desc">{{ text }}</p>{% endif %}{% endwith %}
+    {% if p.review_avg %}<p class="hl-small"><span aria-hidden="true" style="color: var(--accent-text, var(--accent))">★</span> {{ p.review_avg|floatformat:1 }} ({{ p.review_count }}<span class="sr-only"> {% trans 'reviews' %}</span>)</p>{% endif %}
+    {% if p.diet_badges %}<p class="hl-small">{% for d in p.diet_badges %}<span title="{{ d.label }}"><span aria-hidden="true">{{ d.icon }}</span><span class="sr-only">{{ d.label }} </span></span>{% endfor %}</p>{% endif %}
+    {% if p.allergen_labels %}<p class="hl-small">{% trans 'Allergens' %}: {{ p.allergen_labels|join:', ' }}</p>{% endif %}
+    <div class="hl-buy mt-auto">
+      <div class="min-w-0">
+        <p class="hl-price">{% if p.price_on_request %}{% include "storefront/_price_request.html" %}{% else %}<b>{% if p.has_variants and not p.promo_price %}{% if p.price_varies or p.promo %}<span class="hl-from">{% trans "from" %}</span> {% endif %}{{ p.price_from|default:p.base_price }}{% elif p.promo_price %}<span class="sr-only">{% trans "Aktionspreis" %} </span>{{ p.promo_price }}{% else %}<span data-price-edit data-edit-pk="{{ p.pk }}" data-price="{{ p.base_price }}">{{ p.base_price }}</span>{% endif %} {{ p.currency|cursym }}</b>{% farm_weight p as w %}{% if w.size %} <span class="hl-per">/ {{ w.size }}</span>{% endif %}{% if w.base %} <span class="hl-per">· {{ w.base.0 }} {{ p.currency|cursym }}/{{ w.base.1 }}</span>{% endif %}{% if p.promo_price and p.promo_old %} <span class="hl-per"><span class="sr-only">{% trans "statt" %} </span><s>{{ p.promo_old }} {{ p.currency|cursym }}</s></span>{% endif %}{% if not p.promo_price %} {% include "storefront/_price_uvp.html" %}{% endif %}{% endif %}</p>
+        {% if p.promo_price and p.promo_lowest is not None %}<p class="hl-small">{% blocktrans with p=p.promo_lowest %}Lowest price in the last 30 days: {{ p }} €{% endblocktrans %}</p>{% endif %}
+        {% include "storefront/_menu_days_badge.html" %}
+      </div>
+      {% if not p.in_stock %}<p class="hl-out">{% trans "sold out" %}</p>{% elif storefront_quick_add and p.primary_action != "request" %}{% farm_step p as step %}{% include "storefront/hofladen/_step.html" %}{% endif %}
+    </div>
+  </div>
+</div>

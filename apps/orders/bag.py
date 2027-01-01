@@ -16,6 +16,8 @@ MAX_LINES = 12
 LOOKS = {
     "theke": {"template": "storefront/theke/_bag.html", "slot": True},
     "lieferung": {"template": "storefront/lieferung/_bag.html", "slot": False},
+    # пакета на странице нет: числа — на карточках и в шапке
+    "hofladen": {"template": "storefront/hofladen/_bag.html", "slot": False},
 }
 
 
@@ -87,6 +89,8 @@ def context(request, summed: dict, *, slot=None, look="theke") -> dict:
     name, empty = _("Ihre Tüte"), _("Ihre Tüte ist leer.")
     if look == "lieferung":
         name, empty = _("Ihre Bestellung"), _("Ihre Bestellung ist noch leer.")
+    elif look == "hofladen":
+        name, empty = _("Ihr Korb"), _("Ihr Korb ist leer.")
     return {
         "bag_lines": lines[:MAX_LINES],
         "bag_more": max(len(lines) - MAX_LINES, 0),

@@ -828,3 +828,29 @@ Slots ohne ehrliches Foto behalten den thematischen SVG-Platzhalter.
 - `burger-rosa-zwiebel.webp` — https://commons.wikimedia.org/wiki/File:Gourmet_Hamburger_(Unsplash).jpg — CC0 1.0 — фон вырезан, сам бургер не менялся
 - `falafel-teller.webp` — https://commons.wikimedia.org/wiki/File:Falafel_-_Sheppy's_2025-07-27.jpg — CC0 1.0 — обрезка по тарелке
 - `sushi-lachs-dreierlei.webp` — https://commons.wikimedia.org/wiki/File:%E7%84%BC%E3%81%8D%E3%82%B5%E3%83%BC%E3%83%A2%E3%83%B3%E3%80%81%E3%82%B5%E3%83%BC%E3%83%A2%E3%83%B3%E3%80%81%E3%81%A8%E3%82%8D%E3%82%B5%E3%83%BC%E3%83%A2%E3%83%B3.jpg — CC0 1.0 — тарелка вырезана, нигири расставлены шире, сами не менялись
+
+## Дизайн «Hofladen» — демо «Hof Lindner» (2027-01)
+
+- `hof-tomaten.webp` — https://www.flickr.com/photos/29155878@N03/18248192205 — CC0 1.0 (flickr, автор: Open Grid Scheduler / Grid Engine) — кадр из `tomatoes.webp`, обрезка
+- `hof-paprika.webp` — https://www.rawpixel.com/image/6033671/photo-image-public-domain-free-veggie — CC0 1.0 (rawpixel) — кадр из `farm-vegetables.webp`, обрезка
+- `hof-aepfel.webp` — CC0, «A close-up of fresh apples in shades of red and green, piled together » / Bigul Malayi — https://wordpress.org/photos/photo/91069293e7/ — кадр из `markt-aepfel.webp`, обрезка
+- `hof-kartoffeln.webp` — https://commons.wikimedia.org/w/index.php?curid=55891248 — CC0 1.0 (wikimedia, автор: Aurus Sy) — кадр из `potatoes.webp`, обрезка
+- `hof-moehren.webp` — https://www.flickr.com/photos/29155878@N03/18221642986 — CC0 1.0 (flickr, автор: Open Grid Scheduler / Grid Engine) — кадр из `carrots.webp`, обрезка
+- `hof-zucchini.webp` — CC0, «» / unbekannt — https://www.rawpixel.com/image/5951649/free-public-domain-cc0-photo — кадр из `markt-galerie-gemuese.webp`, обрезка
+- `hof-chinakohl.webp` — https://www.rawpixel.com/image/5915605/image-white-background-public-domain-leaves — CC0 1.0 (rawpixel) — кадр из `cabbage-salad.webp`, обрезка
+- `hof-radieschen.webp` — CC0, «Radishes vine-ripened tomatoes vegetable stand» / unbekannt — https://www.rawpixel.com/image/3303930/free-photo-image-chalk-salad-blur-background — кадр из `markt-galerie-markt.webp`, обрезка
+- `hof-eier.webp` — AI-generated, FLUX.1-schnell — кадр из `eggs.webp`, обрезка
+- `hof-champignons.webp` — https://www.rawpixel.com/image/5909707/image-public-domain-white-free — CC0 1.0 (rawpixel) — кадр из `mushroom-sauce.webp`, обрезка
+- `hof-marmelade.webp` — https://www.rawpixel.com/image/5923151/photo-image-public-domain-fruit-food — CC0 1.0 (rawpixel) — кадр из `jam-jar.webp`, обрезка
+- `hof-brot.webp` — CC0, «Free close fresh homemade bread» / unbekannt — https://www.rawpixel.com/image/5917980/image-public-domain-wood-kitchen — кадр из `markt-bauernbrot.webp`, обрезка
+- `hof-kaese.webp` — https://www.rawpixel.com/image/5961203/free-public-domain-cc0-photo — CC0 1.0 (rawpixel) — кадр из `cheese-wheel.webp`, обрезка
+- `hof-honig.webp` — https://www.rawpixel.com/image/6035650/honey-jar-free-public-domain-cc0-photo — CC0 1.0 (rawpixel, автор: —) — кадр из `honig-lindenbluete-glas.webp`, обрезка
+- `hof-butter.webp` — AI-generated, FLUX.1-schnell — кадр из `butter.webp`, обрезка
+- `hof-tomatensosse.webp` — https://www.flickr.com/photos/76297116@N00/6294660975 — CC0 1.0 (flickr, автор: Thomas Backa) — кадр из `tomato-sauce.webp`, обрезка
+- `hof-apfelsaft.webp` — https://www.rawpixel.com/image/5927947/photo-image-public-domain-wooden-glass — CC0 1.0 (rawpixel) — кадр из `apple-juice.webp`, обрезка
+- `hof-kiste.webp` — https://stocksnap.io/photo/fruit-vegetables-F8B73CPSBK — CC0 1.0 (stocksnap, автор: Jamie Hamel-Smith) — кадр из `vegetable-box.webp`, обрезка
+- `hof-laden.webp` — https://www.flickr.com/photos/149756499@N02/52038162974 — Public Domain Mark (flickr, автор: GovHolcomb) — кадр из `farm-shop.webp`, обрезка
+- `hof-apfelmix.webp` — https://www.flickr.com/photos/65798313@N06/6404975957 — CC0 1.0 (flickr, автор: Picdrome Public Domain Pictures) — кадр из `apples.webp`, обрезка
+- `hof-erntetisch.webp` — CC0, «Free farmers market, vegetables display» / unbekannt — https://www.rawpixel.com/image/5913183/photo-image-public-domain-wooden-free — кадр из `markt-hero.webp`, обрезка
+- `hof-tomaten-nah.webp` — https://www.flickr.com/photos/29155878@N03/18248192205 — CC0 1.0 (flickr, автор: Open Grid Scheduler / Grid Engine) — кадр из `tomatoes.webp`, обрезка
+- `hof-feld.webp` — https://stocksnap.io/photo/farm-fields-A5C35905C3 — CC0 1.0 (stocksnap, автор: Matt Benson) — кадр из `farm-field.webp`, обрезка

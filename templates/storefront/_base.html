@@ -166,7 +166,7 @@
         <span class="max-sm:sr-only">{% trans "Menu" %}</span>
       </a>
       <div class="flex-1 min-w-0 lg:flex-none">{% include "storefront/_header_logo.html" %}</div>
-      {% if storefront_look != 'lookbook' and storefront_look != 'marke' %}{% include "storefront/menu/_row.html" %}{% endif %}
+      {% if storefront_look == 'hofladen' %}{% include "storefront/hofladen/_way_chip.html" %}{% elif storefront_look != 'lookbook' and storefront_look != 'marke' %}{% include "storefront/menu/_row.html" %}{% endif %}
       <div class="flex items-center gap-1 sm:gap-2 shrink-0 ml-auto max-sm:[&>#sf-theme-toggle]:hidden [&>a]:min-w-[44px] [&>a]:min-h-[44px] [&>button]:min-w-[44px] [&>button]:min-h-[44px] [&_summary]:min-h-[44px]">{% include "storefront/_header_icons.html" %}</div>{% if storefront_look == 'lookbook' or storefront_look == 'marke' %}{% include "storefront/menu/_row.html" %}{% endif %}
     </div>
     {% elif style == 'shop' %}
@@ -885,6 +885,6 @@
   }, true);
 })();
 </script>
-{% endif %}{% endif %}{% if storefront_look == 'theke' and storefront_orders_enabled %}{% include "storefront/theke/_script.html" %}{% elif storefront_layout == 'lieferung' and storefront_orders_enabled %}{% include "storefront/theke/_script.html" with bag_look="lieferung" %}{% endif %}
+{% endif %}{% endif %}{% if storefront_look == 'theke' and storefront_orders_enabled %}{% include "storefront/theke/_script.html" %}{% elif storefront_layout == 'lieferung' and storefront_orders_enabled %}{% include "storefront/theke/_script.html" with bag_look="lieferung" %}{% elif storefront_look == 'hofladen' and storefront_orders_enabled %}{% include "storefront/theke/_script.html" with bag_look="hofladen" %}{% endif %}
 </body>
 </html>

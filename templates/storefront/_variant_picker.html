@@ -80,7 +80,7 @@ test_cart_form_variants_and_modifiers_fields (regex по name= во всём HTM
               class="flex w-full items-center gap-3 py-2 text-left">
         {% if v.image_url %}<img src="{{ v.image_url }}" alt="" class="w-10 h-10 rounded object-cover shrink-0">{% endif %}
         <span class="flex-1 text-sm">{{ v.label_localized }}</span>
-        <span class="text-sm font-medium whitespace-nowrap">{{ v.shown_price }} {{ product.currency|cursym }}</span>
+        <span class="text-sm font-medium whitespace-nowrap">{{ v.shown_price }} {{ product.currency|cursym }}</span>{% if storefront_look == "hofladen" %}{% with gp=v.grundpreis %}{% if gp %}<span class="text-xs">{{ gp.0 }} {{ product.currency|cursym }}/{{ gp.1 }}</span>{% endif %}{% endwith %}{% endif %}
         {% if not v.in_stock %}<span class="text-xs text-gray-400">{% trans "sold out" %}</span>{% endif %}
       </button>
     {% endfor %}

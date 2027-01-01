@@ -26000,6 +26000,11 @@ COMMIT продажи вариантов (`no_key`). Формы каталога
   своё — `templates/storefront/outlet/`. Заголовок блока «Ablauf» — `section_titles["process"]`. Демо `bargain_shop`
   («Glücksgriff», `gluecksgriff.`, `apps/tenants/demo_outlet.py`), 5 языков, без миграций. Замки —
   `apps/orders/tests/test_fb34_outlet_pages.py`. Снимки — `docs/design/fb34-width/outlet/`.
+- **2027-01-01 · FB-34.G1–G4** — дизайн «Hofladen» (план §20), к проверке владельцем: на карточке вес и цена за кг/л
+  (`apps/catalog/farm_shop.py`), «In den Korb» → «− n +» тем же писателем и скриптом, что у «Theke» (`orders/bag.py::LOOKS`), список в одну и две
+  колонки — широкие цветные карточки, вес кнопками, способы получения — только со слов владельца. Своё — `templates/storefront/hofladen/`. Демо
+  `farm_shop` («Hof Lindner», `hof-lindner.`, `apps/tenants/demo_hofladen.py`), 5 языков, без миграций. Попутно: «−» после «+» не убирал товар у
+  «Theke» (`form.elements.item` — метод, а не поле). Замки — `apps/orders/tests/test_fb34_hofladen_pages.py`. Снимки — `docs/design/fb34-width/hofladen/`.
 
 ## 2026-12-24 — FB-34.10 и FB-34.11: свободное время и мастера в команде сайта
 

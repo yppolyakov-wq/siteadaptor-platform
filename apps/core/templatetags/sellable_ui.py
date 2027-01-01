@@ -126,6 +126,7 @@ def variant_picker(context, product):
         "variant_colors": colors,
         "variant_sizes": sizes,
         "custom_axes": custom_rows,
+        "storefront_look": context.get("storefront_look", ""),
     }
 
 

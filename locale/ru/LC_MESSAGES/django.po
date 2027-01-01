@@ -43339,6 +43339,33 @@ msgstr "Сырое"
 msgid "Gegart"
 msgstr "Приготовлено"
 
+#. FB-34, дизайн «Hofladen»
+msgid "Hofladen"
+msgstr "Фермерская лавка"
+
+msgid "Für Gemüse, Obst und Selbstgemachtes: helle Farben, Gewicht und Menge auf der Karte."
+msgstr "Для овощей, фруктов и домашних продуктов: светлые цвета, вес и количество на карточке."
+
+msgid "Frisch vom Feld → Selbst gemacht → Hofladen"
+msgstr "Свежее с поля → Сделано у нас → Лавка"
+
+msgid "Ihr Korb"
+msgstr "Ваша корзина"
+
+msgid "Ihr Korb ist leer."
+msgstr "Ваша корзина пуста."
+
+msgid "In den Korb"
+msgstr "В корзину"
+
+#, python-format
+msgid "%(name)s: im Korb ändern"
+msgstr "%(name)s: изменить в корзине"
+
+#, python-format
+msgid "%(name)s: in den Korb"
+msgstr "%(name)s: в корзину"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

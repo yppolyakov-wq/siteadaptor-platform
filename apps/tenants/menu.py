@@ -806,6 +806,21 @@ def with_goods(tenant, items: list[dict]) -> list[dict]:
     return [{**n, "goods": goods.get(n.get("slug")) or []} for n in items]
 
 
+def with_photos(tenant, items: list[dict]) -> list[dict]:
+    """FB-34 («Hofladen»): разделу-категории — её фото. Сбой меню не роняет."""
+    from apps.catalog.bargains import quietly
+    from apps.catalog.models import Category
+
+    slugs = [n["slug"] for n in items if n.get("slug") and not n.get("image")]
+    if not slugs:
+        return items
+    photos = getattr(tenant, "_menu_photo_memo", None)
+    if photos is None:
+        rows = quietly(lambda: list(Category.objects.filter(slug__in=slugs)), [])
+        photos = tenant._menu_photo_memo = {c.slug: c.image_url for c in rows}
+    return [{**n, "image": n.get("image") or photos.get(n.get("slug")) or ""} for n in items]
+
+
 def with_low_prices(tenant, items: list[dict], *, prices: bool = True) -> list[dict]:
     """FB-34 («Outlet»): разделу — низшая цена к оплате («ab 5,90 €») вместо числа и его фото.
 

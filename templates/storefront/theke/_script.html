@@ -28,7 +28,7 @@
     several.hidden = !(s && !s.key);
     n.hidden = !s;
     if (n.textContent !== String(s ? s.qty : 0)) n.textContent = s ? s.qty : 0;
-    if (s && s.key) { less.elements.item.value = s.key; less.elements.qty.value = s.less; }
+    if (s && s.key) { less.elements.namedItem("item").value = s.key; less.elements.qty.value = s.less; }
     if (plus && plus.tagName === "BUTTON") { // у товара, которого в этот день нет, «+» нет
       if (s && !s.more) plus.setAttribute("aria-disabled", "true"); else plus.removeAttribute("aria-disabled");
     }

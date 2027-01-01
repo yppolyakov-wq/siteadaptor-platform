@@ -1,0 +1,14 @@
+{% load i18n siteui %}{% comment %}FB-34, дизайн «Hofladen»: фото во всю ширину, на нём белая карточка с заголовком и способами получения. Способы,
+время и цена — те, что задал владелец (`delivery_start`); это сведения, а не выбор. Вход: lead.{% endcomment %}{% delivery_start as ways %}
+<section class="hl-hero mb-10" data-hl-hero>
+  {% if lead.image %}<img src="{{ lead.image }}" alt=""{% if not lead.from_banner %} data-sf-media-slot="hero"{% endif %} fetchpriority="high" class="hl-hero-photo">{% endif %}
+  <div class="hl-hero-card">
+    <h1{% if not lead.from_banner %} data-edit="hero_title"{% endif %}>{{ lead.title|default:request.tenant.name }}</h1>
+    {% if lead.text %}<p class="hl-hero-text whitespace-pre-line"{% if not lead.from_banner and "hero" not in sample_wrapped %} data-edit="hero_text"{% endif %}>{{ lead.text }}</p>{% endif %}
+    {% if ways %}<ul role="list" class="hl-ways">
+      {% for c in ways.couriers|slice:":2" %}<li><b>{{ c.label }}</b>{% if c.time and c.time not in c.label %}<span>{{ c.time }}</span>{% endif %}</li>{% endfor %}
+      {% if ways.pickup %}<li><b>{{ ways.pickup.label }}</b>{% if ways.pickup.time %}<span>{{ ways.pickup.time }}</span>{% endif %}</li>{% endif %}
+    </ul>{% endif %}
+    {% include "storefront/sections/_hero_cta.html" with cta_label=lead.button_label cta_href=lead.href %}
+  </div>
+</section>

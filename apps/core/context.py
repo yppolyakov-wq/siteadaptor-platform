@@ -437,8 +437,10 @@ def modules_nav(request):
         def _panel_menu():
             items = menu_mod.resolve_menu(tenant, "top", _menu_cfg, panel=True)
             look = (cfg.get("design") or {}).get("look")
-            if look in ("lookbook", "marke", "outlet"):
+            if look in ("lookbook", "marke", "outlet", "hofladen"):
                 items = menu_mod.with_goods(tenant, items)
+            if look == "hofladen":
+                items = menu_mod.with_photos(tenant, items)
             if look == "outlet":
                 shown = modules.is_module_active(tenant, "orders") or (
                     cfg.get("menu_show_prices") is not False
