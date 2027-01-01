@@ -767,6 +767,28 @@ LOOK_FAMILIES = [
         "highlight": "#a9dfe4",
         "theme": "",
     },
+    # FB-34.30, дизайн пекарни B «Backplan» (утверждён 2026-12-23): сетка «хлеб × день»; мучной белый,
+    # маковый красный — сегодня и выбранное, ржаной серо-зелёный — остальное
+    {
+        "key": "backplan",
+        "label": _("Backplan"),
+        "description_de": _("Brot und Tag auf einen Blick: Mehlweiß, Mohnrot und Roggengrün."),
+        "font": "condensed",
+        "typography": {"weight_head": 700, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 32,
+            "card_shadow": False,
+            "card_bg": "#ffffff",
+            "card_padding": 0,
+            "page_bg": "#fbfaf5",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "layout": "backplan",
+        "accent": "#cb2c1b",
+        "highlight": "#e6ecdd",
+        "theme": "",
+    },
 ]
 
 #: FB-34: дизайны с магазинной страницей товара и корзины (`templates/storefront/katalog/`):
@@ -1743,6 +1765,7 @@ COMPOSITIONS = {
     "outlet": _("Fund der Woche → nach Preis → Neues → letzte Stücke"),
     "speisekarte": _("Gericht des Tages → Karte → Tisch → Anfahrt"),
     "lieferung": _("Postleitzahl → Bereiche → Beliebt → Liefergebiet"),
+    "backplan": _("Brot des Tages → Woche → morgen → Laden"),
 }
 
 
@@ -2786,6 +2809,44 @@ def _delivery_theme(key: str) -> dict:
 
 
 BUNDLES += [_delivery_theme(key) for key in ("burger", "sushi", "falafel")]
+
+BUNDLES += [
+    {
+        # FB-34.30, дизайн пекарни B «Backplan»: у каждого хлеба свои дни, главное — в какой прийти.
+        "key": "backplan",
+        "label": _("Backplan"),
+        "description_de": _("Brot und Tag auf einen Blick: Mehlweiß, Mohnrot und Roggengrün."),
+        "recommended_for": ("bakery",),
+        "look": "backplan",
+        "layout": "backplan",
+        "composition": "backplan",
+        "config": {
+            "hero_style": "split",
+            "nav_style": "panel",
+            "hero_widget": "none",
+            # неделя живёт в приветственном экране, «Morgen aus dem Ofen» — в секции «Produkte»
+            "sections_on": ("hero", "products", "contact"),
+            "sections_off": (
+                "archetypes",
+                "categories",
+                "team",
+                "gallery",
+                "before_after",
+                "testimonials",
+                "trust",
+                "usp_bar",
+            ),
+            "sections_order": (
+                "hero",
+                "products",
+                "promotions",
+                "process",
+                "reviews",
+                "contact",
+            ),
+        },
+    },
+]
 
 _BUNDLE_BY_KEY = {b["key"]: b for b in BUNDLES}
 

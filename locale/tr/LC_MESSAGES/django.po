@@ -42343,6 +42343,138 @@ msgstr "Görüşmek üzere!"
 msgid "„%(item)s“ ist heute ausverkauft."
 msgstr "“%(item)s” bugün tükendi."
 
+#. FB-34 «Backplan» — граница строк (в интерфейс не выводится)
+msgid "fb33-stack-anchor-fb34b"
+msgstr "fb33-stack-anchor-fb34b"
+
+#: apps/tenants/sitetemplates.py
+msgid "Backplan"
+msgstr "Fırın planı"
+
+#: apps/tenants/sitetemplates.py
+msgid "Brot und Tag auf einen Blick: Mehlweiß, Mohnrot und Roggengrün."
+msgstr "Ekmek ve gün tek bakışta: un beyazı, gelincik kırmızısı ve çavdar yeşili."
+
+#: apps/tenants/sitetemplates.py
+msgid "Brot des Tages → Woche → morgen → Laden"
+msgstr "Günün ekmeği → hafta → yarın → dükkân"
+
+#: templates/storefront/backplan/_day.html
+msgid "zu"
+msgstr "kapalı"
+
+#: apps/catalog/backplan_page.py
+msgid "und"
+msgstr "ve"
+
+#: templates/storefront/backplan/_week.html
+msgid "Brot"
+msgstr "Ekmek"
+
+#: templates/storefront/backplan/_start.html
+msgid "Wann gibt es was?"
+msgstr "Ne zaman ne var?"
+
+#: templates/storefront/backplan/_start.html
+#, python-format
+msgid "%(day)s gibt es %(bread)s"
+msgstr "%(day)s günü %(bread)s var"
+
+#: templates/storefront/backplan/_start.html
+msgid "Jedes Brot hat seine Tage. Suchen Sie Ihres, wir legen es zurück."
+msgstr "Her ekmeğin kendi günleri var. Sizinkini seçin, sizin için ayıralım."
+
+#: templates/storefront/backplan/_start.html
+msgid "Jedes Brot hat seine Tage."
+msgstr "Her ekmeğin kendi günleri var."
+
+#: templates/storefront/backplan/_start.html
+#, python-format
+msgid "Gebacken: %(days)s"
+msgstr "Pişirildiği günler: %(days)s"
+
+#: templates/storefront/backplan/_act.html
+msgid "Für heute zurücklegen"
+msgstr "Bugün için ayır"
+
+#: templates/storefront/backplan/_act.html
+#, python-format
+msgid "Für %(day)s zurücklegen"
+msgstr "%(day)s için ayır"
+
+#: templates/storefront/backplan/_act.html
+msgid "Brot ansehen"
+msgstr "Ekmeğe bak"
+
+#: templates/storefront/backplan/_act.html
+msgid "Zurzeit nicht zum Zurücklegen"
+msgstr "Şu anda ayrılamıyor"
+
+#: templates/storefront/backplan/_home_list.html
+msgid "Morgen aus dem Ofen"
+msgstr "Yarın fırından"
+
+#: templates/storefront/backplan/_home_list.html
+#, python-format
+msgid "%(day)s aus dem Ofen"
+msgstr "%(day)s günü fırından"
+
+#: templates/storefront/backplan/_home_list.html
+msgid "Zum ganzen Backplan"
+msgstr "Tüm fırın planına git"
+
+#: templates/storefront/backplan/_phone_bar.html
+#, python-format
+msgid "Für %(day)s: ansehen"
+msgstr "%(day)s için: bak"
+
+#: templates/storefront/backplan/_phone_bar.html
+msgid "Zurückgelegtes ansehen"
+msgstr "Ayrılanlara bak"
+
+#: templates/storefront/backplan/listing.html
+msgid "Brotsorten"
+msgstr "Ekmek çeşitleri"
+
+#: templates/storefront/backplan/listing.html
+#, python-format
+msgid "Woche ab %(day)s"
+msgstr "%(day)s gününden itibaren hafta"
+
+#: templates/storefront/backplan/listing.html
+msgid "Der Plan gilt jede Woche."
+msgstr "Plan her hafta geçerlidir."
+
+#: templates/storefront/backplan/listing.html
+msgid "Immer da, ohne Plan"
+msgstr "Her zaman var, plansız"
+
+#: templates/storefront/backplan/_days.html
+msgid "nicht mehr möglich"
+msgstr "artık mümkün değil"
+
+#: templates/storefront/backplan/_related.html
+#, python-format
+msgid "%(day)s liegt daneben"
+msgstr "%(day)s günü yanında"
+
+#: templates/storefront/backplan/_cart_title.html
+msgid "An keinem Tag gibt es alles"
+msgstr "Hepsinin olduğu bir gün yok"
+
+#: templates/storefront/backplan/_cart_title.html
+#, python-format
+msgid "%(day)s gibt es alles"
+msgstr "%(day)s günü hepsi var"
+
+#: templates/storefront/backplan/_cart_week.html
+msgid "Diese Brote backen wir nicht am selben Tag. Nehmen Sie bitte eines heraus oder bestellen Sie zweimal."
+msgstr "Bu ekmekleri aynı gün pişirmiyoruz. Lütfen birini çıkarın veya iki ayrı sipariş verin."
+
+#: templates/storefront/backplan/_menu_rows.html
+msgid "Wann gibt es …?"
+msgstr "Ne zaman var?"
+
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"
 msgstr "fb33-stack-anchor-fb34"

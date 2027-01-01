@@ -268,3 +268,16 @@ def test_offered_only_where_the_weekday_field_is_seen():
     with CaptureQueriesContext(connections["default"]) as ctx:
         assert KEY not in dict(site_schema.add_options("home", tenant=shop))
     assert not [q for q in ctx.captured_queries if "available_weekdays" in q["sql"]]
+
+
+def test_week_can_start_today_and_stays_monday_first_in_the_block():
+    """FB-34.30: дизайну «Backplan» — те же семь дат, но с сегодняшней."""
+    _bread(days=(0, 4))
+    tenant = _tenant()
+    block, design = week_plan.grid(tenant, {}), week_plan.grid(tenant, {}, start="today")
+    assert [d["date"].weekday() for d in block["days"]] == list(range(7))
+    assert design["days"][0]["today"] and design["days"] == sorted(
+        block["days"], key=lambda d: d["date"]
+    )
+    on = [c["day"]["date"].weekday() for c in design["rows"][0]["cells"] if c["on"]]
+    assert sorted(on) == [0, 4]

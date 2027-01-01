@@ -1,0 +1,1 @@
+{% load i18n siteui %}{% comment %}FB-34.31: аллергены у каждого хлеба (LMIV). Вход: p.{% endcomment %}{% if p.allergen_labels %}<p class="tk-mute text-sm">{% trans "Allergens" %}: {{ p.allergen_labels|join:", " }}</p>{% elif request.tenant|is_food_business %}<p class="tk-mute text-sm">{% trans "Allergene: bitte im Laden erfragen" %}</p>{% endif %}

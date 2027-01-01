@@ -1961,10 +1961,10 @@ def order_bag(context):
     request = context.get("request")
     if request is None or not context.get("storefront_orders_enabled"):
         return None
-    from apps.catalog import theke_page
+    from apps.catalog import bakery_day
     from apps.orders import bag
 
-    return bag.context(request, theke_page._cart(request), look="lieferung")
+    return bag.context(request, bakery_day.cart(request), look="lieferung")
 
 
 @register.simple_tag

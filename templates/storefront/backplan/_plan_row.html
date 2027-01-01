@@ -1,0 +1,10 @@
+{% load i18n siteui richtext %}{% comment %}FB-34.32: строка плана. Выбран хлеб (`?brot=`) — строка красная, под ней подробности. Роли таблицы — явные: на
+телефоне строка складывается сеткой, и браузер забыл бы, что это таблица. Вход: row, picked.{% endcomment %}{% with p=row.product %}<div role="row" class="bp-row{% if picked %} bp-on{% endif %}" id="brot-{{ p.pk }}">
+  <div role="rowheader" class="bp-name"><span class="bp-oval bp-mini" aria-hidden="true">{% include "storefront/cards/_photo.html" with ratio="bp-photo" %}</span><div class="min-w-0"><h3{% if row.lang %} lang="{{ row.lang }}"{% endif %}><a href="{% if picked %}{{ request.path }}{% else %}?brot={{ p.pk }}{% endif %}#brot-{{ p.pk }}" class="bp-hit"{% if picked %} aria-current="true"{% endif %}>{{ p }}</a></h3>{% include "storefront/backplan/_contains.html" %}</div></div>
+  <div role="none" class="bp-cells">{% for c in row.cells %}<div role="cell" class="bp-d">{% include "storefront/backplan/_cell.html" with closed=c.day.closed on=c.on %}</div>{% endfor %}</div>
+  <div role="cell">{% include "storefront/backplan/_price.html" %}</div>
+</div>{% if picked %}<div role="row" class="bp-more"><div role="cell" aria-colspan="9" class="bp-open">
+  <a href="{{ p.get_absolute_url }}" class="bp-oval" tabindex="-1" aria-hidden="true">{% include "storefront/cards/_photo.html" with ratio="bp-photo" %}</a>
+  <div class="min-w-0"><p class="bp-days-said">{{ p.bp_weekdays|capfirst }}</p>{% if p.description_text %}<p>{{ p.description_text|plain_text|truncatechars:160 }}</p>{% endif %}<p class="mt-2"><a href="{{ p.get_absolute_url }}" class="tk-link">{% trans "Brot ansehen" %}</a></p></div>
+  <div class="bp-do">{% include "storefront/backplan/_act.html" %}{% if row.until and p.bp_on %}<p class="text-sm">{% blocktrans with day=row.until|date:"l" t=row.until|date:"G:i" %}Bestellen bis {{ day }}, {{ t }} Uhr.{% endblocktrans %}</p>{% endif %}</div>
+</div></div>{% endif %}{% endwith %}

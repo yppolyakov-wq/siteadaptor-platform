@@ -1,0 +1,10 @@
+{% load i18n siteui %}{% comment %}FB-34.31: первый экран — у какого хлеба сегодня день, вся неделя сеткой и сам хлеб рядом. Свой заголовок и
+текст владельца — вместо выведенных из плана.{% endcomment %}{% include "storefront/backplan/_loaf_def.html" %}<section class="bp-start" data-bp-start>
+  <div class="bp-head"><h1 class="tk-h1"{% if not lead.from_banner %} data-edit="hero_title"{% endif %}>{% if lead.title %}{{ lead.title }}{% elif bp_star %}{% blocktrans with day=bp_star_day.date|date:"l" bread=bp_star.product %}{{ day }} gibt es {{ bread }}{% endblocktrans %}{% else %}{% trans "Wann gibt es was?" %}{% endif %}</h1>
+    <p class="tk-lead whitespace-pre-line"{% if not lead.from_banner and "hero" not in sample_wrapped %} data-edit="hero_text"{% endif %}>{% if lead.text %}{{ lead.text }}{% elif tk_order %}{% trans "Jedes Brot hat seine Tage. Suchen Sie Ihres, wir legen es zurück." %}{% else %}{% trans "Jedes Brot hat seine Tage." %}{% endif %}</p></div>
+  <div class="bp-two"><div class="min-w-0">{% include "storefront/backplan/_week.html" %}</div>
+  {% if bp_star %}{% with p=bp_star.product %}<div class="bp-star"><a href="{{ p.get_absolute_url }}" class="bp-oval" tabindex="-1" aria-hidden="true">{% if p.primary_image %}<img src="{{ p.primary_image.url }}" alt="" fetchpriority="high" decoding="async">{% else %}{% include "storefront/cards/_photo.html" with ratio="bp-photo" %}{% endif %}</a>
+    <div class="bp-tile-text"><div class="min-w-0"><h2><a href="{{ p.get_absolute_url }}">{{ p }}</a></h2>{% include "storefront/backplan/_contains.html" %}</div>{% include "storefront/backplan/_price.html" %}</div>
+    {% if p.bp_weekdays %}<p class="tk-mute">{% blocktrans with days=p.bp_weekdays %}Gebacken: {{ days }}{% endblocktrans %}</p>{% endif %}
+    <div class="bp-do">{% include "storefront/backplan/_act.html" %}</div></div>{% endwith %}{% endif %}</div>
+</section>

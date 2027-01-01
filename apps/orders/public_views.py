@@ -860,6 +860,8 @@ def cart_add(request):
     cart[key] = min(cart.get(key, 0) + qty, MAX_QTY)
     request.session[CART_SESSION_KEY] = cart
     _remember_attribution(request)
+    if request.POST.get("bake_day"):  # FB-34.33: «Für Freitag zurücklegen» — день вместе с хлебом
+        pickup_choice.remember_day(request, request.POST["bake_day"], [product])
     if request.headers.get(
         "X-Tk-Bag"
     ):  # «Theke»: новый пакет — тем же ответом, без второго запроса
@@ -979,18 +981,20 @@ def cart_bag(request):
 @require_GET
 def cart_menu(request, slug):
     """FB-34.26: товары раздела на выбранный день — в панель меню дизайна «Theke»."""
-    from apps.catalog import theke_page
+    from apps.catalog import backplan_page, theke_page
     from apps.catalog.models import Category
 
     _require_orders_active(request)
-    if not theke_page.is_on(page_settings.raw_config(request), request):
+    cfg = page_settings.raw_config(request)
+    page, template = theke_page, "storefront/theke/_menu_rows.html"
+    if backplan_page.is_on(cfg, request):  # FB-34.35: «Wann gibt es …?»
+        page, template = backplan_page, "storefront/backplan/_menu_rows.html"
+    elif not theke_page.is_on(cfg, request):
         raise Http404
     if ratelimit.hit("cart_menu", ratelimit.client_ip(request), limit=300, window=RL_WINDOW):
         return HttpResponse(status=429)
     category = get_object_or_404(Category, slug=slug, is_active=True)
-    response = render(
-        request, "storefront/theke/_menu_rows.html", theke_page.menu(request, category)
-    )
+    response = render(request, template, page.menu(request, category))
     response["Cache-Control"] = "private, no-store"
     return response
 
@@ -998,13 +1002,13 @@ def cart_menu(request, slug):
 def _bag_response(request):
     from django.template.loader import render_to_string
 
-    from apps.catalog import theke_page
+    from apps.catalog import bakery_day
 
     from . import bag
 
     summed = cart_sum(request)
     look = bag.look_of(request)
-    slot = theke_page.slot_for(request, summed) if bag.LOOKS[look]["slot"] else None
+    slot = bakery_day.slot_for(request, summed) if bag.LOOKS[look]["slot"] else None
     ctx = bag.context(request, summed, slot=slot, look=look)
     response = JsonResponse(
         {
@@ -1403,18 +1407,20 @@ def cart_view(request):
         else 0,
     )
     # FB-34.24: дизайн «Theke» — плитки дня и часа, состав в пакете; чужому дизайну — пусто
-    from apps.catalog import theke_page
+    # FB-34.34: «Backplan» — сетка корзины и только те дни, когда есть всё
+    from apps.catalog import backplan_page, theke_page
 
-    ctx.update(
-        theke_page.checkout(
-            request,
-            _cfg,
-            summed,
-            two_fields=bool(ctx.get("pickup_dates")),
-            table=bool(request.session.get("table")),
-            kept=kept if isinstance(kept, dict) else None,
+    for page in (theke_page, backplan_page):
+        ctx.update(
+            page.checkout(
+                request,
+                _cfg,
+                summed,
+                two_fields=bool(ctx.get("pickup_dates")),
+                table=bool(request.session.get("table")),
+                kept=kept if isinstance(kept, dict) else None,
+            )
         )
-    )
     return render(request, "storefront/cart.html", ctx)
 
 

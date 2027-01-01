@@ -1,0 +1,1 @@
+{% load i18n %}<h1 class="tk-h1 mb-6"><span data-edit="cart_title">{% if cart_title %}{{ cart_title }}{% elif not bp_cart.full %}{% trans "An keinem Tag gibt es alles" %}{% elif bp_cart.rows|length > 1 and bp_cart.day %}{% blocktrans with day=bp_cart.day|date:"l" %}{{ day }} gibt es alles{% endblocktrans %}{% else %}{% trans "Wann kommen Sie?" %}{% endif %}</span></h1>
