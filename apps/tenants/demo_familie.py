@@ -204,7 +204,7 @@ def _categories() -> list:
                 _jug(
                     "Zitronenlimonade",
                     "Selbst gemacht, im Krug.",
-                    "markt-limonade",
+                    "burger-limonade",
                     "4.90",
                     "8.90",
                     "16.50",
@@ -218,7 +218,7 @@ def _categories() -> list:
                     "14.50",
                 ),
             ],
-            "markt-limonade",
+            "burger-limonade",
         ),
     ]
 
