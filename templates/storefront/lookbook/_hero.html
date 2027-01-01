@@ -1,0 +1,13 @@
+{% load i18n %}{% comment %}FB-34, дизайн «Lookbook»: заголовок по центру, под ним фото аркой — в середине фото баннера, по бокам
+товары (тег `hero_mosaik`, `sides`). Нет фото — остаётся текст. Вход тот же, что у `_hero_mosaik.html`.{% endcomment %}
+<section class="mb-16 md:mb-24 text-center" data-lb-hero>
+  <h1 class="font-bold break-words whitespace-pre-line"{% if not lead.from_banner %} data-edit="hero_title"{% endif %}>{{ lead.title|default:shop_name }}</h1>
+  {% if lead.text %}<p class="mx-auto mt-4 max-w-xl text-lg whitespace-pre-line"{% if not lead.from_banner %} data-edit="hero_text"{% endif %}>{{ lead.text }}</p>{% endif %}
+  {% if cta_url %}<a href="{{ cta_url }}" class="mt-6 inline-flex min-h-[52px] items-center justify-center rounded-full px-7 font-semibold hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900" style="background: var(--accent); color: var(--accent-ink, #fff);" data-hero-cta>{{ cta_label }}</a>{% endif %}
+  {% if photo or sides %}
+  <div class="mt-8 md:mt-12 flex items-end justify-center gap-3 md:gap-8" data-lb-arches>
+    {% if sides.0 %}<a href="{{ sides.0.url }}" class="block min-w-0 flex-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gray-900" data-lb-arch><img src="{{ sides.0.image }}" alt="{{ sides.0.obj }}" loading="lazy" class="block w-full object-cover"></a>{% endif %}
+    {% if photo %}<div class="min-w-0 flex-[1.25]" data-lb-arch="main"><img src="{{ photo }}" alt="" fetchpriority="high"{% if not lead.from_banner %} data-sf-media-slot="hero"{% endif %} class="block w-full object-cover"></div>{% endif %}
+    {% if sides.1 %}<a href="{{ sides.1.url }}" class="block min-w-0 flex-1{% if photo %} max-md:hidden{% endif %} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gray-900" data-lb-arch><img src="{{ sides.1.image }}" alt="{{ sides.1.obj }}" loading="lazy" class="block w-full object-cover"></a>{% endif %}
+  </div>{% endif %}
+</section>

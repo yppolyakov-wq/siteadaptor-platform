@@ -18,10 +18,9 @@ from .money import parse_money
 
 DATETIME_LOCAL_FMT = "%Y-%m-%dT%H:%M"
 
-#: Отказ сохранить: значение изменилось, пока страница была открыта.
-RELOAD = _(
-    "Die Änderung wurde nicht gespeichert. Bitte die Seite neu laden und noch einmal versuchen."
-)
+#: Отказ сохранить: значение изменилось, пока страница была открыта. Свежее уже в поле, поэтому
+#: 34f: «проверьте значение», а не «перезагрузите» — перезагрузка шлёт прежний POST ещё раз.
+RELOAD = _("Die Änderung wurde nicht gespeichert. Bitte den Wert prüfen und noch einmal speichern.")
 
 
 def format_money(value) -> str:

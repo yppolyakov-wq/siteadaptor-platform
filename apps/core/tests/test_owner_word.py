@@ -8,9 +8,12 @@
 
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
+
+from apps.core.tests.fake_gh import fake_gh
 
 ROOT = Path(__file__).resolve().parents[3]
 HOOKS = ROOT / ".claude" / "hooks"
@@ -99,7 +102,7 @@ def test_unreadable_log_is_unknown_not_a_refusal(tmp_path):
     assert ow.said(str(tmp_path / "нет.jsonl"), "svodi") is None
 
 
-def _run(hook, payload):
+def _run(hook, payload, gh=None):
     done = subprocess.run(
         [sys.executable, str(HOOKS / hook)],
         input=json.dumps(payload),
@@ -107,6 +110,7 @@ def _run(hook, payload):
         text=True,
         timeout=20,
         check=False,
+        env={**os.environ, "PATH": f"{gh}:{os.environ['PATH']}"} if gh else None,
     )
     return json.loads(done.stdout) if done.stdout.strip() else None
 
@@ -118,10 +122,11 @@ def test_push_to_main_with_the_mark_but_without_the_word_is_refused(tmp_path):
     assert out["hookSpecificOutput"]["permissionDecision"] == "deny"
     assert "последнем сообщении владельца" in out["hookSpecificOutput"]["permissionDecisionReason"]
     word = _log(tmp_path, ("human", "своди"))
-    out = _run("push-main-guard.py", {**push, "transcript_path": word})
+    gh = fake_gh(tmp_path)  # 34a: кроме слова нужен зелёный полный прогон
+    out = _run("push-main-guard.py", {**push, "transcript_path": word}, gh)
     assert "hookSpecificOutput" not in out and "своди" in out["systemMessage"]
     # журнала нет (старый клиент) — как раньше, по отметке
-    assert "hookSpecificOutput" not in _run("push-main-guard.py", push)
+    assert "hookSpecificOutput" not in _run("push-main-guard.py", push, gh)
 
 
 def test_digest_change_needs_the_owner_word_and_is_never_for_an_agent(tmp_path):
@@ -295,7 +300,8 @@ def test_digest_commit_with_the_owner_word_needs_no_self_mark(tmp_path):
 def test_push_to_main_with_the_owner_word_needs_no_self_mark(tmp_path):
     push = {"tool_input": {"command": "git push origin HEAD:main"}}
     word = _raw(tmp_path, _human("проверь"), _queued("своди"))
-    out = _run("push-main-guard.py", {**push, "transcript_path": word})
+    gh = fake_gh(tmp_path)  # 34a: кроме слова нужен зелёный полный прогон
+    out = _run("push-main-guard.py", {**push, "transcript_path": word}, gh)
     assert "hookSpecificOutput" not in out and "своди" in out["systemMessage"]
     for path in (_log(tmp_path, ("human", "проверь")), None):
         payload = {**push, "transcript_path": path} if path else push

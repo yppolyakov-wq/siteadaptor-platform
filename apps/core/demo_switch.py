@@ -44,6 +44,25 @@ def overlay_bundle_key(request) -> str:
     return ""
 
 
+def overlay_look(request) -> str:
+    """Дизайн, который примеряют в этом рендере (кабинет `?preview=1&look=` или сборка), или "".
+    То же правило, что у контекста витрины: страница и шапка не должны разойтись."""
+    from apps.tenants import sitetemplates
+
+    look = request.GET.get("look", "") if request.GET.get("preview") == "1" else ""
+    bundle = sitetemplates.get_bundle(overlay_bundle_key(request))
+    own = bundle["look"] if bundle else ""
+    if not look and not own:
+        return ""
+    # FB-34.60: предпросмотр = применение — тема не под это устройство страниц не показывается
+    site = getattr(getattr(request, "tenant", None), "site_config", None)
+    layout = bundle.get("layout", "") if bundle else sitetemplates.layout_of(site)
+    family = sitetemplates.get_look_family(look or own)
+    if sitetemplates.look_fits(family, layout):
+        return family["key"]
+    return own
+
+
 def demo_design_switch(request):
     """GET ?tpl=<bundle|standard>&next=/pfad — записать выбор в сессию
     посетителя (прецедент set_language). 404 вне демо-тенанта."""

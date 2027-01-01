@@ -722,7 +722,9 @@ def _resolve(tenant, node: dict, depth: int = 1, *, actions: bool = False, panel
     if node.get("image"):
         out["image"] = node["image"]
     if node.get("desc"):
-        out["desc"] = node["desc"]
+        from django.utils.translation import get_language
+
+        out["desc"] = (node.get("desc_i18n") or {}).get(get_language() or "de") or node["desc"]
     if node["type"] == "action":
         out["action"] = node["target"]
     if panel:
@@ -782,6 +784,50 @@ def _with_counts(tenant, items: list[dict]) -> list[dict]:
         return out
 
     return [_copy(n) for n in items]
+
+
+def with_goods(tenant, items: list[dict]) -> list[dict]:
+    """FB-34 («Lookbook»): пункту-категории без подразделов — два его товара (`goods`).
+    Мемо — на тенанте запроса; сбой меню не роняет — раздел остаётся ссылкой."""
+    import logging
+
+    from django.db import DatabaseError, transaction
+
+    from apps.catalog.wegweiser import menu_goods
+
+    slugs = [n["slug"] for n in items if n.get("slug") and not n["children"]]
+    if not slugs:
+        return items
+    goods = getattr(tenant, "_menu_goods_memo", None)
+    if goods is None:
+        try:
+            with transaction.atomic():
+                goods = menu_goods(slugs)
+        except DatabaseError:
+            logging.getLogger(__name__).warning("menu: товары разделов не собрались", exc_info=True)
+            goods = {}
+        tenant._menu_goods_memo = goods
+    return [{**n, "goods": goods.get(n.get("slug")) or []} for n in items]
+
+
+def with_low_prices(tenant, items: list[dict], *, prices: bool = True) -> list[dict]:
+    """FB-34 («Outlet»): разделу — низшая цена к оплате («ab 5,90 €») вместо числа и его фото.
+
+    `prices=False` — витрина без заказов, где владелец скрыл цены: остаётся только фото."""
+    from apps.catalog.bargains import menu_extras, quietly
+
+    if not any(n.get("slug") for n in items):
+        return items
+    extras = getattr(tenant, "_menu_low_memo", None)
+    if extras is None:
+        extras = tenant._menu_low_memo = quietly(menu_extras, {})
+    out = []
+    for node in items:
+        extra = extras.get(node.get("slug")) or {}
+        image = node.get("image") or extra.get("image") or ""
+        low = extra.get("low_price") if prices else None
+        out.append({**node, "low_price": low, "image": image})
+    return out
 
 
 def mark_current(items: list[dict], full_path: str) -> list[dict]:

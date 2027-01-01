@@ -20,7 +20,7 @@
 </section>
 {% if picked %}{% lang_span picked.name picked.name_lang as what %}
 <section class="sp-block" aria-labelledby="zeiten">
-  <h2 class="sp-h2" id="zeiten" tabindex="-1">{% trans "Was darf es sein?" %}</h2>
+  <h2 class="sp-h2" id="zeiten" tabindex="-1">{% trans "Was darf es sein?" context "salon" %}</h2>
   {% if lost %}<p class="sp-alert" role="status">{% trans "Diese Uhrzeit ist nicht mehr frei" %}. {% trans "Bitte wählen Sie eine andere Uhrzeit." %}</p>{% endif %}
   <p class="sp-lead">{% trans "Tippen Sie eine Leistung an, dann passen sich die freien Zeiten an ihre Dauer an." %}</p>
   <ul role="list" class="st-pills st-pills-tone">{% for r in person.services %}<li><a href="?leistung={{ r.service.pk }}{{ tail }}#zeiten" rel="nofollow" class="st-pill"{% if r.service.pk == picked.service.pk %} aria-current="true"{% endif %}><strong{% if r.name_lang %} lang="{{ r.name_lang }}"{% endif %}>{{ r.name }}</strong> <small>{% include "storefront/salon_team/_preis.html" %}</small></a></li>{% endfor %}</ul>

@@ -1,0 +1,5 @@
+{% load i18n siteui %}{% comment %}FB-34, дизайн «Outlet»: ответы на мятном — слева заголовок, справа до трёх колонок. Заголовок задаёт владелец («Überschrift» секции); пусто — как у всех. Вход: site.{% endcomment %}
+{% section_title site 'process' as st %}<section data-reveal class="mb-10" data-ou-why>
+  <h2 class="font-bold">{% if st %}{{ st }}{% else %}{% trans "How it works" %}{% endif %}</h2>
+  <ul role="list">{% for step in site.process %}<li><h3 class="font-bold"{% item_lang "process" forloop.counter0 "title" %}>{{ step.title }}</h3>{% if step.text %}<p class="whitespace-pre-line"{% item_lang "process" forloop.counter0 "text" %}>{{ step.text }}</p>{% endif %}</li>{% endfor %}</ul>
+</section>

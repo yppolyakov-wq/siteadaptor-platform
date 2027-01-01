@@ -15,7 +15,7 @@
   <p class="text-xs font-medium text-amber-800 mb-2">{% trans "Ohne Termin" %} ({{ ab_ohne_total }})</p>
   <div class="flex flex-wrap gap-2">
     {% for o in ab_ohne %}
-      <a href="{% url 'orders:order-detail' o.pk %}" class="text-xs bg-white border border-amber-200 rounded-lg px-2 py-1 hover:bg-amber-100">{{ o.reference_code }} · {{ o.customer }} · {{ o.total }} {{ o.currency }}{% if o.ready_from %} · <span class="font-medium" data-ready-from>{% trans "Frühestens fertig" %}: {{ o.ready_from|date:"D d.m." }}</span>{% endif %}</a>
+      <a href="{% url 'orders:order-detail' o.pk %}" class="text-xs bg-white border border-amber-200 rounded-lg px-2 py-1 hover:bg-amber-100">{% if o.pickup_number and not o.is_delivery %}{% trans "Nr." %} {{ o.pickup_number }} · {% endif %}{{ o.reference_code }} · {{ o.customer }} · {{ o.total }} {{ o.currency }}{% if o.ready_from %} · <span class="font-medium" data-ready-from>{% trans "Frühestens fertig" %}: {{ o.ready_from|date:"D d.m." }}</span>{% endif %}</a>
     {% endfor %}
     {% if ab_ohne_total > ab_ohne|length %}<a href="{% url 'verkaeufe' %}?tab=order&amp;view=liste" class="text-xs text-amber-800 underline px-2 py-1">{% blocktrans with n=ab_ohne_total %}Alle anzeigen ({{ n }}){% endblocktrans %}</a>{% endif %}
   </div>
@@ -33,7 +33,7 @@
           {% elif o.status == 'cancelled' %}bg-red-50 border-red-100 text-red-400 line-through
           {% else %}bg-amber-50 border-amber-200 text-amber-900{% endif %}">
           <span class="font-medium">{{ o.pickup_slot|date:"H:i" }}</span> {{ o.customer }}
-          <span class="block text-[10px] opacity-70">{{ o.reference_code }} · {% status_label o %}</span>
+          <span class="block text-[10px] opacity-70">{% if o.pickup_number and not o.is_delivery %}{% trans "Nr." %} {{ o.pickup_number }} · {% endif %}{{ o.reference_code }} · {% status_label o %}</span>
         </a>
       {% empty %}
         <p class="text-[10px] text-gray-300">—</p>

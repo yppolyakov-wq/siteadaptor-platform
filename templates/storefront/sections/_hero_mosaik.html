@@ -1,6 +1,6 @@
 {% load i18n siteui %}{% comment %}FB-34 D3 (дизайн «Katalog»): первый экран — большая фото-плитка с заголовком и до четырёх плиток
 из живых данных (товар, акция, категория, набор; тег `hero_mosaik`). Плитка без данных выпадает, оставшиеся занимают место.{% endcomment %}
-<section class="mb-6 grid grid-cols-2 gap-3 md:gap-4{% if tiles %} lg:grid-cols-12 lg:grid-rows-[minmax(250px,1fr)_minmax(220px,auto)]{% endif %}" data-hero-mosaik>
+{% if look == "lookbook" %}{% include "storefront/lookbook/_hero.html" %}{% else %}<section class="mb-6 grid grid-cols-2 gap-3 md:gap-4{% if tiles %} lg:grid-cols-12 lg:grid-rows-[minmax(250px,1fr)_minmax(220px,auto)]{% endif %}" data-hero-mosaik>
   <div class="relative col-span-2 {% if tiles %}lg:col-span-7 lg:row-span-2 {% endif %}min-h-[380px] lg:min-h-[500px] rounded-[26px] overflow-hidden flex items-end text-white" style="background: var(--accent, #4f46e5);{% if not photo %} color: var(--accent-ink, #fff);{% endif %}" data-mosaik="brand">
     {% if photo %}<img src="{{ photo }}" alt="" fetchpriority="high"{% if not lead.from_banner %} data-sf-media-slot="hero"{% endif %} class="absolute inset-0 w-full h-full object-cover"><span aria-hidden="true" class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/60 to-black/45"></span>{% endif %}
     <div class="relative p-5 md:p-8">
@@ -23,4 +23,4 @@
     {% endif %}
   </a>
   {% endfor %}
-</section>
+</section>{% endif %}

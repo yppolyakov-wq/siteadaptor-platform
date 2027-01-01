@@ -1,0 +1,11 @@
+{% load i18n siteui %}{% comment %}FB-34.21: «Ihre Tüte» — бумажный пакет с составом и суммой. Данные — `orders/bag.py::context`;
+приходит и со страницей, и ответом `storefront-cart-bag`.{% endcomment %}<section class="tk-bag" data-tk-bag aria-labelledby="tk-bag-title">
+  <div class="tk-bag-head">{% if bag_slot %}<p class="tk-mute text-sm">{{ bag_slot|date:"l, j. E, G:i" }} {% trans "Uhr" %}</p>{% endif %}<h2 id="tk-bag-title" class="tk-bag-title">{% trans "Ihre Tüte" %}</h2></div>
+  {% if bag_lines %}<ul class="tk-bag-lines">{% for line in bag_lines %}
+    <li><span class="min-w-0"><b>{{ line.qty }} ×</b> {{ line.title }}{% if line.detail %}<span class="tk-mute block text-sm">{{ line.detail }}</span>{% endif %}</span><span class="tk-num">{{ line.sum|floatformat:2 }} {{ bag_currency|cursym }}</span></li>{% endfor %}
+    {% if bag_more %}<li class="tk-mute">{% blocktrans count n=bag_more %}und {{ n }} weitere Position{% plural %}und {{ n }} weitere Positionen{% endblocktrans %}</li>{% endif %}
+  </ul>
+  <div class="tk-bag-end">{% if bag_discount %}<p class="tk-bag-off"><span>{% trans "Rabatt" %}</span><span class="tk-num">−{{ bag_discount|floatformat:2 }} {{ bag_currency|cursym }}</span></p>{% endif %}
+  <p class="tk-bag-sum"><span>{{ bag_count_text }}</span><strong class="tk-num" data-tk-total>{{ bag_total_text }}</strong></p>
+  <a href="{% url 'storefront-cart' %}" class="tk-btn w-full">{% trans "Weiter zur Abholung" %}</a></div>{% else %}<p class="tk-mute">{% trans "Noch leer. Tippen Sie auf „+“, um etwas hineinzulegen." %}</p>{% endif %}
+</section>

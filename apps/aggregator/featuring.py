@@ -6,6 +6,7 @@
 зовут эти два хелпера — логика/шаблон одни.
 """
 
+import stripe
 from django.contrib import messages
 from django.db import connection
 from django.shortcuts import redirect, render
@@ -33,11 +34,15 @@ def render_feature_page(
     back_url: str,
     checkout_url: str,
     nav: str,
+    group_ref: str = "",
 ):
-    """Страница продвижения (generic-зеркало promotion_feature)."""
-    from apps.billing import featured as billing_featured
+    """Страница продвижения (generic-зеркало promotion_feature).
 
-    listing = _listing(kind, source_ref)
+    `group_ref` — событие показано в портале карточкой тура или серии: оплаченные дни — на ней."""
+    from apps.billing import featured as billing_featured
+    from apps.billing import featured_terms
+
+    listing = _listing(kind, group_ref or source_ref)
     return render(
         request,
         "tenant/listing_feature.html",
@@ -46,7 +51,10 @@ def render_feature_page(
             "listing": listing,
             "plans": billing_featured.get_plans(),
             "featured_enabled": billing_featured.is_enabled(),
-            "is_listed": listable and listing is not None,
+            "is_listed": listable and listing is not None and not group_ref,
+            "days_waiting": featured_terms.days_waiting(
+                connection.schema_name, kind, group_ref or source_ref
+            ),
             "not_listed_hint": not_listed_hint,
             "back_url": back_url,
             "checkout_url": checkout_url,
@@ -74,9 +82,10 @@ def start_feature_checkout(
     """
     from apps.billing import featured as billing_featured
     from apps.billing import services as billing_services
+    from apps.billing.views import stripe_failed
 
     days_raw = request.POST.get("days", "")
-    plan = billing_featured.get_plan(int(days_raw)) if days_raw.isdigit() else None
+    plan = billing_featured.get_plan(int(days_raw)) if days_raw.isdecimal() else None
     if not billing_featured.is_enabled() or plan is None:
         messages.error(request, _("Empfehlung ist derzeit nicht verfügbar."))
         return redirect(feature_page_url)
@@ -87,13 +96,16 @@ def start_feature_checkout(
     sync(connection.schema_name, str(source_ref))
 
     base = request.build_absolute_uri(feature_page_url)
-    url = billing_services.create_featured_checkout_session(
-        request.tenant,
-        listing_kind=kind,
-        source_ref=str(source_ref),
-        days=plan.days,
-        title=title,
-        success_url=f"{base}?status=success",
-        cancel_url=f"{base}?status=cancel",
-    )
+    try:
+        url = billing_services.create_featured_checkout_session(
+            request.tenant,
+            listing_kind=kind,
+            source_ref=str(source_ref),
+            days=plan.days,
+            title=title,
+            success_url=f"{base}?status=success",
+            cancel_url=f"{base}?status=cancel",
+        )
+    except stripe.error.StripeError as exc:
+        return stripe_failed(request, exc, feature_page_url)
     return redirect(url)

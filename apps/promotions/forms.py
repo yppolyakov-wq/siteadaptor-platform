@@ -9,6 +9,7 @@ from datetime import timedelta
 
 from django import forms
 from django.conf import settings
+from django.core.validators import MaxValueValidator
 from django.utils.translation import gettext_lazy as _
 
 from apps.catalog.models import Product
@@ -17,7 +18,7 @@ from apps.core.form_fields import DATETIME_LOCAL_FMT, MoneyField, SharedFieldsMi
 from apps.core.i18n_input import DynamicI18nFormMixin, OverlayI18nFormMixin, extra_locales
 from apps.loyalty.models import LoyaltyProgram
 
-from .models import Promotion
+from .models import MAX_DISCOUNT_PERCENT, Promotion
 
 _DT_FMT = DATETIME_LOCAL_FMT
 
@@ -151,6 +152,7 @@ class PromotionForm(SharedFieldsMixin, DynamicI18nFormMixin, forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["product"].queryset = Product.objects.all()
         self.fields["product"].required = False
+        self.fields["discount_percent"].validators.append(MaxValueValidator(MAX_DISCOUNT_PERCENT))
         from apps.catalog.models import Category
 
         if tenant is not None and not tenant.is_module_active("catalog"):

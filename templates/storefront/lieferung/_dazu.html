@@ -1,0 +1,4 @@
+{% load i18n siteui %}{% comment %}FB-34.60.7a: «Passt dazu» плитками меню. Вход: related (`menu_card.goes_with`).{% endcomment %}{% menu_labels_active as show_labels %}{% dish_rows related as rows %}
+<section class="mt-12" data-sf-section="product_related"><h2 class="lf-h2">{% trans "Passt dazu" %}</h2>
+  <ul role="list" class="lf-tiles lf-tiles-six">{% for r in rows %}{% include "storefront/lieferung/_kachel.html" with p=r.product %}{% endfor %}</ul>
+</section>

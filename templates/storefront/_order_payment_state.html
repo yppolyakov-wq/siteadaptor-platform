@@ -1,0 +1,37 @@
+{% load i18n siteui %}{% comment %}FB-34.24: состояние оплаты на подтверждении — вынесено из order_confirmation.html, разметка прежняя.{% endcomment %}    {% if order.payment_state == 'paid' %}
+      <p class="text-sm text-green-700 bg-green-50 rounded-lg px-3 py-2">✓ {% trans "Paid online." %}</p>
+    {% elif just_paid %}
+      <p class="text-sm text-amber-700 bg-amber-50 rounded-lg px-3 py-2">{% trans "Payment received — we'll confirm shortly." %}</p>
+    {% elif order.payment_method == 'invoice' %}
+      {# SH-23 (Р-1/Р-2): счёт юрлицу — выставляется автоматически, платёж по сроку. #}
+      <div class="text-sm text-sky-900 bg-sky-50 rounded-lg px-3 py-2 space-y-0.5">
+        <p class="font-medium">{% trans "You will receive an invoice by e-mail." %}</p>
+        {% if order.payment_due_at %}<p>{% blocktrans with due=order.payment_due_at|date:"d.m.Y" %}Payable by {{ due }}{% endblocktrans %}</p>{% endif %}
+        <p>{% trans "Reference" %} (Verwendungszweck): <span class="font-mono font-medium">{{ order.reference_code }}</span></p>
+      </div>
+    {% elif order.payment_method == 'vorkasse' %}
+      {# E7-2: Vorkasse — реквизиты для перевода (Verwendungszweck = код заказа). #}
+      <div class="text-sm text-sky-900 bg-sky-50 rounded-lg px-3 py-2 space-y-0.5">
+        <p class="font-medium">{% trans "Please transfer the total in advance:" %}</p>
+        {% if request.tenant.bank_holder %}<p>{% trans "Account holder" %}: {{ request.tenant.bank_holder }}</p>{% endif %}
+        <p>IBAN: <span class="font-mono">{{ request.tenant.bank_iban }}</span></p>
+        {% if request.tenant.bank_bic %}<p>BIC: <span class="font-mono">{{ request.tenant.bank_bic }}</span></p>{% endif %}
+        <p>{% trans "Reference" %} (Verwendungszweck): <span class="font-mono font-medium">{{ order.reference_code }}</span></p>
+        <p>{% trans "Amount" %}: <span class="font-medium">{{ order.total|floatformat:2 }} {{ order.currency|cursym }}</span></p>
+      </div>
+    {% elif pay_state == 'open' %}
+      {# B2.1: незавершённая онлайн-оплата — повторный Stripe Checkout на лету; FB-33 D4a: условие одно с /bezahlen/ (payments.pay_state). #}
+      <a href="{% url 'storefront-order-pay' order.reference_code %}" class="inline-block text-white rounded-lg px-4 py-2.5 text-sm font-semibold shadow-sm" style="background: var(--accent);">{% trans "Jetzt bezahlen" %}</a>
+    {% elif pay_state == 'processing' %}
+      <p class="text-sm text-amber-700 bg-amber-50 rounded-lg px-3 py-2" data-pay-state="processing">{% trans "Ihre Zahlung wird bereits verarbeitet." %}</p>
+    {% elif pay_state == 'closed' %}
+      <p class="text-sm text-gray-600 bg-gray-50 rounded-lg px-3 py-2" data-pay-state="closed">{% trans "Diese Bestellung kann nicht mehr online bezahlt werden. Bitte bestellen Sie neu." %}</p>
+    {% elif pay_state == 'unavailable' %}
+      <p class="text-sm text-gray-600 bg-gray-50 rounded-lg px-3 py-2" data-pay-state="unavailable">{% trans "Payment is temporarily unavailable. Please try again later." %}</p>
+    {% elif pay_state == 'cancelled' %}
+      <p class="text-sm text-gray-600 bg-gray-50 rounded-lg px-3 py-2" data-pay-state="cancelled">{% trans "Bestellung storniert" %}</p>
+    {% elif order.is_delivery %}
+      <p class="text-sm text-gray-500">{% trans "Pay on delivery." %}</p>
+    {% else %}
+      <p class="text-sm text-gray-500">{% trans "Pay in store at pickup." %}</p>
+    {% endif %}{% if order.payment_method == 'stripe' and order.status != 'cancelled' and not order.customer.email %}<p class="text-sm text-gray-500 mt-2" data-payer-email-hint>{% trans "Die Bestätigung senden wir an die E-Mail-Adresse aus der Zahlung." %}</p>{% endif %}

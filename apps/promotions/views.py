@@ -7,6 +7,7 @@
 import logging
 import re
 
+import stripe
 from django.conf import settings as dj_settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -727,8 +728,14 @@ def promotion_quick(request):
     if request.method == "POST" and stale_suggestion:
         form.is_valid()
         form.add_error(None, _("Dieser Vorschlag ist nicht mehr aktuell."))
+    schema = connection.schema_name
+    submit = telegram_promo.submit_token(request.POST, request.FILES)
+    if submit and (stale_suggestion or not form.is_valid()):
+        # 34f: повтор уже опубликованной формы — показать акцию, а не ошибку
+        sent = telegram_promo.sent_before(schema, submit)
+        if sent:
+            return redirect("promotions:promotion-quick-done", pk=sent)
     if request.method == "POST" and not stale_suggestion and form.is_valid():
-        schema = connection.schema_name
         if entwurf and tg_draft is None:
             # 33-BR: черновик уже подтверждён ✅ в Telegram — захватывать нечего, вторую акцию не создаём
             confirmed = telegram_promo.confirmed_pk(schema, entwurf)
@@ -738,6 +745,24 @@ def promotion_quick(request):
         promo = form.build()
         uploads = form.cleaned_data.get("photo") or []
         images: list[dict] = []
+        # 34f: замок один — черновика Telegram, а без него — самой отправки
+        lock = entwurf if tg_draft is not None else submit
+        claimed = False
+        if tg_draft is None:
+            sent = telegram_promo.claim_submit(schema, submit)
+            if sent == "busy":
+                # 34g: первая отправка могла и упасть — судить человеку по списку
+                messages.info(
+                    request,
+                    _(
+                        "Das Speichern dauert länger als sonst. Bitte prüfen Sie die Liste: "
+                        "Fehlt Ihre Aktion, senden Sie sie bitte noch einmal ab."
+                    ),
+                )
+                return redirect("promotions:promotion-list")
+            if sent and sent != "mine":
+                return redirect("promotions:promotion-quick-done", pk=sent)
+            claimed = sent == "mine"
         if tg_draft is not None and not telegram_promo.claim(schema, entwurf):
             # Замок ДО скачивания фото: два Save подряд не качают их дважды.
             done = telegram_promo.done_value(schema, entwurf)
@@ -745,49 +770,58 @@ def promotion_quick(request):
                 return redirect("promotions:promotion-quick-done", pk=done)
             form.add_error(None, _("Wird gerade gespeichert …"))
             tg_draft, uploads = None, []
-            claimed = False
-        else:
-            claimed = tg_draft is not None
-        if form.errors:
-            pass
-        elif uploads:
-            try:
-                images = quick.save_photos(uploads)
-            except ValidationError as exc:
-                form.add_error("photo", "; ".join(exc.messages))
-        elif source is not None:
-            images = quick.copy_images(source)
-        elif tg_draft is not None and tg_draft.get("photo_ids"):
-            from apps.telegram import bots
-
-            bot = bots.for_kind(tg_draft.get("bot"))  # file_id привязан к боту черновика
-            uploads, failed = (
-                telegram_promo.photos_from_telegram(bot.token, tg_draft["photo_ids"])
-                if bot
-                else ([], True)
-            )
-            if uploads:
+        elif tg_draft is not None:
+            claimed = True
+        try:
+            if form.errors:
+                pass
+            elif uploads:
                 try:
                     images = quick.save_photos(uploads)
-                except ValidationError:
-                    images = []
-            # FB-18: раньше акция МОЛЧА уходила без фото, если Telegram его не отдал.
-            if not images:
-                form.add_error(
-                    "photo",
-                    _(
-                        "Die Fotos aus Telegram konnten nicht geladen werden. Bitte laden "
-                        "Sie das Foto hier hoch."
-                    ),
+                except ValidationError as exc:
+                    form.add_error("photo", "; ".join(exc.messages))
+            elif source is not None:
+                images = quick.copy_images(source)
+            elif tg_draft is not None and tg_draft.get("photo_ids"):
+                from apps.telegram import bots
+
+                bot = bots.for_kind(tg_draft.get("bot"))  # file_id привязан к боту черновика
+                uploads, failed = (
+                    telegram_promo.photos_from_telegram(bot.token, tg_draft["photo_ids"])
+                    if bot
+                    else ([], True)
                 )
-            elif failed:
-                messages.warning(
-                    request, _("Nicht alle Fotos aus Telegram konnten übernommen werden.")
-                )
+                if uploads:
+                    try:
+                        images = quick.save_photos(uploads)
+                    except ValidationError:
+                        images = []
+                # FB-18: раньше акция МОЛЧА уходила без фото, если Telegram его не отдал.
+                if not images:
+                    form.add_error(
+                        "photo",
+                        _(
+                            "Die Fotos aus Telegram konnten nicht geladen werden. Bitte laden "
+                            "Sie das Foto hier hoch."
+                        ),
+                    )
+                elif failed:
+                    messages.warning(
+                        request, _("Nicht alle Fotos aus Telegram konnten übernommen werden.")
+                    )
+        except BaseException:
+            if claimed:  # 34f: хранилище фото не ответило — повтор не ждёт 3 минуты «pending»
+                telegram_promo.settle(schema, lock)
+            raise
         if not form.errors:
             try:
                 if claimed:
-                    telegram_promo.note_attempt(schema, entwurf, promo.pk)
+                    try:
+                        telegram_promo.note_attempt(schema, lock, promo.pk)
+                    except Exception as exc:  # noqa: BLE001 — Redis лёг после захвата
+                        if tg_draft is not None:
+                            raise
+                        logger.warning("quick promo submit not noted: %s", type(exc).__name__)
                 with transaction.atomic():
                     quick.publish_built(
                         form,
@@ -800,7 +834,7 @@ def promotion_quick(request):
             except BaseException as exc:
                 saved = quick.drop_unpublished(promo, images)
                 if claimed:
-                    telegram_promo.settle(schema, entwurf, promo.pk if saved else None)
+                    telegram_promo.settle(schema, lock, promo.pk if saved else None)
                 if not saved:
                     raise
                 # 33b2: акция записана, ошибка пришла после коммита — повтор создал бы вторую
@@ -808,7 +842,7 @@ def promotion_quick(request):
                 if not isinstance(exc, Exception):
                     raise
             if claimed:
-                telegram_promo.settle(schema, entwurf, promo.pk)
+                telegram_promo.settle(schema, lock, promo.pk)
             # Использованная подсказка не висит на карточке до истечения кэша.
             if suggestion is not None:
                 today.dismiss(suggestion.key)
@@ -817,7 +851,7 @@ def promotion_quick(request):
             return redirect("promotions:promotion-quick-done", pk=promo.pk)
         quick.drop_files(images)  # форма вернулась с ошибкой — файлы не сироты
         if claimed:
-            telegram_promo.release(schema, entwurf)
+            telegram_promo.settle(schema, lock)
     return render(
         request,
         "promotions/promotion_quick.html",
@@ -825,6 +859,8 @@ def promotion_quick(request):
             "text_check_base": dj_settings.LANGUAGE_CODE,  # D2a-2: базовая локаль полей
             "text_check_ai": _ai_text_check_enabled(),  # D2a-3: кнопка «Text prüfen lassen»
             "form": form,
+            # 34f: после отказа — прежний ключ: исправленные поля и так дают новую метку
+            "submit_key": request.POST["submit_key"] if submit else telegram_promo.new_submit_key(),
             "source": source,
             "max_photos": quick.MAX_PHOTOS,
             "tg_photo_count": len((tg_draft or {}).get("photo_ids") or ()),
@@ -1255,7 +1291,10 @@ def promotion_share(request, pk):
 @login_required
 def promotion_feature(request, pk):
     """Страница продвижения акции в агрегаторе (P2.4b): планы, цена, статус."""
+    from django.db import connection
+
     from apps.billing import featured as billing_featured
+    from apps.billing import featured_terms
 
     promo = get_object_or_404(Promotion, pk=pk)
     listing = _featured_listing(promo)
@@ -1268,6 +1307,9 @@ def promotion_feature(request, pk):
             "plans": billing_featured.get_plans(),
             "featured_enabled": billing_featured.is_enabled(),
             "is_listed": promo.status == "active" and listing is not None,
+            "days_waiting": featured_terms.days_waiting(
+                connection.schema_name, "promotion", str(promo.pk)
+            ),
             "checkout_status": request.GET.get("status", ""),
             "nav": "promotions",
         },
@@ -1280,10 +1322,11 @@ def promotion_feature_checkout(request, pk):
     """Разовый Stripe-Checkout за продвижение акции → редирект на оплату (P2.4b)."""
     from apps.billing import featured as billing_featured
     from apps.billing import services as billing_services
+    from apps.billing.views import stripe_failed
 
     promo = get_object_or_404(Promotion, pk=pk)
     days_raw = request.POST.get("days", "")
-    plan = billing_featured.get_plan(int(days_raw)) if days_raw.isdigit() else None
+    plan = billing_featured.get_plan(int(days_raw)) if days_raw.isdecimal() else None
     if not billing_featured.is_enabled() or plan is None:
         messages.error(request, _("Empfehlung ist derzeit nicht verfügbar."))
         return redirect("promotions:promotion-feature", pk=pk)
@@ -1300,14 +1343,17 @@ def promotion_feature_checkout(request, pk):
     sync_listing(connection.schema_name, str(promo.id))
 
     base = request.build_absolute_uri(reverse("promotions:promotion-feature", args=[promo.pk]))
-    url = billing_services.create_featured_checkout_session(
-        request.tenant,
-        promo_uuid=str(promo.id),
-        days=plan.days,
-        title=promo.get_i18n("title") or "Aktion",
-        success_url=f"{base}?status=success",
-        cancel_url=f"{base}?status=cancel",
-    )
+    try:
+        url = billing_services.create_featured_checkout_session(
+            request.tenant,
+            promo_uuid=str(promo.id),
+            days=plan.days,
+            title=promo.get_i18n("title") or "Aktion",
+            success_url=f"{base}?status=success",
+            cancel_url=f"{base}?status=cancel",
+        )
+    except stripe.error.StripeError as exc:
+        return stripe_failed(request, exc, reverse("promotions:promotion-feature", args=[promo.pk]))
     return redirect(url)
 
 

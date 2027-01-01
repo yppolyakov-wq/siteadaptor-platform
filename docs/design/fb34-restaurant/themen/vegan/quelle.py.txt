@@ -1,0 +1,93 @@
+# Quelle der Startseite Thema "vegan" (Aufbau: D "Mittagstisch"). Aufnahme: als .py kopieren,
+# uv run --no-project --with playwright==1.55.0 python <datei>.py
+import os
+from playwright.sync_api import sync_playwright
+R="/home/user/siteadaptor-platform"; OUT=R+"/docs/design/fb34-restaurant/themen/vegan"; T="/tmp/an/ve"; os.makedirs(OUT,exist_ok=True); os.makedirs(T,exist_ok=True)
+def im(n,pos="center",z=None): return f"<img src='file://{R}/static/demo/photos/{n}.webp' alt='' style='object-position:{pos};{f'transform:scale({z[0]});transform-origin:{z[1]}' if z else ''}'>"
+CSS="""<style>
+@font-face{font-family:Ar;src:url(file://@R@/static/fonts/archivo-black-latin-400.woff2)}
+:root{--i:#232a12;--r:#ff8138;--p:#f2f6df;--y:#dcee8c;--t:#dcee8c;--m:#59613f}
+*{box-sizing:border-box;margin:0}body{font:17px/1.5 Inter,system-ui,Arial;color:var(--i);background:#fff}img{display:block;width:100%;height:100%;object-fit:cover}
+h1,h2,h3,.lg,.n{font-family:Ar;font-weight:400;line-height:1.08;letter-spacing:-.02em}h1{font-size:88px;letter-spacing:-.04em}h2{font-size:46px;letter-spacing:-.03em}h3{font-size:22px;line-height:1.14}h1,h2,h3{text-wrap:balance}h4{font-size:17px;font-weight:650}
+.w{max-width:1536px;margin:0 auto;padding:0 32px}.fl{display:flex;align-items:center;gap:14px}.sp{justify-content:space-between}.wr{flex-wrap:wrap}.mu{color:var(--m)}.sm{font-size:15px}.g{display:grid;gap:28px}.nw{white-space:nowrap}
+.p{overflow:hidden;position:relative;border-radius:20px;background:#eee}.lg{font-size:36px;color:var(--i);white-space:nowrap}
+.b{border-radius:99px!important;display:inline-flex;align-items:center;justify-content:center;gap:10px;height:56px;background:var(--r);color:var(--i);border-radius:16px;font-weight:650;font-size:17px;padding:0 24px;white-space:nowrap}.gh{background:var(--p);color:var(--i)}.wt{background:#fff;color:var(--i)}
+.pr{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}.al{font-size:14px;color:var(--m);white-space:nowrap}.v{display:inline-block;font-size:14px;font-weight:600;background:#d5ecd0;color:#1c5324;border-radius:8px;padding:2px 9px;white-space:nowrap}
+.c{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:50px;border-radius:99px;background:#fff;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.25;text-align:center}.c small{font-size:14px;font-weight:450;color:var(--m)}.c.on{background:var(--r);color:var(--i)}.c.on small{color:var(--i)}.c.no{background:none;color:var(--m);font-weight:450}.q .c{background:var(--p)}.q .c.on{background:var(--r)}.q .c.no{background:none}
+.t4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.sw{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#fff;border-radius:99px;padding:4px}.sw .c{background:none}.sw .c.on{background:var(--r)}.q .sw{background:var(--p)}
+.in{min-height:56px;border-radius:14px;box-shadow:inset 0 0 0 1.5px #232a126e;padding:0 18px;display:flex;align-items:center;background:#fff}
+.sec{padding-top:112px}a{color:var(--i);font-weight:650;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2.5px;text-decoration-color:var(--r);white-space:nowrap}
+.hdr{height:92px;display:flex;align-items:center;gap:20px}.nav{flex:1;display:flex;justify-content:center;gap:4px}.nv{display:flex;align-items:center;height:48px;padding:0 16px;border-radius:99px;font-weight:550;white-space:nowrap}.nv.a{background:var(--y);font-weight:700}
+.wk{display:grid;grid-template-columns:176px 176px minmax(0,1fr) 176px 176px;gap:12px}.dy{background:var(--p);border-radius:28px;padding:18px 14px;display:flex;flex-direction:column}.dy .n{font-size:34px}.dy.o .p{opacity:.6}
+.td{background:var(--t);border-radius:28px;padding:16px;display:grid;grid-template-columns:316px minmax(0,1fr);gap:24px}
+.ro{display:grid;grid-template-columns:132px 236px minmax(0,1.25fr) minmax(0,1fr) 190px;gap:32px;align-items:center;background:var(--p);border-radius:28px;padding:16px 24px 16px 28px}.ro .p{height:150px}
+.ft{padding:64px 0 44px;margin-top:120px;background:var(--p)}.mo{display:none}.bar{display:none}
+@media(max-width:500px){body{font-size:16px}.w{padding:0 16px}h1{font-size:43px}h2{font-size:31px}h3{font-size:20px}.lg{font-size:29px}.de{display:none!important}.mo{display:flex}.mb{display:block}.sec{padding-top:68px}.g1{grid-template-columns:minmax(0,1fr)!important}.g1>*{min-width:0}
+.hdr{height:auto;padding-top:12px!important;flex-wrap:wrap;justify-content:space-between;gap:8px}.hm{height:46px!important;padding:0 14px!important}.nav{order:9;flex:0 0 calc(100% + 32px);margin:0 -16px;padding:0 8px 8px;justify-content:flex-start;overflow:hidden}.nv{flex:none;padding:0 12px;font-size:15.5px;height:44px}
+.wk{grid-template-columns:minmax(0,1fr)}.dy{display:none}.td{grid-template-columns:minmax(0,1fr);padding:12px;gap:18px;border-radius:24px}.td>.p{height:176px}.dt{margin-top:0!important}.hh{gap:12px!important;margin-bottom:14px!important}.hh .n{font-size:26px!important}.w:has(>.hh){padding-top:10px!important}.fi .b{padding:0 13px!important;font-size:16px}.td .tx{padding:0 6px 8px!important}
+.ro{grid-template-columns:104px minmax(0,1fr);gap:12px 16px;padding:14px;border-radius:24px}.ro .p{height:104px;grid-row:2}.ro .dn{grid-column:1/3}.ro .zw,.ro .ac{grid-column:1/3}.ro .dn{display:flex;align-items:baseline;gap:10px;padding-left:4px}.ro .zw{padding:0 4px}
+.x{display:flex!important;overflow:hidden;gap:12px!important;margin-right:-16px}.x>*{flex:0 0 148px}.ft{margin-top:72px;padding:44px 0 120px}.wb{display:none!important}.im4{grid-template-columns:1fr!important}.ir{grid-template-columns:112px minmax(0,1fr)!important;gap:16px!important}.ir .p{height:112px!important}
+.bar{display:flex;position:fixed;left:0;right:0;bottom:0;background:#fff;box-shadow:0 -6px 24px #232a121f;padding:12px 16px}.bar .b{flex:1;justify-content:space-between;padding:0 18px}.pd{padding:20px!important}.th{height:auto!important;grid-template-columns:1fr 1fr!important;grid-template-rows:230px 150px 150px!important}.th>:nth-child(1){grid-area:1/1/2/3!important}.th>:nth-child(2){grid-area:2/1!important}.th>:nth-child(3){grid-area:2/2!important}.th>:nth-child(4){grid-area:3/1/4/3!important}
+.pod{width:100%}.t6{grid-template-columns:repeat(4,1fr)!important}.wide{width:100%}}
+</style>""".replace("@R@",R)
+IC={"m":"M4 7h16M4 12h16M4 17h16","x":"M6 6l12 12M18 6 6 18","r":"M9 6l6 6-6 6","d":"M6 9l6 6 6-6","c":"M5 12l5 5 9-10","b":"M6 8h12l1 12H5L6 8zM9 8V7a3 3 0 0 1 6 0v1"}
+def sv(k,s=22): return f"<svg width='{s}' height='{s}' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round' style='flex:none'><path d='{IC[k]}'/></svg>"
+NV=["Heute","Wochenkarte","Immer da","Hier essen","Für Teams","Anfahrt"]; TEL="0551 555 38 20"
+def head(act="",n=0):
+    nav="".join(f"<span class='nv {'a' if x==act else ''}'>{x}</span>" for x in NV)
+    return f"""<div class='w hdr'><span class='b hm' style='height:50px;padding:0 20px'>{sv('m')}Menü</span><span class='lg'>Erbsenzeit</span><div class='nav'>{nav}</div>
+<span class='de nw' style='font-weight:600;line-height:1.3'>Mo–Fr 11:30–14:30 Uhr<br><span class='sm mu' style='font-weight:400'>{TEL}</span></span><span class='b gh hm' style='height:50px;padding:0 18px'>{sv('b')}<span class='de'>Meine Woche</span>{f"<span>{n}</span>" if n else ''}</span></div>"""
+FT=f"<div class='ft'><div class='w'><div class='g g1' style='grid-template-columns:1.7fr 1fr 1fr 1fr;gap:32px'><div><span class='lg'>Erbsenzeit</span><p style='margin-top:10px'>Vegane Mittagsküche<br>Burgstraße 21, 37073 Göttingen<br>{TEL}</p></div><div>Heute<br>Wochenkarte<br>Immer da</div><div>Hier essen<br>Für Teams<br>Anfahrt</div><div>Impressum<br>Datenschutz<br>AGB und Widerruf</div></div><p class='sm mu' style='margin-top:36px'>Alle Preise in Euro, inklusive Mehrwertsteuer. Buchstaben und Ziffern nennen Allergene und Zusatzstoffe, die Liste steht unter dem Wochenplan.</p></div></div>"
+def bar(a,b): return f"<div class='bar'><span class='b'><span>{a}</span><span>{b}</span></span></div>"
+# Tag, Datum, Gericht, Preis, Allergene, Foto, Ausschnitt, Zoom, Kurztext
+D=[("Mo","20. Sept.","Ofengemüse mit Senfsauce","9,20","J","roasted-veggies","center",None),
+("Di","21. Sept.","Grüne Kohlpfanne","9,20","A, F","broccoli-ragout","42% 50%",(1.45,"50% 48%")),
+("Mi","22. Sept.","Linsenbratling","9,80","A, F, K","vegan-food","23% 50%",None),
+("Do","23. Sept.","Kürbissuppe","8,40","I","pumpkin-soup","88% 50%",(1.25,"80% 85%")),
+("Fr","24. Sept.","Paprika-Pfanne","9,20","","ragout-red","20% 70%",None)]
+AL=lambda a:f"<span class='al'>{a}</span>" if a else ""
+WO={"A":"Weizen","F":"Soja","I":"Sellerie","J":"Senf","K":"Sesam"}
+AW=lambda a:" · ".join(f"<span class='nw'>{x} {WO[x]}</span>" for x in a.split(", ") if x)
+def day(i):
+    d=D[i]; old=i<2
+    return f"<div class='dy {'o' if old else ''}'><div class='fl sp' style='align-items:baseline;gap:6px'><span class='n' style='font-size:30px'>{d[0]}</span><span class='sm mu nw'>{d[1]}</span></div><div class='p' style='height:236px;margin:14px 0 16px'>{im(*d[5:])}</div><h3 style='font-size:19px'>{d[2]}</h3><p class='sm mu' style='margin-top:6px'>{AW(d[4])}</p><div style='margin-top:auto;padding-top:14px'><p class='pr' style='font-size:20px;margin-bottom:10px'>{d[3]} €</p>{'<span class=mu style=line-height:48px>vorbei</span>' if old else '<span class=b style=height:48px;width:100%;padding:0;font-size:16px;background:#fff>Vorbestellen</span>'}</div></div>"
+def times(on="12:30"):
+    L=["11:30","11:45","12:00","12:15","12:30","12:45","13:00","13:15"]
+    return "<div class='t4'>"+"".join(f"<span class='c {'on' if x==on else 'no' if x=='12:00' else ''}'>{x}{'<small>voll</small>' if x=='12:00' else ''}</span>" for x in L)+"</div>"
+SW="<div class='sw'><span class='c on'>Mitnehmen</span><span class='c'>Hier essen</span></div>"
+today=f"""<div class='td'><div class='p'>{im(*D[2][5:])}</div><div class='tx' style='padding:6px 10px 6px 0;display:flex;flex-direction:column'><div class='fl sp de'><span class='fl' style='gap:10px'><span class='n' style='font-size:30px'>Mi</span><span class='sm'>22. Sept.</span></span><span style='background:#fff;border-radius:99px;padding:7px 16px;font-weight:700'>Heute</span></div>
+<p class='dt' style='margin:12px 0 0'>Knusprig gebraten, mit Kichererbsen, Rotkohlsalat und Kräuterdip aus Sojajoghurt. <span class='al' style='color:var(--i)'>A, F, K</span></p>
+<div style='margin:16px 0 14px'>{SW}</div><h4 style='margin-bottom:8px'>Wann holen Sie ab?</h4>{times()}<p class='sm' style='margin:12px 0 16px'><a>Später, bis 14:15 Uhr</a></p><span class='b wide' style='margin-top:auto;height:60px;font-size:18px'>Für 12:30 Uhr bestellen, 9,80 €</span></div></div>"""
+def fact(a,b): return f"<div><p class='n' style='font-size:32px'>{a}</p><p class='mu sm' style='margin-top:4px'>{b}</p></div>"
+def rows_m(): return "<div class='mo' style='flex-direction:column;gap:10px;margin-top:12px'>"+"".join(f"<div style='width:100%;display:grid;grid-template-columns:92px minmax(0,1fr) auto;gap:14px;align-items:center;background:var(--p);border-radius:20px;padding:10px 14px 10px 10px'><div class='p' style='height:84px;border-radius:14px'>{im(*D[i][5:])}</div><div><p class='sm mu'>{a}</p><h3>{D[i][2]}</h3><p class='sm mu'>{AW(D[i][4])}</p></div><span class='pr'>{D[i][3]} €</span></div>" for i,a in ((3,"Morgen, Do 23. Sept."),(4,"Fr 24. Sept.")))+"</div>"
+CH=[("A","Weizen, Roggen"),("F","Soja"),("H","Nüsse"),("I","Sellerie"),("J","Senf"),("K","Sesam")]
+free=f"""<div class='fl wr pd' style='margin-top:12px;background:var(--p);border-radius:28px;padding:20px 24px;gap:14px 28px'><div style='flex:1 1 300px'><h3>Hier ist alles vegan</h3><p class='mu'>Was sollen wir ausblenden?</p></div><div class='fl wr' style='gap:8px'>{''.join(f"<span class='b wt' style='height:48px;padding:0 18px;font-size:16px'><span class='al'>{a}</span>{b}</span>" for a,b in CH)}</div></div>
+<p class='sm mu' style='margin:12px 4px 0'>Ohne Buchstaben: keine der 14 kennzeichnungspflichtigen Zutaten im Rezept, in der Küche wird mit allen genannten gearbeitet. <span class='nw'>2 = mit Konservierungsstoff.</span></p>"""
+IM=[("Süßkartoffel-Burger","im Wirsingblatt oder im Körnerbrötchen, mit Karottensalat","8,90","A, K","vegan-burger","22% 60%",(1.15,"40% 55%")),
+("Falafel-Teller","mit Petersiliensalat, Fladenbrot und Sesamsauce","9,40","A, K · 2","vegan-pita","center",None),
+("Pita mit Soja-Köfte","zwei Taschen, Granatapfel und Knoblauchsauce","8,60","A, F","vegan-kofta","50% 60%",(1.3,"52% 55%")),
+("Zimtschnecke","aus Hefeteig mit Haferdrink, jeden Morgen gebacken","3,20","A","vegan-cinnamon-roll","60% 100%",(1.2,"55% 100%"))]
+def imm(): return "<div class='g im4' style='grid-template-columns:1fr 1fr;gap:28px 56px'>"+"".join(f"<div class='g ir' style='grid-template-columns:230px minmax(0,1fr);gap:26px;align-items:center'><div class='p' style='height:180px'>{im(f,p,z)}</div><div><div class='fl sp' style='align-items:baseline'><h3>{n}</h3><span class='pr de' style='font-size:20px'>{pr} €</span></div><p class='mu' style='margin:6px 0 8px'>{t} {AL(al)}</p><span class='pr mo'>{pr} €</span></div></div>" for n,t,pr,al,f,p,z in IM)+"</div>"
+def pod(k): return "<div style='background:#fff;border-radius:99px;padding:10px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;max-width:420px'>"+"".join(f"<span style='aspect-ratio:1;border-radius:50%;display:flex;align-items:center;justify-content:center;background:{'#8fb52a' if i<k else 'var(--p)'}'>{sv('c',28) if i<k else ''}</span>" for i in range(5))+"</div>"
+INC=(("Roggenbrot","zwei Scheiben, im Preis","A","rye-bread","70% 100%",(1.45,"70% 100%")),("Gurkensalat","mit Essig und Kräutern, im Preis","","cucumber-salad","50% 70%",None),("Beerenkuchen","aus Cashewcreme, 3,80 € dazu","H","vegan-cake","55% 100%",(1.35,"52% 85%")))
+home=head("Heute")+f"""<div class='w' style='padding-top:26px'><div class='fl sp hh' style='align-items:flex-end;gap:40px;margin-bottom:30px;flex-wrap:wrap'><h1>Heute: Linsenbratling</h1><div class='fl' style='gap:36px;align-items:flex-start;padding-bottom:6px'>{fact('9,80 €','mit Brot und Salat')}{fact('bis 14:30','oder bis es aus ist')}</div></div>
+<div class='wk'>{day(0)}{day(1)}{today}{day(3)}{day(4)}</div>{rows_m()}{free}</div>
+<div class='w sec'><div class='g g1' style='grid-template-columns:4fr 8fr;gap:64px;align-items:center'><div><h2>Brot und Salat gehören dazu</h2><p style='margin:18px 0 24px'>Zu jedem Tagesgericht gibt es Roggenbrot und einen kleinen Salat. Brot dürfen Sie nachnehmen. Wer noch Platz hat, nimmt ein Stück Kuchen.</p><span class='b gh'>Ganze Wochenkarte</span></div>
+<div class='g x' style='grid-template-columns:1.25fr 1fr 1fr;gap:16px'>{''.join(f"<div><div class='p' style='height:min(300px,50vw)'>{im(f,p,z)}</div><h3 style='margin-top:14px'>{n}</h3><p class='mu sm'>{t} {AL(a)}</p></div>" for n,t,a,f,p,z in INC)}</div></div></div>
+<div class='w sec'><div class='fl sp wr' style='margin-bottom:34px;align-items:baseline'><h2>Immer da</h2><p class='mu'>jeden Mittag, solange die Küche offen ist</p></div>{imm()}</div>
+<div class='w sec'><div class='g g1' style='grid-template-columns:7fr 5fr;gap:24px'><div class='pd' style='background:var(--t);border-radius:28px;padding:44px 48px'><h2>Zehn Erbsen,<br>ein Essen</h2><p style='margin:14px 0 26px;max-width:520px'>Für jedes Tagesgericht kommt eine Erbse aufs Handy. Sind beide Schoten voll, geht das nächste Essen auf uns.</p><div class='g' style='gap:10px;margin-bottom:28px'>{pod(5)}{pod(1)}</div><span class='b'>Karte aufs Handy holen</span></div>
+<div class='pd' style='background:var(--p);border-radius:28px;padding:44px 48px;display:flex;flex-direction:column'><h2>Mittag fürs Team</h2><p style='margin:14px 0 22px'>Ab sechs Essen beschriften wir jede Schale mit Name und Allergenen. Bitte bis 10 Uhr am selben Tag bestellen.</p><div class='fl sp' style='padding:12px 0'><span>6 bis 15 Essen</span><b>bis 10 Uhr</b></div><div class='fl sp' style='padding:12px 0'><span>ab 16 Essen</span><b>am Vortag</b></div><div style='margin-top:auto;padding-top:22px'><span class='b wt'>Für ein Team anfragen</span></div></div></div></div>
+<div class='w sec'><div class='g g1' style='grid-template-columns:5fr 6fr;gap:72px;align-items:center'><div class='p' style='height:min(420px,66vw);background:#fff'>{im('vegetable-box','50% 50%',(1.12,'50% 50%'))}</div><div><h2>Erst kommt die Kiste, dann der Plan</h2><p style='margin:18px 0 28px;max-width:600px'>Am Freitag sagt uns der Markt, was gut ist. Danach schreiben wir die nächste Woche. Deshalb steht hier selten zweimal dasselbe.</p><div style='background:var(--p);border-radius:20px;padding:22px 26px;max-width:600px'><p style='font-size:19px'>„Mein Kollege hat erst beim Bezahlen gemerkt, dass alles vegan ist.“</p><p class='sm mu' style='margin-top:6px'>Beispiel im Entwurf, keine echte Bewertung</p></div></div></div></div>"""+FT+bar("Für 12:30 Uhr bestellen","9,80 €")
+HD="<!doctype html><html lang=de><meta charset=utf-8><meta name=viewport content='width=device-width'>"+CSS
+def go(b,name,html,w,h,dp=2):
+    open(f"{T}/{name}.html","w").write(html); g=b.new_page(viewport={"width":w,"height":h},device_scale_factor=dp); g.goto(f"file://{T}/{name}.html"); g.wait_for_timeout(250); return g
+def view(b,n,w=1000): go(b,"v-"+n,f"<body style='margin:0'><img style='width:{w}px;display:block' src='file://{OUT}/{n}.jpg'>",w,600,1).screenshot(path=f"{T}/v-{n}.jpg",type="jpeg",quality=75,full_page=True)
+CHK="[document.documentElement.scrollWidth,[...document.images].filter(i=>!i.naturalWidth).length,document.body.scrollHeight]"
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path="/opt/pw-browsers/chromium")
+    g=go(b,"home",HD+home,1600,1000); print("1600",g.evaluate(CHK)); g.screenshot(path=f"{OUT}/1-startseite.jpg",type="jpeg",quality=80,full_page=True); view(b,"1-startseite")
+    g=go(b,"home-m",HD+home,390,844); m=g.evaluate(CHK); print("390",m); g.screenshot(path=f"{T}/fold.jpg",type="jpeg",quality=80)
+    H=-(-m[2]//2); g.set_viewport_size({"width":390,"height":H})
+    for i in (0,1): g.evaluate(f"window.scrollTo(0,{i*H})"); g.wait_for_timeout(100); g.screenshot(path=f"{T}/m{i}.jpg",type="jpeg",quality=85)
+    x="".join(f"<img style='width:390px;border-radius:36px;border:9px solid #dbe5b4;box-sizing:content-box' src='file://{T}/m{i}.jpg'>" for i in (0,1))
+    go(b,"strip",f"<body style='margin:40px;background:#fafbf4;display:flex;gap:40px;align-items:flex-start'>{x}",936,600).screenshot(path=f"{OUT}/2-handy.jpg",type="jpeg",quality=82,full_page=True); view(b,"2-handy",936)

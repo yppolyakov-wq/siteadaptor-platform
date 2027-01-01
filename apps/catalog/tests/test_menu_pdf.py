@@ -115,5 +115,5 @@ def test_menu_pdf_prints_additive_footnote_and_legend(monkeypatch):
 def test_menu_pdf_without_additives_unchanged(monkeypatch):
     p = _product(name="Brot", allergens=["gluten"])
     texts = _drawn(monkeypatch, [("Karte", [p])])
-    assert "Brot (a)" in texts
+    assert "Brot (A)" in texts
     assert not any("= mit " in t for t in texts)

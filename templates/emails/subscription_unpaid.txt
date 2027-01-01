@@ -1,0 +1,10 @@
+{% load i18n %}{% autoescape off %}{% with day=day|date:"d.m.Y" %}{% trans "Guten Tag!" %}
+
+{% if last %}{% blocktrans %}Die Zahlung für das Abo von {{ business }} ist noch offen.{% endblocktrans %}{% else %}{% blocktrans %}Die Zahlung für das Abo von {{ business }} ist nicht eingegangen.{% endblocktrans %}{% endif %}
+
+{% blocktrans %}Bitte bezahlen Sie vor dem {{ day }}. Bis dahin läuft Ihre Website weiter. Ohne Zahlung schalten wir sie danach ab. Ihre Daten löschen wir dabei nicht.{% endblocktrans %}
+
+{% trans "Zur Zahlung: Melden Sie sich an und öffnen Sie „Abo & Rechnung“." %}
+{{ url }}
+
+{% trans "Haben Sie inzwischen bezahlt? Dann brauchen Sie nichts mehr zu tun." %}{% endwith %}{% endautoescape %}

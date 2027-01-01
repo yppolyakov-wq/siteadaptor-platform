@@ -11,6 +11,8 @@ DSGVO-чисто — о неавторизованном посетителе в
 Хранение: `session["shortlist"] = [<pk листинга>, …]`, новое первым.
 """
 
+from apps.catalog import food
+
 SHORTLIST_SESSION_KEY = "shortlist"
 SHORTLIST_MAX = 12  # сравнивать больше дюжины бессмысленно (и кука не растёт)
 
@@ -116,7 +118,7 @@ def compare_rows(items):
         (_("Preis"), price),
         (_("Mindestbestellung"), lambda x: f"ab {x.min_persons} Personen" if x.min_persons else ""),
         (_("Anlässe"), lambda x: ", ".join(x.event_types or [])),
-        (_("Ernährung"), lambda x: ", ".join(x.diets or [])),
+        (_("Ernährung"), lambda x: ", ".join(str(d["label"]) for d in food.diet_badges(x.diets))),
         (_("Bewertung"), rating),
     ]
     rows = []

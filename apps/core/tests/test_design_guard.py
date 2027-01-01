@@ -87,7 +87,6 @@ TABLE_GRIDS = {
     "stays/_stay_amount.html",
     "stays/booking_detail.html",
     "imports/import_map.html",
-    "imports/import_preview.html",
     "imports/import_start.html",
 }
 NOT_CABINET = ("storefront/", "aggregator/", "emails/", "email/", "pdf/", "platform/", "public/")

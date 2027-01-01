@@ -1,0 +1,11 @@
+{% load i18n siteui %}{% comment %}FB-34, дизайн «Outlet»: «Nur noch ein paar» — товары с настоящим малым остатком, без таймеров.{% endcomment %}
+{% outlet_few as few %}{% if few %}
+<div class="mt-14" data-ou-few>
+  <h2 class="mb-5 font-bold">{% trans "Nur noch ein paar" %}</h2>
+  <ul role="list">{% for p in few %}<li><a href="{{ p.get_absolute_url }}">
+    {% if p.primary_image.url %}<img src="{{ p.primary_image.url }}" alt="" loading="lazy" class="object-cover">{% endif %}
+    <span class="min-w-0"><span class="block font-bold break-words" data-ou-name>{{ p }}</span>
+      <span class="block"><b data-ou-price>{% if p.promo_price is not None %}{{ p.promo_price|floatformat:2 }}{% else %}{{ p.base_price|floatformat:2 }}{% endif %} {{ p.currency|cursym }}</b>{% if p.promo_old %} <span class="text-sm">{% trans "statt" %} {{ p.promo_old|floatformat:2 }} {{ p.currency|cursym }}</span>{% endif %}</span>
+      {% with gp=p.grundpreis %}{% if gp %}<span class="block text-sm">{{ gp.0 }} {{ p.currency|cursym }} / {{ gp.1 }}</span>{% endif %}{% endwith %}{% if p.promo_old and p.promo_lowest is not None %}<span class="block text-xs">{% blocktrans with p=p.promo_lowest %}Lowest price in the last 30 days: {{ p }} €{% endblocktrans %}</span>{% endif %}
+      <span data-ou-left>{% blocktrans with n=p.few_left %}Nur noch {{ n }} Stück{% endblocktrans %}</span></span></a></li>{% endfor %}</ul>
+</div>{% endif %}

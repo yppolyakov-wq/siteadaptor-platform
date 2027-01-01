@@ -29,6 +29,7 @@ ALLOWED = {
     "sections/_hero.html": "текст внутри баннера",
     "sections/_hero_tiles.html": "плитки внутри баннера",
     "sections/_hero_widget.html": "плитки внутри баннера",
+    "lookbook/_hero.html": "короткий текст по центру под заголовком баннера",
     "sections/_about.html": "короткий текст по центру",
     "sections/_reviews.html": "цитата по центру",
     "sections/_testimonials.html": "цитата по центру",

@@ -1,0 +1,47 @@
+{% load i18n %}{% comment %}FB-34.24: день и час плитками в форме заказа. Без скриптов видны все дни подряд — выбранное время всегда на
+экране; скрипт сворачивает их в полосу дней и при смене дня снимает время другого дня. Обязательность проверяет
+сервер: скрытое при «Lieferung» обязательное поле молча отменило бы отправку. Вход: tk_slots.{% endcomment %}
+        {% if preorder_text %}<p class="tk-note" data-preorder-first-day>{{ preorder_text }}</p>{% endif %}
+        <fieldset id="pickup-slot" class="tk-slots" data-tk-slots role="radiogroup"{% if not quote_cart %} aria-required="true"{% endif %}{% if "pickup_slot" in checkout_err %} aria-invalid="true" aria-describedby="pickup-slot-err"{% endif %}><legend class="tk-legend">{% trans "Abholzeit" %}{% if not quote_cart %} {% include "storefront/_required_mark.html" %}{% endif %}</legend>
+          {% if "pickup_slot" in checkout_err %}<p id="pickup-slot-err" class="tk-err">{% trans "Bitte wählen Sie eine Abholzeit." %}</p>{% endif %}
+          {% if tk_lost %}<p class="tk-err" role="alert">{% blocktrans with day=tk_lost|date:"l, j. E" t=tk_lost|date:"G:i" %}{{ day }}, {{ t }} Uhr ist nicht mehr frei. Bitte neu wählen.{% endblocktrans %}</p>{% endif %}<p class="text-sm font-semibold" role="status" data-tk-slot-live data-off="{% trans "Uhrzeit aufgehoben. Bitte neu wählen." %}"></p>
+          <div class="tk-days" data-tk-tabs hidden>{% for d in tk_slots %}<button type="button" class="tk-chip" data-tk-tab="{{ forloop.counter }}"{% if forloop.first and "pickup_slot" in checkout_err %} autofocus{% endif %} aria-pressed="{% if d.chosen %}true{% else %}false{% endif %}"><span class="font-head">{{ d.date|date:"D" }}</span> <small>{% if d.date == tk_today %}{% trans "heute" %}{% else %}{{ d.date|date:"j.n." }}{% endif %}</small></button>{% endfor %}</div>
+          {% for d in tk_slots %}<div class="tk-slot-day" data-tk-group="{{ forloop.counter }}" role="group" aria-labelledby="tk-g-{{ forloop.counter }}"><p id="tk-g-{{ forloop.counter }}" class="font-semibold">{{ d.date|date:"l, j. E" }}</p>
+            <div class="tk-times-row">{% for t in d.times %}<div><input type="radio" class="sr-only" name="pickup_slot"{% if forloop.first and forloop.parentloop.first and "pickup_slot" in checkout_err %} autofocus{% endif %} value="{{ t.iso }}" id="tk-s-{{ forloop.parentloop.counter }}-{{ forloop.counter }}" data-say="{{ t.at|date:"l, j. E, G:i" }} {% trans "Uhr" %}"{% if t.full %} disabled{% endif %}{% if t.chosen and not t.full %} checked{% endif %}><label class="tk-chip" for="tk-s-{{ forloop.parentloop.counter }}-{{ forloop.counter }}">{{ t.at|date:"G:i" }}{% if t.full %} <small>{% trans "voll" %}</small>{% endif %}</label></div>{% endfor %}</div></div>{% endfor %}
+        </fieldset>
+        <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
+        (function () {
+          var box = document.querySelector("[data-tk-slots]"), tabs = box.querySelector("[data-tk-tabs]");
+          var out = function () { return document.querySelector("[data-tk-when]"); };
+          var live = box.querySelector("[data-tk-slot-live]");
+          function open(n, first) {
+            var off = false;
+            tabs.querySelectorAll("[data-tk-tab]").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.tkTab === n ? "true" : "false"); });
+            box.querySelectorAll("[data-tk-group]").forEach(function (g) {
+              g.hidden = g.dataset.tkGroup !== n;
+              if (g.hidden) g.querySelectorAll("input:checked").forEach(function (i) { i.checked = false; off = true; });
+            });
+            say();
+            if (!first) live.textContent = off ? live.dataset.off : live.textContent;
+          }
+          function say() { var on = box.querySelector("input:checked"), el = out(); if (el) el.textContent = on && !box.hidden && box.offsetParent !== null ? on.dataset.say : ""; }
+          function sync() { // день — по отмеченному часу: «назад» браузера возвращает отметку после скрипта
+            var on = box.querySelector("input:checked");
+            if (on) open(on.closest("[data-tk-group]").dataset.tkGroup, true); else say();
+          }
+          tabs.hidden = false;
+          tabs.addEventListener("click", function (e) { var b = e.target.closest("[data-tk-tab]"); if (b) open(b.dataset.tkTab); });
+          box.addEventListener("change", function (e) {
+            live.textContent = ""; say();
+            // время помнит и сессия: «✕» у товара и промокод перезагружают страницу
+            var form = e.target.form, csrf = form && form.querySelector("[name=csrfmiddlewaretoken]");
+            if (e.target.name !== "pickup_slot" || !csrf) return;
+            var body = new FormData(); body.append("pickup_slot", e.target.value); body.append("csrfmiddlewaretoken", csrf.value);
+            fetch("{% url 'storefront-pickup-choice' %}", { method: "POST", body: body, credentials: "same-origin", headers: { "X-Requested-With": "fetch" } }).catch(function () {});
+          });
+          open((tabs.querySelector('[aria-pressed="true"]') || tabs.querySelector("[data-tk-tab]")).dataset.tkTab, true);
+          document.addEventListener("DOMContentLoaded", function () { setTimeout(say); });
+          window.addEventListener("pageshow", function () { setTimeout(sync); });
+          document.addEventListener("change", function (e) { if (e.target.name === "fulfillment") setTimeout(say); });
+        })();
+        </script>

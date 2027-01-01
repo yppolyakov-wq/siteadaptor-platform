@@ -92,7 +92,8 @@ def _collect_config(kit, c: Collector, kk: str) -> None:
         for field in demo_i18n._CBLOCK_TEXT_FIELDS:
             c.add("cblocks", data.get(field), f"{kk}:home_blocks[{i}].{bkey}.{field}")
         for field, keys in demo_i18n._CBLOCK_LIST_FIELDS.items():
-            for row in data.get(field) or []:
+            rows = data.get(field)  # у «Liste» `rows` — число рядов, а не строки
+            for row in rows if isinstance(rows, list) else []:
                 if isinstance(row, dict):
                     for key in keys:
                         c.add("cblocks", row.get(key), f"{kk}:home_blocks[{i}].{bkey}.{field}")

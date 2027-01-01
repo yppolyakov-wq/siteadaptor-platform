@@ -14,7 +14,9 @@ from collections import Counter
 from decimal import Decimal
 
 from django.db import transaction
+from django.utils import timezone
 
+from apps.core.sale_locks import lock_for_sale
 from apps.inventory.services import record_movement
 from apps.promotions.models import Customer
 
@@ -81,7 +83,7 @@ def _check_not_request_only(products):
             raise RequestOnly(title=str(product), pk=product.pk)
 
 
-def _add_gift(order, subtotal):
+def _add_gift(order, subtotal, presents):
     """KA-12 PR-4: строка-подарок 0 € (лимит кампании + склад) — в savepoint: кончился
     подарок между корзиной и заказом — заказ уходит без него, а не падает."""
     from apps.inventory.services import record_movement
@@ -89,13 +91,14 @@ def _add_gift(order, subtotal):
     from apps.promotions.price_layer import claim_units
     from apps.promotions.services import OutOfStock as PromoSoldOut
 
-    gift, _next, _missing = gifts.pick(subtotal)
+    gift, _next, _missing = gifts.pick(subtotal, among=presents)
     if gift is None:
         return None
     product = gift.product
     try:
         with transaction.atomic():
             claim_units(gift, 1)
+            _check_sold_out([product], timezone.localdate())
             _reserve_stock([(product, None, 1, [])])
             item = OrderItem.objects.create(
                 order=order,
@@ -138,11 +141,25 @@ class BadInscription(OutOfStock):
         self.text_limit = limit
 
 
+class SoldOutToday(OutOfStock):
+    """KA-12 E3.4: владелец отметил «Heute ausverkauft», а заказ — на этот день."""
+
+    sold_out_today = True
+
+    def __init__(self, title=""):
+        super().__init__(title=title, available=0)
+
+
+def _check_sold_out(products, day):
+    """`day` — день выдачи. Склад здесь ни при чём: отметка действует и без учёта остатка."""
+    for product in products:
+        if product.sold_out_until and product.sold_out_until >= day:
+            raise SoldOutToday(title=str(product))
+
+
 def _check_menu_days(norm, pickup_slot):
     """KA-12 GA-9: каждое блюдо должно быть в меню в день выдачи (слот → его локальная
     дата; без слота — сегодня). Проверка ДО списания склада и ёмкости окна."""
-    from django.utils import timezone
-
     if pickup_slot is None:
         day = timezone.localdate()
     elif timezone.is_aware(pickup_slot):
@@ -159,11 +176,9 @@ def _check_menu_days(norm, pickup_slot):
 def _check_lead_days(products, pickup_slot, *, delivery):
     """FB-34.12: товар со сроком нельзя забрать раньше срока. → день, раньше которого заказ
     не готов (для показа), или None. Доставка дня не выбирает — ей этот день только называют."""
-    from django.utils import timezone
-
     from . import preorder
 
-    wanted = preorder.need(products)
+    wanted = preorder.need(products, sold_out=not delivery)
     if wanted is None or not wanted.lead:
         return None
     first = wanted.first_day()
@@ -175,28 +190,28 @@ def _check_lead_days(products, pickup_slot, *, delivery):
     return first
 
 
+def _slot_day(slot):
+    return (timezone.localtime(slot) if timezone.is_aware(slot) else slot).date()
+
+
 def _reserve_stock(norm):
     """Атомарно списать остаток по позициям (R3, паттерн anti-oversell).
 
-    Блокируем строку товара/варианта (select_for_update), проверяем и списываем.
+    Строки уже взяты `lock_for_sale` (34d1); здесь — перечитать под блокировкой и списать.
     null = без учёта (не трогаем). Вызывается внутри транзакции create_order;
     при нехватке бросает OutOfStock → заказ не создаётся (откат).
     """
     from apps.catalog.models import Product, ProductVariant
 
-    # Стабильный порядок блокировок — меньше шанс дедлока при конкуренции.
     for product, variant, qty, _options in sorted(
         norm, key=lambda i: str(i[1].pk if i[1] else i[0].pk)
     ):
         if variant is not None:
-            row = ProductVariant.objects.select_for_update().get(pk=variant.pk)
+            row = ProductVariant.objects.select_for_update(no_key=True).get(pk=variant.pk)
             title = f"{product} · {variant.label}"
         else:
-            row = Product.objects.select_for_update().get(pk=product.pk)
+            row = Product.objects.select_for_update(no_key=True).get(pk=product.pk)
             title = str(product)
-        # KA-12 E3.4: «Heute ausverkauft» — заказ не принимается, даже без учёта остатка.
-        if product.sold_out_until and product.is_sold_out_today:
-            raise OutOfStock(title=title, available=0)
         if row.stock_quantity is None:
             continue  # без учёта остатка
         if row.stock_quantity < qty:
@@ -460,9 +475,10 @@ def create_order(
     # (_restore_promo_limits) и аналитика (deal_counts) читают его без правок.
     # custom_lines не трогаем (promotions.purchase кладёт маркер сам).
     line_discounts: dict[int, tuple] = {}  # строка → (акция или None, ступень, цена базы)
+    claim_totals: dict = {}
     if apply_promotions and norm:
         from apps.promotions.line_price import line_price, product_units
-        from apps.promotions.price_layer import claim_units, product_promo_map, promo_line_price
+        from apps.promotions.price_layer import product_promo_map, promo_line_price
         from apps.promotions.quantity_deals import deal_map
 
         promo_by_product = product_promo_map({p.pk for p, _v, _q, _o in norm})
@@ -472,7 +488,6 @@ def create_order(
         # Лимит кампании — скидочными штуками; склад — по сумме подстрок.
         deals = deal_map({p.pk for p, _v, _q, _o in norm})
         units = product_units((p, q) for p, _v, q, _o in norm)
-        claim_totals: dict = {}
         expanded, split_texts = [], []
         spent: Counter = Counter()
         for (product, variant, qty, options), text in zip(norm, texts, strict=True):
@@ -516,34 +531,52 @@ def create_order(
             eligibility.check(
                 [promo for promo, _qty in claim_totals.values()], email=email, phone=phone
             )
-        for promo, total_qty in claim_totals.values():
-            claim_units(promo, total_qty)
     # R3: атомарное списание; OutOfStock → откат, заказа нет. Custom-строки с
     # привязкой к товару резервируют сток тем же путём (цена всё равно из строки).
     custom_reserve = [
         (p, v, q, []) for _t, _u, q, p, v, _m, _r, _ps in custom_norm if p is not None
     ]
+    # KA-12 PR-4 (ревью): подарок — только корзине витрины: покупка по акции, Anprobe и прочие
+    # пути его не показывали — он не должен приходить к ним молча.
+    with_gift = with_gift and apply_promotions and source_channel not in ("quote", "offer")
+    # 34d1: все строки заказа — в общем порядке и до первого списания. Какой подарок выпадет,
+    # решит сумма, поэтому берём все возможные.
+    presents = []
+    if with_gift:
+        from apps.promotions import gifts
+
+        presents = gifts.possible()
+    lock_for_sale(
+        [*claim_totals, *(g.pk for g in presents)],
+        [(p, v) for p, v, _q, _o in norm + custom_reserve] + [(g.product, None) for g in presents],
+    )
+    if claim_totals:
+        from apps.promotions.price_layer import claim_units
+
+        for promo, total_qty in claim_totals.values():
+            claim_units(promo, total_qty)
     delivery = fulfillment == Order.FULFILLMENT_DELIVERY
     if delivery:
         pickup_slot = None  # KA-W1: окно самовывоза у доставки не бывает
     # KA-W1: ёмкость окна — под advisory-блокировкой в этой же транзакции;
     # SlotFull откатывает и лимит акции, и (ниже не дошедшее) списание склада.
-    from . import pickup_slots
+    from . import pickup_number, pickup_slots, preorder
 
     # KA-12 GA-9: Tageskarte по дню выдачи — и у строк акций с товаром. Не действует на
     # запрос (quote — не продажа) и на предложение владельца (offer — он сам собрал состав).
     if source_channel not in ("quote", "offer"):
         _check_menu_days(norm + custom_reserve, pickup_slot)
+    all_products = preorder.cart_products(norm + custom_reserve, combo_norm) + list(composed_of)
     # FB-34.12: срок заказа — у продажи; запрос, предложение владельца и Anprobe его не ждут
     ready_from = None
     if source_channel not in ("quote", "offer") and reserve_expires_at is None:
-        from . import preorder
-
-        ready_from = _check_lead_days(
-            preorder.cart_products(norm + custom_reserve, combo_norm) + list(composed_of),
-            pickup_slot,
-            delivery=delivery,
-        )
+        ready_from = _check_lead_days(all_products, pickup_slot, delivery=delivery)
+    # «Heute ausverkauft» — на день выдачи; магазин без окон продаёт «на сейчас». Запросу без дня
+    # отметка не мешает: день назовёт владелец.
+    by_day = preorder.day_is_chosen()
+    if source_channel != "quote" or pickup_slot or not by_day:
+        day = _slot_day(pickup_slot) if pickup_slot else ready_from
+        _check_sold_out(all_products, day if day and by_day else timezone.localdate())
     pickup_slots.claim(pickup_slot, pickup_capacity)
     _reserve_stock(norm + custom_reserve)
     customer = _get_or_create_customer(name=name, email=email, phone=phone)
@@ -557,6 +590,10 @@ def create_order(
     order = Order.objects.create(
         customer=customer,
         reference_code=_unique_order_code(),
+        # номер — тому, что забирают у прилавка: не доставке, не столику, не запросу (quote)
+        pickup_number=pickup_number.take()
+        if source_channel != "quote" and not delivery and not (table_number or "").strip()
+        else None,
         note=note,
         table_number=(table_number or "").strip()[:20],
         pickup_location="" if delivery else (pickup_location or "").strip()[:200],
@@ -740,10 +777,8 @@ def create_order(
             )
         total += unit_price * qty
     # KA-12 PR-4: «Gratis-Artikel ab Bestellwert» — та же функция, что корзина (`gifts.pick`).
-    # Только корзина витрины (ревью PR-4): покупка по акции, Anprobe и прочие пути
-    # подарок в корзине не видели — он не должен приходить к ним молча.
-    if with_gift and apply_promotions and source_channel not in ("quote", "offer"):
-        _add_gift(order, total)
+    if with_gift:
+        _add_gift(order, total, presents)
     # Промокод (A4): скидка на сумму товаров+комбо (до доставки). Гашение под
     # блокировкой (redeem_voucher) — анти-двойное-списание; сбой → без скидки.
     discount = Decimal("0")

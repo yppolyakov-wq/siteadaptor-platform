@@ -2,7 +2,7 @@
 {% load i18n %}
 {% comment %}FB-34.50.7: услуги «Heute frei» — по длительности, у каждой цена и времена ближайшего дня. Шапка, отбор
 из адреса, абонементы и свои блоки — от прайса «Preisliste».{% endcomment %}
-{% block services_h1 %}{% if minuten.today %}{% trans "Was machen wir heute?" %}{% else %}{% trans "Was darf es sein?" %}{% endif %}{% endblock %}
+{% block services_h1 %}{% if minuten.today %}{% trans "Was machen wir heute?" %}{% else %}{% trans "Was darf es sein?" context "salon" %}{% endif %}{% endblock %}
 {% block services_intro %}{% trans "Nach Minuten sortiert." %}{% if minuten.today %} {% trans "Darunter steht, wann es heute noch geht." %}{% elif minuten.day %} {% blocktrans with d=minuten.day|date:"D j.n." %}Darunter stehen freie Zeiten für {{ d }}{% endblocktrans %}{% endif %}{% endblock %}
 {% block listing_grid %}
 <div class="sp-box" data-sf-section="services">{% for g in minuten.groups %}

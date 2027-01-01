@@ -1,0 +1,11 @@
+{% load i18n siteui %}{% comment %}FB-34 F1 (дизайн «Klassik»): услуги дома — имя, о чём речь и цена колонками, без карточек.{% endcomment %}
+  <ul role="list" data-grid="services" class="{% grid_classes site 'services' %}" {% grid_attrs site 'services' count=services_preview|length more=True %}>
+    {% for s in services_preview %}
+    <li><a href="{% url 'storefront-service-slots' s.pk %}" class="group block rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gray-900">
+      <h3 class="text-xl font-bold group-hover:underline">{{ s.name_localized }}</h3>
+      {% with d=s.description_localized|striptags %}{% if d %}<p class="mt-1.5 text-gray-600">{{ d }}</p>{% endif %}{% endwith %}
+      <p class="mt-2 font-semibold tabular-nums">{% if s.price_cents %}{% blocktrans with p=s.price_eur|floatformat:2 %}{{ p }} €{% endblocktrans %}{% else %}{% trans "free" %}{% endif %}{% if s.duration_minutes %} <span class="font-normal text-gray-600">· {% blocktrans with m=s.duration_minutes %}{{ m }} min{% endblocktrans %}</span>{% endif %}</p>
+    </a></li>
+    {% endfor %}
+    {% include "storefront/_grid_more.html" with more_url=more_url %}
+  </ul>

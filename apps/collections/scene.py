@@ -57,11 +57,53 @@ def _direct(product) -> bool:
     )
 
 
-def build(slug: str, products) -> dict | None:
+def _fixed_price(product) -> bool:
+    """Одна цена при любом выборе: иначе сумма образа обещала бы то, чего нет."""
+    return bool(
+        product.in_stock
+        and product.primary_action != "request"
+        and not product.price_on_request
+        and not (
+            product.has_variants
+            and (
+                product.price_varies
+                # акция есть, но на размер со своей ценой не действует — цена зависит от выбора
+                or (
+                    getattr(product, "promo", None)
+                    and getattr(product, "promo_price", None) is None
+                )
+            )
+        )
+        and not product.has_modifiers
+    )
+
+
+def of_product(product) -> dict | None:
+    """Образ, в котором есть этот товар: первая активная подборка с фото И точками на нём, или None.
+
+    Точки отличают образ от обычной подборки («Sale», «Geschenke» с обложкой — не «So tragen wir es»)."""
+    from apps.promotions.price_layer import attach_promos
+
+    for col in product.collections.filter(is_active=True).order_by("sort_order", "name")[:10]:
+        photo = photo_of(col)
+        if not photo or not points_of(photo):
+            continue
+        goods = col.products.filter(is_active=True).select_related("category")
+        rest = list(goods.exclude(pk=product.pk)[: MAX_POINTS * 2])
+        if not rest:
+            continue
+        # сам товар — первым и при любой длине подборки: страница про него
+        rows = [*goods.filter(pk=product.pk), *rest]
+        attach_promos(rows)
+        return build(col.slug, rows, first=product.pk)
+    return None
+
+
+def build(slug: str, products, *, first=None) -> dict | None:
     """Данные образа; None — подборки или фото нет (блок остаётся обычным списком).
 
     `products` — уже с ценами акций (`attach_promos`); точка есть не у каждого товара, но в
-    списке рядом с фото стоят все."""
+    списке рядом с фото стоят все. `first` — pk товара, который обязан стоять первым."""
     col = Collection.objects.filter(slug=slug, is_active=True).first() if slug else None
     photo = photo_of(col) if col else None
     products = list(products)
@@ -77,15 +119,24 @@ def build(slug: str, products) -> dict | None:
         extra = list(col.products.filter(is_active=True, pk__in=missing))
         attach_promos(extra)
         products += extra
-    products = sorted(products, key=lambda p: str(p.pk) not in points)[:MAX_POINTS]
+    products = sorted(products, key=lambda p: (p.pk != first, str(p.pk) not in points))
+    products = products[:MAX_POINTS]
     rows = []
     for p in products:
         spot = points.get(str(p.pk))
         # строкой: число в CSS не должно получить запятую текущего языка
         x, y = (f"{v:g}" for v in spot) if spot else ("", "")
         promo = getattr(p, "promo_price", None)
-        rows.append({"p": p, "x": x, "y": y, "price": p.base_price if promo is None else promo})
+        price = p.price_from if p.has_variants else p.base_price
+        rows.append({"p": p, "x": x, "y": y, "price": price if promo is None else promo})
     direct = len(rows) > 1 and all(_direct(r["p"]) for r in rows)
+    # цена «всего образа» — только когда показан весь образ и она одна при любом выборе
+    fixed = (
+        len(rows) > 1
+        and all(_fixed_price(r["p"]) for r in rows)
+        and len({r["p"].currency for r in rows}) == 1
+        and col.products.filter(is_active=True).count() == len(rows)
+    )
     return {
         "photo": photo["url"],
         "alt": _alt(photo.get("alt")),
@@ -93,6 +144,9 @@ def build(slug: str, products) -> dict | None:
         "text": col.description_localized(),
         "rows": rows,
         "total": sum((r["price"] for r in rows), Decimal("0")) if direct else None,
+        "slug": col.slug,
+        # сумма образа: «zum Look» показывает её и там, где размеры ещё надо выбрать
+        "look_total": sum((r["price"] for r in rows), Decimal("0")) if fixed else None,
         "together": [r["p"].pk for r in rows] if direct else [],
         "currency": rows[0]["p"].currency,
     }

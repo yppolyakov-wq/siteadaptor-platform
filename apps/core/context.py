@@ -335,7 +335,8 @@ def modules_nav(request):
         if table:
             request.session["table"] = table
         storefront_table = request.session.get("table", "")
-    from apps.tenants import siteconfig
+    from apps.catalog import theke_page
+    from apps.tenants import siteconfig, sitetemplates
 
     # M20 live-preview: под ?preview=1 владелец видит несохранённый черновик из
     # конструктора (тот же источник, что и storefront_home) — значит и дизайн
@@ -385,17 +386,12 @@ def modules_nav(request):
     from apps.core import demo_switch as _demo_switch
 
     _ov_bundle_key = _demo_switch.overlay_bundle_key(request)
-    _ov_look_key = request.GET.get("look", "") if request.GET.get("preview") == "1" else ""
+    _ov_look_key = _demo_switch.overlay_look(request)
     if _ov_look_key or _ov_bundle_key:
-        from apps.tenants import sitetemplates
-
         _bundle = sitetemplates.get_bundle(_ov_bundle_key)
-        _fam = sitetemplates.get_look_family(_ov_look_key or (_bundle["look"] if _bundle else ""))
-        # FB-34.20: предпросмотр = применение — тема не под это устройство не показывается, а
-        # под устройством тема не трогает шапку и баннер (`theme_free_axes`)
+        _fam = sitetemplates.get_look_family(_ov_look_key)
+        # FB-34.60: под устройством тема не трогает шапку и баннер (`theme_free_axes`)
         _layout = _bundle.get("layout", "") if _bundle is not None else sitetemplates.layout_of(cfg)
-        if not sitetemplates.look_fits(_fam, _layout):
-            _fam = sitetemplates.get_look_family(_bundle["look"]) if _bundle else None
         if _fam is not None:
             _kept = sitetemplates.theme_free_axes(cfg) if _layout and _bundle is None else {}
             _kept_nav_style = nav_style
@@ -437,11 +433,20 @@ def modules_nav(request):
     # Панель — лениво: кабинет её не рисует и чисел товаров не считает.
     storefront_menu_row = []
     if nav_style in siteconfig.PANEL_NAV_STYLES:
-        storefront_menu = SimpleLazyObject(
-            lambda: menu_mod.mark_current(
-                menu_mod.resolve_menu(tenant, "top", _menu_cfg, panel=True), request.get_full_path()
-            )
-        )
+
+        def _panel_menu():
+            items = menu_mod.resolve_menu(tenant, "top", _menu_cfg, panel=True)
+            look = (cfg.get("design") or {}).get("look")
+            if look in ("lookbook", "marke", "outlet"):
+                items = menu_mod.with_goods(tenant, items)
+            if look == "outlet":
+                shown = modules.is_module_active(tenant, "orders") or (
+                    cfg.get("menu_show_prices") is not False
+                )
+                items = menu_mod.with_low_prices(tenant, items, prices=shown)
+            return menu_mod.mark_current(items, request.get_full_path())
+
+        storefront_menu = SimpleLazyObject(_panel_menu)
         storefront_menu_row = SimpleLazyObject(
             lambda: menu_mod.panel_row(
                 storefront_menu,
@@ -458,6 +463,9 @@ def modules_nav(request):
     # Только если секция hero включена (иначе зря тянем картинку).
     hero_enabled = any(s["key"] == "hero" and s["enabled"] for s in cfg["sections"])
     hero_preload = cfg["hero_image"] if hero_enabled else ""
+    layout = (cfg.get("design") or {}).get("layout")
+    if layout == "speisekarte" or layout == "lieferung" and cfg.get("hero_style") == "split":
+        hero_preload = ""  # первый экран — фото блюда дня: оно само в HTML с высоким приоритетом
     # S3: «обложка» раздела — интро/hero над лендингом архетипа (по текущему
     # url_name). Рендерится один раз в _base.html, поверх любого лендинга.
     archetype_cover = {}
@@ -589,6 +597,20 @@ def modules_nav(request):
                 storefront_nav_cta = {"label": _pi["label"], "url": reverse(_pi["landing"])}
             except NoReverseMatch:
                 storefront_nav_cta = None
+        # FB-34.20.4: у дизайнов ресторана кнопка шапки ведёт сразу к столу, если он есть онлайн
+        if (cfg.get("design") or {}).get("layout") in (
+            "speisekarte",
+            "lieferung",
+        ) and modules.is_module_active(tenant, "booking"):
+            from django.utils.translation import gettext
+
+            from apps.tenants.templatetags.siteui import online_party_choices
+
+            if online_party_choices(request):
+                storefront_nav_cta = {
+                    "label": gettext("Tisch reservieren"),
+                    "url": reverse("storefront-tisch"),
+                }
     # DS-6/DS-10: глобальный поиск в шапке. Ведёт в листинг ГЛАВНОГО модуля
     # архетипа (номера у отеля, услуги у салона, события у организатора, иначе
     # каталог) — DS-10 убрал поле поиска из тулбаров листингов, и жёсткая
@@ -753,6 +775,9 @@ def modules_nav(request):
         "storefront_look": (cfg.get("design") or {}).get("look", ""),
         # FB-34.20: устройство страниц (body data-sf-layout) — от темы не зависит; "" = прежние.
         "storefront_layout": (cfg.get("design") or {}).get("layout", ""),
+        "storefront_shop_page": sitetemplates.is_shop_page(cfg),
+        # FB-34.26: время и сумма в шапке «Theke» — считает только её шаблон
+        "storefront_tk_head": lambda: theke_page.head(request, _cart_count(request)),
         # DL-8e: пилюля «Design testen» — только на демо-тенантах.
         "storefront_demo_design": _demo_design_ctx(request, tenant),
         # O-2: дефолтный вид выбора вариантов ("" = выпадающий список). Товар

@@ -9,6 +9,8 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import F, Q, Sum
 
+from apps.core.sale_locks import lock_for_sale
+
 from .models import Lot, StockMovement
 
 
@@ -266,10 +268,10 @@ def apply_manual_movement(
 
     with transaction.atomic():
         if variant is not None:
-            locked = ProductVariant.objects.select_for_update().get(pk=variant.pk)
+            locked = ProductVariant.objects.select_for_update(no_key=True).get(pk=variant.pk)
             prod = locked.product
         else:
-            locked = Product.objects.select_for_update().get(pk=product.pk)
+            locked = Product.objects.select_for_update(no_key=True).get(pk=product.pk)
             prod = locked
         current = locked.stock_quantity or 0
         if set_absolute is not None:
@@ -403,7 +405,7 @@ def consume_fefo(product, variant=None, *, qty):
     lots = list(
         _lot_qs(product, variant)
         .filter(qty_remaining__gt=0)
-        .select_for_update()
+        .select_for_update(no_key=True)
         .order_by(F("mhd").asc(nulls_last=True), "created_at")
     )
     for lot in lots:
@@ -429,7 +431,7 @@ def restore_fefo(product, variant=None, *, qty):
     remaining = qty
     lots = list(
         _lot_qs(product, variant)
-        .select_for_update()
+        .select_for_update(no_key=True)
         .order_by(F("mhd").asc(nulls_last=True), "created_at")
     )
     for lot in lots:
@@ -451,9 +453,14 @@ def writeoff_lot(lot_pk, *, actor="", note=""):
     списанное кол-во (0 = партия уже пуста / не найдена)."""
     with transaction.atomic():
         try:
-            lot = Lot.objects.select_for_update().filter(pk=lot_pk).first()
+            target = Lot.objects.filter(pk=lot_pk).values_list("product_id", "variant_id").first()
         except (ValueError, ValidationError):  # некорректный UUID из POST
             return 0
+        if target is None:
+            return 0
+        # 34d2: сначала товар, потом партия — как продажа (она гасит партии под строкой товара)
+        lock_for_sale(targets=[target])
+        lot = Lot.objects.select_for_update(no_key=True).filter(pk=lot_pk).first()
         if lot is None or lot.qty_remaining <= 0:
             return 0
         qty = lot.qty_remaining
@@ -551,6 +558,8 @@ def produce(
     total_cost = Decimal("0")
     cost_known = True
     with transaction.atomic():
+        # 34d2: сырьё и готовое — все строки сразу, в общем порядке с продажей
+        lock_for_sale(targets=[*((p, v) for p, v, _q in rows), (output_product, output_variant)])
         for p, v, q in rows:
             ek = v.cost_value if v is not None else p.cost_price
             if ek is None:

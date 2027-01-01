@@ -37,7 +37,7 @@ radius 16 с мягкой тенью; порядковый номер (SH-12) и
           {% if tx.has_problem %}<span class="text-xs font-medium text-red-600">· ⚠️ {% trans "Problem — Kunde wartet" %}</span>{% endif %}
           {% if tx.large_party %}<span class="text-xs font-medium text-amber-700" data-large-party>· 👥 {% trans "Gruppenanfrage" %}</span>{% endif %}
         </a>
-        <p class="text-xs text-gray-500 truncate">{% if tx.customer %}👤 {{ tx.customer }} · {% endif %}#{{ tx.reference_code }}{% if tx.when %} · 📅 {{ tx.when|date:"d.m.y" }}{% endif %}</p>
+        <p class="text-xs text-gray-500 truncate">{% if tx.customer %}👤 {{ tx.customer }} · {% endif %}{% if tx.pickup_number %}{% trans "Nr." %} {{ tx.pickup_number }} · {% endif %}#{{ tx.reference_code }}{% if tx.when %} · 📅 {{ tx.when|date:"d.m.y" }}{% endif %}</p>
       </div>
       <div class="flex items-center gap-2 shrink-0">
         {% if tx.subtotal_display %}<span class="text-xs font-medium tabular-nums">{{ tx.subtotal_display }}</span>{% endif %}

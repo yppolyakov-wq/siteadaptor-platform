@@ -18,6 +18,13 @@ from apps.tenants.tests.factories import TenantFactory
 pytestmark = pytest.mark.django_db
 
 
+@pytest.fixture
+def bella_vista(monkeypatch):
+    """FB-34.20.5: ключ `restaurant` — гастхаус; прежний кит остаётся основой (пиццерия, .7) и
+    проверяется целиком, как раньше."""
+    monkeypatch.setitem(demo_kits.KITS, "restaurant", demo_kits.RESTAURANT)
+
+
 def _tenant():
     return TenantFactory(schema_name="public", slug="x", name="X", business_type="restaurant")
 
@@ -212,6 +219,7 @@ def test_demo_image_is_themed_and_deterministic():
     assert url == "/medien/demo.svg?kw=unfotografiertes+gericht&w=800&h=600&lock=5"
 
 
+@pytest.mark.usefixtures("bella_vista")
 def test_apply_restaurant_kit_builds_full_site():
     tenant = _tenant()
     assert demo_kits.apply_kit(tenant, "restaurant") is True
@@ -250,6 +258,7 @@ def test_apply_restaurant_kit_builds_full_site():
     assert cfg["nav"]["style"] == "classic"
 
 
+@pytest.mark.usefixtures("bella_vista")
 def test_restaurant_kit_seeds_pizza_modifiers():
     """Конструктор блюда (A4): пицца получает группы модификаторов с опциями."""
     tenant = _tenant()
@@ -272,6 +281,7 @@ def test_restaurant_kit_seeds_pizza_modifiers():
     assert ModifierGroup.objects.filter(is_active=True).count() >= 5
 
 
+@pytest.mark.usefixtures("bella_vista")
 def test_restaurant_kit_sets_dish_badges():
     """T1: бейджи блюд (Tagesgericht/Neu) проставлены в демо."""
     tenant = _tenant()
@@ -281,6 +291,7 @@ def test_restaurant_kit_sets_dish_badges():
     assert pizza_veg.badge == "neu" and pizza_veg.badge_label == "Neu"
 
 
+@pytest.mark.usefixtures("bella_vista")
 def test_restaurant_kit_enables_orders_and_delivery():
     """Демо-ресторан показывает онлайн-заказ: модуль orders включён + доставка с зонами."""
     tenant = _tenant()
@@ -297,6 +308,7 @@ def test_restaurant_kit_enables_orders_and_delivery():
     assert {"40721", "40724"} <= plz
 
 
+@pytest.mark.usefixtures("bella_vista")
 def test_restaurant_kit_seeds_events_catering_loyalty():
     """Демо-ресторан показывает события, кейтеринг (jobs) и лояльность."""
     from apps.events.models import Event
@@ -320,6 +332,7 @@ def test_restaurant_kit_seeds_events_catering_loyalty():
     assert program.stamps_required == 10 and program.reward_label == "1 Gratis-Pizza"
 
 
+@pytest.mark.usefixtures("bella_vista")
 def test_restaurant_kit_seeds_bookable_table():
     """Бронь столика работает: ресурс + недельное расписание → /termin/ даёт слоты.
 
@@ -978,6 +991,7 @@ def test_hotel_kit_seeds_stayunit_i18n_overlays():
     assert unit.name_i18n.get("en") == "Double room lake view"  # DL-3: +ru/uk/tr рядом
 
 
+@pytest.mark.usefixtures("bella_vista")
 def test_restaurant_kit_seeds_combos_with_i18n():
     from apps.catalog.models import Combo
 
@@ -1363,6 +1377,7 @@ def test_cafe_new_ideology_compact_section_styles():
     assert styles.get("cta") == "cards" and styles.get("usp_bar") == "cards"
 
 
+@pytest.mark.usefixtures("bella_vista")
 def test_restaurant_new_ideology_section_styles():
     t = TenantFactory(slug="ni4", name="NI4", business_type="restaurant")
     assert demo_kits.apply_kit(t, "restaurant")
@@ -1808,3 +1823,27 @@ def test_every_kit_slide_photo_is_accepted_by_the_banner_library():
         for i, hero in enumerate(kit.heroes or []):
             url = demo_kits.demo_image(hero.get("image_kw", ""), w=1600, h=600, lock=980 + i)
             assert _SAFE_IMAGE_URL.match(url), (key, url)
+
+
+def _named_items(node):
+    """Товары кита на любой глубине разделов."""
+    if isinstance(node, dict):
+        if "price" in node and isinstance(node.get("name"), str):
+            yield node
+        else:
+            for child in node.values():
+                yield from _named_items(child)
+    elif isinstance(node, (list, tuple)):
+        for child in node:
+            yield from _named_items(child)
+
+
+def test_facts_and_featured_names_survive_the_seeder():
+    """Сидер идёт мимо формы: пятая строка цифр пропала бы молча, опечатка в `featured` — тоже."""
+    for key, kit in demo_kits.KITS.items():
+        items = list(_named_items(kit.categories))
+        assert items or not kit.featured, key
+        assert set(kit.featured) <= {i["name"] for i in items}, key
+        for item in items:
+            rows = [r for r in (item.get("facts") or "").splitlines() if r.strip()]
+            assert len(rows) <= Product.FACTS_MAX, (key, item["name"])

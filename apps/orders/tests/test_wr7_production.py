@@ -101,3 +101,13 @@ def test_deleted_product_keeps_name_and_boundary_date_is_safe():
         username=f"u-{uuid.uuid4().hex[:8]}", password="pw1234567"
     )
     assert views.production(request).status_code == 200
+
+
+def test_line_without_a_product_keeps_its_own_name():
+    """FB-34.D3: упаковка и свободная сборка — две строки со своими названиями, а не «—»."""
+    day = timezone.localdate()
+    for title, qty in (("Geschenkverpackung", 1), ("Platte für 30", 30)):
+        order = _order(None, qty, day=day)
+        order.items.update(title_snapshot=title)
+    rows = [(r.name, r.todo) for r in production.production_list(day)]
+    assert rows == [("Platte für 30", 30), ("Geschenkverpackung", 1)]

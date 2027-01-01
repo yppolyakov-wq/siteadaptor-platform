@@ -8,7 +8,7 @@ detail-панели master-detail. Рендерится СКРЫТЫМ <template
 <template data-peek>
   <div class="flex items-start justify-between gap-2 mb-3">
     <div>
-      <p class="text-base font-bold tabular-nums">#{{ tx.reference_code }}</p>
+      <p class="text-base font-bold tabular-nums">{% if tx.pickup_number %}{% trans "Nr." %} {{ tx.pickup_number }} · {% endif %}#{{ tx.reference_code }}</p>
       {% if section.label %}<p class="text-xs text-gray-500">{{ section.label }}</p>{% endif %}
     </div>
     <span class="ui-badge {{ tx.pipeline_stage|stage_badge }}">{{ tx.status_label }}</span>

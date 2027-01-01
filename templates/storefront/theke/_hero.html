@@ -1,0 +1,9 @@
+{% load i18n siteui %}{% comment %}FB-34.22: первый экран — сначала день и час. Без выбора и на общей (кэшируемой) странице заголовок
+нейтральный или свой из баннера. Фото и подпись — из баннера владельца.{% endcomment %}<section class="tk-hero" data-tk-hero>
+  <div class="tk-hero-text">
+    <h1{% if not bag_slot and not lead.from_banner %} data-edit="hero_title"{% endif %}>{% if bag_slot %}{{ bag_slot|date:"l, G:i" }}.<br>{% trans "Tüte fertig." %}{% elif lead.title %}{{ lead.title }}{% elif tk_days %}{% trans "Wann holen Sie ab?" %}{% else %}{{ request.tenant.name }}{% endif %}</h1>
+    {% if lead.text %}<p class="tk-lead whitespace-pre-line"{% if not lead.from_banner and "hero" not in sample_wrapped %} data-edit="hero_text"{% endif %}>{{ lead.text }}</p>{% elif tk_days %}<p class="tk-lead">{% trans "Tag und Uhrzeit wählen, Tüte füllen, abholen. Ohne Schlange." %}</p>{% endif %}
+    {% if tk_days %}{% include "storefront/theke/_day_picker.html" with next="/#theke" %}<p class="tk-mute mt-3 text-sm">{% trans "Reserviert ist die Zeit erst mit der Bestellung." %}</p>{% else %}{% include "storefront/sections/_hero_cta.html" with cta_label=lead.button_label cta_href=lead.href %}{% endif %}
+  </div>
+  {% if lead.image %}<div class="tk-hero-photo"><img src="{{ lead.image }}" alt="" fetchpriority="high" decoding="async"></div>{% endif %}
+</section>

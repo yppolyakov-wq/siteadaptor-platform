@@ -1,0 +1,222 @@
+exec(open("/home/user/siteadaptor-platform/docs/design/fb34-bakery-cafe/basis.py.txt").read())
+# Café „Mirabell" in Hilden: Vanille als Grund, Heidelbeere für alles Wählbare; Quicksand + Inter. Heute: Dienstag, 9. März 2027, 14:20 Uhr.
+from math import cos, pi, sin
+CSS = basis_css("Quicksand", "quicksand-latin-700", 700, "--i:#2a2145;--m:#655c80;--r:#4c2f91;--p:#fff7df;--y:#ffe7a1;--g:#ebe4fb;--l:#4c2f9126") + """<style>
+body{background:var(--p)}p{text-wrap:pretty}h1{font-size:88px;line-height:1.02}h2{font-size:50px}h3{font-size:23px}.n{font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.lg{font-size:32px;color:var(--r);letter-spacing:-.03em;white-space:nowrap}a{color:var(--r);font-weight:600;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px;white-space:nowrap}
+.b{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:56px;padding:0 26px;border-radius:28px;background:var(--r);color:#fff;font-weight:600;white-space:nowrap}.b.li{background:var(--g);color:var(--r)}.b.wt{background:#fff;color:var(--r)}.b.va{background:var(--y);color:var(--i)}.b.kl{height:46px;padding:0 18px;font-size:16px}
+.nv{display:flex;gap:2px}.nv span{height:46px;display:flex;align-items:center;padding:0 17px;border-radius:23px;font-weight:550;white-space:nowrap}.nv .on{background:var(--g);color:var(--r)}
+.ha{width:var(--w);position:relative;margin:0 auto;display:flex;flex-direction:column;align-items:center;flex:none}
+.kn{width:calc(var(--w)*.095);min-width:14px;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 12%,#cfc1f2 48%,#8f78cf);box-shadow:0 2px 6px #4c2f9133}
+.kn+u{width:calc(var(--w)*.05);height:calc(var(--w)*.03);background:#c9bbee;margin-top:-1px}
+.gl{width:100%;aspect-ratio:1/1.02;position:relative;border-radius:50% 50% 5% 5%/60% 60% 5% 5%;background:linear-gradient(120deg,#fff,#e4dbfa 45%,#fff 80%);padding:max(5px,calc(var(--w)*.026));box-shadow:0 0 0 1.5px #b9a8e6,0 18px 40px -18px #4c2f9155}
+.ph{width:100%;height:100%;overflow:hidden;border-radius:50% 50% 4% 4%/60% 60% 4% 4%;position:relative}
+.ph:after{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 26px 5px #ffffffa8;background:radial-gradient(ellipse 9% 27% at 14% 45%,#ffffffc4 35%,#fff0 100%),linear-gradient(100deg,#ffffff4d 5%,#fff0 26%,#fff0 80%,#ffffff40 97%)}
+.pl{width:114%;height:max(9px,calc(var(--w)*.045));border-radius:6px 6px 50% 50%/6px 6px 100% 100%;background:linear-gradient(#fff,#ddd2f7);box-shadow:0 0 0 1px #c6b8ec}
+.sf{width:13%;background:linear-gradient(90deg,#d8ccf5,#fff 45%,#c9bbee);clip-path:polygon(0 0,100% 0,72% 55%,100% 100%,0 100%,28% 55%)}
+.fu{width:48%;height:max(6px,calc(var(--w)*.028));border-radius:50% 50% 4px 4px/100% 100% 4px 4px;background:linear-gradient(#fff,#d3c6f3);box-shadow:0 0 0 1px #c6b8ec}
+.aus .ph img{filter:grayscale(1);opacity:.42}.aus .gl{background:#eeecf2;box-shadow:0 0 0 1.5px #c9c5d4}.aus .kn,.aus .kn+u,.aus .pl,.aus .sf,.aus .fu{filter:grayscale(1)}.aus h3{color:var(--m)}
+.re{display:inline-flex;align-items:center;gap:10px;font-weight:650;white-space:nowrap}.re svg{flex:none}
+.bogen{background:var(--g);border-radius:50% 50% 0 0/130px 130px 0 0;padding:120px 0 104px;margin-top:120px}
+.br{height:16px;border-radius:8px;background:linear-gradient(#fff,#d9cef6);box-shadow:0 0 0 1px #c6b8ec,0 16px 26px -14px #4c2f9144}
+.um{display:inline-flex;background:#fff;border-radius:30px;padding:5px;gap:4px}.um span{height:48px;padding:0 22px;border-radius:24px;display:flex;align-items:center;font-weight:600;white-space:nowrap}.um .on{background:var(--r);color:#fff}
+.ru{border-radius:50%;overflow:hidden;flex:none}.wk{background:#fff;border-radius:40px;padding:36px}
+.st{width:60px;height:56px;border-radius:20px;background:var(--g);display:grid;place-items:center;font-size:21px}.st.on{background:var(--r);color:#fff}
+.in{height:58px;border-radius:22px;background:var(--p);display:flex;align-items:center;padding:0 20px;margin-top:6px}
+.ur{position:relative;width:100%;height:calc(var(--R) + 84px);--R:290px}.ur .z{position:absolute;left:calc(50% + var(--R)*var(--c));top:calc(var(--R) + 34px - var(--R)*var(--s));transform:translate(-50%,-50%);width:104px;height:58px;border-radius:29px;background:#fff;display:grid;place-items:center;font-size:20px}.ur .z.on{background:var(--r);color:#fff;width:124px;height:68px;border-radius:34px;font-size:25px}
+.ur .bo{position:absolute;left:50%;top:34px;width:calc(var(--R)*2);height:var(--R);transform:translateX(-50%);border-radius:var(--R) var(--R) 0 0;background:linear-gradient(120deg,#ffffffd9,#ebe4fb 60%,#fff);box-shadow:0 0 0 2px #b9a8e6}
+.ur .un{position:absolute;left:50%;top:calc(var(--R) + 34px);width:calc(var(--R)*2 + 130px);max-width:100%;height:18px;transform:translateX(-50%);border-radius:6px 6px 50% 50%/6px 6px 100% 100%;background:linear-gradient(#fff,#d3c6f3);box-shadow:0 0 0 1px #c6b8ec}
+.punkt{position:absolute;width:32px;height:32px;margin:-16px 0 0 -16px;border-radius:50%;background:#fff;color:var(--r);display:grid;place-items:center;font-size:16px;z-index:3;box-shadow:0 2px 8px #2a214555}
+.bar{display:none}.ft{background:var(--g);padding:64px 0 44px}
+.hero .ha{margin:0}.hero{display:flex;justify-content:space-between;align-items:flex-end;padding:0 26px}.sch{display:flex;justify-content:space-between;padding:26px 0 0}
+@media(max-width:500px){h1{font-size:46px}h2{font-size:33px}h3{font-size:20px}.lg{font-size:25px}.ha{--w:var(--mw)!important}.bogen{padding:72px 0 60px;margin-top:72px;border-radius:50% 50% 0 0/46px 46px 0 0}.wk{padding:24px 20px;border-radius:30px}
+.nv{overflow:hidden;padding-left:16px}.nv span{padding:0 19px;flex:none}.ft{padding:44px 0 124px}.ur{--R:146px}.ur .z{width:66px;height:46px;font-size:17px}.ur .z.on{width:80px;height:54px;font-size:20px}.um{display:flex}.um span{flex:1;justify-content:center;padding:0 8px}
+.bar{display:block;position:fixed;left:0;right:0;bottom:0;background:#fff;padding:10px 16px 14px;box-shadow:0 -8px 30px #2a214522;z-index:9;border-radius:26px 26px 0 0}.bar .b{width:100%;height:58px;border-radius:29px;justify-content:space-between;padding:0 24px}.st{flex:1}}
+</style>"""
+TEL, ADR = "02103 555 01 42", "Mittelstraße 27, 40721 Hilden"
+NV = ["Heute da", "Ganze Kuchen", "Kaffee und Tee", "Morgen", "Unser Café"]
+def eu(c): return f"{c // 100},{c % 100:02d}&nbsp;€"
+
+
+# Kuchen: Name, Beschreibung, Allergene, Foto, Ausschnitt, Zoom, Stück (Cent), ganz (Cent), Stücke je Kuchen, davon da, Form (r rund, b Blech), weg seit
+K = {k[0]: k for k in [
+    ("Schwarzwälder", "Sauerkirschen, Sahne, Kirschwasser", "Weizen, Ei, Milch, Soja", "black-forest-cake", "0% 50%", None, 460, 4900, 12, 4, "r", ""),
+    ("Erdbeer-Biskuit", "Erdbeerkonfitüre und Sahne", "Weizen, Ei, Milch", "strawberry-cake", "78% 50%", None, 420, 4500, 12, 7, "r", ""),
+    ("Schokoladentorte", "saftig, mit Zartbitter überzogen", "Weizen, Ei, Milch, Soja", "chocolate-cake", "72% 50%", None, 440, 4700, 12, 2, "r", ""),
+    ("Erdbeer-Käsetorte", "Frischkäse auf Schokokeks", "Weizen, Milch, Soja", "vegan-cheesecake", "0% 50%", (1.3, "8% 68%"), 470, 5100, 12, 3, "r", ""),
+    ("Apfelkuchen", "saftig, mit Schmandguss", "Weizen, Ei, Milch", "apple-strudel", "50% 50%", None, 380, 4100, 12, 12, "r", ""),
+    ("Bienenstich", "Vanillecreme, Honig und Mandeln", "Weizen, Ei, Milch, Mandeln", "bee-sting-cake", "50% 40%", (1.3, "50% 24%"), 390, 4200, 12, 5, "b", ""),
+    ("Zitronenschnitte", "säuerlich, dünn glasiert", "Weizen, Ei, Milch", "cake", "58% 50%", (1.25, "55% 80%"), 320, 4600, 16, 9, "b", ""),
+    ("Walnussstrudel", "Birne, Rosinen und Walnuss", "Weizen, Milch, Walnuss", "porridge", "45% 50%", None, 430, 3200, 8, 8, "b8", ""),
+    ("Heidelbeer-Cashew", "vegan, kühl und cremig", "Cashew, Mandeln", "vegan-cake", "55% 50%", (1.65, "53% 88%"), 490, 5400, 12, 6, "b", ""),
+    ("Käsekuchen", "ohne Boden, hoch gebacken", "Ei, Milch", "cheesecake", "60% 100%", (2.05, "100% 100%"), 390, 4200, 12, 0, "r", "13:10"),
+    ("Tiramisu-Torte", "Mascarpone und Espresso", "Weizen, Ei, Milch", "tiramisu", "40% 50%", (1.45, "48% 38%"), 460, 4900, 12, 0, "r", "14:05")]}
+DA = [k for k in K if K[k][9]]
+WEG = [k for k in K if not K[k][9]]
+GANZ = [k for k in K if K[k][9] == K[k][8]]
+SUM = sum(k[9] for k in K.values())
+assert GANZ == ["Apfelkuchen", "Walnussstrudel"] and len(DA) == 9 and SUM == 56
+D = {"Espresso": ("espresso", 260, "50% 50%"), "Filterkaffee": ("kaffee-morgenlicht-filter", 320, "50% 40%"), "Cappuccino": ("latte-art", 380, "50% 50%"), "Latte macchiato": ("latte", 420, "50% 50%"), "Kräutertee": ("herbal-tea", 360, "50% 50%")}
+ZAHL = {2: "Zwei", 9: "Neun", 11: "Elf"}
+
+
+def haube(k, w, mw=None, st=30, extra="", z=None):
+    x = K[k]
+    return (f"<div class='ha' style='--w:{w}px;--mw:{mw or w}px'><i class='kn'></i><u></u><div class='gl'><div class='ph'>{im(x[3], x[4], z or x[5])}</div>{extra}</div><i class='pl'></i>"
+            + (f"<i class='sf' style='height:{st}px'></i><i class='fu'></i>" if st else "") + "</div>")
+
+
+def rest(k, s=34, wahl=0, weg=0):
+    """Kuchen von oben: dunkel = noch da, gelb = gewählt, hell = schon verkauft."""
+    x = K[k]
+    n, da, f = x[8], x[9] - weg, x[10]
+    def fa(i): return "#f5b93a" if i < wahl else "#4c2f91" if i < da else "#d5caf1"
+    if f == "r":
+        g, r = "", 48
+        for i in range(n):
+            a, b = 2 * pi * i / n - pi / 2, 2 * pi * (i + 1) / n - pi / 2
+            m = (a + b) / 2
+            x0, y0 = 50 + 3.5 * cos(m), 50 + 3.5 * sin(m)
+            g += f"<path d='M{x0:.1f} {y0:.1f}L{x0 + (r - 4) * cos(a + .05):.1f} {y0 + (r - 4) * sin(a + .05):.1f}A{r - 4} {r - 4} 0 0 1 {x0 + (r - 4) * cos(b - .05):.1f} {y0 + (r - 4) * sin(b - .05):.1f}z' fill='{fa(i)}'/>"
+        return f"<svg width='{s}' height='{s}' viewBox='0 0 100 100'>{g}</svg>"
+    c, z = (4, 2) if f == "b8" else (4, n // 4)
+    bw, bh = 100 / c, 100 / z if z > 2 else 34
+    o = 0 if z > 2 else 16
+    return f"<svg width='{s}' height='{s}' viewBox='0 0 100 100'>" + "".join(f"<rect x='{i % c * bw + 2:.1f}' y='{o + i // c * bh + 2:.1f}' width='{bw - 4:.1f}' height='{bh - 4:.1f}' rx='5' fill='{fa(i)}'/>" for i in range(n)) + "</svg>"
+
+
+def noch(k, s=34):
+    return f"<span class='re'>{rest(k, s)}noch {K[k][9]} Stück</span>"
+
+
+def kopf(on, teller=0):
+    nv = "".join(f"<span class='{'on' if i == on else ''}'>{a}</span>" for i, a in enumerate(NV))
+    t = f"<span class='b {'va' if teller else 'wt'} kl de'>{sv('c' if teller else 'n', 18) if teller else ''}Mein Teller{f': {teller} Stück' if teller else ''}</span>"
+    return f"""<header style='padding:16px 0'><div class='w fl sp'><div class='fl' style='gap:18px'><span class='b' style='height:50px;padding:0 20px'>{sv('m')}Menü</span><span class='lg'>Mirabell</span></div><nav class='nv de'>{nv}</nav>
+<span class='fl'><span class='re de' style='font-weight:550;margin-right:8px'>{sv('t', 18)}offen bis 18 Uhr</span>{t}<span class='b {'va' if teller else 'wt'} kl mo' style='height:50px'>Teller {teller}</span></span></div><nav class='nv mo' style='margin-top:12px'>{nv}</nav></header>"""
+
+
+FT = f"""<footer class='ft'><div class='w'><div class='g g1' style='grid-template-columns:2fr 1fr 1fr'><div><span class='lg'>Mirabell</span><p style='margin-top:10px'>{ADR}<br>Dienstag bis Sonntag 10–18 Uhr, Montag Ruhetag<br>{TEL}</p></div>
+<div style='line-height:2.1'>{'<br>'.join(NV)}</div><div style='line-height:2.1'>Allergene<br>Impressum<br>Datenschutz<br>AGB und Widerruf</div></div><p class='mu sm' style='margin-top:36px'>Alle Preise inklusive Mehrwertsteuer. In unserer Backstube verarbeiten wir auch Nüsse, Sesam und Soja.</p></div></footer>"""
+
+
+def bar(a, b): return f"<div class='bar'><span class='b'><span>{a}</span><span class='pr'>{b}</span></span></div>"
+
+
+# 1 Startseite
+HERO = [("Schwarzwälder", 236, 34), ("Bienenstich", 262, 74), ("Erdbeer-Biskuit", 380, 46), ("Heidelbeer-Cashew", 262, 74), ("Schokoladentorte", 236, 34)]
+def schild(k, gross=0):
+    return f"<h3 {'style=font-size:28px' if gross else ''}>{k}</h3><p class='pr' style='margin:4px 0 8px'>{eu(K[k][6])}</p>{noch(k)}"
+theke = f"""<div class='de' style='display:block'><div class='w'><div class='hero'>{''.join(haube(k, w, None, s) for k, w, s in HERO)}</div></div><div style='background:#fff;box-shadow:0 -1px 0 #c6b8ec,0 24px 40px -30px #4c2f9166'><div style='height:12px;background:linear-gradient(#d9cef6,#fff)'></div>
+<div class='w' style='padding-bottom:30px'><div class='sch' style='padding:20px 0 0'>{''.join(f"<div style='width:{w + 52}px;text-align:center'>{schild(k, w > 300)}</div>" for k, w, s in HERO)}</div></div></div></div>
+<div class='mo' style='flex-direction:column'><div class='w'>{haube('Erdbeer-Biskuit', 250, 250, 26)}</div><div style='background:#fff;margin-top:0;border-top:10px solid #d9cef6;text-align:center;padding:16px 0 18px'>{schild('Erdbeer-Biskuit', 1)}</div>
+<div class='w g' style='grid-template-columns:1fr 1fr;gap:34px 18px;padding-top:32px;text-align:center'>{''.join(f"<div>{haube(k, 146, 146, 18)}<div style='margin-top:14px'>{schild(k)}</div></div>" for k, w, s in HERO if w < 300)}</div></div>"""
+PAAR = [("Apfelkuchen", "Filterkaffee", "Schmand mag es schlicht und schwarz."), ("Walnussstrudel", "Cappuccino", "Nuss, Birne und viel Milchschaum."), ("Zitronenschnitte", "Kräutertee", "Sauer trifft Rosmarin.")]
+def paar(k, d, t):
+    f, p, o = D[d]
+    return f"""<div style='text-align:center'><div class='fl' style='justify-content:center;align-items:flex-end;gap:0'><div style='z-index:2'>{haube(k, 212, 164, 0)}</div><div class='ru' style='width:40%;max-width:158px;aspect-ratio:1;margin-left:-8px;border:7px solid #fff;margin-bottom:-14px;z-index:3'>{im(f, o)}</div></div>
+<h3 style='margin-top:36px'>{k} und {d}</h3><p style='margin:6px 0 10px'>{t}</p><p><b class='pr'>{eu(K[k][6] + p)}</b> <span class='mu'>zusammen</span></p></div>"""
+def ganz(k, t):
+    return f"""<div class='wk fl' style='gap:36px'><span class='de'>{rest(k, 190)}</span><span class='mo'>{rest(k, 92)}</span><div><h3 style='font-size:28px'>{k}</h3><p style='margin:6px 0 14px'>{t}</p><span class='fl' style='flex-wrap:wrap;gap:12px 18px'><b class='n' style='font-size:28px;white-space:nowrap'>{eu(K[k][7])}</b><span class='b li kl'>Ganz mitnehmen</span></span></div></div>"""
+home = kopf(0) + f"""<section style='text-align:center;padding:40px 0 0'><div class='w'><h1>Heute unter der Haube</h1><p style='font-size:20px;margin:16px auto 0;max-width:760px'>{SUM} Stück von {ZAHL[len(DA)].lower()} Kuchen sind gerade noch da. Gezählt um 14:20&nbsp;Uhr.</p></div>
+<div style='margin-top:36px'>{theke}</div><div class='w' style='margin-top:36px'><span class='b de'>Ganze Vitrine ansehen{sv('r')}</span><p class='mu' style='margin-top:14px'>Lieblingsstück aussuchen, Uhrzeit sagen, wir stellen es zurück.</p></div></section>
+<section class='bogen'><div class='w'><h2 style='text-align:center'>Was trinken Sie dazu?</h2><div class='g g1' style='grid-template-columns:repeat(3,minmax(0,1fr));gap:48px;margin-top:56px'>{''.join(paar(*p) for p in PAAR)}</div></div></section>
+<section class='w sec'><div class='g g1' style='grid-template-columns:400px minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:center'><div style='padding-right:20px'><h2>{ZAHL[len(GANZ)]} sind noch ganz</h2><p style='margin:14px 0 18px'>Und dürfen heute im Karton mit nach Hause. Jeden anderen Kuchen backen wir Ihnen bis Donnerstag, 11.&nbsp;März.</p><a>Ganzen Kuchen vorbestellen</a></div>{ganz('Apfelkuchen', '12 Stück, um zwei gebacken')}{ganz('Walnussstrudel', '8 Stück, mit Birne')}</div></section>
+<section class='w sec'><div class='g g1' style='grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:72px;align-items:center'><div class='p' style='aspect-ratio:1.55;border-radius:44px'>{im('coffee-cafe', '38% 50%')}</div><div><h2>Hanna zählt mit</h2><p style='margin:16px 0 22px;font-size:18px'>Geht ein Stück über die Theke, tippt Hanna es an. Darum stimmt die Zahl unter der Haube. Was abends übrig ist, bekommt der Tafelladen nebenan.</p>
+<div class='fl' style='gap:16px'><div class='ru' style='width:84px;height:84px'>{im('chef-woman', '50% 15%', (1.25, '50% 25%'))}</div><span><b>Hanna Mertens</b><br><span class='mu'>Konditorin, backt ab halb sechs</span></span></div></div></div></section>
+<section class='w sec' style='padding-bottom:112px'><div class='wk g g1' style='grid-template-columns:1.2fr 1fr auto;align-items:center;padding:44px'><div><h2 style='font-size:38px'>Mittelstraße 27</h2><p style='margin-top:8px'>Mitten in Hilden, 34 Plätze drinnen, ebener Eingang.</p></div><p><b>Dienstag bis Sonntag</b> 10–18 Uhr<br><b>Montag</b> Ruhetag</p><span class='b li'>{sv('o')}Weg zum Café</span></div></section>""" + FT + bar("Ganze Vitrine ansehen", f"{len(DA)} Kuchen")
+
+
+# 2 Vitrine
+TL = {"Bienenstich": 1}
+def posten(i, k, w, st):
+    x = K[k]
+    if not x[9]:
+        return f"<div class='aus vi' style='grid-column:{i + 1}'><div class='vh'>{haube(k, w, 118, st)}</div><div class='vt'><h3>{k}</h3><p class='mu sm' style='margin:4px 0 12px'>{x[1]}</p><p><b>Aus seit {x[11]} Uhr</b><br>Morgen ab 10 Uhr wieder da</p></div></div>"
+    g = f"ganz {eu(x[7])}, " + ("heute" if x[9] == x[8] else "ab Do")
+    b = f"<span class='b va kl'>{sv('c', 18)}1 Stück gewählt</span>" if k in TL else f"<span class='b kl'>Stück {eu(x[6])}</span>"
+    return f"<div class='vi' style='grid-column:{i + 1}'><div class='vh'>{haube(k, w, 118, st)}</div><div class='vt'><h3>{k}</h3><p style='margin:4px 0 2px'>{x[1]}</p><p class='mu sm'>{x[2]}</p><p style='margin:12px 0 14px'>{noch(k)}</p>{b}<p class='sm' style='margin-top:10px;white-space:nowrap'>{g}</p></div></div>"
+def bord(t, sub, l, cols):
+    return f"""<div class='bd' style='grid-template-columns:{cols}'>{''.join(posten(i, *a) for i, a in enumerate(l))}</div>""", t, sub
+VCSS = """<style>.bd{display:grid;gap:0 40px;position:relative}.vi{display:grid;grid-template-rows:auto auto;text-align:center;justify-items:center;grid-row:span 2;grid-template-rows:subgrid}.bd:before{content:'';grid-column:1/-1;grid-row:1;align-self:end;height:16px;border-radius:8px;background:linear-gradient(#fff,#d9cef6);box-shadow:0 0 0 1px #c6b8ec,0 16px 26px -14px #4c2f9144}
+.vi{grid-row:1/span 2}.vh{align-self:end;padding-bottom:16px}.vt{padding-top:24px}
+@media(max-width:500px){.bd{display:block}.bd:before{display:none}.vi{display:grid;grid-template:auto/132px minmax(0,1fr);gap:18px;text-align:left;align-items:center;justify-items:start;padding:16px 0}.vh{padding:0;align-self:center;justify-self:center}.vt{padding:0}.vi .sf{height:12px!important}.vi .kl{padding:0 16px}}</style>"""
+B1 = bord("Torten", "", [("Schwarzwälder", 296, 22), ("Erdbeer-Biskuit", 246, 52), ("Schokoladentorte", 226, 24), ("Erdbeer-Käsetorte", 246, 62)], "1.3fr 1fr 1fr 1fr")[0]
+B2 = bord("Kuchen", "", [("Apfelkuchen", 250, 62), ("Bienenstich", 280, 22), ("Zitronenschnitte", 212, 22), ("Walnussstrudel", 250, 46)], "1fr 1.2fr 1fr 1fr")[0]
+B3 = bord("Vegan", "", [("Heidelbeer-Cashew", 286, 30)], "1fr")[0]
+B4 = bord("Weg", "", [("Käsekuchen", 212, 24), ("Tiramisu-Torte", 212, 24)], "1fr 1fr")[0]
+def h2z(t, s=""): return f"<div class='fl sp' style='align-items:baseline;margin-bottom:26px;flex-wrap:wrap'><h2 style='font-size:38px'>{t}</h2><span class='mu'>{s}</span></div>"
+vitrine = VCSS + kopf(0, 1) + f"""<section class='w' style='padding-top:32px'><div class='fl sp' style='flex-wrap:wrap;gap:22px;align-items:flex-end'><div><h1 style='font-size:64px' class='kh'>Die Vitrine, 14:20 Uhr</h1><p style='margin-top:12px;font-size:18px'>{ZAHL[len(K)]} Kuchen kamen heute aus dem Ofen, {ZAHL[len(DA)].lower()} sind noch da.</p></div>
+<div class='voll'><div class='um'><span class='on'>Hier essen</span><span>Mitnehmen</span><span>Ganz</span></div><p class='sm mu' style='margin-top:8px;padding-left:8px'>Mitnehmen kostet dasselbe, gern in Ihrer Dose.</p></div></div>
+<div class='fl sm' style='margin-top:26px;gap:22px;flex-wrap:wrap'><span class='re' style='font-weight:500'><i style='width:16px;height:16px;border-radius:5px;background:var(--r)'></i>noch da</span><span class='re' style='font-weight:500'><i style='width:16px;height:16px;border-radius:5px;background:#d5caf1'></i>schon verkauft</span></div></section>
+<section class='w' style='padding-top:48px'>{h2z('Torten')}{B1}</section><section class='w sec' style='padding-top:80px'>{h2z('Kuchen und Strudel')}{B2}</section>
+<section class='w sec' style='padding-top:80px'><div class='g g1' style='grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:72px'><div>{h2z('Vegan')}{B3}</div><div>{h2z('Heute schon weg')}{B4}</div></div></section>
+<section class='w sec de' style='padding-top:80px;padding-bottom:96px'><div class='fl sp' style='background:var(--g);border-radius:60px;padding:22px 26px 22px 30px'><span class='fl' style='gap:20px'><span class='ru' style='width:76px;height:76px;border:6px solid #fff'>{im('bee-sting-cake', '50% 40%', (1.7, '50% 20%'))}</span><span><h3>Ihr Teller</h3>1 Bienenstich, hier essen</span></span><span class='fl' style='gap:30px'><b class='n' style='font-size:34px'>{eu(390)}</b><span class='b'>Uhrzeit wählen{sv('r')}</span></span></div></section><div class='mo' style='height:60px'></div>""" + FT + bar("Uhrzeit wählen", f"1 Stück · {eu(390)}")
+vitrine = vitrine.replace("</style>", "@media(max-width:500px){.voll{width:100%}.kh{font-size:40px!important}}</style>", 1)
+
+
+# 3 Kuchen
+SW = K["Schwarzwälder"]
+SCH = [(20, 58, "Schokospäne", "Zartbitter, von Hand geraspelt"), (33, 66, "Sauerkirschen", "über Nacht in Kirschwasser"), (53, 45, "Schlagsahne", "nur leicht gesüßt"), (75, 62, "Schokobiskuit", "drei dünne Böden")]
+DOTS = "".join(f"<span class='punkt n' style='top:{y}%;left:{x}%'>{i + 1}</span><span class='de' style='position:absolute;top:{y}%;left:{x + 3}%;width:{110 - x - 3}%;border-top:2px solid #fff;box-shadow:0 1px 0 #b9a8e6;z-index:2'></span><span class='de' style='position:absolute;top:{y}%;left:112%;width:250px;transform:translateY(-50%);line-height:1.35'><b class='n' style='font-size:21px'>{a}</b><br><span class='mu'>{b}</span></span>" for i, (y, x, a, b) in enumerate(SCH))
+def ge(d, t, on=0):
+    f, p, o = D[d]
+    return f"<div class='fl' style='gap:18px'><div class='ru' style='width:92px;height:92px'>{im(f, o)}</div><span style='flex:1;line-height:1.4'><h3>{d}</h3><span class='mu sm'>{t}</span><br><b class='pr'>{eu(p)}</b></span><span class='b {'va' if on else 'wt'} kl'>{sv('c', 18) + 'Dabei' if on else 'Dazu'}</span></div>"
+EXTRA = SW[6] + D["Espresso"][1]
+NOCH = [k for k in DA if k not in ("Schwarzwälder", "Bienenstich")][:6]
+torte = kopf(0, 1) + f"""<section class='w' style='padding-top:28px'><p class='mu de' style='display:block'>Heute da&ensp;/&ensp;Torten</p><div class='g g1' style='grid-template-columns:900px minmax(0,1fr);gap:56px;margin-top:22px;align-items:start'>
+<div><h1 style='font-size:68px' class='kh'>Schwarzwälder<br>Kirschtorte</h1><p style='font-size:19px;margin:14px 0 40px;max-width:560px'>Vier Schichten, die Sie einzeln schmecken: erst bitter, dann kühl und am Ende sauer.</p>
+<div class='gr' style='width:530px;max-width:100%;margin-left:38px'>{haube('Schwarzwälder', 530, 310, 34, DOTS, (1.34, "15% 78%"))}</div><div class='mo' style='flex-direction:column;gap:10px;margin-top:26px'>{''.join(f"<div class='fl'><span class='n' style='width:32px;height:32px;border-radius:50%;background:var(--g);color:var(--r);display:grid;place-items:center;flex:none'>{i + 1}</span><span><b>{a}</b>, <span class='mu'>{b}</span></span></div>" for i, (_, _, a, b) in enumerate(SCH))}</div></div>
+<div class='wk'><div class='fl' style='gap:26px'>{rest('Schwarzwälder', 148, 1)}<div><p class='n' style='font-size:34px;line-height:1.1'>noch 4<br>Stück</p><p class='mu' style='margin-top:6px'>von 12, Stand 14:20&nbsp;Uhr</p></div></div>
+<h4 style='margin:28px 0 10px'>Wie viele Stücke?</h4><div class='fl' style='gap:8px'>{''.join(f"<span class='st n {'on' if i == 1 else ''}'>{i}</span>" for i in (1, 2, 3, 4))}</div>
+<h4 style='margin:24px 0 10px'>Wo essen Sie?</h4><div class='um' style='background:var(--g);display:flex'><span class='on' style='flex:1;justify-content:center'>Hier im Café</span><span style='flex:1;justify-content:center'>Mitnehmen</span></div>
+<div class='fl sp' style='margin-top:24px;align-items:baseline'><span>1 Stück und 1 Espresso</span><b class='n' style='font-size:34px;white-space:nowrap'>{eu(EXTRA)}</b></div><span class='b de' style='width:100%;margin-top:14px;height:60px;border-radius:30px'>Auf den Teller</span>
+<div style='border-top:2px solid var(--l);margin-top:24px;padding-top:20px;display:grid;gap:12px'><p><b>Allergene</b> {SW[2]}. Enthält Alkohol.</p><p><b>Ganze Torte</b> {eu(SW[7])}, ab Donnerstag, 11.&nbsp;März. <a>Vorbestellen</a></p></div></div></div></section>
+<section class='bogen' style='margin-top:96px'><div class='w g g1' style='grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:88px'><div><h2>Dazu ein Espresso</h2><p style='margin:14px 0 30px;font-size:18px;max-width:520px'>Kirschwasser und Sahne vertragen etwas Kräftiges. Wer es milder mag, nimmt Milch dazu.</p><div style='display:grid;gap:20px'>{ge('Espresso', 'kurz, dunkel geröstet', 1)}{ge('Cappuccino', 'wenn die Torte süß genug ist')}{ge('Filterkaffee', 'die große Tasse zum Bleiben')}</div></div>
+<div><h2>Gut zu wissen</h2><div style='display:grid;gap:22px;margin-top:22px;font-size:18px'><div><h3>Spuren</h3><p style='margin-top:4px'>Nüsse und Mandeln, weil wir sie nebenan verarbeiten.</p></div><div><h3>Mit Alkohol</h3><p style='margin-top:4px'>Kirschwasser in Sahne und Kirschen. Für Kinder lieber den Erdbeer-Biskuit.</p></div><div><h3>Zutaten</h3><p style='margin-top:4px'>Sahne, Sauerkirschen, Ei, Zucker, Weizenmehl, Zartbitterschokolade, Butter, Kakao, Kirschwasser, Speisestärke.</p></div></div></div></div></section>
+<section class='w' style='padding-top:88px;padding-bottom:104px'><div class='fl sp' style='align-items:baseline;flex-wrap:wrap'><h2 style='font-size:36px'>Auch noch da</h2><a>Zur Vitrine</a></div><div class='g kleine' style='grid-template-columns:repeat(6,minmax(0,1fr));margin-top:30px'>{''.join(f"<div style='text-align:center'>{haube(k, 136, 104, 0)}<h4 style='margin-top:16px'>{k}</h4><p class='sm'>{eu(K[k][6])}<br><span class='mu'>noch {K[k][9]} Stück</span></p></div>" for k in NOCH)}</div></section>""" + FT + bar("Auf den Teller", eu(EXTRA))
+torte = "<style>@media(max-width:500px){.gr{margin-left:0!important}.kh{font-size:40px!important}.kleine{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:24px 8px!important}}</style>" + torte
+
+# 4 Zurücklegen
+POS = [("Schwarzwälder", K["Schwarzwälder"][6], 1), ("Bienenstich", K["Bienenstich"][6], 1)]
+GES = sum(p for _, p, _ in POS) + D["Espresso"][1]
+assert GES == 1110
+ZT = ["15:00", "15:30", "16:00", "16:30", "17:00", "17:30"]
+uhr = "<div class='ur'><div class='bo'></div><div class='un'></div>" + "".join(f"<span class='z n {'on' if t == '15:30' else ''}' style='--c:{-cos(pi * (14 + i * 30.4) / 180):.3f};--s:{sin(pi * (14 + i * 30.4) / 180):.3f}'>{t}</span>" for i, t in enumerate(ZT)) + "<div class='in2'><span class='n gz'>15:30</span><br><span>heute, Dienstag</span></div></div>"
+def zeile(b, n, u, p): return f"<div class='fl' style='gap:18px;padding:10px 0'>{b}<span style='flex:1;line-height:1.4'><h3>{n}</h3><span class='mu sm'>{u}</span></span><b class='pr'>{eu(p)}</b></div>"
+pos = "".join(zeile(f"<div style='width:84px;flex:none'>{haube(k, 72, 72, 0)}</div>", k, f"1 Stück, {K[k][2]}", p) for k, p, _ in POS) + zeile(f"<div style='width:84px;flex:none'><div class='ru' style='width:72px;height:72px;margin:auto'>{im('espresso')}</div></div>", "Espresso", "frisch, wenn Sie da sind", D["Espresso"][1])
+leg = """<style>.in2{position:absolute;left:0;right:0;bottom:62px;text-align:center;font-size:18px}.gz{font-size:92px;line-height:1.05;color:var(--r)}@media(max-width:500px){.in2{bottom:56px;font-size:16px}.gz{font-size:46px}.kh{font-size:40px!important}}</style>""" + kopf(0, 2) + f"""<section class='w' style='padding-top:32px;padding-bottom:112px'><div class='g g1' style='grid-template-columns:minmax(0,1fr) 620px;gap:80px;align-items:start'>
+<div><div style='text-align:center'><h1 style='font-size:68px' class='kh'>Wann kommen Sie?</h1><p style='font-size:18px;margin:14px 0 34px'>Bis dahin steht Ihr Teller unter der Haube.</p>{uhr}</div>
+<p style='text-align:center;margin-top:6px'>Er wartet bis <b>16:00 Uhr</b> auf Sie. Dauert es länger, reicht ein Anruf: <span class='pr'>{TEL}</span><br><span class='mu'>Holen Sie den Teller nicht ab, stellen wir ihn nach 16:00&nbsp;Uhr zurück in die Vitrine.</span></p>
+<div class='g' style='grid-template-columns:1fr 1fr;margin-top:56px;gap:20px'>{''.join(f"<div class='fl rk' style='gap:20px'>{rest(k, 88, 0, 1)}<span><h3>{k}</h3><span class='mu'>danach noch {K[k][9] - 1} für andere</span></span></div>" for k, _, _ in POS)}</div></div>
+<div class='wk'><h2 style='font-size:34px;margin-bottom:14px'>Ihr Teller</h2>{pos}<div class='fl sp' style='align-items:baseline;border-top:2px solid var(--l);margin-top:12px;padding-top:16px'><span>Zusammen, inkl. MwSt.</span><b class='n' style='font-size:38px;white-space:nowrap'>{eu(GES)}</b></div>
+<div class='um' style='background:var(--g);display:flex;margin-top:18px'><span class='on' style='flex:1;justify-content:center'>Hier im Café</span><span style='flex:1;justify-content:center'>Mitnehmen</span></div>
+<div class='g g1' style='grid-template-columns:1fr 1fr;gap:16px;margin-top:20px'><div><h4>Name</h4><div class='in'>Clara Winter</div></div><div><h4>Handy, freiwillig</h4><div class='in mu'>nur für Rückfragen</div></div><div style='grid-column:1/-1'><h4>E-Mail für die Bestätigung</h4><div class='in'>clara@beispiel.de</div></div></div>
+<p style='margin:20px 0 16px'><b>Bezahlen</b> Sie im Café, bar oder mit Karte. Absagen können Sie bis 15:00&nbsp;Uhr kostenlos.</p><span class='b de' style='width:100%;height:62px;border-radius:31px'>Zahlungspflichtig bestellen</span></div></div></section>""" + FT + bar("Zahlungspflichtig bestellen", eu(GES))
+leg = leg.replace(".gz{font-size:46px}", ".gz{font-size:46px}.rk{flex-direction:column;text-align:center;gap:10px!important}")
+
+# Menü
+ME = [("Heute da", f"{SUM} Stück in der Vitrine", str(len(DA))), ("Ganze Kuchen", "zwei heute, alle ab Donnerstag", str(len(K))), ("Kaffee und Tee", "was zu welchem Kuchen passt", str(len(D))), ("Morgen", "was ab 10 Uhr dasteht", ""), ("Unser Café", "Weg, Zeiten, Hanna", "")]
+MD = [("Schwarzwälder", 150, 14), ("Erdbeer-Biskuit", 150, 14), ("Bienenstich", 150, 14), ("Heidelbeer-Cashew", 150, 14), ("Schokoladentorte", 150, 14), ("Apfelkuchen", 150, 14)]
+def mreihe(l, w): return f"<div style='display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;text-align:center'>{''.join(haube(k, w, w, 12) for k, _, _ in l)}</div><div class='br' style='height:10px'></div><div style='display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;text-align:center;padding-top:12px'>{''.join(f'<div><h4>{k}</h4><span class=sm>{eu(K[k][6])}, noch {K[k][9]}</span></div>' for k, _, _ in l)}</div>"
+menu_d = f"""<div style='height:1000px;overflow:hidden;position:relative'>{home}<div style='position:absolute;inset:0;background:#4c2f9155'></div><div style='position:absolute;left:0;top:0;bottom:0;width:1160px;background:var(--p);border-radius:0 180px 40px 0/0 260px 40px 0;padding:16px 64px 28px 32px;display:flex;flex-direction:column'>
+<div class='fl' style='gap:18px'><span class='b' style='height:50px;padding:0 20px'>{sv('x')}Schließen</span><span class='lg'>Mirabell</span></div>
+<div class='g' style='grid-template-columns:400px minmax(0,1fr);gap:56px;margin-top:30px;flex:1'><div style='display:grid;gap:6px;align-content:start'>{''.join(f"<div class='fl' style='min-height:92px;border-radius:34px;padding:10px 24px;{'background:var(--g);color:var(--r)' if i == 0 else ''}'><span style='flex:1;line-height:1.35'><span class='n' style='font-size:28px'>{a}</span><br><span class='mu sm'>{b}</span></span><span class='mu'>{c}</span>{sv('r')}</div>" for i, (a, b, c) in enumerate(ME))}
+<div style='padding:26px 24px 0'><p class='mu sm'>Heute schon weg</p><p>{' und '.join(WEG)}</p></div></div>
+<div style='padding-top:4px'>{mreihe(MD[:3], 170)}<div style='height:26px'></div>{mreihe(MD[3:], 170)}<div style='text-align:center;margin-top:24px'><span class='b li' style='height:50px'>Alle {len(DA)} in der Vitrine{sv('r')}</span></div></div></div>
+<div class='fl sp' style='padding:14px 24px 0'><span><b>Heute bis 18 Uhr</b><br><span class='mu'>{ADR}</span></span><span class='fl' style='gap:26px'><a>{TEL}</a><a>Weg zum Café</a></span></div></div></div>"""
+
+
+def menu_m(op):
+    r = ""
+    for i, (a, b, c) in enumerate(ME):
+        auf = op and i == 0
+        r += f"<div style='{'background:#fff;border-radius:30px;padding:8px 12px 18px;margin:0 -6px 6px' if auf else ''}'><div class='fl' style='min-height:72px;padding:4px 6px'><span style='flex:1;line-height:1.3'><span class='n' style='font-size:25px'>{a}</span><br><span class='mu sm'>{b}</span></span><span class='mu'>{c}</span>{sv('n' if auf else 'd' if i < 4 else 'r')}</div>"
+        if auf:
+            r += f"<div style='padding-top:8px'>{mreihe(MD[:3], 92)}</div><div style='text-align:center;margin-top:16px'><span class='b li kl'>Alle {len(DA)} in der Vitrine</span></div>"
+        r += "</div>"
+    zu = "" if op else f"<div style='background:var(--g);border-radius:30px;padding:20px;margin-top:20px'><h3>Heute schon weg</h3><p style='margin-top:4px'>{' und '.join(WEG)}. Morgen ab 10 Uhr stehen beide wieder da.</p></div>"
+    return f"<style>.mm h4{{font-size:14px;line-height:1.25;overflow-wrap:anywhere;hyphens:auto}}.mm .sm{{font-size:13px;white-space:nowrap}}.mm .fl .sm{{font-size:15px}}</style><div class='mm' style='min-height:844px;padding:16px;display:flex;flex-direction:column'><div class='fl sp'><span class='b' style='height:50px;padding:0 18px'>{sv('x')}Schließen</span><span class='lg'>Mirabell</span></div><div style='margin-top:18px'>{r}</div>{zu}<div style='margin-top:auto;padding-top:22px'><p><b>Heute bis 18 Uhr</b><br><span class='mu'>{ADR}</span></p><div class='g' style='grid-template-columns:1fr 1fr;gap:10px;margin-top:14px'><span class='b li'>{sv('f')}Anrufen</span><span class='b li'>{sv('o')}Weg</span></div></div></div>"
+
+
+run("F-kuchenglocke", CSS, [("1-startseite", home), ("2-vitrine", vitrine), ("3-kuchen", torte), ("4-zuruecklegen", leg)], menu_d, [menu_m(0), menu_m(1)], rahmen="#ddd3f6", hoehe=3000)

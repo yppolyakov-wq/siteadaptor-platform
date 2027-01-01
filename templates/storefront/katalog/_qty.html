@@ -55,6 +55,10 @@
     });
     form.addEventListener("change", later);
     qty.addEventListener("input", function () { paint(); later(); });
+    form.querySelectorAll("[data-pick-axis]:not([role])").forEach(function (ui) {  // «Größe» — имя ряда кнопок
+      var label = ui.previousElementSibling;
+      if (label && label.tagName === "P") { ui.setAttribute("role", "group"); ui.setAttribute("aria-label", label.textContent.trim()); }
+    });
     var pick = form.querySelector("[data-pick-ui]"), sel = form.elements.variant;
     if (pick && sel && pick.querySelector(".sf-swatch") && /^(color)?$/.test(pick.dataset.pickAxis || "")) {  // цвет словом, а не только кружком
       var axis = pick.dataset.pickAxis, name = axis ? pick.previousElementSibling : document.createElement("p");
@@ -62,6 +66,7 @@
       name.className = "w-full font-semibold text-gray-900 mb-1";
       name.id = "kt-color-" + form.elements.product.value;
       pick.setAttribute("role", "group");
+      pick.removeAttribute("aria-label");
       pick.setAttribute("aria-labelledby", name.id);
       pick.querySelectorAll("[data-pick][title]").forEach(function (b) { b.setAttribute("aria-label", b.title); });
       var say = function () {

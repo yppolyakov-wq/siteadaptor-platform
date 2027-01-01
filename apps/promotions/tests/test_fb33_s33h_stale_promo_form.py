@@ -183,3 +183,11 @@ def test_import_update_keeps_a_concurrent_end(promo):
         )
     row = _row(promo)
     assert done and (row.status, row.views, row.available_quantity) == ("ended", 9, 4)
+
+
+@pytest.mark.parametrize(("percent", "status"), [("101", 200), ("100", 302)])
+def test_a_discount_above_100_percent_is_refused(percent, status):
+    """34-CR: 150 % делали цену отрицательной."""
+    promo = PromotionFactory(discount_percent=20, price_override=None)
+    assert _save(promo, {**_open(promo), "discount_percent": percent}).status_code == status
+    assert _row(promo).discount_percent == (100 if status == 302 else 20)

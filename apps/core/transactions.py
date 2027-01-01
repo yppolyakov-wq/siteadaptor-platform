@@ -161,6 +161,8 @@ class Transaction:
     # for_cards): на карточку запросов не приходится.
     linked_children: tuple = ()
     linked_anchor: object = None
+    # FB-34.25: «Nr. 42» — у самовывоза; доставка, запрос и старые заказы — None.
+    pickup_number: int | None = None
     # VK-8: продажа пришла ИЗ АКЦИИ. Такой заказ ничем не отличается от обычного
     # (тот же движок, склад, письма) — но владелец обязан видеть, что позиция
     # ушла по акционной цене. Источник — Order.source_channel="promo", который
@@ -460,6 +462,9 @@ def transaction_for(
         when_note=f.get("when_note", ""),
         deadline=f.get("deadline"),
         deadline_overdue=_is_overdue(f.get("deadline")),
+        pickup_number=None
+        if getattr(obj, "is_delivery", False)
+        else getattr(obj, "pickup_number", None),
     )
 
 
@@ -693,6 +698,12 @@ def _managed_queryset(
         # Выигрывают все поверхности поиска сразу: палитра Ctrl+K (X8), список
         # продаж (X6-2) и пикер привязки (VS-3c).
         condition = Q(reference_code__icontains=q) | Q(customer__name__icontains=q)
+        if kind == "order":
+            from apps.orders import pickup_number
+
+            number = pickup_number.from_query(q)  # FB-34.25: у прилавка называют «Nr. 42»
+            if number:
+                condition |= Q(pickup_number=number)
         if contact_search:
             condition |= Q(customer__email__icontains=q)
         for lookup in _TITLE_SEARCH.get(kind, ()):

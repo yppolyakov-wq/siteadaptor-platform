@@ -1,0 +1,141 @@
+exec(open("/home/user/siteadaptor-platform/docs/design/fb34-salon/basis.py.txt").read())
+# Barbershop „Kurz & Gut", Leipzig: hell und rund. Gelb = frei, Tomate = Ihre Wahl; die Länge eines Feldes ist die freie Zeit. Nunito + Inter.
+import math
+CSS = basis_css("Nunito", "nunito-latin-800", 800, "--i:#3a2620;--m:#6f5850;--r:#c23616;--p:#fff6d8;--y:#ffd53d;--t:#ffe6dc") + """<style>
+.b{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:54px;padding:0 26px;border-radius:27px;background:var(--r);color:#fff;font-weight:600;white-space:nowrap}.b.wt{background:#fff;color:var(--r)}.b.pa{background:var(--p);color:var(--i)}.b.gr{height:72px;border-radius:36px;padding:0 38px;font:800 24px Nunito}
+.c{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:0 20px;border-radius:27px;background:var(--y);font:800 22px/1 Nunito;white-space:nowrap}.c.on{background:var(--r);color:#fff}
+a{color:var(--r);font-weight:600;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}.lg{font-size:34px;color:var(--r);letter-spacing:-.03em;white-space:nowrap}h1{letter-spacing:-.04em}
+.nv{display:flex;gap:2px}.nv span{height:46px;display:flex;align-items:center;padding:0 17px;border-radius:23px;font-weight:550;white-space:nowrap}.nv .on{background:var(--y)}
+.pf{border-radius:50%;overflow:hidden;flex:none;position:relative}
+.ze{display:grid;grid-template-columns:136px minmax(0,1fr);align-items:center;gap:0 16px}.ze>div{display:flex;gap:14px}.ze+.ze{margin-top:14px}
+.f{height:122px;border-radius:61px;background:var(--y);display:flex;flex-direction:column;justify-content:center;min-width:0;padding:0 36px 4px;white-space:nowrap}.f .n{font-size:52px;line-height:1.05;letter-spacing:-.03em}.f .sm{font-weight:500}.f.on{background:var(--r);color:#fff;position:relative}.hk{display:inline-grid;place-items:center;background:#fff;color:var(--r);border-radius:50%;width:26px;height:26px;flex:none;vertical-align:-5px}.hk svg{width:17px;height:17px;stroke-width:3}.f .hk{position:absolute;right:34px;top:50%;width:62px;height:62px;margin-top:-31px}.f .hk svg{width:36px;height:36px}.c .hk{margin-right:8px}.s .hk{width:22px;height:22px;margin-left:4px;vertical-align:-4px}.s .hk svg{width:14px;height:14px}
+.wa{display:grid;grid-template-columns:repeat(6,auto);gap:10px}.s{min-height:76px;border-radius:38px;background:#fff;padding:8px 26px;display:flex;flex-direction:column;justify-content:center;line-height:1.3;white-space:nowrap}.s b{font:800 21px/1.25 Nunito}.s.on{background:var(--r);color:#fff}.s:not(.on) .sm{color:var(--m)}
+.di{border-radius:50%;aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:var(--p);line-height:1.3}.di .n{font-size:40px;margin:4px 0 6px}
+.bl{display:grid;grid-template-columns:230px minmax(0,1fr);gap:20px;align-items:center}.bl+.bl{margin-top:22px}.za{font-size:168px;line-height:.8;letter-spacing:-.06em}
+.le{border-radius:44px;padding:32px 32px 30px;display:flex;flex-direction:column;min-height:252px}.le h2{font-size:38px;line-height:1.05}.le .ks{display:flex;gap:8px;margin-top:auto;padding-top:20px;flex-wrap:wrap;align-items:center}
+.uh{position:relative;width:600px;height:600px;margin:0 auto}.uh>svg{position:absolute;inset:0;width:100%;height:100%}.uh .mi{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}.uh .kn{position:absolute;transform:translate(-50%,-50%)}
+.fe{height:76px;border-radius:38px;background:var(--p);display:flex;align-items:center;padding:0 30px;margin-top:8px;font:800 24px Nunito}.sa{font:800 68px/1.42 Nunito;letter-spacing:-.035em}.sa span{white-space:nowrap}.sa .w1{display:inline-flex;align-items:center;gap:12px;background:var(--y);border-radius:50px;padding:0 24px 2px 30px;line-height:1.25}
+.ft{margin-top:120px;background:var(--p);padding:64px 0 44px}.bar{display:none}
+@media(max-width:500px){.nv{overflow:hidden;padding:0 0 0 12px}.nv span{padding:0 13px;flex:none}.lg{font-size:28px}.ft{margin-top:72px;padding:44px 0 116px}
+.ze{display:block}.ze>b{display:block;margin:0 0 8px 4px;font-size:16px!important}.ze>div{flex-direction:column;gap:8px}.ze+.ze{margin-top:16px}.f{height:58px;flex-direction:row;align-items:center;justify-content:space-between;padding:0 20px;border-radius:29px;position:relative;flex:none!important}.f .n{font-size:28px}.f .hk{right:12px;width:34px;height:34px;margin-top:-17px}.f .hk svg{width:21px;height:21px}.f.on{padding-right:58px}.c .hk{width:22px;height:22px;margin-right:6px}.f.z20{width:40%}.f.z30{width:60%}.f .sm{font-size:14px}.f:not(.z50) .sm{color:var(--i);position:absolute;left:calc(100% + 14px)}
+.wa{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.s{min-height:68px;padding:8px 16px;border-radius:34px}.s b{font-size:16px}.b.gr{font-size:20px;height:64px;padding:0 26px}
+.di .n{font-size:32px}.bl{display:block}.bl+.bl{margin-top:48px}.za{font-size:92px;display:inline}.bl .g{gap:10px;margin-top:16px}.le{min-height:0;padding:22px 20px 20px;border-radius:32px}.le h2{font-size:29px}.le .ks{padding-top:16px}.c{padding:0 16px;font-size:20px;min-height:50px}.le .ks .c{padding:0 13px;font-size:18px}.le .ks{gap:6px;flex-wrap:nowrap}.le .ks a{white-space:nowrap;margin-left:4px!important}
+.uh{width:318px;height:318px}.uh .kn{display:none}.fe{height:62px;padding:0 24px;font-size:21px;margin-top:6px}.sa{font-size:36px;line-height:1.5}.sa .w1{padding:0 14px 1px 18px;gap:6px;line-height:1.3}
+.bar{display:block;position:fixed;left:0;right:0;bottom:0;background:#fff;padding:10px 16px 14px;box-shadow:0 -8px 30px #c2361622}.bar .b{width:100%;height:60px;justify-content:space-between;padding:0 24px;border-radius:30px;font-size:17px}}
+</style>"""
+TEL, ADR = "0341 555 01 27", "Karl-Heine-Straße 71, 04229 Leipzig"
+NV = ["Heute frei", "Leistungen", "Barber", "Gutscheine", "Pflege", "Anfahrt"]
+# Leistung: (Minuten, Preis, Satz)
+L = {"Bart": (20, 19, "Kürzen, Kontur, warmes Tuch, Öl."), "Maschinenschnitt": (20, 19, "Eine oder zwei Längen, Nacken sauber."),
+     "Haarschnitt": (30, 29, "Schere und Maschine, Waschen inklusive."), "Nassrasur": (30, 28, "Heißes Tuch, Schaum, frische Klinge."), "Kinder bis 12": (30, 21, "Mit Sitzkissen und Zeit zum Zappeln."),
+     "Schnitt und Bart": (50, 46, "Einmal komplett, von oben bis unten. Waschen ist dabei, das warme Tuch auch.")}
+# Lücken heute: Tageszeit → (Beginn, freie Minuten, bei wem). Jede Zeile hat 100 Minuten, so ist die Breite überall gleich viel Zeit.
+Z = {"Mittag": [("11:40", 30, "Emil"), ("12:20", 50, "Konrad"), ("13:30", 20, "Matteo")], "Nachmittag": [("14:10", 50, "Emil"), ("15:50", 20, "Matteo"), ("16:30", 30, "Konrad")], "Abend": [("17:40", 20, "Emil"), ("18:20", 30, "Konrad"), ("19:10", 50, "Matteo")]}
+assert all(sum(x[1] for x in v) == 100 for v in Z.values())
+ALLE = [x for v in Z.values() for x in v]
+TG = [("Mi", "10.", "10:20", 8), ("Do", "11.", "10:00", 9), ("Fr", "12.", "13:10", 3), ("Sa", "13.", "9:40", 5)]
+B = {"Konrad": ("butcher-man", "Schnitt mit der Schere, Nassrasur", "10–19 Uhr"), "Emil": ("craftsman-man", "Fade, Muster, Kinder", "11–20 Uhr"), "Matteo": ("barber-man", "Bart und Kontur", "10–20 Uhr")}
+
+
+def frei(s): return [z for z, m, _ in ALLE if m >= L[s][0]]
+def pf(n, s=46): return f"<span class='pf' style='display:block;width:{s}px;height:{s}px'>{im(B[n][0], '50% 0%', (1.25, '50% 25%'))}</span>"
+def foto(n, s, o, z): return f"<div class='pf' style='width:min({s}px,82vw);height:min({s}px,82vw)'>{im(n, o, z)}</div>"
+
+
+def head(on=""):
+    n = "".join(f"<span class='{'on' if x == on else ''}'>{x}</span>" for x in NV)
+    return f"""<div class='w fl sp' style='height:92px'><div class='fl' style='gap:20px'><span class='b' style='height:50px;padding:0 20px'>{sv('m')}Menü</span><span class='lg'>Kurz &amp; Gut</span></div><div class='nv de'>{n}</div>
+<div class='fl de' style='gap:20px'><span class='sm' style='text-align:right'><b>Heute bis 20 Uhr</b><br><span class='mu'>{TEL}</span></span><span class='b pa' style='height:50px'>{sv('k')}Mein Termin</span></div><span class='b pa mo' style='height:50px;width:50px;padding:0'>{sv('f')}</span></div><div class='mo nv' style='padding-bottom:12px'>{n}</div>"""
+
+
+FT = f"""<div class='ft'><div class='w g g1' style='grid-template-columns:2fr 1fr 1fr 1fr'><div><span class='lg'>Kurz &amp; Gut</span><p style='margin-top:10px'>{ADR}<br>Di bis Fr 10–20 Uhr, Sa 9–16 Uhr<br>{TEL}</p></div><div>Heute frei<br>Leistungen<br>Barber</div><div>Gutscheine<br>Pflege<br>Anfahrt</div><div>Impressum<br>Datenschutz<br>AGB und Widerruf</div></div><div class='w'><p class='sm mu' style='margin-top:36px'>Alle Preise sind Endpreise in Euro, inklusive Mehrwertsteuer.</p></div></div>"""
+def bar(a, b): return f"<div class='bar'><span class='b'><span>{a}</span><span>{b}</span></span></div>"
+
+
+# ---- 1 Startseite: die Wand aus freien Zeiten
+WAS = {20: "Bart, Maschine", 30: "auch Haarschnitt", 50: "alles möglich"}
+HK = f"<span class='hk'>{sv('c', 20)}</span>"  # Haken: rot heißt „Ihre Wahl", nicht „belegt"
+def feld(z, m, w):
+    on = z == "12:20"
+    t = f"Ihre Zeit<span class='de'>, bei {w}</span>" if on else f"{WAS[m]}<span class='de'>{'' if m == 20 else f', bei {w}'}</span>"
+    return f"<div class='f z{m} {'on' if on else ''}' style='flex:{m} 1 0'>{HK if on else ''}<span class='n'>{z}</span><span class='sm'>{t}</span></div>"
+wand = "".join(f"<div class='ze'><b class='n' style='font-size:23px'>{k}</b><div>{''.join(feld(*x) for x in v)}</div></div>" for k, v in Z.items())
+def tage(): return "".join(f"<div class='di'><span>{d} {n} März</span><span class='n'>{z}</span><span class='sm mu'>als Erstes frei</span></div>" for d, n, z, _ in TG)
+def leiste(on): return "".join(f"<span class='s {'on' if s == on else ''}'><b>{s}{(' ' + HK) if s == on else ''}</b><span class='sm'>{v[0]} Min. · {v[1]} €</span></span>" for s, v in L.items())
+home = head("Heute frei") + f"""<div class='w' style='padding-top:6px'><div class='fl sp' style='align-items:flex-end;flex-wrap:wrap;gap:8px 40px;margin-bottom:22px'><h1 style='font-size:min(112px,17vw);line-height:1'>Heute frei</h1><p style='font-size:min(20px,4.6vw);max-width:560px;padding-bottom:8px'><b>Dienstag, 9. März, 11 Uhr.</b> Tippen Sie auf Ihre Zeit. Je länger das Feld, desto mehr passt hinein.</p></div>{wand}</div>
+<div class='w' style='padding-top:22px'><div style='background:var(--t);border-radius:50px;padding:min(26px,5vw) min(30px,4.6vw) min(30px,5vw)' class='waw'><div class='fl sp' style='margin-bottom:16px;flex-wrap:wrap'><h2 style='font-size:min(32px,7.2vw)'>Um 12:20 Uhr bei Konrad. Was darf es sein?</h2><span class='b de'>Haarschnitt nehmen, 29 € {sv('r')}</span></div><div class='wa'>{leiste('Haarschnitt')}</div></div></div>
+<div class='w sec'><div class='g g1' style='grid-template-columns:380px minmax(0,1fr);gap:26px 64px;align-items:center'><div><h2>Heute klappt es nicht?</h2><p style='font-size:19px;margin:14px 0 22px'>Dann eben morgen. Hier sehen Sie, ab wann wir an den nächsten Tagen Platz haben.</p><span class='b pa'>{sv('k')}Anderen Tag suchen</span></div><div class='g g2' style='grid-template-columns:repeat(4,minmax(0,1fr));gap:min(20px,3vw)'>{tage()}</div></div></div>
+<div class='w sec'><div class='g g1' style='grid-template-columns:auto minmax(0,1fr);gap:30px 80px;align-items:center'>{foto('fade-profil', 480, '45% 50%', (1.42, '45% 46%'))}<div style='max-width:760px'><h2 style='font-size:min(60px,9.4vw)'>Haarschnitt</h2><p class='n' style='font-size:min(32px,6.6vw);margin:10px 0 16px'>30 Minuten, 29 €</p><p style='font-size:20px;margin-bottom:26px'>Wir waschen, schneiden mit Schere und Maschine und machen Nacken und Ohren sauber. Danach föhnen wir und zeigen Ihnen den Schnitt im Handspiegel.</p><span class='b pa'>Zeit für den Haarschnitt {sv('r')}</span></div></div></div>
+<div class='w sec'><h2>Heute am Stuhl</h2><p style='font-size:19px;margin:10px 0 28px;max-width:700px'>Alle drei schneiden alles. Wer frei ist, nimmt Sie dran. Wenn Sie jemanden lieber mögen, sagen Sie es beim Buchen.</p><div class='g g1' style='grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 40px'>{''.join(f"<div class='fl' style='gap:min(26px,4.6vw)'><span class='pe'>{pf(n, 168)}</span><div><h3 style='font-size:32px'>{n}</h3><p style='margin:4px 0 2px'>{v[1]}</p><p class='mu sm'>heute {v[2]}</p></div></div>" for n, v in B.items())}</div></div>
+<div class='w sec'><div class='g g1' style='grid-template-columns:minmax(0,1fr) 470px;gap:30px 72px;align-items:center'><div class='or'><div class='p' style='height:min(500px,60vw);border-radius:250px'>{im('hair-salon', '50% 60%')}</div><div class='pf kf'>{im('coffee', '68% 50%', (1.5, '64% 50%'))}</div></div><div><h2>Karl-Heine-Straße 71</h2><p style='margin:14px 0 18px'>In Plagwitz, die Straßenbahn hält vor der Tür. Fahrräder stehen im Hof. Kaffee gibt es, solange Sie sitzen.</p><div class='g' style='grid-template-columns:auto 1fr;gap:6px 28px'><b>Di bis Fr</b><span>10–20 Uhr</span><b>Samstag</b><span>9–16 Uhr</span><b>Telefon</b><span>{TEL}</span></div><span class='b pa' style='margin-top:24px'>{sv('o')}Weg zum Laden</span></div></div></div>
+<style>.or{{position:relative;padding-right:60px}}.kf{{position:absolute!important;right:0;bottom:-26px;width:220px;height:220px;border:10px solid #fff}}@media(max-width:500px){{.or{{padding-right:0;padding-bottom:26px}}.kf{{width:124px;height:124px;border-width:7px;bottom:0;right:4px}}.waw{{border-radius:36px!important}}.pe .pf{{width:112px!important;height:112px!important}}}}</style>""" + FT + bar("Haarschnitt um 12:20", "29 €")
+
+
+# ---- 2 Leistungen nach Dauer
+def karte(s, bg):
+    m, p, t = L[s]
+    f = frei(s)
+    n = 4 if m == 50 else 3 if m == 20 else 2
+    rest = len(f) - n
+    ks = "".join(f"<span class='c' style='{'' if bg != 'var(--y)' else 'background:#fff'}'>{z}</span>" for z in f[:n]) + (f"<a style='margin-left:6px' class='sm'>{rest} weitere</a>" if rest > 0 else "")
+    k = f"<div class='fl sp' style='align-items:flex-start;gap:16px'><h2 style='{'font-size:min(56px,8vw)' if m == 50 else ''}'>{s}</h2><span class='n' style='font-size:{'min(56px,8vw)' if m == 50 else 'min(38px,7.4vw)'};white-space:nowrap'>{p} €</span></div><p style='margin-top:10px;max-width:460px'>{t}</p>"
+    if m == 50:
+        return f"<div class='le gz' style='background:{bg};display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px 56px;align-items:center;padding-right:26px'><div style='display:flex;flex-direction:column;height:100%'>{k}<div class='ks'>{ks}</div></div><div class='pf hz'>{im('fade-herz', '48% 50%', (1.72, '47% 41%'))}</div></div>"
+    return f"<div class='le' style='background:{bg}'>{k}<div class='ks'>{ks}</div></div>"
+
+
+leist = head("Leistungen") + f"""<div class='w' style='padding-top:20px'><div class='fl sp' style='align-items:flex-end;flex-wrap:wrap;gap:12px 40px;margin-bottom:34px'><h1>Was machen wir heute?</h1><p style='font-size:19px;max-width:500px'>Sechs Leistungen, nach Minuten sortiert. Darunter steht, wann es heute noch geht.</p></div>
+{''.join(f"<div class='bl'><div class='bz'><span class='n za' style='color:{'var(--r)'}'>{m}</span><h3 class='mz' style='font-size:min(30px,6.6vw)'>Minuten</h3></div><div class='g g1' style='grid-template-columns:repeat({len(x)},minmax(0,1fr));gap:20px'>{''.join(karte(s, bg) for s in x)}</div></div>" for m, bg, x in ((20, 'var(--p)', ['Bart', 'Maschinenschnitt']), (30, 'var(--t)', ['Haarschnitt', 'Nassrasur', 'Kinder bis 12']), (50, 'var(--p)', ['Schnitt und Bart'])))}</div>
+<div class='w sec'><div class='g g1' style='grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:28px 72px'><h2>Bei uns kostet es,<br>was dran steht</h2><div class='g g1' style='grid-template-columns:repeat(3,minmax(0,1fr));gap:26px 36px'>{''.join(f"<div><h3>{a}</h3><p style='margin-top:8px'>{b}</p></div>" for a, b in (("Für alle gleich", "Kurze Haare sind kurze Haare, egal wer im Stuhl sitzt. Nur Kinder zahlen weniger."), ("Kein Aufschlag", "Auch nicht am Abend oder am Samstag. Bezahlt wird im Laden, bar oder mit Karte."), ("Länger als bis zur Schulter?", "Rufen Sie kurz an. Dann planen wir mehr Zeit ein und nennen Ihnen vorher den Preis.")))}</div></div></div>
+<style>.hz{{width:286px;height:286px;margin:-12px 0}}.gz{{min-height:326px!important}}@media(max-width:500px){{.gz{{grid-template-columns:minmax(0,1fr)!important;padding-right:20px!important}}.hz{{width:min(250px,70vw);height:min(250px,70vw);margin:0 auto}}.bz{{display:flex;align-items:baseline;gap:12px}}}}</style>""" + FT + bar("Als Nächstes frei", "heute 11:40")
+
+
+# ---- 3 Haarschnitt: eine Uhr mit den freien Zeiten
+def grad(t):
+    h, m = map(int, t.split(":"))
+    return (h % 12 * 60 + m) / 2
+def pt(g, r): return f"{300 + r * math.sin(math.radians(g)):.1f} {300 - r * math.cos(math.radians(g)):.1f}"
+def bogen(t, m, f, r=206, b=34): return f"<path d='M{pt(grad(t) + 5.2, r)}A{r} {r} 0 0 1 {pt(grad(t) + m / 2 - 5.2, r)}' stroke='{f}' stroke-width='{b}' stroke-linecap='round' fill='none'/>"
+def uhr(s, on, mitte, knopf=1):
+    zi = "".join(f"<text x='{pt(h * 30, 148).split()[0]}' y='{float(pt(h * 30, 148).split()[1]) + 8}' text-anchor='middle' font-family='Nunito' font-weight='800' font-size='23' fill='#6f5850'>{h if h >= 10 else h + 12}</text>" for h in range(1, 13) if h != 9)
+    bo = "".join(bogen(z, L[s][0], "#c23616" if z == on else "#ffd53d") for z in frei(s))
+    kn = "".join(f"<span class='kn c {'on' if z == on else ''}' style='left:{float(pt(grad(z) + 7.5 + d, 284 if not d else 292).split()[0]) / 6:.1f}%;top:{float(pt(grad(z) + 7.5 + d, 284 if not d else 292).split()[1]) / 6:.1f}%'>{HK if z == on else ''}{z}</span>" for z in frei(s) for d in [{"11:40": -9, "12:20": 4}.get(z, 0)]) if knopf else ""
+    return f"<div class='uh'><svg viewBox='0 0 600 600'><circle cx='300' cy='300' r='240' fill='#fff6d8'/><circle cx='300' cy='300' r='206' fill='none' stroke='#fff' stroke-width='34'/>{bo}{zi}</svg><div class='mi'>{mitte}</div>{kn}</div>"
+
+
+TB = [("Heute", len(frei("Haarschnitt")))] + [(f"{d} {n}", k) for d, n, _, k in TG]
+PR = [("bartoel-kiefer-flakon", "52% 60%", (1.5, "52% 62%"), "Bartöl Kiefer", "30 ml · 563,33 €/l", "16,90 €"), ("gesicht-koerper-oel", "50% 80%", (1.75, "45% 82%"), "Haarwachs, matt", "100 g · 129,00 €/kg", "12,90 €")]
+leistung = head("Leistungen") + f"""<div class='w' style='padding-top:6px'><p class='fl sm' style='gap:6px;margin-bottom:8px'>{sv('l', 18)}<a>Alle Leistungen</a></p><div class='g g1' style='grid-template-columns:minmax(0,1fr) 640px;gap:24px 60px;align-items:center'><div><h1 style='font-size:min(124px,15.6vw);line-height:1'>Haarschnitt</h1><p class='n' style='font-size:min(34px,7vw);margin:14px 0'>30 Minuten, 29 €</p><p style='font-size:20px;max-width:600px'>Mit Schere und Maschine, Waschen ist dabei. Sagen Sie uns, wie lang es bleiben soll, oder zeigen Sie ein Foto.</p>
+<h3 style='margin:min(38px,6vw) 0 14px'>An welchem Tag?</h3><div class='tb'>{''.join(f"<span class='c' style='flex-direction:column;gap:5px;min-height:68px;border-radius:34px;padding:0 26px;{'' if i == 0 else 'background:var(--p)'}'>{a}<span class='sm' style='font-family:Inter;font-weight:500;line-height:1'>{b} frei</span></span>" for i, (a, b) in enumerate(TB))}</div>
+<div class='mo' style='flex-direction:column;align-items:stretch;gap:12px;margin-top:26px'><h3>Um wie viel Uhr?</h3><div class='g' style='grid-template-columns:repeat(3,1fr);gap:8px'>{''.join(f"<span class='c {'on' if z == '12:20' else ''}' style='min-height:62px;border-radius:31px;font-size:{21 if z == '12:20' else 23}px;padding:0'>{HK if z == '12:20' else ''}{z}</span>" for z in frei('Haarschnitt'))}</div></div>
+<div class='fl de' style='margin-top:34px;gap:22px'><span class='b gr'>Heute um 12:20 {sv('r', 24)}</span><span class='mu'>bei Konrad,<br>fertig um 12:50 Uhr</span></div></div>{uhr('Haarschnitt', '12:20', "<span class='mu'>Ihre Zeit</span><span class='n' style='font-size:min(66px,11vw);line-height:1.05;letter-spacing:-.03em'>12:20</span><span class='mu'>bis 12:50 Uhr</span>")}</div></div>
+<div class='w sec'><div class='g g1' style='grid-template-columns:minmax(0,7fr) minmax(0,6fr);gap:44px 64px;align-items:center'><div style='background:var(--t);border-radius:50px;padding:min(44px,6vw) min(48px,6vw)'><h2>Den Bart gleich mit?</h2><p style='font-size:19px;margin:12px 0 22px'>Schnitt und Bart dauern zusammen 50 Minuten und kosten 46 €. Das sind 17&nbsp;€ mehr, und um 12:20 Uhr passt es noch.</p><span class='b wt'>Bart dazunehmen</span></div><div><h3 style='margin-bottom:16px'>Für zu Hause</h3><div class='g' style='grid-template-columns:1fr 1fr;gap:min(24px,3.6vw)'>{''.join(f"<div class='pk'><div class='pf' style='width:112px;height:112px;background:var(--p)'>{im(f, o, z)}</div><div style='line-height:1.4'><b>{a}</b><br><span class='sm mu'>{b}</span><br><span class='pr'>{c}</span></div></div>" for f, o, z, a, b, c in PR)}</div></div></div></div>
+<style>.tb{{display:flex;gap:10px;flex-wrap:wrap}}.pk{{display:flex;gap:16px;align-items:center}}.pk:last-child .pf img{{mix-blend-mode:multiply}}@media(max-width:500px){{.tb{{flex-wrap:nowrap;overflow:hidden;margin-right:-16px}}.tb .c{{flex:none;padding:0 19px!important}}.pk{{flex-direction:column;align-items:flex-start}}}}</style>""" + FT + bar("Heute um 12:20", "29 €")
+
+
+# ---- 4 Termin: ein Satz, zwei Felder
+def w1(t): return f"<span class='w1'>{t}{sv('d', 26)}</span>"
+termin = head("Heute frei") + f"""<div class='w' style='padding-top:min(34px,3vw)'><div class='g g1' style='grid-template-columns:minmax(0,1fr) 560px;gap:min(72px,5vw);align-items:center'><div><h1 class='sa'>{w1('Haarschnitt')}<br>{w1('heute')} <span>um {w1('12:20')}</span><br><span>bei {w1('Konrad')}</span></h1><p class='st' style='font-size:min(21px,4.3vw);margin-top:min(26px,3vw)'>Fertig um 12:50 Uhr. <span class='de'>Antippen, was anders sein soll.</span></p></div>
+<div style='background:#fff;border-radius:50px;box-shadow:0 24px 70px -20px #c2361640' class='fo'><div><b>Ihr Name</b><div class='fe'>Tobias Lindner</div></div><div style='margin-top:min(20px,3.6vw)'><b>Ihre Handynummer</b><div class='fe'>0151 555 08 63</div></div><p style='margin-top:14px'><a class='sm'>E-Mail für die Bestätigung ergänzen</a></p><span class='b gr de' style='width:100%;margin-top:26px;justify-content:space-between'><span>Verbindlich buchen</span><span>29 €</span></span><p class='sm mu' style='margin-top:min(18px,3vw)'>Sie zahlen im Laden. Absagen geht kostenlos bis 11:20 Uhr. Ein Konto brauchen Sie nicht.</p></div></div></div>
+<div class='w sec de' style='padding-top:96px'><div class='g' style='grid-template-columns:repeat(3,minmax(0,1fr));gap:48px'>{''.join(f"<div class='fl' style='gap:22px'>{f}<div><h3>{a}</h3><p style='margin-top:4px'>{b}</p></div></div>" for f, a, b in ((pf('Konrad', 112), 'Konrad schneidet', 'Lieber Emil oder Matteo? Emil hat um 11:40 Uhr Zeit, Matteo um 19:10 Uhr.'), (f"<div class='pf' style='width:112px;height:112px'>{im('salon-interior', '50% 60%')}</div>", 'Karl-Heine-Straße 71', 'In Plagwitz. Die Straßenbahn hält vor der Tür.'), (f"<div class='pf' style='width:112px;height:112px;background:var(--y);display:grid;place-items:center'>{sv('f', 40)}</div>", 'Sie verspäten sich?', f'Rufen Sie an: {TEL}. Zehn Minuten kriegen wir hin.')))}</div></div>
+<style>.fo{{padding:40px}}@media(max-width:500px){{.fo{{padding:0;box-shadow:none!important;border-radius:0!important}}.sa svg{{width:20px}}}}</style>""" + FT + bar("Verbindlich buchen", "29 €")
+
+# ---- Menü: rechts der Tag, darunter die nächsten Tage
+NM = NV + ["Mein Termin"]
+menu_d = home + f"""<div style='position:fixed;inset:0;background:#3a262040;z-index:2'></div><div style='position:fixed;z-index:3;left:16px;top:16px;bottom:16px;width:1240px;background:#fff;border-radius:50px;display:grid;grid-template-columns:350px 1fr;overflow:hidden'><div style='padding:18px 22px 30px;display:flex;flex-direction:column'><div class='fl' style='height:60px;margin-bottom:22px'><span class='b' style='height:50px;padding:0 18px'>{sv('x')}Schließen</span></div>{''.join(f"<div class='fl sp' style='height:66px;border-radius:33px;padding:0 24px;{'background:var(--y)' if i == 0 else ''}'><span class='n' style='font-size:31px'>{x}</span>{sv('r') if i in (0, 1, 4) else ''}</div>" for i, x in enumerate(NM))}<div style='margin-top:auto;padding:0 24px'><b>Heute bis 20 Uhr</b><p class='mu'>Karl-Heine-Straße 71<br>04229 Leipzig<br>{TEL}</p></div></div>
+<div style='background:var(--p);padding:34px 44px 40px;display:flex;flex-direction:column;justify-content:space-between'><div><h2 style='font-size:52px'>Heute frei</h2><p style='margin-top:8px'>Dienstag, 9. März. Zeit antippen, Leistung wählen, fertig.</p></div><div class='g' style='gap:26px'>{''.join(f"<div><h3 style='margin-bottom:10px'>{k}</h3><div class='g' style='grid-template-columns:repeat(3,1fr);gap:12px'>{''.join(f'''<span class='c' style='min-height:98px;border-radius:49px;font-size:40px;justify-content:space-between;padding:0 28px'>{z}<span class='sm' style='font-family:Inter;font-weight:500'>{m} Min.</span></span>''' for z, m, _ in v)}</div></div>" for k, v in Z.items())}</div>
+<div><h3 style='margin-bottom:12px'>Oder an einem anderen Tag</h3><div class='g' style='grid-template-columns:repeat(4,1fr);gap:12px'>{''.join(f"<span class='s' style='align-items:center'><b>{d} {n} März</b><span class='sm'>frei ab {z}</span></span>" for d, n, z, _ in TG)}</div></div></div></div>"""
+
+
+def menu_m(o):
+    r = ""
+    for i, x in enumerate(NM):
+        op = o and i == 0
+        r += f"<div class='fl sp' style='min-height:54px;border-radius:27px;padding:0 20px;{'background:var(--y)' if op else ''}'><span class='n' style='font-size:27px'>{x}</span>{sv('d' if op else 'r') if i in (0, 1, 4) else ''}</div>"
+        if op:
+            r += f"<div style='background:var(--p);border-radius:32px;padding:16px 14px;margin:10px 0 12px'>" + "".join(f"<h4 style='margin:{0 if j == 0 else 14}px 6px 8px'>{k}</h4><div class='g' style='grid-template-columns:repeat(3,1fr);gap:8px'>{''.join(f'<span class=c style=padding:0>{z}</span>' for z, _, _ in v)}</div>" for j, (k, v) in enumerate(Z.items())) + f"<p style='text-align:center;margin-top:16px'><a>Anderer Tag</a></p></div>"
+    u = "" if o else "<div style='background:var(--p);border-radius:32px;padding:18px'><h3>Als Nächstes frei</h3><div class='g' style='grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px'>" + "".join(f"<span class='c' style='padding:0'>{z}</span>" for z, _, _ in ALLE[:3]) + "</div></div>"
+    return f"<div style='min-height:844px;padding:12px 16px 20px;display:flex;flex-direction:column'><div class='fl sp' style='margin-bottom:16px'><span class='b' style='height:50px;padding:0 18px'>{sv('x')}Schließen</span><span class='lg'>Kurz &amp; Gut</span></div>{r}<div style='flex:1;min-height:20px'></div>{u}<p class='sm' style='padding:16px 20px 0'><b>Heute bis 20 Uhr</b><br>{ADR}<br>{TEL}</p></div>"
+
+
+run("D-heute-frei", CSS, [("1-startseite", home), ("2-leistungen", leist), ("3-leistung", leistung), ("4-termin", termin)], menu_d, [menu_m(0), menu_m(1)], rahmen="#ffe99a", hoehe=2700)

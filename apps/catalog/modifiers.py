@@ -10,6 +10,14 @@ from decimal import Decimal
 from django.utils.translation import gettext as _
 
 
+def posted_ids(data) -> list[str]:
+    """Выбранные опции из формы. Поле `mod` — общее на все группы; радиокнопкам нужны разные
+    имена, иначе из двух групп выбралась бы одна опция, — они шлют `mod-<группа>`. Чужое и
+    лишнее отсеивает `validate_selection`."""
+    own = [v for key in data if key.startswith("mod-") for v in data.getlist(key)]
+    return data.getlist("mod") + own
+
+
 def validate_selection(product, option_ids):
     """Проверить выбор опций по правилам активных групп товара.
 

@@ -33,7 +33,7 @@
   </button>
   {% if show_inputs and not readonly %}
     <label class="flex flex-1 min-w-0 items-center gap-2 py-1 pr-2 text-sm text-gray-700 cursor-pointer">
-      <span class="flex-1 min-w-0 break-words">{{ p }}{% if show_prices and not readonly %}{% if amount or zero_ok %} <span class="text-gray-500 whitespace-nowrap">{{ prefix }}{{ amount }} {{ cur }}</span>{% endif %}{% endif %}</span>
+      <span class="flex-1 min-w-0 break-words">{{ p }}{% if "roh" in p.diets %} <b>({% trans "Roh" %})</b>{% endif %}{% if show_prices and not readonly %}{% if amount or zero_ok %} <span class="text-gray-500 whitespace-nowrap">{{ prefix }}{{ amount }} {{ cur }}</span>{% endif %}{% endif %}</span>
       {% if multi %}
         <input type="checkbox" name="{{ in_name }}{{ in_name_id }}" value="{{ in_value }}" data-delta="{{ in_delta }}" class="shrink-0 rounded border-gray-300">
       {% else %}
@@ -41,6 +41,6 @@
       {% endif %}
     </label>
   {% else %}
-    <p class="flex-1 min-w-0 py-1 pr-2 text-sm text-gray-700">{{ p }}{% if show_prices and not readonly %}{% if amount or zero_ok %} <span class="text-gray-500 whitespace-nowrap">{{ prefix }}{{ amount }} {{ cur }}</span>{% endif %}{% endif %}</p>
+    <p class="flex-1 min-w-0 py-1 pr-2 text-sm text-gray-700">{{ p }}{% if "roh" in p.diets %} <b>({% trans "Roh" %})</b>{% endif %}{% if show_prices and not readonly %}{% if amount or zero_ok %} <span class="text-gray-500 whitespace-nowrap">{{ prefix }}{{ amount }} {{ cur }}</span>{% endif %}{% endif %}</p>
   {% endif %}
 </div>

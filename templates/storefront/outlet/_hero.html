@@ -1,0 +1,25 @@
+{% load i18n siteui %}{% comment %}FB-34, дизайн «Outlet»: первый экран на жёлтом. Есть товар недели (акция с законной ценой сравнения, на складе) — он с ценой, «statt» и сроком; нет — обычный баннер. Ниже — вход по цене. Вход: lead, site.{% endcomment %}
+{% outlet_find as find %}
+<section class="mb-6" data-ou-hero>
+  <div class="min-w-0">
+    {% if find %}<p class="text-lg font-bold">{% if find.last_day %}{% blocktrans with d=find.last_day|date:"j. F" %}Fund der Woche, bis {{ d }}{% endblocktrans %}{% else %}{% trans "Fund der Woche" %}{% endif %}</p>{% endif %}
+    <h1 class="font-bold"{% if not lead.from_banner %} data-edit="hero_title"{% endif %}>{{ lead.title|default:request.tenant.name }}</h1>
+    {% if lead.text %}<p class="mt-4 text-lg max-w-md whitespace-pre-line"{% if not lead.from_banner and "hero" not in sample_wrapped %} data-edit="hero_text"{% endif %}>{{ lead.text }}</p>{% endif %}
+    {% if find %}{% with p=find.product %}
+    <p class="mt-6 text-lg font-semibold break-words">{{ p }}</p>
+    <div class="mt-1 flex flex-wrap items-center gap-x-6 gap-y-4">
+      <p><span class="sr-only">{% trans "Aktionspreis" %} </span><b data-ou-price>{{ p.promo_price|floatformat:2 }} {{ p.currency|cursym }}</b>
+        <span class="block">{% trans "statt" %} {{ p.promo_old|floatformat:2 }} {{ p.currency|cursym }}</span></p>
+      <a href="{{ p.get_absolute_url }}" data-hero-cta class="inline-flex items-center rounded-full px-7 font-bold" style="background: var(--accent); color: var(--accent-ink, #fff);">{% if find.sized %}{% trans "Größe wählen" %}{% else %}{% trans "Ansehen" %}{% endif %}<span class="sr-only">: {{ p }}</span></a>
+    </div>
+    <p class="mt-2 text-sm">{% trans "inkl. MwSt." %}{% if p.promo_lowest is not None %} · {% blocktrans with p=p.promo_lowest %}Lowest price in the last 30 days: {{ p }} €{% endblocktrans %}{% endif %}</p>
+    {% endwith %}{% else %}{% include "storefront/sections/_hero_cta.html" with cta_label=lead.button_label cta_href=lead.href %}{% endif %}
+  </div>
+  <div class="relative" data-ou-photo>
+    {% if find %}<img src="{{ find.product.primary_image.url }}" alt="{{ find.product }}" fetchpriority="high" class="h-full w-full object-cover"><span data-ou-badge{% if find.product.promo_badge|length > 5 %} data-long{% endif %}>{{ find.product.promo_badge }}</span>{% elif lead.image %}<img src="{{ lead.image }}" alt=""{% if not lead.from_banner %} data-sf-media-slot="hero"{% endif %} fetchpriority="high" class="h-full w-full object-cover">{% endif %}
+  </div>
+</section>
+{% outlet_prices as steps %}{% if steps|length > 1 %}
+<nav class="mb-10" aria-label="{% trans 'Nach Preis' %}" data-ou-tiles>
+  <ul role="list">{% for s in steps %}<li><a href="{{ s.url }}"><span><span class="block font-bold">{% trans "Alles bis" %}</span> <b>{{ s.limit }} €</b></span><span class="sr-only">, {% blocktrans count n=s.count %}{{ n }} Artikel{% plural %}{{ n }} Artikel{% endblocktrans %}</span><span data-ou-go aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></a></li>{% endfor %}</ul>
+</nav>{% endif %}

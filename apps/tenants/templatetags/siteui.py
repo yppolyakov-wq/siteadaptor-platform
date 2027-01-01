@@ -226,6 +226,44 @@ def hero_deal_card(context):
     return {"deal": deal_of_day()}
 
 
+@register.simple_tag(takes_context=True)
+def outlet_prices(context, section="") -> list:
+    """FB-34 «Outlet»: ступени «Alles bis N €»; на странице спрашивают трижды — помним в запросе."""
+    from apps.catalog.bargains import price_steps, quietly
+
+    request = context.get("request")
+    memo = getattr(request, "_outlet_prices", None)
+    if memo is None:
+        memo = {}
+        if request is not None:
+            request._outlet_prices = memo
+    if section not in memo:
+        memo[section] = quietly(price_steps, [], section)
+    return memo[section]
+
+
+@register.filter
+def last_day(promo):
+    """Последний день акции (конец «1.1. 00:00» — это «bis 31. Dezember»)."""
+    from apps.catalog.bargains import last_day as day
+
+    return day(promo)
+
+
+@register.simple_tag
+def outlet_find() -> dict | None:
+    from apps.catalog.bargains import find_of_the_week, quietly
+
+    return quietly(find_of_the_week, None)
+
+
+@register.simple_tag
+def outlet_few() -> list:
+    from apps.catalog.bargains import few_left, quietly
+
+    return quietly(few_left, [])
+
+
 @register.inclusion_tag("storefront/sections/_hero_bento.html", takes_context=True)
 def hero_bento(context):
     """DL-13 C2: плитки Bento-hero. Бренд-плитка (заголовок/текст/CTA) — всегда;
@@ -399,6 +437,20 @@ _MOSAIK_SPANS = {
 _MOSAIK_HIGHLIGHT = "#fde68a"
 
 
+def _lookbook_sides(taken: str) -> list[dict]:
+    """FB-34 («Lookbook»): два товара с фото по бокам арки. Первый ряд товаров стоит ниже на той же
+    странице, поэтому берём следующих за ним; фото баннера не повторяем."""
+    from apps.catalog.models import Product
+
+    rows = Product.objects.filter(is_active=True).select_related("category")
+    out = []
+    for p in rows.order_by("-is_featured", "-created_at")[:12]:
+        image = (p.primary_image or {}).get("url")
+        if image and image != taken:
+            out.append({"obj": p, "url": p.get_absolute_url(), "image": image})
+    return out[4:6] if len(out) > 5 else out[:2]
+
+
 @register.inclusion_tag("storefront/sections/_hero_mosaik.html", takes_context=True)
 def hero_mosaik(context):
     """FB-34 D3: первый экран «Mosaik» — фото с заголовком и до четырёх плиток из данных.
@@ -409,6 +461,14 @@ def hero_mosaik(context):
     request = context.get("request")
     tenant = getattr(request, "tenant", None) or context.get("tenant")
     site, lead = context.get("site") or {}, context.get("lead") or {}
+    look = (site.get("design") or {}).get("look", "")
+    sides = []
+    if look == "lookbook" and tenant:
+        try:
+            with transaction.atomic():
+                sides = _lookbook_sides(lead.get("image") or "")
+        except Exception:  # noqa: BLE001 — арки по бокам не роняют главную
+            logger.exception("hero_mosaik: боковые фото не собрались")
     tiles = []
     # ссылка на функцию — при вызове: сборка плиток видна тестам и правится в одном месте
     makers = {
@@ -418,7 +478,7 @@ def hero_mosaik(context):
         "combo": _mosaik_combo,
     }
     for kind, module in _MOSAIK_TILES:
-        if tenant is None or not modules.is_module_active(tenant, module):
+        if look == "lookbook" or tenant is None or not modules.is_module_active(tenant, module):
             continue
         try:
             with transaction.atomic():
@@ -430,7 +490,7 @@ def hero_mosaik(context):
             tiles.append({"kind": kind, **tile})
     for tile, span in zip(tiles, _MOSAIK_SPANS.get(len(tiles), ()), strict=True):
         tile["span"] = span
-    family = sitetemplates.get_look_family((site.get("design") or {}).get("look")) or {}
+    family = sitetemplates.get_look_family(look) or {}
     highlight = family.get("highlight") or _MOSAIK_HIGHLIGHT
     primary = context.get("primary_item")
     # ссылка баннера — только со своей подписью (правило `_hero_cta.html`)
@@ -450,6 +510,8 @@ def hero_mosaik(context):
         "shop_name": getattr(tenant, "name", ""),
         "lead": lead,
         "photo": lead.get("image"),
+        "look": look,
+        "sides": sides,
         "tiles": tiles,
         "cta_url": cta_url if cta_label else "",
         "cta_label": cta_label,
@@ -1647,6 +1709,35 @@ def home_collection_chips() -> list:
     return collection_chips("products", Product.objects.filter(is_active=True))[:HOME_CHIPS]
 
 
+#: Сколько цветов показывать на главной (дизайн «Lookbook»).
+HOME_COLORS = 8
+
+
+@register.simple_tag
+def home_colors() -> list:
+    """FB-34 («Lookbook»): цвета активных товаров — те же, что в фильтре каталога (`?farbe=`)."""
+    from apps.catalog.facets import CatalogFacets
+    from apps.catalog.models import Product, ProductVariant
+    from apps.core.models import resolve_overlay
+
+    chips = CatalogFacets._color_chips(Product.objects.filter(is_active=True))
+    chips = [c for c in chips if c["hex"]][:HOME_COLORS]
+    names = dict(
+        ProductVariant.objects.filter(color__in=[c["value"] for c in chips])
+        .exclude(color_i18n={})
+        .values_list("color", "color_i18n")
+    )
+    return [{**c, "label": resolve_overlay(c["value"], names.get(c["value"]))} for c in chips]
+
+
+@register.simple_tag
+def product_look(product):
+    """FB-34 («Lookbook»): образ, в котором есть товар, — первая подборка с фото; иначе None."""
+    from apps.collections import scene
+
+    return scene.of_product(product)
+
+
 @register.simple_tag(name="sf_slider_attrs")
 def sf_slider_attrs(layout=None):
     """LAY-7b: параметры слайдера для ГОТОВОЙ flex-ленты (не сетки).
@@ -2012,6 +2103,211 @@ def allergen_legend(groups):
         return [(letters[code], label) for code, label in ALLERGENS if code in seen]
     except Exception:  # noqa: BLE001
         return []
+
+
+def _menu_part(read, empty=None):
+    """Кусок карты или панели меню: сбой не роняет страницу, но виден в журнале. Внутри
+    чужой транзакции — под точкой сохранения, иначе упал бы следующий запрос страницы."""
+    from django.db import connection, transaction
+
+    try:
+        if connection.in_atomic_block:
+            with transaction.atomic():
+                return read()
+        return read()
+    except Exception:  # noqa: BLE001 — панель есть на каждой странице
+        logger.exception("menu card part failed: %s", getattr(read, "__qualname__", read))
+        return empty
+
+
+@register.simple_tag(takes_context=True)
+def menu_today(context):
+    """FB-34.20.3: «Tageskarte» сегодня (`menu_card.today`); на запрос считается один раз —
+    её показывают и главная, и панель меню. В выходной день карты дня нет."""
+    request = context.get("request")
+    memo = getattr(request, "_menu_today", None)
+    if memo is None:
+        from apps.catalog import menu_card
+
+        memo = (None if _closed_today(request) else _menu_part(menu_card.today),)
+        if request is not None:
+            request._menu_today = memo
+    return memo[0]
+
+
+def _closed_today(request) -> bool:
+    """Ruhetag по часам работы бизнеса; часы не заданы — не знаем, значит открыто."""
+    from django.utils import timezone
+
+    from apps.tenants import openinghours
+
+    hours = getattr(getattr(request, "tenant", None), "opening_hours_structured", None)
+    return openinghours.open_on(hours, timezone.localdate()) is False
+
+
+@register.simple_tag(takes_context=True)
+def delivery_start(context):
+    """FB-34.60.6b: «liefern oder abholen» для первого экрана и зон (`orders/delivery_start.py`);
+    None — заказов на сайте нет или нечем получить."""
+    request = context.get("request")
+    if request is None or not context.get("storefront_orders_enabled"):
+        return None
+    memo = getattr(request, "_delivery_start", None)
+    if memo is None:
+        from apps.orders import delivery_start as start
+
+        memo = (_menu_part(lambda: start.for_home(request.tenant)),)
+        request._delivery_start = memo
+    return memo[0]
+
+
+@register.simple_tag
+def size_rings(product):
+    """FB-34.60.7a: размеры «N cm» кольцами вокруг фото (`menu_card.rings`)."""
+    from apps.catalog import menu_card
+
+    return _menu_part(lambda: menu_card.rings(product), [])
+
+
+@register.simple_tag
+def dish_rows(products):
+    """FB-34.60.7a: «Passt dazu» плитками меню (`menu_card.dishes`)."""
+    from apps.catalog import menu_card
+
+    return menu_card.dishes(products)
+
+
+@register.simple_tag
+def size_choices(product):
+    """FB-34.60.7a: варианты блюда плитками (`menu_card.size_choices`)."""
+    from apps.catalog import menu_card
+
+    return menu_card.size_choices(product)
+
+
+@register.simple_tag(takes_context=True)
+def order_bag(context):
+    """FB-34.60.6c: корзина рядом с меню «Lieferung» (`orders/bag.py`); None — заказов нет."""
+    request = context.get("request")
+    if request is None or not context.get("storefront_orders_enabled"):
+        return None
+    from apps.catalog import theke_page
+    from apps.orders import bag
+
+    return bag.context(request, theke_page._cart(request), look="lieferung")
+
+
+@register.simple_tag
+def lead_dish(lead, products):
+    """FB-34.60.6b: блюдо у фото первого экрана (`menu_card.lead_dish`)."""
+    from apps.catalog import menu_card
+
+    return _menu_part(lambda: menu_card.lead_dish(lead, products))
+
+
+@register.simple_tag
+def menu_excerpt(groups):
+    """FB-34.20.3: выдержка карты для главной (`menu_card.excerpt`)."""
+    from apps.catalog import menu_card
+
+    return _menu_part(lambda: menu_card.excerpt(groups), [])
+
+
+@register.simple_tag(takes_context=True)
+def card_prices_shown(context) -> bool:
+    """FB-34.20.3: показывать ли цены карты вне её страницы (панель меню есть всюду, а `site` —
+    нет). Правило прежнее (DS-7): при продаже цена обязательна, иначе — выбор владельца."""
+    from apps.core import modules
+
+    tenant = getattr(context.get("request"), "tenant", None)
+    config = getattr(tenant, "site_config", None) or {}
+    return tenant is not None and (
+        modules.is_module_active(tenant, "orders") or config.get("menu_show_prices") is not False
+    )
+
+
+@register.simple_tag
+def menu_index(children):
+    """FB-34.20.3: разделы карты в панели меню — [{label, url, low, children}], «ab» — низшая
+    цена раздела вместе с подразделами."""
+    from apps.catalog import menu_card
+
+    low = _menu_part(menu_card.lowest_prices, {})
+    return [
+        {
+            "label": c["label"],
+            "url": c["url"],
+            "low": low.get(c.get("slug")),
+            "children": c.get("children") or [],
+        }
+        for c in children or []
+    ]
+
+
+@register.simple_tag(takes_context=True)
+def table_party_choices(context):
+    """FB-34.20.3: числа гостей для «Tisch für heute»; [] — столов онлайн нет, полосы нет."""
+    return online_party_choices(context.get("request"))
+
+
+def online_party_choices(request) -> list:
+    """Числа гостей онлайн-столов, один раз на запрос (шапка, панель меню, главная)."""
+    from apps.booking import free_tables
+    from apps.core import modules
+
+    tenant = getattr(request, "tenant", None)
+    if tenant is None or not modules.is_module_active(tenant, "booking"):
+        return []
+    memo = getattr(request, "_table_party_choices", None)
+    if memo is None:
+        memo = _menu_part(lambda: free_tables.party_choices(tenant), [])
+        request._table_party_choices = memo
+    return memo
+
+
+@register.simple_tag
+def desc_lang(obj) -> str:
+    """Язык описания с оверлеем `description_i18n`, если перевода на язык гостя нет."""
+    from apps.catalog.week_plan import text_lang
+
+    return text_lang({"de": obj.description, **(obj.description_i18n or {})})
+
+
+@register.simple_tag
+def lang_name(obj):
+    """FB-34.20.4: имя объекта; не переведённое на язык гостя — с `lang` (читает верный голос)."""
+    from django.utils.html import format_html
+
+    from apps.catalog.week_plan import text_lang
+
+    if hasattr(obj, "name_localized"):  # набор: база — поле, переводы — рядом
+        text, names = obj.name_localized(), {"de": obj.name, **(obj.name_i18n or {})}
+    else:
+        text, names = str(obj), getattr(obj, "name", None)
+    lang = text_lang(names) if isinstance(names, dict) else ""
+    return format_html('<span lang="{}">{}</span>', lang, text) if lang else text
+
+
+@register.simple_tag(takes_context=True)
+def menu_neighbours(context, product):
+    """FB-34.20.4: «Davor/Danach auf der Karte» (`menu_card.neighbours`)."""
+    from apps.catalog import menu_card
+
+    sort = context.get("card_sort") or ""  # порядок карты — от вьюхи товара
+    before, after = _menu_part(lambda: menu_card.neighbours(product, sort), (None, None))
+    return {"before": before, "after": after}
+
+
+@register.simple_tag(takes_context=True)
+def menu_set_of_the_day(context):
+    """FB-34.20.3: первый набор («Mittags in drei Gängen») на лист дня; только при заказах."""
+    from apps.catalog.combos import active_combos
+    from apps.core import modules
+
+    tenant = getattr(context.get("request"), "tenant", None)
+    if tenant is None or not modules.is_module_active(tenant, "orders"):
+        return None
+    return _menu_part(lambda: active_combos().prefetch_related(None).first())
 
 
 @register.simple_tag
@@ -2484,3 +2780,12 @@ def product_story(product) -> str:
     Höhe» сюда нельзя: это габариты посылки, а не товара."""
     images = [i.get("url") if isinstance(i, dict) else i for i in product.images or []]
     return images[-1] if len(images) > 1 else ""
+
+
+@register.simple_tag
+def wordmark_width(name) -> int:
+    """FB-34 («Marke»): ширина имени при кегле 100 — по видам букв (замер Bricolage Grotesque).
+    Точную ширину держит `textLength`, оценка нужна, чтобы буквы не сплющило."""
+    narrow, wide = set("iIjlt.,'’ -|1"), set("MWmwШЩЖМЮшщжмю&@")
+    total = sum(30 if c in narrow else 92 if c in wide else 68 if c.isupper() else 58 for c in name)
+    return max(total - 5 * len(name), 1)

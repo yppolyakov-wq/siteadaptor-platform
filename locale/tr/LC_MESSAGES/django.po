@@ -42081,6 +42081,268 @@ msgstr "Teslim saati olmayan yazılar"
 msgid "Mit Aufschrift? Bitte über die Produktseite bestellen."
 msgstr "Yazılı mı istiyorsunuz? Lütfen ürün sayfasından sipariş verin."
 
+#. FB-34 «Theke» — граница строк (в интерфейс не выводится)
+msgid "fb33-stack-anchor-fb34t"
+msgstr "fb33-stack-anchor-fb34t"
+
+#: apps/tenants/sitetemplates.py
+msgid "Tüte"
+msgstr "Poşet"
+
+#: apps/tenants/sitetemplates.py
+msgid "Erst Tag und Uhrzeit, dann die Tüte füllen: für Vorbestellungen."
+msgstr "Önce gün ve saat, sonra poşeti doldurun: ön siparişler için."
+
+#: apps/orders/public_views.py
+msgid "Diese Menge geht nicht."
+msgstr "Bu miktar mümkün değil."
+
+#: apps/orders/bag.py
+#, python-format
+msgid "%(n)s Teil"
+msgid_plural "%(n)s Teile"
+msgstr[0] "%(n)s ürün"
+msgstr[1] "%(n)s ürün"
+
+#: apps/orders/bag.py
+msgid "Ihre Tüte"
+msgstr "Poşetiniz"
+
+#: apps/orders/bag.py
+msgid "Ihre Tüte ist leer."
+msgstr "Poşetiniz boş."
+
+#: templates/storefront/theke/_bag.html
+#, python-format
+msgid "und %(n)s weitere Position"
+msgid_plural "und %(n)s weitere Positionen"
+msgstr[0] "ve %(n)s kalem daha"
+msgstr[1] "ve %(n)s kalem daha"
+
+#: templates/storefront/theke/_bag.html
+msgid "Weiter zur Abholung"
+msgstr "Teslim almaya devam et"
+
+#: templates/storefront/theke/_bag.html
+msgid "Noch leer. Tippen Sie auf „+“, um etwas hineinzulegen."
+msgstr "Henüz boş. Bir şey eklemek için „+“ düğmesine dokunun."
+
+#: templates/storefront/theke/_stepper.html
+#, python-format
+msgid "%(name)s: eins weniger"
+msgstr "%(name)s: bir eksik"
+
+#: templates/storefront/theke/_stepper.html
+#, python-format
+msgid "%(name)s: in der Tüte ändern"
+msgstr "%(name)s: poşette değiştir"
+
+#: templates/storefront/theke/_stepper.html
+#, python-format
+msgid "%(name)s: auswählen"
+msgstr "%(name)s: seç"
+
+#: templates/storefront/theke/_stepper.html
+#, python-format
+msgid "%(name)s: in die Tüte"
+msgstr "%(name)s: poşete ekle"
+
+#: templates/storefront/theke/_phone_bar.html
+#, python-format
+msgid "%(t)s Uhr abholen"
+msgstr "%(t)s teslim al"
+
+#: templates/storefront/theke/_phone_bar.html
+msgid "Zur Tüte"
+msgstr "Poşete git"
+
+#: templates/storefront/theke/_hero.html
+msgid "Tüte fertig."
+msgstr "Poşet hazır."
+
+#: templates/storefront/theke/_hero.html
+msgid "Wann holen Sie ab?"
+msgstr "Ne zaman alacaksınız?"
+
+#: templates/storefront/theke/_hero.html
+msgid "Tag und Uhrzeit wählen, Tüte füllen, abholen. Ohne Schlange."
+msgstr "Gün ve saat seçin, poşetinizi doldurun, alın. Sıra beklemeden."
+
+#: templates/storefront/theke/_hero.html
+msgid "Reserviert ist die Zeit erst mit der Bestellung."
+msgstr "Saat ancak sipariş verdiğinizde sizin için ayrılır."
+
+#: templates/storefront/theke/listing.html
+msgid "Sie sehen, was es an diesem Tag gibt."
+msgstr "O gün neler olduğunu görüyorsunuz."
+
+#: templates/storefront/theke/listing.html
+msgid "Weitere Produkte"
+msgstr "Diğer ürünler"
+
+#: templates/storefront/theke/listing.html
+msgid "Alle Produkte als Liste"
+msgstr "Tüm ürünler liste halinde"
+
+#: templates/storefront/theke/_home_list.html
+#, python-format
+msgid "Das gibt es am %(day)s."
+msgstr "Bu günün ürünleri: %(day)s."
+
+#: templates/storefront/theke/_time.html
+msgid "voll"
+msgstr "dolu"
+
+#: templates/storefront/theke/_day_picker.html
+msgid "später"
+msgstr "daha geç"
+
+#: templates/storefront/theke/_row.html
+msgid "Allergene: bitte im Laden erfragen"
+msgstr "Alerjenler: lütfen mağazada sorun"
+
+#: templates/storefront/theke/_row.html
+msgid "an diesem Tag nicht"
+msgstr "bu gün yok"
+
+#: templates/storefront/theke/_row.html
+#, python-format
+msgid "wieder am %(day)s"
+msgstr "tekrar: %(day)s"
+
+#: templates/storefront/theke/listing.html
+#, python-format
+msgid "%(n)s weiteres Produkt"
+msgid_plural "%(n)s weitere Produkte"
+msgstr[0] "%(n)s ürün daha"
+msgstr[1] "%(n)s ürün daha"
+
+#: templates/storefront/theke/_product.html
+msgid "Was drin ist"
+msgstr "İçinde ne var"
+
+#: templates/storefront/theke/_product.html
+#, python-format
+msgid "Bestellen bis %(day)s, %(t)s Uhr."
+msgstr "Son sipariş: %(day)s, %(t)s."
+
+#: templates/storefront/theke/_product_form.html
+msgid "Wie viel?"
+msgstr "Ne kadar?"
+
+#: templates/storefront/theke/_product_form.html
+msgid "eins weniger"
+msgstr "bir eksik"
+
+#: templates/storefront/theke/_product_form.html
+msgid "eins mehr"
+msgstr "bir fazla"
+
+#: templates/storefront/theke/_product_form.html
+msgid "In die Tüte"
+msgstr "Poşete ekle"
+
+#: templates/storefront/cart.html
+msgid "Wann kommen Sie?"
+msgstr "Ne zaman geliyorsunuz?"
+
+#: templates/storefront/theke/_checkout_form.html
+msgid "Auf welchen Namen?"
+msgstr "Hangi isimle?"
+
+#: templates/storefront/cart.html
+msgid "Kein Konto nötig."
+msgstr "Hesap gerekmez."
+
+#: templates/storefront/cart.html
+#, python-format
+msgid "Etwas ändern? Rufen Sie an: %(tel)s."
+msgstr "Bir şey mi değişti? Arayın: %(tel)s."
+
+#: templates/storefront/theke/_confirmation.html
+#, python-format
+msgid "Bis %(day)s!"
+msgstr "Görüşmek üzere: %(day)s!"
+
+#: templates/storefront/theke/_confirmation.html
+#, python-format
+msgid "Ihre Bestellung ist da. Abholung: %(day)s, %(t)s Uhr."
+msgstr "Siparişiniz bize ulaştı. Teslim alma: %(day)s, %(t)s."
+
+#: templates/storefront/theke/_confirmation.html
+msgid "An der Kasse"
+msgstr "Kasada"
+
+#: templates/storefront/theke/_confirmation.html
+msgid "Nummer oder Namen sagen."
+msgstr "Numarayı veya adınızı söyleyin."
+
+#: templates/storefront/theke/_confirmation.html
+msgid "Bezahlen"
+msgstr "Ödeme"
+
+#: templates/storefront/theke/_confirmation.html
+msgid "Etwas ändern?"
+msgstr "Bir şey mi değişti?"
+
+#: templates/storefront/theke/_confirmation.html
+msgid "Kurz anrufen:"
+msgstr "Bizi arayın:"
+
+#: templates/storefront/theke/_confirmation.html
+msgid "Ihre Abholnummer"
+msgstr "Teslim alma numaranız"
+
+#: templates/storefront/theke/_home_list.html
+msgid "Was darf es sein?"
+msgstr "Ne alırdınız?"
+
+#: templates/storefront/theke/_menu_rows.html
+msgid "Hier ist gerade nichts."
+msgstr "Burada şu an bir şey yok."
+
+#: templates/storefront/theke/_menu_rows.html
+msgid "Mehr ansehen"
+msgstr "Daha fazlasını gör"
+
+#: templates/storefront/theke/_slot_tiles.html
+msgid "Uhrzeit aufgehoben. Bitte neu wählen."
+msgstr "Saat kaldırıldı. Lütfen yeniden seçin."
+
+#: templates/storefront/theke/_slot_tiles.html
+#, python-format
+msgid "%(day)s, %(t)s Uhr ist nicht mehr frei. Bitte neu wählen."
+msgstr "%(day)s, %(t)s artık uygun değil. Lütfen yeniden seçin."
+
+#: templates/storefront/theke/_script.html
+msgid "Das hat nicht geklappt. Bitte prüfen Sie Ihre Tüte."
+msgstr "Bu olmadı. Lütfen torbanızı kontrol edin."
+
+#: templates/storefront/theke/_script.html
+msgid "Mehr ist gerade nicht da."
+msgstr "Şu an daha fazlası yok."
+
+#: apps/orders/public_views.py
+msgid "Diese Zeit ist nicht mehr frei. Bitte wählen Sie eine andere."
+msgstr "Bu saat artık uygun değil. Lütfen başka bir saat seçin."
+
+#: apps/tenants/sitetemplates.py
+msgid "Tag und Uhrzeit → Theke → Tüte"
+msgstr "Gün ve saat → tezgâh → torba"
+
+#: templates/emails/order_created.txt
+msgid "Abholnummer"
+msgstr "Teslim alma numarası"
+
+#: templates/storefront/theke/_confirmation.html
+msgid "Bis später!"
+msgstr "Görüşmek üzere!"
+
+#: apps/orders/refusal.py
+#, python-format
+msgid "„%(item)s“ ist heute ausverkauft."
+msgstr "“%(item)s” bugün tükendi."
+
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"
 msgstr "fb33-stack-anchor-fb34"
@@ -42358,6 +42620,430 @@ msgstr "Günün yemeği → Menü → Masa → Yol tarifi"
 msgid "Aufbau der Seiten"
 msgstr "Sayfa düzeni"
 
+msgid "Karte als PDF"
+msgstr "Menü (PDF)"
+
+msgid "Allergene"
+msgstr "Alerjenler"
+
+msgid "Zusatzstoffe"
+msgstr "Katkı maddeleri"
+
+msgid "Bei einer starken Allergie sprechen Sie uns bitte vor dem Bestellen an."
+msgstr "Ciddi bir alerjiniz varsa lütfen sipariş vermeden önce bizimle konuşun."
+
+msgid "Tageskarte"
+msgstr "Günün menüsü"
+
+msgid "Ganze Karte lesen"
+msgstr "Tüm menüyü gör"
+
+msgid "A bis N: Allergene"
+msgstr "A–N: alerjenler"
+
+msgid "Tisch für heute"
+msgstr "Bugün için masa"
+
+msgid "Anderen Tag wählen"
+msgstr "Başka gün seç"
+
+msgid "Noch frei:"
+msgstr "Boş saatler:"
+
+msgid "Heute ist online kein Tisch mehr frei."
+msgstr "Bugün için internetten boş masa kalmadı."
+
+msgid "Speisekarte öffnen"
+msgstr "Menüyü aç"
+
+msgid "Heute auf der Tageskarte"
+msgstr "Bugünün menüsünde"
+
+#, python-format
+msgid "Heute gibt es %(dish)s"
+msgstr "Bugün: %(dish)s"
+
+#, python-format
+msgid "heute %(n)s Gericht"
+msgid_plural "heute %(n)s Gerichte"
+msgstr[0] "bugün %(n)s yemek"
+msgstr[1] "bugün %(n)s yemek"
+
+#, python-format
+msgid "%(n)s Person"
+msgid_plural "%(n)s Personen"
+msgstr[0] "%(n)s kişi"
+msgstr[1] "%(n)s kişi"
+
+msgid "Weitere Gerichte auf der Karte"
+msgstr "Menüdeki diğer yemekler"
+
+msgid "Davor auf der Karte"
+msgstr "Menüde önceki"
+
+msgid "Danach auf der Karte"
+msgstr "Menüde sonraki"
+
+msgid "Ohne Konto."
+msgstr "Hesap gerekmez."
+
+msgid "Wie viele Gäste?"
+msgstr "Kaç kişi?"
+
+msgid "Welcher Tag?"
+msgstr "Hangi gün?"
+
+msgid "Um wie viel Uhr?"
+msgstr "Saat kaçta?"
+
+#, python-format
+msgid "Mehr als %(n)s? Rufen Sie uns bitte an:"
+msgstr "%(n)s kişiden fazla mı? Lütfen bizi arayın:"
+
+msgid "nichts frei"
+msgstr "boş yer yok"
+
+msgid "Frühere Tage"
+msgstr "Önceki günler"
+
+msgid "Spätere Tage"
+msgstr "Sonraki günler"
+
+msgid "Mittags"
+msgstr "Öğlen"
+
+msgid "Abends"
+msgstr "Akşam"
+
+msgid "Dürfen wir etwas vorbereiten?"
+msgstr "Bir şey hazırlayalım mı?"
+
+msgid "Wer kommt?"
+msgstr "Kim geliyor?"
+
+msgid "Kinderstuhl"
+msgstr "Mama sandalyesi"
+
+msgid "Hund kommt mit"
+msgstr "Köpeğimiz de geliyor"
+
+msgid "Platz für Rollstuhl"
+msgstr "Tekerlekli sandalye için yer"
+
+#, python-format
+msgid "Der Tisch gehört Ihnen bis %(t)s Uhr."
+msgstr "Masa saat %(t)s'e kadar sizindir."
+
+msgid "Mit E-Mail-Adresse bekommen Sie eine Bestätigung."
+msgstr "E-posta adresi bırakırsanız onay göndeririz."
+
+msgid "Wählen Sie noch eine Uhrzeit."
+msgstr "Şimdi bir saat seçin."
+
+msgid "erhältlich"
+msgstr "var"
+
+msgid "nicht erhältlich"
+msgstr "yok"
+
+msgid "Was die Buchstaben bedeuten"
+msgstr "Harfler ne anlama geliyor"
+
+msgid "Die Zeiten konnten nicht geladen werden."
+msgstr "Saatler yüklenemedi."
+
+#, python-format
+msgid "%(n)s Gericht"
+msgid_plural "%(n)s Gerichte"
+msgstr[0] "%(n)s yemek"
+msgstr[1] "%(n)s yemek"
+
+#: FB-34.20.4
+#, python-format
+msgid "Bitte kürzen: höchstens %(n)s Zeichen."
+msgstr "Lütfen kısaltın: en fazla %(n)s karakter."
+
+#: FB-34.20.4
+msgid "Das Formular folgt."
+msgstr "Form aşağıda."
+
+#: FB-34.20.5
+#, python-format
+msgid "%(section)s auf der Speisekarte von %(name)s."
+msgstr "%(name)s menüsünde %(section)s."
+
+#: FB-34.20.5
+#, python-format
+msgid "Speisekarte von %(name)s online lesen."
+msgstr "%(name)s menüsünü çevrimiçi okuyun."
+
+#: FB-34.20.5
+#, python-format
+msgid "Tisch bei %(name)s online reservieren: Tag und Uhrzeit wählen, ohne Konto."
+msgstr "%(name)s için çevrimiçi masa ayırtın: gün ve saat seçin, hesap gerekmez."
+
+#: FB-34.20.5
+msgid "Ihre Reservierung wird gerade gespeichert. Einen Moment."
+msgstr "Rezervasyonunuz kaydediliyor. Bir dakika."
+
+msgid "Klassik"
+msgstr "Klasik"
+
+msgid "Für Mode und Fachgeschäft: Serifen auf Creme, Service im Mittelpunkt."
+msgstr "Moda ve uzman mağazalar için: krem üzerinde serifli yazı, odakta hizmet."
+
+msgid "Banner → Bereiche → Klassiker → Service"
+msgstr "Banner → Bölümler → Klasikler → Hizmet"
+
+#: apps/tenants/sitetemplates.py
+msgid "Für Boutique und Mode: Fotos im Bogen, ganze Looks, zarte Farben."
+msgstr "Butik ve moda için: kemerli fotoğraflar, komple kombinler, yumuşak renkler."
+
+#: apps/tenants/sitetemplates.py
+msgid "Bögen → Looks → Neuheiten → Farben"
+msgstr "Kemerler → kombinler → yeniler → renkler"
+
+#: templates/storefront/lookbook/_colors.html
+msgid "Nach Farbe stöbern"
+msgstr "Renge göre göz at"
+
+#: templates/storefront/lookbook/_look.html
+msgid "So tragen wir es"
+msgstr "Biz böyle giyiyoruz"
+
+#: templates/storefront/_scene.html
+#, python-format
+msgid "Ganzen Look ansehen · %(sum)s %(cur)s"
+msgstr "Kombinin tamamını gör · %(sum)s %(cur)s"
+
+#: templates/storefront/_scene.html
+msgid "Ganzen Look ansehen"
+msgstr "Komple kombini gör"
+
+msgid "Die Geschenkverpackung hat sich geändert – bitte prüfen Sie den Warenkorb."
+msgstr "Hediye paketi değişti – lütfen sepetinizi kontrol edin."
+
+#, python-format
+msgid "Geschenkverpackung: Bitte einen Preis von 0 bis %(max)s € eintragen, z. B. 4,90."
+msgstr "Hediye paketi: lütfen 0 ile %(max)s € arasında bir fiyat girin, örn. 4,90."
+
+msgid "Geschenkverpackung hinzugefügt"
+msgstr "Hediye paketi eklendi"
+
+msgid "Geschenkverpackung entfernt"
+msgstr "Hediye paketi kaldırıldı"
+
+msgid "Als Geschenk einpacken"
+msgstr "Hediye olarak paketle"
+
+msgid "Mit Grußkarte"
+msgstr "Tebrik kartıyla"
+
+msgid "Text für die Grußkarte (optional)"
+msgstr "Tebrik kartı metni (isteğe bağlı)"
+
+msgid "Geschenkverpackung"
+msgstr "Hediye paketi"
+
+msgid "Im Warenkorb „Als Geschenk einpacken“ anbieten"
+msgstr "Sepette “Hediye olarak paketle” seçeneğini sun"
+
+msgid "Preis je Bestellung (€, 0 = kostenlos)"
+msgstr "Sipariş başına fiyat (€, 0 = ücretsiz)"
+
+msgid "Der Preis enthält die MwSt. Kunden können einen Text für die Karte schreiben; Sie sehen ihn in der Bestellung."
+msgstr "Fiyata KDV dahildir. Müşteriler kart için bir metin yazabilir; metni siparişte görürsünüz."
+
+msgid "Bitte einen Preis eintragen, z. B. 4,90 – oder 0 für kostenlos."
+msgstr "Lütfen bir fiyat girin, örn. 4,90 – ücretsizse 0 yazın."
+
+msgid "Was drinsteckt"
+msgstr "İçinde ne var"
+
+msgid "Für Werkstatt und kleine Marke: wenige Stücke, große Worte, viel Handwerk."
+msgstr "Atölye ve küçük marka için: az parça, büyük sözler, bol el işçiliği."
+
+msgid "Versprechen → wenige Stücke → Werkstatt → Stimme"
+msgstr "Söz → az parça → atölye → bir ses"
+
+msgid "Alles bis"
+msgstr "Tümü en çok"
+
+msgid "Fund der Woche"
+msgstr "Haftanın fırsatı"
+
+msgid "Fund der Woche → nach Preis → Neues → letzte Stücke"
+msgstr "Haftanın fırsatı → fiyata göre → yeniler → son parçalar"
+
+#, python-format
+msgid "Fund der Woche, bis %(d)s"
+msgstr "Haftanın fırsatı, son gün %(d)s"
+
+msgid "Für Restposten und Schnäppchen: Einstieg nach Preis, runde Formen, Bonbonfarben."
+msgstr "Seri sonu ve fırsatlar için: fiyata göre giriş, yuvarlak hatlar, şeker renkleri."
+
+msgid "Größe wählen"
+msgstr "Beden seçin"
+
+msgid "Nach Preis"
+msgstr "Fiyata göre"
+
+msgid "Nur noch ein paar"
+msgstr "Son birkaç adet"
+
+msgid "Outlet"
+msgstr "Outlet"
+
+#, python-format
+msgid "Sie sparen %(eur)s %(c)s"
+msgstr "%(eur)s %(c)s tasarruf ediyorsunuz"
+
+msgid "Preis je nach Postleitzahl"
+msgstr "Fiyat posta koduna göre değişir"
+
+msgid "Der Lieferpreis hängt von Ihrer Postleitzahl ab."
+msgstr "Teslimat ücreti posta kodunuza bağlıdır."
+
+msgid "Lieferung nach {plz}: {fee}."
+msgstr "{plz} bölgesine teslimat: {fee}."
+
+msgid "Ab {free} kostenlos."
+msgstr "{free} ve üzeri ücretsiz."
+
+msgid "Mindestbestellwert {min}."
+msgstr "Minimum sipariş tutarı {min}."
+
+msgid "Mindestbestellwert {min}, es fehlen noch {gap}."
+msgstr "Minimum sipariş tutarı {min}, {gap} eksik."
+
+msgid "Nach {plz} liefern wir leider nicht."
+msgstr "Maalesef {plz} bölgesine teslimat yapmıyoruz."
+
+msgid "Liefergebiete und Preise"
+msgstr "Teslimat bölgeleri ve fiyatlar"
+
+msgid "Übrige Orte"
+msgstr "Diğer yerler"
+
+#, python-format
+msgid "Die Lieferung nach %(plz)s kostet jetzt %(fee)s €. Bitte prüfen Sie den Betrag und bestellen Sie noch einmal."
+msgstr "%(plz)s bölgesine teslimat artık %(fee)s €. Lütfen tutarı kontrol edip yeniden sipariş verin."
+
+msgid "Bezahlt wird bei der Lieferung."
+msgstr "Ödeme teslimat sırasında yapılır."
+
+msgid "nicht möglich"
+msgstr "mümkün değil"
+
+msgid "Bitte geben Sie Ihre vollständige Postleitzahl ein, dann sehen Sie den genauen Lieferpreis."
+msgstr "Kesin teslimat ücretini görmek için lütfen posta kodunuzu eksiksiz girin."
+
+msgid "Lieferdienst"
+msgstr "Teslimat servisi"
+
+msgid "Für Lieferdienste: Tomatenrot und Hellblau, kräftige Überschriften, runde Fotos."
+msgstr "Teslimat servisleri için: domates kırmızısı ve açık mavi, güçlü başlıklar, yuvarlak fotoğraflar."
+
+msgid "Postleitzahl → Bereiche → Beliebt → Liefergebiet"
+msgstr "Posta kodu → Bölümler → Popüler → Teslimat bölgesi"
+
+msgid "Liefern"
+msgstr "Teslimat"
+
+msgid "Selbst abholen"
+msgstr "Gel-al"
+
+msgid "Ihre Postleitzahl"
+msgstr "Posta kodunuz"
+
+msgid "Jetzt bestellen"
+msgstr "Şimdi sipariş ver"
+
+msgid "Hierhin liefern wir"
+msgstr "Teslimat bölgelerimiz"
+
+msgid "Zum Abholen bestellen"
+msgstr "Gel-al siparişi ver"
+
+msgid "keiner"
+msgstr "yok"
+
+msgid "je nach Ort"
+msgstr "bölgeye göre"
+
+msgid "Wie möchten Sie Ihr Essen bekommen?"
+msgstr "Yemeğinizi nasıl almak istersiniz?"
+
+#, python-format
+msgid "%(name)s: in den Warenkorb"
+msgstr "%(name)s: sepete ekle"
+
+msgid "Ihre Bestellung ist noch leer."
+msgstr "Siparişiniz henüz boş."
+
+msgid "Das hat nicht geklappt. Bitte prüfen Sie Ihre Bestellung."
+msgstr "Bu işe yaramadı. Lütfen siparişinizi kontrol edin."
+
+#, python-format
+msgid "%(name)s: einmal weniger"
+msgstr "%(name)s: bir azalt"
+
+#, python-format
+msgid "%(name)s: einmal mehr"
+msgstr "%(name)s: bir artır"
+
+#, python-format
+msgid "%(name)s: entfernen"
+msgstr "%(name)s: kaldır"
+
+msgid "Lieferung nach {plz}"
+msgstr "{plz} bölgesine teslimat"
+
+msgid "Noch {gap} bis zum Mindestbestellwert von {min}."
+msgstr "{min} minimum sipariş tutarına {gap} kaldı."
+
+msgid "Noch {gap}, dann liefern wir kostenlos."
+msgstr "{gap} daha ekleyin, teslimat ücretsiz olsun."
+
+msgid "Ihre Bestellung"
+msgstr "Siparişiniz"
+
+msgid "Zur Kasse"
+msgstr "Ödemeye geç"
+
+msgid "Welche Größe?"
+msgstr "Hangi boy?"
+
+msgid "Größen im Vergleich"
+msgstr "Boyların karşılaştırması"
+
+msgid "Fast geschafft"
+msgstr "Neredeyse tamam"
+
+msgid "Burger"
+msgstr "Burger"
+
+msgid "Cheddargelb und Himbeere, große Schrift und freigestellte Fotos."
+msgstr "Çedar sarısı ve ahududu, büyük yazı ve arka plansız fotoğraflar."
+
+msgid "Sushi"
+msgstr "Suşi"
+
+msgid "Helles Grau, Schwarz und Lachs; ruhig, mit runden Knöpfen."
+msgstr "Açık gri, siyah ve somon; sakin, yuvarlak düğmeli."
+
+msgid "Falafel und Kebab"
+msgstr "Falafel ve kebap"
+
+msgid "Türkis und Aubergine, kräftige Schrift, runde Fotos."
+msgstr "Turkuaz ve patlıcan moru, güçlü yazı, yuvarlak fotoğraflar."
+
+msgid "Roh"
+msgstr "Çiğ"
+
+msgid "Gegart"
+msgstr "Pişmiş"
+
 msgid "Weiß und Kornblau, Gewähltes in Aprikose, kräftige runde Schrift."
 msgstr "Beyaz ve peygamber çiçeği mavisi, seçilenler kayısı renginde, güçlü yuvarlak yazı."
 
@@ -42413,9 +43099,6 @@ msgstr "Yerine"
 msgid "Wann passt es?"
 msgstr "Ne zaman uygun?"
 
-msgid "voll"
-msgstr "dolu"
-
 msgid "zu früh"
 msgstr "çok erken"
 
@@ -42424,9 +43107,6 @@ msgstr "süre yetmiyor"
 
 msgid "Zum nächsten freien Tag"
 msgstr "Bir sonraki boş güne"
-
-msgid "Spätere Tage"
-msgstr "Sonraki günler"
 
 msgid "Alle Uhrzeiten"
 msgstr "Tüm saatler"
@@ -42604,9 +43284,6 @@ msgstr "Ne zaman gelmek istersiniz?"
 msgid "Welche Uhrzeit?"
 msgstr "Saat kaçta?"
 
-msgid "Welcher Tag?"
-msgstr "Hangi gün?"
-
 msgid "Wie erreichen wir Sie?"
 msgstr "Size nasıl ulaşabiliriz?"
 
@@ -42776,9 +43453,6 @@ msgstr "Bitiş: %(t)s. Değiştirmek istediğinize dokunun."
 
 msgid "Was machen wir heute?"
 msgstr "Bugün ne yapalım?"
-
-msgid "Was darf es sein?"
-msgstr "Ne istersiniz?"
 
 msgid "Nach Minuten sortiert."
 msgstr "Dakikaya göre sıralı."
@@ -43019,3 +43693,115 @@ msgid "%(n)s weitere Behandlung"
 msgid_plural "%(n)s weitere Behandlungen"
 msgstr[0] "%(n)s bakım daha"
 msgstr[1] "%(n)s bakım daha"
+
+msgctxt "salon"
+msgid "Was darf es sein?"
+msgstr "Ne istersiniz?"
+
+#. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
+msgid "fb33-stack-anchor-s34"
+msgstr "fb33-stack-anchor-s34"
+
+#. FB-33 стопка 34 — 34f: отказ формы (apps/core/form_fields.py)
+msgid "Die Änderung wurde nicht gespeichert. Bitte den Wert prüfen und noch einmal speichern."
+msgstr "Değişiklik kaydedilmedi. Lütfen değeri kontrol edip yeniden kaydedin."
+
+#. FB-33 стопка 34 — 34e: итог импорта (templates/imports/_status_card.html)
+#, python-format
+msgid "Bei %(n)s Artikel wurde der deutsche Text geändert, die Übersetzungen sind noch die alten."
+msgid_plural "Bei %(n)s Artikeln wurde der deutsche Text geändert, die Übersetzungen sind noch die alten."
+msgstr[0] "%(n)s ürünün Almanca metni değişti, çevirileri ise hâlâ eski."
+msgstr[1] "%(n)s ürünün Almanca metni değişti, çevirileri ise hâlâ eski."
+
+#. FB-33 стопка 34 — 34c2: оплаченные дни продвижения на паузе
+#, python-format
+msgid "Beworben – pausiert, noch %(n)s Tag"
+msgid_plural "Beworben – pausiert, noch %(n)s Tage"
+msgstr[0] "Öne çıkarma duraklatıldı, %(n)s gün kaldı"
+msgstr[1] "Öne çıkarma duraklatıldı, %(n)s gün kaldı"
+
+#. FB-33 стопка 34 — 34c2: пояснение к паузе
+msgid "Die bezahlten Tage laufen weiter, sobald das Angebot wieder im Stadtportal steht."
+msgstr "Teklif şehir portalında yeniden göründüğünde ödenmiş günler kaldığı yerden devam eder."
+
+#. FB-33 стопка 34 — 34b4, плашка: сам отменил
+#, python-format
+msgid "Ihr Abo ist beendet. Möchten Sie Ihre Website behalten? Dann starten Sie bitte vor dem %(day)s ein neues Abo, sonst schalten wir sie ab."
+msgstr "Aboneliğiniz sona erdi. Web sitenizi korumak ister misiniz? O zaman lütfen %(day)s tarihinden önce yeni bir abonelik başlatın, aksi halde siteyi kapatırız."
+
+#. FB-33 стопка 34 — 34b4, плашка: сам отменил, день наступил
+msgid "Ihr Abo ist beendet. Möchten Sie Ihre Website behalten? Dann starten Sie bitte jetzt ein neues Abo, sonst schalten wir sie ab."
+msgstr "Aboneliğiniz sona erdi. Web sitenizi korumak ister misiniz? O zaman lütfen şimdi yeni bir abonelik başlatın, aksi halde siteyi kapatırız."
+
+#. FB-33 стопка 34 — 34b4, плашка: не оплачено
+#, python-format
+msgid "Die Zahlung für Ihr Abo ist nicht eingegangen. Bitte bezahlen Sie vor dem %(day)s, sonst schalten wir Ihre Website ab."
+msgstr "Aboneliğinizin ödemesi bize ulaşmadı. Lütfen %(day)s tarihinden önce ödeyin, aksi halde web sitenizi kapatırız."
+
+#. FB-33 стопка 34 — 34b4, плашка: не оплачено, день наступил
+msgid "Die Zahlung für Ihr Abo ist nicht eingegangen. Bitte bezahlen Sie jetzt, sonst schalten wir Ihre Website ab."
+msgstr "Aboneliğinizin ödemesi bize ulaşmadı. Lütfen şimdi ödeyin, aksi halde web sitenizi kapatırız."
+
+#. FB-33 стопка 34 — 34b4, плашка: кнопка
+msgid "Neues Abo starten"
+msgstr "Yeni abonelik başlat"
+
+#. FB-33 стопка 34 — 34b4, письмо 2: тема
+#, python-format
+msgid "Erinnerung: Bitte bezahlen Sie Ihr Abo vor dem %(day)s"
+msgstr "Hatırlatma: Lütfen aboneliğinizi %(day)s tarihinden önce ödeyin"
+
+#. FB-33 стопка 34 — 34b4, письмо 1: тема
+msgid "Die Zahlung für Ihr Abo ist nicht eingegangen"
+msgstr "Aboneliğinizin ödemesi bize ulaşmadı"
+
+#. FB-33 стопка 34 — 34b4, письмо 2
+#, python-format
+msgid "Die Zahlung für das Abo von %(business)s ist noch offen."
+msgstr "%(business)s aboneliğinin ödemesi hâlâ bekliyor."
+
+#. FB-33 стопка 34 — 34b4, письмо 1
+#, python-format
+msgid "Die Zahlung für das Abo von %(business)s ist nicht eingegangen."
+msgstr "%(business)s aboneliğinin ödemesi bize ulaşmadı."
+
+#. FB-33 стопка 34 — 34b4, письма: срок
+#, python-format
+msgid "Bitte bezahlen Sie vor dem %(day)s. Bis dahin läuft Ihre Website weiter. Ohne Zahlung schalten wir sie danach ab. Ihre Daten löschen wir dabei nicht."
+msgstr "Lütfen %(day)s tarihinden önce ödeyin. O zamana kadar web siteniz çalışmaya devam eder. Ödeme olmazsa sonrasında siteyi kapatırız. Bu sırada verilerinizi silmeyiz."
+
+#. FB-33 стопка 34 — 34b4, письма: куда идти
+msgid "Zur Zahlung: Melden Sie sich an und öffnen Sie „Abo & Rechnung“."
+msgstr "Ödeme için: Giriş yapın ve “Abonelik ve fatura” bölümünü açın."
+
+#. FB-33 стопка 34 — 34b4, письма: уже оплатили
+msgid "Haben Sie inzwischen bezahlt? Dann brauchen Sie nichts mehr zu tun."
+msgstr "Bu arada ödediniz mi? O zaman başka bir şey yapmanıza gerek yok."
+
+#. FB-33 стопка 34 — 34-BR, кнопка оплаты: Stripe не ответил
+msgid "Stripe antwortet gerade nicht. Bitte versuchen Sie es in ein paar Minuten noch einmal."
+msgstr "Stripe şu anda yanıt vermiyor. Lütfen birkaç dakika sonra yeniden deneyin."
+
+#. FB-33 стопка 34 — 34-BR, кнопка оплаты: уже оплачено
+msgid "Ihr Abo ist bezahlt. Sie müssen nichts weiter tun."
+msgstr "Aboneliğiniz ödendi. Başka bir şey yapmanıza gerek yok."
+
+#. FB-33 стопка 34 — 34-BR, кнопка оплаты: оплачено, но сайт закрыт
+msgid "Ihr Abo ist bezahlt, aber Ihre Website ist noch abgeschaltet. Bitte schreiben Sie uns."
+msgstr "Aboneliğiniz ödendi, ancak web siteniz hâlâ kapalı. Lütfen bize yazın."
+
+#. FB-33 стопка 34 — 34-BR, кнопка оплаты: платить негде
+msgid "Die Zahlung lässt sich gerade nicht öffnen. Bitte schreiben Sie uns."
+msgstr "Ödeme sayfası şu anda açılamıyor. Lütfen bize yazın."
+
+#. FB-33 стопка 34 — 34g, быстрая акция: первая отправка не ответила
+msgid "Das Speichern dauert länger als sonst. Bitte prüfen Sie die Liste: Fehlt Ihre Aktion, senden Sie sie bitte noch einmal ab."
+msgstr "Kaydetme her zamankinden uzun sürüyor. Lütfen listeyi kontrol edin: Kampanyanız listede yoksa lütfen yeniden gönderin."
+
+#. FB-33 стопка 34 — 34g, сбой импорта
+msgid "Der Import wurde abgebrochen. Ein Teil der Zeilen ist vielleicht schon gespeichert. Bitte prüfen Sie Ihre Liste, bevor Sie die Datei erneut hochladen."
+msgstr "İçe aktarma yarıda kesildi. Satırların bir kısmı kaydedilmiş olabilir. Dosyayı yeniden yüklemeden önce lütfen listenizi kontrol edin."
+
+#. FB-33 стопка 34 — 34g, файл импорта не читается
+msgid "Die Datei lässt sich nicht lesen. Bitte speichern Sie sie in Excel als „CSV UTF-8“ oder als .xlsx und laden Sie sie erneut hoch."
+msgstr "Dosya okunamıyor. Lütfen Excel'de “CSV UTF-8” veya .xlsx olarak kaydedip yeniden yükleyin."

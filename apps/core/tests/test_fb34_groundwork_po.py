@@ -9,6 +9,8 @@ import polib
 
 ROOT = Path(__file__).resolve().parents[3]
 ANCHOR = "fb33-stack-anchor-fb34o"
+#: якоря соседних блоков, на которых блок кончается
+NEXT_ANCHORS = {"fb33-stack-anchor-fb34", "fb33-stack-anchor-fb34t"}
 LANGS = ("de", "en", "tr", "ru", "uk")
 
 #: msgid линии по срезам
@@ -67,10 +69,15 @@ MSGIDS = (
 
 
 def test_groundwork_strings_are_translated_in_all_five_catalogs():
+    check_block(ANCHOR, MSGIDS)
+
+
+def check_block(anchor, msgids):
+    """Строки блока переведены на пять языков, и в блоке нет ничего сверх списка."""
     for lang in LANGS:
         path = ROOT / "locale" / lang / "LC_MESSAGES" / "django.po"
         have = {e.msgid: e for e in polib.pofile(str(path)) if not e.obsolete and not e.msgctxt}
-        for msgid in MSGIDS:
+        for msgid in msgids:
             entry = have.get(msgid)
             assert entry is not None, (lang, msgid)
             forms = list(entry.msgstr_plural.values()) if entry.msgid_plural else [entry.msgstr]
@@ -80,7 +87,7 @@ def test_groundwork_strings_are_translated_in_all_five_catalogs():
             if "%(" in msgid:
                 assert "python-format" in entry.flags, (lang, msgid)
         text = path.read_text(encoding="utf-8")
-        start = text.index(f'msgid "{ANCHOR}"')
+        start = text.index(f'msgid "{anchor}"')
         block = text[start : text.index('msgid "fb33-stack-anchor-', start + 1)]
-        own = set(re.findall(r'^msgid "(.+)"$', block, re.M)) - {ANCHOR}
-        assert own - {"fb33-stack-anchor-fb34"} == set(MSGIDS), (lang, own ^ set(MSGIDS))
+        own = set(re.findall(r'^msgid "(.+)"$', block, re.M)) - {anchor}
+        assert own - NEXT_ANCHORS == set(msgids), (lang, own ^ set(msgids))

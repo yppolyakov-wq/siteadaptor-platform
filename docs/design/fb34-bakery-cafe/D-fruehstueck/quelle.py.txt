@@ -1,0 +1,141 @@
+exec(open("/home/user/siteadaptor-platform/docs/design/fb34-bakery-cafe/basis.py.txt").read())
+# Café, Entwurf D „Frühstück“: Der Gast deckt den Tisch. Jede Person bekommt einen Teller, in die Mitte kommt, was alle teilen.
+# Beispiel: Café Sonntagskind, Münster. Heute: Dienstag, 9. März 2027. Gebucht wird Sonntag, 14. März, 10 Uhr, vier Personen.
+CSS = basis_css("Bricolage Grotesque", "bricolage-grotesque-latin-700", 700, "--i:#14304a;--m:#4c6478;--r:#ff8f2b;--p:#d5ebfb;--y:#ffd8ac;--g:#f1f8fe") + """<style>
+h1{font-size:88px;line-height:1}h2{font-size:50px}a{color:var(--i);font-weight:650;text-decoration:underline;text-underline-offset:5px;text-decoration-color:var(--r);text-decoration-thickness:3px}
+.b{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:54px;padding:0 26px;border-radius:27px;background:var(--r);color:var(--i);font-weight:650;white-space:nowrap}.b.wt{background:#fff}.b.hl{background:var(--p)}.b.gr{height:68px;border-radius:34px;font-size:20px;padding:0 34px}
+.lg{font-size:29px;letter-spacing:-.03em;white-space:nowrap}.nv{display:flex;gap:4px}.nv span{height:44px;display:flex;align-items:center;padding:0 16px;border-radius:22px;font-weight:600;white-space:nowrap}.nv .on{background:#fff}
+.c{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:64px;border-radius:24px;background:var(--g);font-weight:650;line-height:1.25;padding:6px 10px;text-align:center;white-space:nowrap}.c small{font-weight:450;font-size:14px;color:var(--m)}.c.on{background:var(--y)}.c.on small{color:var(--i)}.c.zu{color:#6d8193;background:none}
+.te{border-radius:50%;background:#fff;padding:3.2%;box-shadow:0 10px 26px #14304a26,inset 0 0 0 1px #14304a14;aspect-ratio:1;position:relative}.te>span{display:block;width:100%;height:100%;border-radius:50%;overflow:hidden}.te.lr>span{border:2px dashed #7f9fb8;display:grid;place-items:center;color:var(--m);font-weight:650;text-align:center;line-height:1.3}
+.rd{width:46px;height:46px;border-radius:50%;background:var(--p);display:grid;place-items:center;flex:none}.rd.on{background:var(--r)}
+.ft{margin-top:120px;background:var(--p);padding:56px 0 48px}.bar{display:none}
+.tisch{position:relative;width:760px;height:760px;margin:0 auto}.platte{position:absolute;inset:0;border-radius:50%;background:#fff;box-shadow:0 30px 70px #14304a2e,inset 0 0 0 14px #eef6fc}.sitz{position:absolute;width:31%;text-align:center}.sitz .nm{display:inline-block;margin-top:8px;font-weight:650;line-height:1.25}.mitte{position:absolute;width:15.5%}
+.best{position:absolute;top:18%;height:64%;color:#9db6c9}
+@media(max-width:500px){h1{font-size:46px}h2{font-size:33px}.lg{font-size:23px}.nv{overflow:hidden}.nv span{padding:0 13px}.ft{margin-top:72px;padding:44px 0 120px}.tisch{width:358px;height:358px}.platte{box-shadow:0 12px 30px #14304a24,inset 0 0 0 7px #eef6fc}.sitz .nm{font-size:13px;margin-top:3px}.best{display:none}
+.bar{display:block;position:fixed;left:0;right:0;bottom:0;background:#fff;padding:10px 16px 14px;box-shadow:0 -8px 30px #14304a1f;z-index:5}.bar .b{width:100%;height:60px;border-radius:30px;justify-content:space-between;font-size:17px;padding:0 24px}}</style>"""
+
+
+def eu(x): return f"{x:.2f}".replace(".", ",") + " €"
+
+
+# Name: (Preis, Foto, Lage, Zoom, was drauf ist, Allergene)
+F = {"Pfannkuchen": (9.8, "teller-pfannkuchen", "center", None, "mit Beeren und Puderzucker", "Weizen, Ei, Milch"),
+     "Zwei Eier": (12.9, "teller-ei", "center", None, "Speck, Röstbrot, Kartoffeln, Obst", "Ei, Weizen"),
+     "Avocadobrot": (10.5, "avocado-toast", "52% 60%", (1.18, "52% 62%"), "mit wachsweichem Ei", "Weizen, Ei"),
+     "Eierpfanne": (11.9, "pfanne-ei", "40% 40%", (1.2, "38% 34%"), "Ei in Tomate, dazu Röstbrot", "Ei, Weizen, Sellerie"),
+     "Waffel": (9.2, "teller-waffel", "center", None, "mit Heidelbeeren und Sahne", "Weizen, Ei, Milch"),
+     "Rührei": (8.9, "scrambled-eggs", "55% 70%", (1.35, "55% 72%"), "mit Frischkäse und Tomate", "Ei, Milch")}
+M = {"Brötchenkorb": (4.8, "markt-broetchen", "50% 50%", None, "sechs Stück, Butter dazu", "Weizen, Milch"), "Orangensaft": (9.6, "orange-juice", "50% 60%", (1.2, "45% 65%"), "Krug, 1 l", ""),
+     "Kakao": (3.9, "kakao", "center", None, "große Tasse, 0,3 l", "Milch"), "Marmelade": (2.4, "jam-jar", "60% 60%", None, "Erdbeere, aus Münster", ""),
+     "Honig": (2.6, "honey", "55% 40%", None, "Glas zum Teilen", ""), "Schinken": (5.4, "ham-sliced", "50% 45%", (1.2, "50% 45%"), "gekocht, 120 g", "")}
+LEUTE = [("Mia", "Pfannkuchen"), ("Oskar", "Zwei Eier"), ("Tilda", "Avocadobrot"), ("Ben", "Eierpfanne")]
+TEILEN = ["Brötchenkorb", "Orangensaft"]
+S_MITTE = sum(M[x][0] for x in TEILEN)
+S3 = sum(F[f][0] for _, f in LEUTE[:3]) + S_MITTE
+S4 = S3 + F["Eierpfanne"][0]
+assert (eu(S3), eu(S4)) == ("47,60 €", "59,50 €")
+
+
+def bild(x): return im(*(F.get(x) or M[x])[1:4])
+def teller(x, st=""): return f"<div class='te' style='{st}'><span>{bild(x)}</span></div>"
+
+
+NV = ["Frühstück", "Tisch decken", "Unter der Woche", "Gutscheine", "Das Café"]
+def nav(on): return "".join(f"<span class='{'on' if x == on else ''}'>{x}</span>" for x in NV)
+def kopf(on="", re=""): return f"<div class='w fl sp' style='height:96px'><div class='fl' style='gap:18px'><span class='b wt'>{sv('m')}Menü</span><span class='lg'>Sonntagskind</span></div><div class='nv de'>{nav(on)}</div>{re or '<span class=de style=font-weight:600>Di bis So, 9–15 Uhr</span>'}</div><div class='mo'><div class='nv' style='padding:0 0 8px 3px'>{nav(on)}</div></div>"
+def bar(a, b=""): return f"<div class='bar'><span class='b' style='{'' if b else 'justify-content:center'}'><span>{a}</span>{f'<span>{b}</span>' if b else ''}</span></div>"
+
+
+FT = "<div class='ft'><div class='w g g1' style='grid-template-columns:1.4fr 1fr 1fr'><div><span class='lg'>Sonntagskind</span><p style='margin-top:10px'>Hörsterplatz 8, 48147 Münster<br>0251 555 01 37</p></div><div><b>Dienstag bis Sonntag</b> 9–15 Uhr<br>Montag Ruhetag</div><div style='display:grid;gap:6px;justify-items:start'><span>Allergene</span><span>Impressum</span><span>Datenschutz</span><span>AGB und Widerruf</span></div></div><div class='w'><p class='sm mu' style='margin-top:30px'>Alle Preise inklusive Mehrwertsteuer. In unserer Küche verarbeiten wir auch Nüsse, Soja und Sesam.</p></div></div>"
+
+
+def zahl(i): return f"<span class='c z {'on' if i == 4 else ''}' style='aspect-ratio:1;border-radius:50%;padding:0;font-size:24px;font-family:Bricolage Grotesque;box-shadow:inset 0 0 0 7px #fff,0 4px 14px #14304a26;{'background:var(--r)' if i == 4 else 'background:#e3f0fa'}'>{'6+' if i == 6 else i}</span>"
+def chips(xs, on, sp=None): return f"<div class='chi' style='display:grid;gap:8px;grid-template-columns:repeat({sp or len(xs)},minmax(0,1fr))'>" + "".join(f"<span class='c {'on' if i == on else 'zu' if b == 'voll' else ''}'>{a}{f'<small>{b}</small>' if b else ''}</span>" for i, (a, b) in enumerate(xs)) + "</div>"
+
+
+TAGE = [("Sa", "13. März"), ("So", "14. März"), ("Sa", "20. März"), ("So", "21. März")]
+ZEIT = [("9:00", ""), ("9:30", "voll"), ("10:00", ""), ("10:30", ""), ("11:00", "voll"), ("11:30", "")]
+wahl = f"""<div class='wa'><div><h3 style='margin-bottom:14px'>Wie viele?</h3><div class='za'>{''.join(zahl(i) for i in range(1, 7))}</div></div><div><h3 style='margin-bottom:14px'>Welcher Morgen?</h3>{chips(TAGE, 1)}</div><div><h3 style='margin-bottom:14px'>Ab wann?</h3>{chips(ZEIT, 2, 6)}</div></div>"""
+
+
+def reihe(xs, on=()):
+    r = ""
+    for i, x in enumerate(xs):
+        c, *_, was, al = F[x]
+        r += f"<div class='rt' style='padding-top:{(0, 56)[i % 2]}px'>{teller(x)}<div class='rx'><h3 style='margin-top:18px'>{x}</h3><p class='sm mu'>{was}</p><p class='pr' style='margin-top:4px'>{eu(c)}</p></div></div>"
+    return f"<div class='rei'>{r}</div>"
+
+
+def klein(x, on): return f"<div class='fl' style='gap:14px'><div style='width:84px;flex:none'>{teller(x, 'padding:3px')}</div><span style='flex:1;line-height:1.35'><b>{x}</b> <span class='pr' style='margin-left:6px'>{eu((F.get(x) or M[x])[0])}</span><br><span class='sm'>{(F.get(x) or M[x])[4]}</span><br><span class='sm mu'>{'enthält ' + (F.get(x) or M[x])[5] if (F.get(x) or M[x])[5] else 'ohne Allergene'}</span></span><span class='rd {'on' if on else ''}'>{sv('c' if on else 'p')}</span></div>"
+
+
+CSS += """<style>.wa{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,1.3fr);gap:44px}.za{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}.rei{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:28px}
+.held{height:760px;position:relative;overflow:hidden}.held>img{position:absolute;inset:0}
+@media(max-width:500px){.wa{grid-template-columns:minmax(0,1fr);gap:24px}.za{gap:6px}.z{min-height:0!important;font-size:20px!important}.wa .chi:last-child{grid-template-columns:repeat(3,minmax(0,1fr))!important}.wa>div:nth-child(2) .chi{grid-template-columns:repeat(4,minmax(0,1fr))!important}.c{border-radius:20px}.c small{font-size:13px}
+.held{height:330px}.rei{grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 18px}.rt{padding-top:0!important}}</style>"""
+
+home = f"""<div style='background:var(--p)'>{kopf()}<div class='w ho'><h1 style='white-space:normal'>Für wie viele decken wir?</h1><p style='font-size:21px;max-width:440px;text-wrap:balance'>Tisch und Frühstück zusammen aussuchen. Wenn Sie kommen, steht alles da.</p></div>
+<div class='held'>{im('tisch-oben', '50% 46%')}</div></div>
+<div class='w' style='margin-top:min(-96px,-10vw);position:relative'><div class='wk' style='background:#fff;border-radius:48px;padding:36px 40px;box-shadow:0 24px 60px #14304a24'>{wahl}<div class='fl sp de' style='margin-top:30px;padding-top:26px;border-top:2px solid var(--g)'><span style='font-size:19px'><b>Sonntag, 14. März, 10 Uhr.</b> Ihr Tisch gehört Ihnen bis 12 Uhr.</span><span class='b gr'>Tisch für vier decken</span></div></div></div>
+<div class='w sec'><div class='fl sp ho2'><h2>Jeder bekommt seinen Teller</h2><a>Alle Teller ansehen</a></div>{reihe(F)}</div>
+<div class='sec'><div style='background:var(--y);padding:min(84px,14vw) 0'><div class='w g g1' style='grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:80px;align-items:center'><div><h2>In die Mitte kommt, was alle mögen</h2><p style='font-size:19px;margin:16px 0 26px;max-width:460px'>Brötchen, Saft und Honig stellen wir zum Teilen hin. Nachlegen geht vor Ort immer.</p><span class='b wt'>Was es zum Teilen gibt</span></div><div class='g mi' style='grid-template-columns:repeat(3,minmax(0,1fr));gap:28px'>{''.join(f"<div style='text-align:center'>{teller(x)}<p style='margin-top:12px;line-height:1.35'><b>{x}</b><br><span class='pr'>{eu(M[x][0])}</span></p></div>" for x in M)}</div></div></div></div>
+<div class='w sec'><div class='g g1' style='grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:72px;align-items:center'><div class='p' style='height:min(520px,72vw);border-radius:48px'>{im('tisch-muster', '30% 60%')}</div><div><h2>Dienstags einfach reinkommen</h2><p style='font-size:19px;margin:16px 0 26px'>Bis Freitag ist fast immer ein Tisch frei. Dieselben Teller, dieselben Preise, und niemand braucht Ihren Platz um zwölf.</p><span class='b hl'>Unter der Woche</span></div></div></div>
+<div class='w sec'><div class='g g1' style='grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;align-items:center;gap:32px;background:var(--g);border-radius:48px;padding:min(48px,7vw)'><div><h2 style='font-size:min(40px,8vw)'>Hörsterplatz 8, Münster</h2><p style='margin-top:8px'>Zwei Kinderstühle, Rampe am Seiteneingang, Hunde willkommen.</p></div><div><b>Dienstag bis Sonntag</b> 9–15 Uhr<br><b>Montag</b> Ruhetag</div><span class='b wt'>{sv('o')}Weg zu uns</span></div></div>{FT}{bar('Tisch für vier decken', 'So, 10 Uhr')}
+<style>.ho{{display:flex;justify-content:space-between;align-items:flex-end;gap:48px;padding:28px 32px 48px}}.ho2{{align-items:baseline;margin-bottom:34px;flex-wrap:wrap}}@media(max-width:500px){{.ho{{display:block;padding:14px 16px 24px}}.ho p{{font-size:17px!important;margin-top:12px}}.wk{{padding:24px 16px!important;border-radius:36px!important}}.mi{{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:20px 12px!important}}.mi p{{font-size:14px}}}}</style>"""
+
+GABEL = "<svg class='best' style='left:-15%' viewBox='0 0 20 130' fill='none' stroke='currentColor' stroke-width='3.4' stroke-linecap='round'><path d='M10 45V126M3 4V30Q3 44 10 45Q17 44 17 30V4M10 4V34'/></svg>"
+MESSER = "<svg class='best' style='right:-15%' viewBox='0 0 20 130' fill='none' stroke='currentColor' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'><path d='M8 126V4Q17 16 15 62H8'/></svg>"
+
+
+def tisch(n, aktiv=None):
+    ort = [("34.5%", "4.5%"), ("66%", "34%"), ("34.5%", "64%"), ("3%", "34%")]
+    r = "<div class='platte'></div>"
+    for i, ((wer, was), (l, t)) in enumerate(zip(LEUTE, ort)):
+        if i < n:
+            t_, nm = teller(was), f"{wer}<br><span class='mu' style='font-weight:450'>{was}</span>"
+        else:
+            t_, nm = f"<div class='te lr' style='{'box-shadow:0 0 0 6px var(--r)' if aktiv else ''}'><span>noch<br>leer</span></div>", f"{wer}<br><span class='mu' style='font-weight:450'>wählt gerade</span>"
+        r += f"<div class='sitz' style='left:{l};top:{t}'><div style='width:76%;margin:0 auto;position:relative'>{GABEL}{MESSER}{t_}</div><span class='nm'>{nm}</span></div>"
+    for x, l in zip(TEILEN, ("34.5%", "50.5%")):
+        r += f"<div class='mitte' style='left:{l};top:40.5%'>{teller(x, 'padding:3px')}</div>"
+    return f"<div class='tisch'>{r}</div>"
+
+
+pille = f"<span class='b wt de' style='font-size:16px'>{sv('k', 18)}Sonntag, 14. März, 10 Uhr, vier Personen</span>"
+auswahl = [x for x in F if x not in [w for _, w in LEUTE[:3]]] + [w for _, w in LEUTE[:3]]
+tischseite = f"""<div style='background:var(--p);padding-bottom:min(72px,10vw)'>{kopf('Tisch decken', pille)}<div class='w g g1' style='grid-template-columns:minmax(0,1fr) 560px;gap:64px;align-items:center;padding-top:8px'><div><h1 class='mh' style='font-size:min(72px,11.6vw);margin-bottom:22px'>Ben hat noch nichts</h1><p class='mo' style='margin-bottom:10px'>Sonntag, 14. März, 10 Uhr</p>{tisch(3, 1)}</div>
+<div class='ak' style='background:#fff;border-radius:48px;padding:34px'><h2 style='font-size:34px'>Was isst Ben?</h2><div style='display:grid;gap:16px;margin-top:22px'>{''.join(klein(x, 0) for x in auswahl)}</div></div></div></div>
+<div class='w sec'><h2 style='margin-bottom:28px'>Und in die Mitte?</h2><div class='g g1' style='grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 56px'>{''.join(klein(x, x in TEILEN) for x in M)}</div></div>
+<div class='w de' style='padding-top:72px'><div class='fl sp' style='background:var(--y);border-radius:44px;padding:24px 26px 24px 40px'><span style='font-size:19px'><b>Drei Teller, Brötchen und Saft.</b> Ben kann auch erst im Café bestellen.</span><span class='fl' style='gap:28px'><span class='n' style='font-size:40px'>{eu(S3)}</span><span class='b gr'>Weiter mit leerem Teller</span></span></div></div>{FT}{bar('Weiter ohne Ben', eu(S3))}
+<style>@media(max-width:500px){{.ak{{padding:24px 16px!important;border-radius:36px!important}}.mh{{margin-bottom:14px!important}}}}</style>"""
+
+TEILE = [("Das Ei", "wachsweich", "durchgebraten"), ("Tomate und Paprika", "scharf", "mild, für Kinder"), ("Röstbrot", "Sauerteig, zwei Scheiben", "glutenfreies Brot, plus 1,00 €"), ("Kleiner Salat", "Rucola und Zitrone", "lieber Obst")]
+tellerseite = kopf("Frühstück", pille.replace("b wt de", "b hl de")).replace("class='b wt'>" + sv('m'), "class='b hl'>" + sv('m')).replace("class='on'", "style='background:var(--p)'") + f"""<div class='w' style='padding-top:16px'><div class='g g1' style='grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:72px;align-items:center'><div class='gt' style='background:var(--p);border-radius:56px;padding:56px;display:grid;place-items:center'><div style='width:min(600px,100%)'>{teller('Eierpfanne')}</div></div>
+<div><h1 style='font-size:min(80px,13vw)'>Eierpfanne</h1><p style='font-size:20px;margin:14px 0 26px'>Ein Ei, langsam in Tomate gegart. Kommt in der heißen Pfanne an den Tisch.</p><h3 style='margin-bottom:12px'>So oder lieber anders?</h3><div style='display:grid;gap:14px'>{''.join(f"<div class='tz'><b>{a}</b><span class='c on' style='white-space:normal;min-height:56px'>{b}</span><span class='c' style='white-space:normal;min-height:56px;font-weight:450'>{c}</span></div>" for a, b, c in TEILE)}</div>
+<div class='fl sp de' style='margin-top:30px'><span class='n' style='font-size:46px'>{eu(F['Eierpfanne'][0])}</span><span class='b gr'>Auf Bens Teller</span></div><p style='margin-top:22px'>Zutaten: Tomate, Paprika, <b>Ei</b>, <b>Weizen</b>sauerteig, <b>Sellerie</b>, Rucola, Zitrone, Gewürze. <span class='mu'>Allergene sind fett gedruckt.</span></p></div></div></div>
+<div class='w sec'><h2 style='margin-bottom:26px'>Passt dazu</h2><div class='pd'>{''.join(f"<div class='fl' style='gap:12px'><div style='width:72px;flex:none'>{teller(x, 'padding:3px')}</div><span style='flex:1;line-height:1.35' class='sm'><b>{x}</b><br><span class='pr'>{eu(M[x][0])}</span></span><span class='rd'>{sv('p')}</span></div>" for x in ('Kakao', 'Schinken', 'Honig', 'Marmelade'))}</div></div>{FT}{bar('Auf Bens Teller', eu(F['Eierpfanne'][0]))}
+<style>.tz{{display:grid;grid-template-columns:200px minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:center}}.pd{{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px 40px}}@media(max-width:500px){{.gt{{padding:22px!important;border-radius:36px!important}}.gt>div{{width:270px!important}}.tz{{grid-template-columns:repeat(2,minmax(0,1fr))}}.tz b{{grid-column:1/-1}}.pd{{grid-template-columns:minmax(0,1fr)}}}}</style>"""
+
+
+def feld(a, b, br=""): return f"<div style='{br}'><b>{a}</b><div style='height:60px;border-radius:24px;background:var(--g);display:flex;align-items:center;padding:0 20px;margin-top:6px;font-size:18px'>{b}</div></div>"
+def pos(x, wer=""): return f"<div class='fl' style='gap:14px;padding:7px 0'><div style='width:56px;flex:none'>{teller(x, 'padding:2px')}</div><span style='flex:1;line-height:1.3'><b>{wer or x}</b><br><span class='sm mu'>{x if wer else M[x][4]}</span></span><span class='pr'>{eu((F.get(x) or M[x])[0])}</span></div>"
+
+
+ende = f"""<div style='background:var(--p);padding-bottom:min(80px,12vw)'>{kopf('', pille)}<div class='w g g1' style='grid-template-columns:minmax(0,1fr) 600px;gap:64px;align-items:center;padding-top:8px'><div><h1 class='mh' style='font-size:min(80px,12.4vw);margin-bottom:22px'>Der Tisch ist gedeckt</h1>{tisch(4)}</div><div class='ak' style='background:#fff;border-radius:48px;padding:36px'><h2 style='font-size:min(34px,6.4vw)'>Sonntag, 14.&nbsp;März, 10&nbsp;Uhr</h2><p class='mu' style='margin:6px 0 16px'>Vier Personen, drinnen, bis 12 Uhr</p>{''.join(pos(w, n) for n, w in LEUTE)}<div style='height:2px;background:var(--g);margin:10px 0'></div>{''.join(pos(x) for x in TEILEN)}<div class='fl sp' style='align-items:baseline;margin-top:14px'><span class='n' style='font-size:23px'>Zusammen</span><span class='n' style='font-size:44px'>{eu(S4)}</span></div></div></div></div>
+<div class='w' style='padding-top:min(80px,14vw)'><div class='g g1' style='grid-template-columns:minmax(0,1fr) 600px;gap:64px;align-items:start'><div><h2 style='margin-bottom:22px'>Auf welchen Namen?</h2><div class='g g1' style='grid-template-columns:repeat(2,minmax(0,1fr));gap:18px'>{feld('Name', 'Mia Brandt')}{feld('Handy, falls es später wird', '0170 555 01 24')}{feld('E-Mail für die Bestätigung', 'mia@beispiel.de')}{feld('Noch etwas?', 'Ein Kinderstuhl bitte')}</div></div>
+<div><h2 style='margin-bottom:22px'>Bezahlt wird am Tisch</h2><p style='font-size:18px'>Bar oder mit Karte, zusammen oder getrennt. Ändern und absagen können Sie bis Samstag, 13. März, 15 Uhr. Danach haben wir eingekauft und berechnen, was bestellt ist.</p><span class='b gr de' style='width:100%;margin-top:26px;display:flex'>Zahlungspflichtig bestellen · {eu(S4)}</span><p style='margin-top:18px'><a>Nur den Tisch reservieren, Frühstück später aussuchen</a></p></div></div></div>{FT}{bar('Zahlungspflichtig bestellen', eu(S4))}<style>@media(max-width:500px){{.ak{{padding:24px 16px!important;border-radius:36px!important}}.mh{{margin-bottom:14px!important}}}}</style>"""
+
+PUNKTE = [("Frühstück", "sechs Teller, 8,90 bis 12,90 €"), ("Tisch decken", "am Wochenende, zwei Stunden"), ("Unter der Woche", "einfach reinkommen"), ("Gutscheine", "ein Morgen zum Verschenken"), ("Das Café", "Hörsterplatz 8, 9–15 Uhr")]
+frei = "<div style='display:grid;gap:8px'>" + "".join(f"<div class='fl sp' style='background:#fff;border-radius:26px;padding:12px 14px 12px 22px'><span style='line-height:1.35'><b>{a}</b><br><span class='sm mu'>{b}</span></span><span class='b' style='height:46px;padding:0 18px'>{c}</span></div>" for a, b, c in (("Samstag, 13. März", "bis sechs Personen", "9 Uhr"), ("Sonntag, 14. März", "bis vier Personen", "10 Uhr"), ("Samstag, 20. März", "bis acht Personen", "9:30 Uhr"))) + "</div>"
+menu_d = f"""<div style='height:1000px;overflow:hidden;position:relative'>{home}<div style='position:absolute;inset:0;background:#14304a55'></div><div style='position:absolute;left:24px;top:24px;width:1120px;background:var(--p);border-radius:56px;padding:22px 40px 36px 24px;display:flex;flex-direction:column'><div class='fl' style='gap:18px'><span class='b'>{sv('x')}Schließen</span><span class='lg'>Sonntagskind</span></div><div class='g' style='grid-template-columns:minmax(0,1fr) 500px;gap:48px;margin-top:30px;flex:1'><div style='padding-left:14px'>{''.join(f"<div style='padding:11px 0'><span class='n' style='font-size:42px'>{a}</span><br><span class='mu'>{b}</span></div>" for a, b in PUNKTE)}</div><div><h3 style='margin-bottom:14px'>Nächste freie Morgen</h3>{frei}<h3 style='margin:28px 0 14px'>Heute auf dem Teller</h3><div class='g' style='grid-template-columns:repeat(3,minmax(0,1fr));gap:16px'>{''.join(f"<div style='text-align:center'>{teller(x)}<p class='sm' style='margin-top:8px'><b>{x}</b></p></div>" for x in list(F)[:6])}</div></div></div></div></div>"""
+
+
+def menu_m(op):
+    r = ""
+    for i, (a, b) in enumerate(PUNKTE):
+        auf = op and i == 0
+        r += f"<div style='{'background:#fff;border-radius:32px;padding:4px 14px 16px;margin:0 -6px 6px' if auf else ''}'><div class='fl' style='min-height:70px'><span style='flex:1;line-height:1.3'><span class='n' style='font-size:28px'>{a}</span><br><span class='sm mu'>{b}</span></span>{sv('n' if auf else 'd' if i < 1 else 'r')}</div>" + (("<div class='g' style='grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 10px;margin-top:8px'>" + "".join(f"<div style='text-align:center;line-height:1.3'>{teller(x)}<p style='font-size:14px;margin-top:6px'><b>{x}</b><br><span class='pr'>{eu(F[x][0])}</span></p></div>" for x in F) + "</div>") if auf else "") + "</div>"
+    return f"<div style='min-height:844px;padding:18px 16px 24px;background:var(--p)'><div class='fl sp' style='margin-bottom:14px'><span class='b'>{sv('x')}Schließen</span><span class='lg'>Sonntagskind</span></div>{r}<h3 style='margin:22px 0 12px'>Nächste freie Morgen</h3>{frei}</div>"
+
+
+run("D-fruehstueck", CSS, [("1-startseite", home), ("2-tisch", tischseite), ("3-teller", tellerseite), ("4-reservieren", ende)], menu_d, [menu_m(0), menu_m(1)], rahmen="#c4dcee")

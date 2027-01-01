@@ -160,7 +160,7 @@ def test_retry_exhausted_notifies_once_per_row(biz, monkeypatch):
         lambda *a, **kw: sent.append(kw.get("intent")) or True,  # письмо поставлено
     )
     now = timezone.now()
-    for step in range(1, 40):
+    for step in range(1, 120):  # попытки растянуты за сутки (34b3)
         tasks.retry_late_refunds(now + timedelta(minutes=15 * step))
     assert sent == ["pi_second"]
 

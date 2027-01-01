@@ -1,0 +1,208 @@
+exec(open("/home/user/siteadaptor-platform/docs/design/fb34-salon/basis.py.txt").read())
+# Kosmetikstudio „Feine Weile", Regensburg. Maß ist die Zeit: 60 Punkte = 60 Minuten, die Kartenbreite ist die Dauer. Quicksand + Inter.
+# Thema wechseln (z. B. Massage): nur diese zwei Zeilen. --y/--yl = „für mich", --g/--gl = „zum Verschenken", --r = Knöpfe.
+SCHRIFT = ("Quicksand", "quicksand-latin-700", 700)
+FARBEN = "--i:#0c3442;--m:#456069;--r:#0a5670;--y:#ade3e8;--yl:#e4f6f7;--g:#ffcdb5;--gl:#fff0e8"
+CSS = basis_css(*SCHRIFT, FARBEN + f";--f:'{SCHRIFT[0]}'") + """<style>
+p{text-wrap:pretty}h1{font-size:92px;letter-spacing:-.045em;line-height:1.02}h2{font-size:50px;letter-spacing:-.035em}h3{font-size:27px;letter-spacing:-.02em}.gr{font-size:19px}
+.b{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:54px;padding:0 26px;border-radius:27px;background:var(--r);color:#fff;font-weight:600;white-space:nowrap}.b.wt{background:#fff;color:var(--r)}.b.ge{background:var(--y);color:var(--i)}.b.ro{background:var(--g);color:var(--i)}
+.c{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:50px;padding:6px 20px;border-radius:25px;background:#fff;font-weight:600;line-height:1.25;white-space:nowrap;font-variant-numeric:tabular-nums}.c small{font-weight:450;font-size:15px;color:var(--m)}.c.on{background:var(--r);color:#fff}.c.on small{color:#fff}
+.li{display:flex;flex-wrap:wrap;gap:10px}a{color:var(--r);font-weight:600;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px;white-space:nowrap}.lg{font-size:32px;color:var(--r);letter-spacing:-.045em;white-space:nowrap}
+.nv{display:flex;gap:2px}.nv span{height:46px;display:flex;align-items:center;padding:0 17px;border-radius:23px;font-weight:550;white-space:nowrap}.nv .on{background:var(--y)}
+.um{display:inline-flex;background:#fff;border-radius:34px;padding:6px;gap:4px}.um .b{height:56px;border-radius:28px;background:none;color:var(--i);padding:0 28px}.um .b.on{background:var(--r);color:#fff}
+.rd{border-radius:50%;overflow:hidden;flex:none}.uh{position:relative;aspect-ratio:1;flex:none}.uh>svg{position:absolute;inset:0;width:100%;height:100%}.uh>.rd{position:absolute;inset:8.5%}
+.held{border-radius:56px;background:var(--y);display:grid;grid-template-columns:minmax(0,1fr) 600px;gap:40px;align-items:center;padding:44px 44px 44px 64px}
+.zz{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.z{background:#fff;border-radius:32px;padding:18px 20px 18px;min-height:132px;display:flex;flex-direction:column;justify-content:space-between}.z .n{font-size:34px;letter-spacing:-.04em;white-space:nowrap}.z.on{background:var(--r);color:#fff}
+.gf{font-weight:500;color:var(--m)}.pt{display:flex;gap:18px;flex-wrap:wrap;align-items:baseline}
+.drei{display:grid;grid-template-columns:620px minmax(0,1fr);gap:24px}.k{border-radius:40px;overflow:hidden;background:var(--yl);display:flex}.k .tx{padding:28px 30px 28px;display:flex;flex-direction:column;flex:1;min-width:0}.k .un{margin-top:auto;padding-top:20px;display:flex;justify-content:space-between;align-items:center;gap:12px}.k .pr{font:700 27px var(--f);letter-spacing:-.03em}.k .p{border-radius:0;flex:none}
+.zeit{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:22px}.k30{grid-column:span 3;flex-direction:column}.k60{grid-column:span 6}.k90{grid-column:span 9}.k30 .p{height:236px}.k60 .p{width:46%}.k90 .p{width:58%}.zeit .k{min-height:452px}
+.gu{background:var(--g);border-radius:40px;padding:34px;display:flex;flex-direction:column;position:relative;overflow:hidden}.gu:before,.gu:after{content:'';position:absolute;width:44px;height:44px;border-radius:50%;background:var(--loch,#fff);top:calc(50% - 22px)}.gu:before{left:-22px}.gu:after{right:-22px}
+.tg{display:grid;grid-template-columns:196px minmax(0,1fr);gap:10px 20px;align-items:center}.sk{position:relative;height:64px;border-radius:32px;background:var(--yl)}.sk .c{position:absolute;top:6px;padding:0;min-height:52px;border-radius:26px}
+.fe{min-height:58px;border-radius:24px;background:#fff;display:flex;align-items:center;padding:14px 22px;margin-top:6px}.sum{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:40px;align-items:center;background:var(--y);border-radius:48px;padding:32px 44px 32px 32px}
+.ft{margin-top:120px;background:var(--yl);padding:64px 0 44px}.bar{display:none}
+.mi{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:20px}.mi .p{height:190px;border-radius:30px;margin-bottom:12px}
+@media(max-width:500px){.k30 img[src*=gesicht]{object-position:24% 70%!important;transform:none!important}h1{font-size:46px}h2{font-size:34px}h3{font-size:23px}.gr{font-size:17px}.lg{font-size:27px}.nv{overflow:hidden;padding:0 0 14px 12px}.nv span{padding:0 14px;flex:none}.ft{margin-top:72px;padding:44px 0 118px}
+.held{grid-template-columns:minmax(0,1fr);border-radius:40px;padding:18px 18px 22px;gap:18px;margin:0 -6px}.um{display:flex;width:100%}.gk{gap:16px!important}.gk .rd{width:76px!important;height:76px!important}.lauf{flex-wrap:nowrap;overflow:hidden;margin-right:-16px;gap:8px}.lauf>*{flex:none}.um .b{flex:1;height:50px;padding:0 8px}.zz{gap:8px}.z{padding:14px 12px;border-radius:26px;min-height:122px}.z .n{font-size:30px}.z .sm{font-size:14px}
+.drei{grid-template-columns:minmax(0,1fr);gap:14px}.k{border-radius:34px}.k .tx{padding:20px 22px 22px}
+.zeit{grid-template-columns:minmax(0,1fr);gap:14px}.zeit .k{grid-column:auto;min-height:0}.k30{flex-direction:row}.k30 .p{width:118px;height:auto}.k30 .tx{padding:18px 18px 18px 20px}.k60,.k90{flex-direction:column}.k60 .p{width:100%;height:190px}.k90 .p{width:100%;height:290px}
+.gu{border-radius:34px;padding:26px 28px}.tg{grid-template-columns:minmax(0,1fr);gap:6px}.sk{height:auto;background:none;display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.sk .c{position:static;width:auto!important;padding:0 20px;background:var(--yl)}.sk .c.on{background:var(--r)}.sk .ax{display:none}
+.sum{grid-template-columns:minmax(0,1fr);gap:18px;padding:22px;border-radius:38px}.mi{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 10px}.mi .p{height:108px;border-radius:24px}
+.bar{display:grid;grid-template-columns:1fr 1fr;gap:10px;position:fixed;left:0;right:0;bottom:0;background:#fff;padding:10px 16px 14px;box-shadow:0 -8px 30px #0a567026;z-index:5}.bar .b{height:56px;padding:0 10px}}
+</style>"""
+import math
+TEL, ADR = "0941 555 01 73", "Wollwirkergasse 9, 93047 Regensburg"
+NV = ["Behandlungen", "Verschenken", "Termin", "Studio", "Team", "Kontakt"]
+# Name: (Minuten, Preis, was es ist, wie es sich anfühlt, Text, Foto, Bildmitte, nächste freie Zeit)
+B = {"Kurz frisch": (30, 39, "Gesichtsreinigung mit Kräuterdampf", "klar, kühl, wach", "Reinigen, dampfen, eincremen. Danach zurück ins Büro.", "gesicht-koerper-oel", "20% 88%", "heute 17:00"),
+     "Weiche Hände": (30, 34, "Handbad, Peeling und Creme", "weich, duftend", "Ein warmes Bad mit Salz, dann viel Creme.", "raumduft-nordhang-diffusor", "18% 100%", "heute 15:30"),
+     "Lippen und Brauen": (30, 29, "Zupfen, färben, pflegen", "glatt, ordentlich", "Brauen in Form, Lippen mit Rosenbalsam.", "lippenbalsam-winter-dose", "50% 60%", "morgen 10:30"),
+     "Honig und Wärme": (60, 78, "Gesichtspflege mit Honigmaske", "warm, weich, still", "Zwanzig Minuten liegt die Maske auf, und niemand will etwas von Ihnen.", "honey", "50% 40%", "heute 16:30"),
+     "Wacher Rücken": (60, 69, "Rücken gebürstet und geölt", "kribbelnd, warm", "Erst die trockene Bürste, dann warmes Mandelöl. Dort, wo man selbst nie hinkommt.", "koerperbuerste-trocken-sisal", "55% 50%", "heute 18:00"),
+     "Leichte Füße": (60, 62, "Kosmetische Fußpflege mit Bad", "leicht, glatt", "Fußbad, Bimsstein, Nägel, Creme. Auf Wunsch mit Lack.", "pflege-bad-uebersicht", "18% 40%", "morgen 11:00"),
+     "Die lange Pause": (90, 118, "Gesicht, Hände und Nacken", "warm, schwer, schläfrig", "Gesichtspflege mit Maske, die Hände in warmen Tüchern und zum Schluss der Nacken. Viele schlafen dabei ein. Wir wecken Sie leise.", "handtuch-frottee-hand", "50% 50%", "Do 10:00"),
+     "Einmal alles": (90, 129, "Gesicht, Hände und Füße", "wie frei haben", "Bademantel an, Telefon aus. Zwei Kolleginnen kümmern sich zugleich um Gesicht und Füße, die Hände kommen am Ende dran.", "set-bad-regal", "70% 60%", "Fr 13:00")}
+TM = {"Miriam": ("yoga-teacher-woman", "Gesicht", "Hat die Feine Weile 2016 eröffnet."), "Carla": ("receptionist-woman", "Hände, Füße, Brauen", "Lackiert, ohne zu wackeln."), "Doris": ("ayurveda-woman", "Gesicht und Rücken", "Redet nur, wenn Sie reden.")}
+
+
+_im = im
+def im(n, pos="center", z=None):
+    """Weiß freigestellte Dosen: Papier leicht abtönen und heranholen, sonst verschwinden sie auf Weiß."""
+    if n != "gesicht-koerper-oel":
+        return _im(n, pos, z)
+    return _im(n, "46% 70%", (1.45, "44% 66%")).replace("style='", "style='filter:contrast(1.3) brightness(.9);")
+
+
+def rd(f, o, s, z=None): return f"<span class='rd' style='display:block;width:{s}px;height:{s}px'>{im(f, o, z)}</span>"
+def pf(n, s): return rd(TM[n][0], "50% 20%", s, (1.3, "50% 25%"))
+def eur(n): return f"<span class='pr'>{B[n][1]} €</span>"
+
+
+def pie(m, s=30, an="var(--r)", aus="#fff"):
+    """Kleine Uhr: 30 = halber Kreis, 60 = voller, 90 = voller und halber."""
+    halb = lambda x: f"<circle cx='{x}' cy='12' r='12' fill='{aus}'/><path d='M{x} 0a12 12 0 0 1 0 24z' fill='{an}'/>"
+    voll = f"<circle cx='12' cy='12' r='12' fill='{an}'/>"
+    w = 52 if m == 90 else 24
+    return f"<svg width='{s * w / 24:.0f}' height='{s}' viewBox='0 0 {w} 24' style='flex:none' aria-hidden='true'>{halb(12) if m == 30 else voll}{halb(40) if m == 90 else ''}</svg>"
+
+
+def uhr(m, innen, an="var(--r)", aus="#fff", st=""):
+    """Großes Zifferblatt: 60 Punkte rundum, so viele gefärbt wie Minuten; innen Foto oder Text."""
+    p = "".join(f"<circle cx='{100 + 95.5 * math.sin(i * math.pi / 30):.2f}' cy='{100 - 95.5 * math.cos(i * math.pi / 30):.2f}' r='{3.1 if i % 5 else 4.1}' fill='{an if i < m else aus}'/>" for i in range(60))
+    return f"<div class='uh' style='{st}'><svg viewBox='0 0 200 200' aria-hidden='true'>{p}</svg><div class='rd'>{innen}</div></div>"
+
+
+def dauer(m, an="var(--r)", aus="#fff"): return f"<span class='fl' style='gap:9px;font-weight:600;white-space:nowrap'>{pie(m, 24, an, aus)}{m} Min.</span>"
+def um(g=0, st=""): return f"<div class='um' style='{st}'><span class='b {'' if g else 'on'}'>Für mich</span><span class='b {'on' if g else ''}'>Zum Verschenken</span></div>"
+
+
+def head(on=""):
+    n = "".join(f"<span class='{'on' if x == on else ''}'>{x}</span>" for x in NV)
+    return f"""<div class='w fl sp' style='height:92px'><div class='fl' style='gap:20px'><span class='b' style='height:50px;padding:0 20px'>{sv('m')}Menü</span><span class='lg'>Feine Weile</span></div><div class='nv de'>{n}</div>
+<div class='fl de' style='gap:20px'><a>Gutschein einlösen</a><span class='b ge' style='height:50px'>{sv('k')}Mein Termin</span></div><span class='b ge mo' style='height:50px;width:50px;padding:0'>{sv('f')}</span></div><div class='mo nv'>{n}</div>"""
+
+
+FT = f"""<div class='ft'><div class='w g g1' style='grid-template-columns:2fr 1fr 1fr 1fr'><div><span class='lg'>Feine Weile</span><p style='margin-top:10px'>{ADR}<br>Di bis Fr 10–19 Uhr, Sa 10–16 Uhr<br>{TEL}</p></div><div>Behandlungen<br>Verschenken<br>Termin</div><div>Studio<br>Team<br>Kontakt</div><div>Impressum<br>Datenschutz<br>AGB und Widerruf</div></div><div class='w'><p class='sm mu' style='margin-top:36px'>Alle Preise sind Endpreise in Euro, inklusive Mehrwertsteuer.</p></div></div>"""
+BAR = "<div class='bar'><span class='b'>Termin</span><span class='b ro'>Verschenken</span></div>"
+
+
+def gutschein(titel, zeile, an, von, extra="", st="", m=60):
+    return f"<div class='gu' style='{st}'><div class='fl sp'><span class='lg' style='font-size:23px'>Feine Weile</span>{pie(m, 30)}</div><div style='margin:auto 0;padding:26px 0'><p>Für {an}</p><p class='n' style='font-size:min(46px,9.4vw);letter-spacing:-.04em;margin:4px 0 10px'>{titel}</p><p>{zeile}</p></div><div class='fl sp' style='align-items:flex-end'><span>Von {von}</span>{extra}</div></div>"
+
+
+# ---- 1 Startseite
+def zk(m, ab, on=0): return f"<div class='z {'on' if on else ''}'>{pie(m, 32, '#fff' if on else 'var(--r)', '#ffffff40' if on else 'var(--yl)')}<div style='line-height:1.25'><span class='n'>{m}</span> <span class='sm'>Min.</span><br><span class='sm'>ab {ab} €</span></div></div>"
+def kopf(n, h="h3"): return f"<div class='gf'>{B[n][3]}</div><{h} style='margin:3px 0 4px'>{n}</{h}><p style='font-weight:550'>{B[n][2]}</p>"
+def unten(n): return f"<div class='un'><span class='pr'>{B[n][1]} €</span><span class='c'><small>frei</small>{B[n][7]}</span></div>"
+
+
+def kurz(m, titel, satz, bg):
+    g = m == 90
+    r = "".join(f"<div class='fl {'gk' if g else ''}' style='gap:{22 if g else 16}px;padding:{12 if g else 10}px 0'>{rd(B[n][5], B[n][6], 120 if g else 76)}<span style='flex:1;line-height:1.4;min-width:0'><b style='font-size:{21 if g else 18}px'>{n}</b><br>{'<span class=de>' + B[n][2] + '<br></span>' if g else ''}<span class='sm mu'>{B[n][3]}</span></span>{eur(n)}</div>" for n in B if B[n][0] == m)
+    return f"<div style='background:{bg};border-radius:40px;padding:min(34px,6vw)'><div class='fl sp'><h3>{titel}</h3>{pie(m, 34, 'var(--r)', '#fff')}</div><p class='mu' style='margin:4px 0 14px'>{satz}</p>{r}</div>"
+
+
+home = head() + f"""<div class='w'><div class='held'><div>{um(0)}<h1 style='margin:min(34px,5vw) 0 min(18px,3vw)'>Eine Stunde nur für mich.</h1><p class='gr' style='max-width:560px;margin-bottom:min(30px,5vw)'>Wie viel Zeit haben Sie? Wir sagen Ihnen, was hineinpasst. Kosmetik in Regensburg, ohne Eile und ohne Verkaufsgespräch.</p><div class='zz' style='max-width:640px'>{zk(30, 29)}{zk(60, 62, 1)}{zk(90, 118)}</div></div>{uhr(60, im('set-bad-regal', '76% 50%'), st='width:min(600px,82vw);margin:0 auto')}</div></div>
+<div class='w sec'><div class='fl sp' style='flex-wrap:wrap;margin-bottom:28px'><h2>Das passt in eine Stunde</h2><a>Alle acht Behandlungen</a></div><div class='drei'>
+<div class='k hoch' style='flex-direction:column;grid-row:span 2'><div class='p' style='height:min(470px,66vw)'>{im('honey', '50% 45%')}</div><div class='tx' style='padding-top:26px'>{kopf('Honig und Wärme', 'h2')}<p style='margin-top:10px'>{B['Honig und Wärme'][4]}</p>{unten('Honig und Wärme')}</div></div>
+{''.join(f"<div class='k quer'><div class='p' style='width:48%'>{im(B[n][5], B[n][6])}</div><div class='tx'>{kopf(n)}<p class='de' style='margin-top:12px'>{B[n][4]}</p>{unten(n)}</div></div>" for n in ('Wacher Rücken', 'Leichte Füße'))}</div>
+<div class='g g1' style='grid-template-columns:repeat(2,minmax(0,1fr));margin-top:24px'>{kurz(30, 'Nur eine halbe?', 'Dreißig Minuten, zum Beispiel in der Mittagspause.', 'var(--yl)')}{kurz(90, 'Lieber anderthalb?', 'Neunzig Minuten, danach möglichst nichts mehr vorhaben.', 'var(--yl)')}</div></div>
+<div class='w sec'><div class='held ges' style='background:var(--gl);grid-template-columns:minmax(0,1fr) 740px;padding:64px'><div><h2 style='font-size:min(68px,11vw)'>Zeit kann man verschenken.</h2><p class='gr' style='margin:18px 0 26px;max-width:520px'>Eine Behandlung oder ein Betrag ab 20 €. Sie schreiben den Gruß und bestimmen den Tag, an dem er ankommt.</p><div class='li' style='margin-bottom:28px'><span class='c'>Ostern <small>28. März</small></span><span class='c'>Muttertag <small>9. Mai</small></span><span class='c'>Heute noch</span></div><span class='b'>Gutschein gestalten</span></div><div class='gs'><div class='p' style='border-radius:40px;'>{im('raumduft-nordhang-diffusor', '13% 100%')}</div>{gutschein('Eine Stunde für dich', 'Honig und Wärme, 60 Minuten', 'Renate', 'Jana', '', '--loch:var(--gl);background:var(--g);min-height:330px')}</div></div></div>
+<div class='w sec'><div class='g g1' style='grid-template-columns:repeat(12,minmax(0,1fr));gap:28px 24px;align-items:center'><div style='grid-column:span 4' class='s12'><div class='p' style='height:min(430px,82vw);border-radius:40px'>{im('tiles-bathroom', '100% 60%', (1.2, '100% 62%'))}</div></div><div style='grid-column:span 5;padding:0 min(48px,1vw)' class='s12'><h2>Erst mal ankommen</h2><p class='gr' style='margin-top:14px'>Kommen Sie ruhig zehn Minuten früher. Der Tee steht bereit, das Bad gehört Ihnen und Ihr Telefon schläft im Schließfach.</p></div><div style='grid-column:span 3' class='s12'><div class='p' style='height:min(300px,60vw);border-radius:40px'>{im('herbal-tea', '55% 50%')}</div></div></div></div>
+<div class='w sec'><div class='g g1' style='grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:32px 72px;align-items:center'><div><h2 style='margin-bottom:24px'>Bei wem Sie sind</h2>{''.join(f"<div class='fl' style='gap:22px;padding:11px 0'>{pf(n, 92)}<div><h3>{n}</h3><p>{t}</p><p class='mu sm'>{s}</p></div></div>" for n, (f, t, s) in TM.items())}</div><div style='background:var(--y);border-radius:40px;padding:min(56px,7vw)'><h2 style='font-size:min(50px,7.6vw)'>Wollwirkergasse 9</h2><p style='margin:12px 0 18px'>In der Regensburger Altstadt, zweiter Hof, erste Tür links. Es ist leiser, als Sie denken.</p><div class='g' style='grid-template-columns:auto 1fr;gap:6px 26px'><b>Di bis Fr</b><span>10–19 Uhr</span><b>Samstag</b><span>10–16 Uhr</span><b>Telefon</b><span>{TEL}</span></div><span class='b wt' style='margin-top:24px'>{sv('o')}Weg zu uns</span></div></div></div>
+<style>.gs{{position:relative;height:520px}}.gs .p{{width:330px;height:470px}}.gs .gu{{position:absolute;right:0;bottom:0;width:450px;height:360px;box-shadow:0 24px 50px -26px #0a567060}}.quer{{min-height:330px}}@media(max-width:500px){{.held.ges{{grid-template-columns:minmax(0,1fr)!important;padding:32px 22px 22px!important}}.gs{{height:auto}}.gs .p{{width:auto;height:240px}}.gs .gu{{position:relative;width:auto;height:auto;margin:-18px 8px 0;min-height:290px!important}}.s12{{grid-column:1/-1!important}}.quer{{min-height:210px}}.quer .p{{width:36%!important}}.quer .un{{flex-wrap:wrap;gap:8px}}}}</style>""" + FT + BAR
+
+
+# ---- 2 Behandlungen: Breite der Karte = Dauer, jede Reihe zusammen zwei Stunden
+def karte(n):
+    v = B[n]
+    m = v[0]
+    bg = {30: "var(--yl)", 60: "var(--yl)", 90: "var(--y)"}[m]
+    t = "" if m == 30 else f"<p style='margin-top:14px;max-width:440px'>{v[4]}</p>"
+    fuss = f"<div class='un' style='flex-wrap:wrap'><span class='pr'>{v[1]} €</span><span class='c'><small class='de'>frei</small>{v[7]}</span></div>"
+    return f"<div class='k k{m}' style='background:{bg}'><div class='p'>{im(v[5], v[6])}</div><div class='tx'><div style='margin-bottom:{12 if m == 30 else 24}px'>{dauer(m)}</div>{kopf(n, 'h2' if m == 90 else 'h3')}{t}{fuss}</div></div>"
+
+
+hilfe = f"<div class='k k30' style='background:var(--gl);flex-direction:column'><div class='tx'><h3>Sie können sich nicht entscheiden?</h3><p style='margin:12px 0 18px'>Dann buchen Sie nur die Zeit. Was wir daraus machen, besprechen wir beim Tee.</p><span class='b wt' style='margin-top:auto'>Nur Zeit buchen</span></div></div>"
+liste = head("Behandlungen") + f"""<div class='w' style='padding-top:18px'><div class='g g1' style='grid-template-columns:minmax(0,1fr) auto;gap:24px 60px;align-items:end;margin-bottom:34px'><div><h1>Acht Auszeiten</h1><p class='gr' style='margin-top:16px;max-width:620px'>Je größer die Karte, desto länger haben Sie frei. Der Preis gilt immer für die ganze Zeit.</p></div>{um(0, 'background:var(--yl)')}</div>
+<div class='fl' style='gap:14px 36px;flex-wrap:wrap;margin-bottom:30px'><div class='li lauf'>{''.join(f"<span class='c {'on' if i == 0 else ''}' style='{'' if i == 0 else 'background:var(--yl)'}'>{x}</span>" for i, x in enumerate(('Alle', '30 Min.', '60 Min.', '90 Min.')))}</div><div class='li lauf' style='align-items:center'><b style='padding-right:4px'>Mir ist nach</b>{''.join(f"<span class='c' style='background:var(--yl)'>{x}</span>" for x in ('Wärme', 'Frische', 'Schlafen'))}</div></div>
+<div class='zeit'>{karte('Die lange Pause')}{karte('Kurz frisch')}{karte('Honig und Wärme')}{karte('Wacher Rücken')}{karte('Weiche Hände')}{karte('Einmal alles')}{karte('Leichte Füße')}{karte('Lippen und Brauen')}{hilfe}</div></div>
+<div class='w sec'><div class='g g1' style='grid-template-columns:480px minmax(0,1fr);gap:32px 80px;align-items:center'><div class='p' style='height:min(380px,70vw);border-radius:40px'>{im('herbal-tea', '55% 50%')}</div><div><h2>Zählt nicht zur Zeit</h2><div class='g g1' style='grid-template-columns:repeat(3,minmax(0,1fr));gap:22px 40px;margin-top:24px'>{''.join(f"<div><h3>{a}</h3><p style='margin-top:6px'>{b}</p></div>" for a, b in (('Vorher', 'Zehn Minuten zum Ankommen, mit Tee und warmem Handtuch.'), ('Umziehen', 'Bademantel, Haarband und Hausschuhe liegen in Ihrer Kabine.'), ('Danach', 'Sitzen bleiben, solange der Tee noch warm ist.')))}</div></div></div></div>""" + FT + BAR
+
+# ---- 3 Honig und Wärme
+SCH = [(10, "Ankommen und reinigen", "Sie liegen warm zugedeckt, wir reinigen das Gesicht mit Milch und lauwarmem Wasser.", "#7fd0d8"), (10, "Dampf und Peeling", "Kräuterdampf, dann ein feines Peeling aus gemahlener Mandel.", "#ffcdb5"), (20, "Die Honigmaske", "Honig aus dem Regental, handwarm aufgetragen. Licht aus, Tuch über die Augen, Stille.", "var(--r)"), (15, "Gesicht und Nacken", "Wir streichen das Öl langsam ein, vom Kinn bis in den Nacken.", "#ff9f80"), (5, "Langsam aufstehen", "Creme, Licht an, ein Glas Wasser. Der Spiegel wartet, bis Sie so weit sind.", "#bfe8ec")]
+assert sum(s[0] for s in SCH) == B["Honig und Wärme"][0]
+
+
+def zifferblatt():
+    a, o = 0, ""
+    for m, t, _, f in SCH:
+        x, y = [(100 + 80 * math.sin(w), 100 - 80 * math.cos(w)) for w in ((a + 1.7) * math.pi / 30, (a + m - 1.7) * math.pi / 30)]
+        o += f"<path d='M{x[0]:.2f} {x[1]:.2f}A80 80 0 0 1 {y[0]:.2f} {y[1]:.2f}' stroke='{f}' stroke-width='17' stroke-linecap='round' fill='none'/>"
+        w = (a + m / 2) * math.pi / 30
+        o += f"<text x='{100 + 80 * math.sin(w):.2f}' y='{103 - 80 * math.cos(w):.2f}' text-anchor='middle' style='font-family:var(--f)' font-weight='700' font-size='8.4' fill='{'#fff' if f in ('var(--r)',) else 'var(--i)'}'>{m}</text>"
+        a += m
+    return f"<svg viewBox='6 6 188 188' style='width:100%;display:block' role='img' aria-label='60 Minuten in fünf Schritten'>{o}<text x='100' y='106' text-anchor='middle' style='font-family:var(--f)' font-weight='700' font-size='46' letter-spacing='-2' fill='var(--i)'>60</text><text x='100' y='121' text-anchor='middle' font-family='Inter' font-weight='500' font-size='9' fill='var(--i)'>Minuten</text></svg>"
+
+
+def ab(i): return sum(s[0] for s in SCH[:i])
+WARE = [("Honigseife", "100 g, 79,00 €/kg", "7,90 €", "seife-kohle-minze", "68% 70%"), ("Rosenbalsam", "15 g, 660,00 €/kg", "9,90 €", "lippenbalsam-winter-dose", "50% 60%"), ("Körperbalsam", "50 g, 280,00 €/kg", "14,00 €", "gesicht-koerper-oel", "50% 88%"), ("Trockenbürste", "Buche, Naturborste", "16,50 €", "koerperbuerste-trocken-sisal", "55% 50%"), ("Gästetücher", "3 Stück, Baumwolle", "19,00 €", "handtuch-frottee-hand", "50% 50%"), ("Raumduft", "100 ml, 240,00 €/l", "24,00 €", "raumduft-nordhang-diffusor", "60% 100%")]
+FRAGE = [("Mitbringen", "Nichts. Haarband, Bademantel und Handtücher liegen bereit. Abschminken können Sie sich bei uns."), ("Anziehen", "Etwas mit weitem Ausschnitt. Ketten und Ohrringe lassen Sie am besten zu Hause."), ("Danach", "Am selben Tag keine Sauna und kein Make-up, so bleibt die Pflege auf der Haut.")]
+seite = head("Behandlungen") + f"""<div class='w' style='padding-top:14px'><p class='fl sm' style='gap:6px'>{sv('l', 18)}<a>Alle acht Behandlungen</a></p><div style='text-align:center;padding:min(16px,3vw) 0 min(38px,7vw)'><h1 style='font-size:min(112px,13vw)'>Honig und Wärme</h1><p class='gr' style='margin:16px auto 20px;max-width:700px'>Eine Gesichtspflege, bei der zwanzig Minuten lang nichts passiert. Genau deshalb kommen die Leute wieder.</p><div class='li' style='justify-content:center'>{''.join(f"<span class='c' style='background:var(--yl)'>{x}</span>" for x in ('warm', 'weich', 'still'))}</div></div>
+<div class='trio'><div class='ka' style='background:var(--y)'><h2 style='font-size:36px'>Für mich</h2><p style='margin:8px 0 20px'>Bei Miriam oder Doris, an den nächsten drei Tagen:</p><div class='g' style='gap:9px'>{''.join(f"<span class='c {'on' if i == 0 else ''}' style='min-height:54px;border-radius:27px'>{x}</span>" for i, x in enumerate(('heute, 16:30 Uhr', 'morgen, 11:00 Uhr', 'Donnerstag, 10:00 Uhr')))}</div><p style='text-align:center;margin-top:18px'><a>Andere Zeit</a></p><div class='fl sp' style='margin-top:auto;padding-top:24px'><span class='n' style='font-size:40px'>78 €</span><span class='b'>Termin buchen</span></div></div>
+<div class='mitte'>{uhr(60, im('honey', '50% 50%'), aus='var(--yl)')}</div>
+<div class='ka' style='background:var(--gl)'><h2 style='font-size:36px'>Zum Verschenken</h2><p style='margin:8px 0 20px'>Mit Ihrem Gruß, per E-Mail oder zum Ausdrucken.</p>{gutschein('Eine Stunde für dich', 'Honig und Wärme', 'Renate', 'Jana', '', '--loch:var(--gl);padding:20px 26px;border-radius:30px;flex:1').replace('min(46px,9.4vw)', '29px').replace('padding:26px 0', 'padding:14px 0')}<div class='fl sp' style='padding-top:24px'><span class='n' style='font-size:40px'>78 €</span><span class='b'>Verschenken</span></div></div></div></div>
+<div class='w sec'><div class='g g1' style='grid-template-columns:520px minmax(0,1fr);gap:28px 100px;align-items:center'><div style='padding:0 min(0px,1vw)'>{zifferblatt()}</div><div><h2 style='margin-bottom:22px'>So vergeht die Stunde</h2>{''.join(f"<div class='fl' style='gap:20px;align-items:flex-start;padding:12px 0'><span style='width:22px;height:22px;border-radius:50%;background:{f};flex:none;margin-top:5px'></span><div><h3 style='font-size:24px'>{t} <span class='sm mu' style='font-family:Inter;font-weight:450;letter-spacing:0;white-space:nowrap'>Minute {ab(i)} bis {ab(i) + m}</span></h3><p style='margin-top:3px;max-width:760px'>{x}</p></div></div>" for i, (m, t, x, f) in enumerate(SCH))}</div></div></div>
+<div class='w sec'><div class='g g1' style='grid-template-columns:minmax(0,8fr) minmax(0,5fr);gap:32px 64px;align-items:stretch'><div><h2>Bevor Sie kommen</h2><div class='g g1' style='grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 36px;margin-top:26px'>{''.join(f"<div><h3>{a}</h3><p style='margin-top:8px'>{b}</p></div>" for a, b in FRAGE)}</div><p class='mu' style='margin-top:28px'>Drin sind Blütenhonig, Mandelöl, Mandelmehl, Kamille und Bienenwachs.</p></div><div style='background:var(--yl);border-radius:40px;padding:min(38px,6.4vw)'><h3>Bitte vorher kurz anrufen</h3><p style='margin:10px 0 20px'>Wenn Sie Honig oder Nüsse nicht vertragen, schwanger sind oder Ihre Haut gerade gereizt ist. Oft finden wir etwas anderes für dieselbe Zeit. Online fragen wir nicht danach, das klären wir am Telefon oder vor Ort.</p><span class='b wt'>{sv('f')}{TEL}</span></div></div></div>
+<div class='w sec'><h2 style='font-size:min(38px,8vw);margin-bottom:22px'>Für zu Hause</h2><div class='mi'>{''.join(f"<div style='line-height:1.4'><div class='p'>{im(f, o)}</div><b>{a}</b><br><span class='sm mu'>{b}</span><br><span class='pr'>{c}</span></div>" for a, b, c, f, o in WARE)}</div></div>
+<style>.trio{{display:grid;grid-template-columns:minmax(0,1fr) 560px minmax(0,1fr);gap:28px;align-items:stretch}}.ka{{border-radius:44px;padding:34px;display:flex;flex-direction:column;min-height:480px}}.mitte{{align-self:center}}@media(max-width:500px){{.trio{{grid-template-columns:minmax(0,1fr);gap:16px}}.mitte{{order:-1;width:300px;margin:0 auto 10px}}.ka{{padding:24px;border-radius:36px;min-height:0}}.mi .sm{{font-size:13px}}}}</style>""" + FT + BAR
+
+# ---- 4 Termin: beide Wege auf einer Seite
+ST = [("Heute", "9. März", ["16:30", "18:00"]), ("Mittwoch", "10. März", ["11:00", "13:30", "17:00"]), ("Donnerstag", "11. März", ["10:00", "14:00", "15:30"]), ("Freitag", "12. März", ["12:15", "18:00"]), ("Samstag", "13. März", ["10:30", "14:45"])]
+def pos(z): return (int(z[:2]) + int(z[3:]) / 60 - 10) / 9 * 100
+def tag(i, d, n, zs): return f"<div style='line-height:1.3'><b>{d}</b> <span class='sm mu'>{n}</span></div><div class='sk' style='{'width:66.67%' if i == 4 else ''}'>" + "".join(f"<span class='c {'on' if i == 0 and z == '16:30' else ''}' style='left:calc({pos(z) * (1.5 if i == 4 else 1):.2f}% + 2px);width:calc({11.11 * (1.5 if i == 4 else 1):.2f}% - 4px)'>{z}</span>" for z in zs) + "</div>"
+def fi(a, b, bg="var(--yl)"): return f"<div><h4>{a}</h4><div class='fe' style='background:{bg}'>{b}</div></div>"
+def nr(t, u=""): return f"<h2 style='font-size:min(36px,7.4vw);margin-bottom:{8 if u else 18}px'>{t}</h2>" + (f"<p class='mu' style='margin-bottom:18px'>{u}</p>" if u else "")
+def wahl(n, on): return f"<div class='fl' style='gap:16px;background:{'var(--y)' if on else 'var(--yl)'};border-radius:46px;padding:9px 26px 9px 9px;min-height:92px'>{rd(B[n][5], B[n][6], 74)}<span style='flex:1;line-height:1.35;min-width:0'><b>{n}</b><br><span class='sm'>{B[n][3]}</span></span>{eur(n)}{f'<span style=color:var(--r)>{sv(chr(99), 24)}</span>' if on else ''}</div>"
+
+
+achse = "<div class='de'></div><div class='de' style='position:relative;height:24px'>" + "".join(f"<span class='sm mu' style='white-space:nowrap;position:absolute;left:{i / 9 * 100:.2f}%;{'' if i == 0 else 'transform:translateX(-50%)' if i < 9 else 'transform:translateX(-100%)'}'>{10 + i}{' Uhr' if i in (0, 9) else ''}</span>" for i in range(10)) + "</div>"
+fuermich = f"""<div class='fl sp' style='flex-wrap:wrap;gap:24px;align-items:flex-end;margin-bottom:min(48px,9vw)'><h1 style='font-size:min(80px,12vw)'>Wann ist Ihre Stunde?</h1>{um(0, 'background:var(--yl)')}</div><div class='g' style='gap:min(58px,12vw)'>
+<div><div class='fl sp' style='flex-wrap:wrap;margin-bottom:18px'><h2 style='font-size:min(36px,7.4vw)'>Was darf es sein?</h2><div class='li'>{''.join(f"<span class='c {'on' if m == 60 else ''}' style='{'' if m == 60 else 'background:var(--yl)'};padding:6px 16px'>{pie(m, 22, '#fff' if m == 60 else 'var(--r)')}{m}</span>" for m in (30, 60, 90))}</div></div><div class='g g1' style='grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 16px'>{wahl('Honig und Wärme', 1)}{wahl('Wacher Rücken', 0)}{wahl('Leichte Füße', 0)}</div></div>
+<div><div class='fl sp' style='flex-wrap:wrap;margin-bottom:20px'><h2 style='font-size:min(36px,7.4vw)'>Freie Stunden in dieser Woche</h2><div class='li'><span class='c on'>Egal, bei wem</span>{''.join(f"<span class='c' style='background:var(--yl);padding:4px 18px 4px 5px'>{pf(n, 40)}{n}</span>" for n in ('Miriam', 'Doris'))}</div></div><div class='tg'>{achse}{''.join(tag(i, *x) for i, x in enumerate(ST))}</div><p style='margin-top:16px'><a>Nächste Woche</a></p></div>
+<div>{nr('Wie erreichen wir Sie?')}<div class='g g1' style='grid-template-columns:repeat(3,minmax(0,1fr));gap:18px'>{fi('Name', 'Jana Hofbauer')}{fi('Handy', '0151 555 07 31')}{fi('E-Mail für die Bestätigung', 'jana@beispiel.de')}</div><p class='mu' style='margin-top:16px;max-width:900px'>Allergien, Schwangerschaft, empfindliche Haut? Bitte nicht hier hineinschreiben. Rufen Sie kurz an: <span style='white-space:nowrap'>{TEL}</span>. Alles Weitere klären wir vor Ort.</p></div>
+<div class='sum'>{uhr(60, "<div style='height:100%;background:#fff;display:grid;place-items:center'><span class='n' style='font-size:34px;letter-spacing:-.04em'>16:30</span></div>", st='width:170px')}<div><p class='n' style='font-size:min(38px,7.4vw);letter-spacing:-.035em'>Heute, 16:30 bis 17:30 Uhr</p><p class='gr' style='margin-top:8px'>Honig und Wärme bei Miriam, 78 € inkl. MwSt. Sie zahlen im Studio.</p><p class='sm' style='margin-top:6px'>Passt es doch nicht, sagen Sie bitte bis 14:30 Uhr ab. Das kostet nichts.</p></div><span class='b' style='height:66px;border-radius:33px;padding:0 34px;font-size:19px'>Verbindlich buchen</span></div></div>"""
+BETR = "".join(f"<span class='c'>{x}</span>" for x in ("20 €", "50 €", "80 €", "120 €", "Anderer Betrag"))
+geschenk = f"""<div class='ges4'><div class='fl sp' style='flex-wrap:wrap;gap:24px;align-items:flex-end;margin-bottom:min(48px,9vw)'><h1 style='font-size:min(80px,12vw)'>Wem schenken Sie Zeit?</h1>{um(1)}</div>
+<div class='g g1' style='grid-template-columns:560px minmax(0,1fr);gap:36px 72px;align-items:start'><div style='position:sticky;top:24px'>{gutschein('Anderthalb Stunden für dich', 'Die lange Pause: Gesicht, Hände und Nacken', 'Renate', 'Jana und Tim', '', '--loch:var(--gl);min-height:min(560px,100vw)', 90).replace("</p></div><div class='fl sp'", "</p><p style='margin-top:22px;background:#ffffff8c;border-radius:24px;padding:16px 20px'>Alles Liebe zum Muttertag. Den Hund nehmen wir an dem Nachmittag.</p></div><div class='fl sp'")}<p class='sm mu' style='margin-top:16px;padding:0 10px'>So sieht der Gutschein aus. Der Preis steht nicht darauf. Er gilt bis 31. Dezember 2030, auch für andere Behandlungen.</p><div style='background:#fff;border-radius:40px;padding:min(32px,6vw);margin-top:28px'><h3>So löst Renate ihn ein</h3><p style='margin-top:10px'>Sie sucht sich selbst einen Termin aus und gibt beim Buchen den Code ein. Oder sie ruft an.</p><p style='margin-top:12px'>Nimmt sie etwas Günstigeres, bleibt der Rest auf dem Gutschein. Er ist nicht an Renate gebunden, sie darf ihn weitergeben.</p></div></div>
+<div class='g' style='gap:min(46px,10vw)'><div>{nr('Behandlung oder Betrag?')}<div class='li' style='margin-bottom:14px'><span class='c on'>Behandlung</span><span class='c'>Betrag</span></div><div class='fl' style='gap:16px;background:#fff;border-radius:46px;padding:9px 26px 9px 9px'>{rd(B['Die lange Pause'][5], '50% 50%', 74)}<span style='flex:1;line-height:1.35'><b>Die lange Pause</b><br><span class='sm mu'>90 Minuten, 118 €</span></span><a>Ändern</a></div><p class='sm mu' style='margin:18px 0 10px'>Oder als Betrag:</p><div class='li'>{BETR}</div></div>
+<div>{nr('Für wen?')}<div class='g g1' style='grid-template-columns:1fr 1fr;gap:18px'>{fi('Für', 'Renate', '#fff')}{fi('Von', 'Jana und Tim', '#fff')}<div style='grid-column:1/-1'>{fi('Ihr Gruß', 'Alles Liebe zum Muttertag. Den Hund nehmen wir an dem Nachmittag.', '#fff')}</div></div></div>
+<div>{nr('Wann soll er ankommen?')}<div class='li'>{''.join(f"<span class='c {'on' if i == 2 else ''}'>{a}{f' <small>{b}</small>' if b else ''}</span>" for i, (a, b) in enumerate((('Sofort', ''), ('Ostersonntag', '28. März'), ('Muttertag', '9. Mai'), ('Anderer Tag', ''))))}</div><div class='g g1' style='grid-template-columns:1fr 1fr;gap:18px;margin-top:20px'><div><h4>Wohin schicken?</h4><div class='li' style='margin-top:8px'><span class='c on'>An mich</span><span class='c'>Direkt an Renate</span></div></div>{fi('Ihre E-Mail', 'jana@beispiel.de', '#fff')}</div><p class='sm mu' style='margin-top:14px'>Als PDF zum Weiterleiten oder Ausdrucken. Auf Papier und mit Schleife liegt er auf Wunsch im Studio bereit.</p></div>
+<div style='background:var(--g);border-radius:40px;padding:min(30px,6vw)' class='fl sp zu'><div><span class='n' style='font-size:42px;letter-spacing:-.04em'>118 €</span><p class='sm' style='max-width:330px'>Sie zahlen jetzt online. Widerruf innerhalb von 14 Tagen.</p></div><span class='b' style='height:66px;border-radius:33px;padding:0 min(30px,5vw);font-size:min(19px,4.4vw)'>Zahlungspflichtig bestellen</span></div></div></div></div>
+<style>.ges4{{background:var(--gl);border-radius:56px;padding:64px;margin-top:0}}@media(max-width:500px){{.ges4{{margin:0 -16px;padding:36px 16px;border-radius:40px}}.ges4 .g>div{{position:static!important}}.zu{{flex-wrap:wrap}}.zu .b{{width:100%}}}}</style>"""
+termin = head("Termin") + f"""<div class='w' style='padding-top:18px'>{fuermich}</div><div class='w' style='margin-top:min(110px,18vw)'><p style='text-align:center;margin-bottom:22px'><span class='c' style='background:var(--gl);white-space:normal'>Dieselbe Seite, wenn „Zum Verschenken“ gewählt ist</span></p>{geschenk}</div>""" + FT + "<div class='bar' style='grid-template-columns:1fr'><span class='b' style='justify-content:space-between;padding:0 24px'><span>Heute 16:30, buchen</span><span>78 €</span></span></div>"
+
+# ---- Menü: links Bereiche, rechts die Zeit in drei Spalten, darunter Verschenken
+def sp(m, k=0):
+    r = "".join(f"<div class='fl' style='gap:12px;padding:{7 if k else 14}px 0'>{rd(B[n][5], B[n][6], 52 if k else 84)}<span style='flex:1;line-height:1.3;min-width:0'><b>{n}</b><br><span class='sm mu'>{B[n][3]}</span></span>{eur(n)}</div>" for n in B if B[n][0] == m)
+    return f"<div style='background:#fff;border-radius:{28 if k else 36}px;padding:{'14px 16px' if k else '24px 22px'}'><div class='fl' style='gap:12px;margin-bottom:{4 if k else 14}px'>{pie(m, 24 if k else 34, 'var(--r)', 'var(--y)')}<span class='n' style='font-size:{22 if k else 30}px;letter-spacing:-.03em'>{m} Minuten</span></div>{r}</div>"
+
+
+menu_d = home + f"""<div style='position:fixed;inset:0;background:#0c344240;z-index:6'></div><div style='position:fixed;z-index:7;left:16px;top:16px;bottom:16px;width:1420px;background:#fff;border-radius:44px;display:grid;grid-template-columns:320px 1fr;overflow:hidden'><div style='padding:18px 20px 30px;display:flex;flex-direction:column'><div class='fl' style='height:60px;margin-bottom:24px'><span class='b' style='height:50px;padding:0 18px'>{sv('x')}Schließen</span></div>{''.join(f"<div class='fl sp' style='height:64px;border-radius:32px;padding:0 20px;{'background:var(--y)' if i == 0 else ''}'><span class='n' style='font-size:27px;letter-spacing:-.035em'>{x}</span>{sv('r') if i < 2 else ''}</div>" for i, x in enumerate(NV))}<div style='margin-top:auto;padding:0 20px'><b>Heute bis 19 Uhr</b><p class='mu'>Wollwirkergasse 9<br>93047 Regensburg<br>{TEL}</p></div></div>
+<div style='background:var(--yl);padding:30px 34px 34px;display:flex;flex-direction:column;justify-content:space-between'><div class='fl sp'><h2 style='font-size:44px'>Wie viel Zeit haben Sie?</h2><a>Alle acht ansehen</a></div><div class='g' style='grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch'>{sp(30)}{sp(60)}<div class='g' style='gap:16px;grid-template-rows:auto 1fr'>{sp(90)}<div style='background:var(--y);border-radius:36px;padding:18px 24px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between'><span style='line-height:1.35'><b>Als Nächstes frei</b><br>Weiche Hände</span><span class='c on'>heute 15:30</span></div></div></div>
+<div style='background:var(--g);border-radius:40px;display:grid;grid-template-columns:230px 1fr auto;gap:30px;align-items:center;overflow:hidden;padding-right:30px'><div style='height:196px;background:var(--gl);padding:26px 24px;display:flex;flex-direction:column;justify-content:space-between'><span class='fl sp'><b>Für Renate</b>{pie(60, 26)}</span><span class='n' style='font-size:27px;letter-spacing:-.03em'>Eine Stunde für dich</span></div><div><h3 style='font-size:32px'>Zeit verschenken</h3><p style='margin:6px 0 14px'>Eine Behandlung oder ein Betrag ab 20 €.</p><div class='li'><span class='c'>Ostern <small>28. März</small></span><span class='c'>Muttertag <small>9. Mai</small></span></div></div><span class='b'>Gutschein gestalten</span></div></div></div>"""
+
+
+def menu_m(o):
+    r = ""
+    for i, x in enumerate(NV):
+        op = o and i == 0
+        r += f"<div class='fl sp' style='min-height:56px;border-radius:28px;padding:0 18px;{'background:var(--y)' if op else ''}'><span class='n' style='font-size:27px;letter-spacing:-.03em'>{x}</span>{sv('d' if op else 'r') if i < 2 else ''}</div>"
+        if op:
+            r += f"<div class='g' style='gap:10px;margin:10px 0 12px;background:var(--yl);border-radius:34px;padding:10px'>{sp(30, 1)}{sp(60, 1)}{sp(90, 1)}</div>"
+    u = "" if o else f"<div style='background:var(--g);border-radius:34px;padding:20px 22px'><div class='fl' style='gap:16px'>{rd('raumduft-nordhang-diffusor', '20% 100%', 76)}<div><h3>Zeit verschenken</h3><p class='sm'>Behandlung oder Betrag</p></div></div><span class='b' style='width:100%;margin-top:16px'>Gutschein gestalten</span></div>"
+    return f"<div style='min-height:844px;padding:12px 16px 20px;display:flex;flex-direction:column'><div class='fl sp' style='margin-bottom:16px'><span class='b' style='height:50px;padding:0 18px'>{sv('x')}Schließen</span><span class='lg'>Feine Weile</span></div>{r}<div style='flex:1;min-height:20px'></div>{u}<p class='sm' style='padding:16px 18px 0'><b>Heute bis 19 Uhr</b><br>{ADR}<br>{TEL}</p></div>"
+
+
+fest = lambda h: h.replace(" €", "&nbsp;€").replace(" Uhr", "&nbsp;Uhr")
+home, liste, seite, termin, menu_d = map(fest, (home, liste, seite, termin, menu_d))
+run("E-auszeit", CSS, [("1-startseite", home), ("2-behandlungen", liste), ("3-behandlung", seite), ("4-termin", termin)], menu_d, [menu_m(0), menu_m(1)], rahmen="#ade3e8", hoehe=4900)

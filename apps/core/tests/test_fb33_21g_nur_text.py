@@ -352,6 +352,8 @@ def test_promo_wish_heart_is_44px_in_nur_text():
 # Образцы `golden_fb33_21g_base/` сняты рендером ШАБЛОНОВ базы среза (7a41988) на тех
 # же объектах; пересъёмка запрещена — отличие от них и есть регресс формы «Nur Text»
 # (литерал `{{ muted }}` в классе обычной карточки — находка ревью 21g).
+# Исключение (слово владельца 2026-12-30, FB-34.C): в пяти `product_*_rich` заменена одна строка —
+# Grundpreis считается от цены акции (6,72 € / kg вместо 8,40), § 4 PAngV.
 
 BASE_GOLDEN = Path(__file__).resolve().parent / "golden_fb33_21g_base"
 OTHER_PRODUCT_FORMS = ("", "etikett", "overlay", "regal", "compact", "deal", "lookbook")

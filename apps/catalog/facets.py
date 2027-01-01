@@ -71,13 +71,50 @@ def _multi(params, name) -> list:
     return out
 
 
+def sale_prices(items) -> dict:
+    """{pk: цена акции} товаров выборки — той же функцией, что у карточки. «Nur auf Anfrage»
+    корзина не снижает; размер со своей ценой — тоже, это решает вызывающий."""
+    from apps.promotions.price_layer import product_promo_map
+
+    promos = product_promo_map(items.values_list("pk", flat=True), light=True)
+    if not promos:
+        return {}
+    request = set(
+        items.filter(pk__in=list(promos), primary_action="request").values_list("pk", flat=True)
+    )
+    return {pk: promo.new_price for pk, promo in promos.items() if pk not in request}
+
+
+def lowest_paid(items) -> dict:
+    """{pk: наименьшая цена, за которую товар правда можно купить} — «ab N €»: у размера своя
+    цена или цена товара, цена товара — уже с акцией."""
+    from apps.catalog.models import ProductVariant
+
+    out = dict(items.values_list("pk", "base_price"))
+    out.update(sale_prices(items))
+    sizes: dict = {}
+    for pk, own in ProductVariant.objects.filter(product__in=items, is_active=True).values_list(
+        "product_id", "price"
+    ):
+        if pk in out:
+            sizes.setdefault(pk, []).append(out[pk] if own is None else own)
+    out.update({pk: min(prices) for pk, prices in sizes.items()})
+    return out
+
+
+#: потолок поля `base_price` (max_digits=10): больше цен не бывает, а базе такое число — ошибка
+MAX_PRICE = Decimal("99999999.99")
+
+
 def _money(raw):
     """Decimal из пользовательского ввода цены («12,50» тоже); мусор/минус → None."""
     try:
         value = Decimal(str(raw).replace(",", ".").strip())
     except (InvalidOperation, AttributeError):
         return None
-    return value if value >= 0 else None
+    if not value.is_finite():  # «NaN», «Infinity» — тоже Decimal
+        return None
+    return value if 0 <= value <= MAX_PRICE else None
 
 
 BRANCH_MAX_DEPTH = 6  # предохранитель от петли в дереве (parent → потомок)
@@ -170,10 +207,7 @@ class CatalogFacets(FacetProvider):
         if sel["preis_von"] is not None or sel["preis_bis"] is not None:
             # W4-6b: «Preis auf Anfrage» (0 = нет цены) в ценовой диапазон не попадает.
             items = items.exclude(_on_request_q())
-        if sel["preis_von"] is not None:
-            items = items.filter(base_price__gte=sel["preis_von"])
-        if sel["preis_bis"] is not None:
-            items = items.filter(base_price__lte=sel["preis_bis"])
+            items = self._in_price_range(items, sel["preis_von"], sel["preis_bis"])
         if sel["nur_verfuegbar"]:
             items = self._only_available(items)
         if sel["herkunft"]:
@@ -223,6 +257,36 @@ class CatalogFacets(FacetProvider):
         return items
 
     @staticmethod
+    def _in_price_range(items, low, high):
+        """FB-34.C1: диапазон — по цене, которую платят: товар по акции за 19,90 € стоит в
+        «bis 20 €», хотя обычно 39,90 €. У размеров со своей ценой решает она: товар подходит,
+        если подходит хотя бы один размер."""
+        from django.db.models import Exists, OuterRef, Q
+
+        from apps.catalog.models import ProductVariant
+
+        def span(field):
+            q = Q()
+            if low is not None:
+                q &= Q(**{f"{field}__gte": low})
+            if high is not None:
+                q &= Q(**{f"{field}__lte": high})
+            return q
+
+        paid = sale_prices(items)
+        inside = [
+            pk
+            for pk, price in paid.items()
+            if (low is None or price >= low) and (high is None or price <= high)
+        ]
+        basic = Q(pk__in=inside) | (span("base_price") & ~Q(pk__in=list(paid)))
+        sizes = ProductVariant.objects.filter(product=OuterRef("pk"), is_active=True)
+        # цена товара действует, пока он без размеров или есть размер без своей цены
+        plain = ~Exists(sizes) | Exists(sizes.filter(price__isnull=True))
+        own = Exists(sizes.filter(span("price"), price__isnull=False))
+        return items.filter(Q(own) | (Q(plain) & basic))
+
+    @staticmethod
     def _only_available(items):
         """«Nur verfügbare»: наличие с учётом вариантов (зеркало Product.in_stock)."""
         from django.db.models import Exists, OuterRef, Q
@@ -231,17 +295,17 @@ class CatalogFacets(FacetProvider):
 
         active_var = ProductVariant.objects.filter(product=OuterRef("pk"), is_active=True)
         in_stock_var = active_var.filter(Q(stock_quantity__isnull=True) | Q(stock_quantity__gt=0))
-        return (
-            items.annotate(
-                _has_var=Exists(active_var),
-                _has_stock_var=Exists(in_stock_var),
-            )
-            .filter(
-                Q(_has_var=True, _has_stock_var=True)
-                | (Q(_has_var=False) & (Q(stock_quantity__isnull=True) | Q(stock_quantity__gt=0)))
-            )
-            .exclude(sold_out_until__gte=_today())
-        )  # KA-12 E3.4
+        from apps.orders.preorder import day_is_chosen
+
+        if not day_is_chosen():  # KA-12 E3.4; где день выбирают, закрыто только сегодня
+            items = items.exclude(sold_out_until__gte=_today())
+        return items.annotate(
+            _has_var=Exists(active_var),
+            _has_stock_var=Exists(in_stock_var),
+        ).filter(
+            Q(_has_var=True, _has_stock_var=True)
+            | (Q(_has_var=False) & (Q(stock_quantity__isnull=True) | Q(stock_quantity__gt=0)))
+        )
 
     @staticmethod
     def _discounted_ids(items):
@@ -254,7 +318,7 @@ class CatalogFacets(FacetProvider):
         такой фильтр показывал бы «всё» и был бы чипом-обманкой."""
         from apps.promotions.price_layer import product_promo_map
 
-        return list(product_promo_map(items.values_list("pk", flat=True)).keys())
+        return list(product_promo_map(items.values_list("pk", flat=True), light=True))
 
     @staticmethod
     def _rated_ids(items, min_rating):

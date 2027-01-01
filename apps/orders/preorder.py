@@ -8,7 +8,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 
 from django.utils import timezone
 
@@ -35,12 +35,42 @@ class Need:
         return (today or timezone.localdate()) + timedelta(days=self.lead)
 
 
-def need(products) -> Need | None:
-    """Требование корзины или None — тогда всё считается как у магазина без сроков."""
+def day_is_chosen(tenant=None) -> bool:
+    """FB-34.27: у магазина есть окна выдачи — покупатель называет день, и «Heute ausverkauft»
+    закрывает только сегодня. Без окон заказ всегда на сейчас: отметка закрывает товар."""
+    from . import pickup_slots
+
+    if tenant is None:
+        from django.db import connection
+
+        tenant = getattr(connection, "tenant", None)
+        if tenant is not None and not hasattr(tenant, "site_config"):
+            # `schema_context` (портал, задачи) даёт только имя схемы — настройки читаем один раз
+            if not hasattr(tenant, "_day_tenant"):
+                from apps.tenants.models import Tenant
+
+                tenant._day_tenant = Tenant.objects.filter(schema_name=tenant.schema_name).first()
+            tenant = tenant._day_tenant
+    return pickup_slots.config(tenant) is not None
+
+
+def sold_out_days(product, today: date | None = None) -> int:
+    """Сколько дней ждать товара, отмеченного «ausverkauft» (0 — не отмечен или дня не выбирают)."""
+    until = getattr(product, "sold_out_until", None)
+    left = (until - (today or timezone.localdate())).days + 1 if until else 0
+    return left if left > 0 and day_is_chosen() else 0
+
+
+def need(products, *, sold_out=True) -> Need | None:
+    """Требование корзины или None — тогда всё считается как у магазина без сроков.
+
+    `sold_out=False` — только срок заказа: «ausverkauft» сегодня не значит «заказать накануне»."""
     lead, ahead, title = 0, 0, ""
     for product in products:
         # пределы — и здесь: число в базе мог записать не только `ProductForm`
         days = min(int(getattr(product, "order_lead_days", 0) or 0), MAX_LEAD_DAYS)
+        if sold_out:
+            days = max(days, sold_out_days(product))
         if days > lead:
             lead, title = days, product
         limit = min(int(getattr(product, "order_ahead_days", None) or 0), MAX_AHEAD_DAYS)
@@ -50,9 +80,25 @@ def need(products) -> Need | None:
 
 
 def ready_day(products) -> date | None:
-    """Раньше этого дня заказ не отправить — для даты доставки; None — срока ни у кого нет."""
-    wanted = need(products)
+    """Раньше этого дня заказ не отправить — для даты доставки; None — срока ни у кого нет.
+
+    Только срок заказа: доставка дня не выбирает, и «ausverkauft» закрывает ей товар целиком —
+    иначе ужин с одним распроданным блюдом молча приехал бы завтра."""
+    wanted = need(products, sold_out=False)
     return wanted.first_day() if wanted is not None and wanted.lead else None
+
+
+def order_until(slot, products, cfg: dict | None):
+    """До какого момента заказ на окно `slot` ещё примут: окно минус срок магазина и конец дня
+    за столько дней, сколько просит самый долгий товар. None — окон нет. `cfg` — из `slot_config`."""
+    if not cfg or slot is None:
+        return None
+    until = timezone.localtime(slot.astimezone(UTC) - timedelta(minutes=cfg["lead"]))
+    wanted = need(products, sold_out=False)
+    if wanted is None or not wanted.lead:
+        return until
+    last = timezone.localtime(slot).date() - timedelta(days=wanted.lead)
+    return min(until, timezone.make_aware(datetime.combine(last, time(23, 59))))
 
 
 def first_day_text(title: str, day: date) -> str:
@@ -95,6 +141,10 @@ def slot_config(cfg: dict | None, wanted: Need | None) -> dict | None:
     return cfg
 
 
+def _days(product) -> int:
+    return max(int(product.order_lead_days or 0), sold_out_days(product))
+
+
 def combo_products(combo) -> list:
     """Товары набора, состав которого не спрашивают (покупка по акции): входящие в набор — все,
     из группы на выбор — блюдо с самым коротким сроком. Раньше этого набор не собрать никак."""
@@ -104,7 +154,7 @@ def combo_products(combo) -> list:
         if group.included:
             out += dishes
         elif dishes and group.min_select:
-            out.append(min(dishes, key=lambda p: p.order_lead_days))
+            out.append(min(dishes, key=lambda p: (p.is_sold_out, _days(p))))
     return out
 
 

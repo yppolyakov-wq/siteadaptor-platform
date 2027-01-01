@@ -42,7 +42,7 @@
   остаётся компактная ссылка, а сами карточки — под сеткой товаров.{% endcomment %}
   {% if has_combos %}
     <a href="{% url 'storefront-combos' %}" class="inline-block mt-2 text-sm font-medium" style="color: var(--accent);">{{ combos_teaser_icon }} {{ combos_teaser_label }} &rarr;</a>
-  {% endif %}{% if photo_chips %}
+  {% endif %}{% if look_chips %}{% include "storefront/lookbook/_chips.html" with chips=look_chips carry=comp_carry %}{% endif %}{% if photo_chips %}
   {% include "storefront/composition/_photo_chips.html" with chips=photo_chips carry=comp_carry %}{% endif %}
 </div>
 {% if show_category_header %}{% include "storefront/_category_header.html" %}{% elif show_root_header %}{% include "storefront/category/_root_header.html" %}{% endif %}
@@ -162,7 +162,7 @@
 нечем (только «Reset filters», сбрасывавший всё). Ссылка ведёт на ту же страницу
 с carry БЕЗ снятого значения.{% endcomment %}
 {% if active_filter_pills %}
-<div class="flex flex-wrap items-center gap-2 mb-5"{% if storefront_look == "katalog" %} role="group" aria-label="{% trans 'Filter' %}"{% endif %} data-active-filters>
+<div class="flex flex-wrap items-center gap-2 mb-5"{% if storefront_shop_page %} role="group" aria-label="{% trans 'Filter' %}"{% endif %} data-active-filters>
   {% for pill in active_filter_pills %}
   <a href="{% if current_category %}{% url 'storefront-category' current_category.slug %}{% else %}{% url 'storefront-products' %}{% endif %}{% if pill.qs %}?{{ pill.qs }}{% endif %}"
      class="inline-flex items-center gap-1.5 rounded-full border border-gray-300 bg-white pl-3 pr-2 py-1 text-sm text-gray-700 hover:border-gray-500">
@@ -231,7 +231,7 @@
 {% if catalog_show_filters and show_price_filter or catalog_show_filters and badge_chips or catalog_show_filters and show_stock_filter or catalog_show_filters and origin_chips or catalog_show_filters and show_rating_filter or catalog_show_filters and size_chips or catalog_show_filters and option_chips or catalog_show_filters and diet_chips or catalog_show_filters and color_chips or catalog_show_filters and sale_count or catalog_show_filters and heute_count %}
 {% include "storefront/_filter_toggle.html" with filter_key="catalog" bar=1 %}
 {% endif %}
-{% include "storefront/_catalog_quick_filters.html" %}
+{% if storefront_look == "outlet" and catalog_show_filters and show_price_filter %}{% include "storefront/outlet/_price_chips.html" with here=True now=price_max_val state=quick_filters.price %}{% endif %}{% include "storefront/_catalog_quick_filters.html" %}
 {% comment %}2026-09-03: объём выдачи. Пагинация каталога курсорная («Mehr
 anzeigen»), поэтому без счётчика покупатель не знает, 12 товаров нашлось или
 340. При нуле молчим — там своё пустое состояние.{% endcomment %}
@@ -267,7 +267,7 @@ MEN-22 остаётся механикой главной. Мобильный «
 {% if category_page_style == "schaufenster" and not any_facet_active %}
   {% with p=page.items.0 %}{% include "storefront/category/_hero_product.html" %}{% endwith %}
 {% endif %}
-{% if name_only_head %}<h2 class="sr-only">{% trans "Our products" %}</h2>{% endif %}
+{% if name_only_head or look_chips %}<h2 class="sr-only">{% trans "Our products" %}</h2>{% endif %}
 <div data-grid="catalog" data-sf-section="catalog" class="{{ catalog_grid|default:'grid grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6' }}" {% sf_grid_attrs catalog_layout count=catalog_cells %}{% if category_page_style == "mosaik" %} data-cat-bento{% endif %}>
   {% for p in page.items %}
     {% if category_page_style == "schaufenster" and forloop.first and not any_facet_active %}{% comment %}уже показан героем{% endcomment %}

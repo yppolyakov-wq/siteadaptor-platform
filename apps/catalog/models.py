@@ -129,6 +129,10 @@ class Category(SoftDeleteMixin, I18nMixin, OwnStructureMixin):
         """
         return any((self.description or {}).values()) or bool(self.images)
 
+    def description_text(self) -> str:
+        """Описание раздела на языке страницы (как `Product.description_text`)."""
+        return self.get_i18n("description")
+
     @property
     def size_table_rows(self) -> list[list[str]]:
         """M2: разобранная Größentabelle — [[ячейки], …]; пусто при отсутствии.
@@ -514,6 +518,13 @@ class Product(SoftDeleteMixin, I18nMixin, OwnStructureMixin):
 
         return self.sold_out_until >= timezone.localdate()
 
+    @property
+    def is_sold_out(self) -> bool:
+        """FB-34.27: отметка закрывает товар целиком — только там, где день не выбирают."""
+        from apps.orders.preorder import day_is_chosen
+
+        return self.is_sold_out_today and not day_is_chosen()
+
     def available_on(self, day) -> bool:
         """KA-12 GA-9: есть ли блюдо в этот день (Tageskarte). [] — каждый день; мусор в
         списке игнорируется (не делает блюдо недоступным навсегда)."""
@@ -544,7 +555,7 @@ class Product(SoftDeleteMixin, I18nMixin, OwnStructureMixin):
     def in_stock(self) -> bool:
         """Доступен ли к заказу (R3). Untracked (null) → всегда True. С вариантами
         — есть ли хоть один доступный вариант."""
-        if self.is_sold_out_today:
+        if self.is_sold_out:
             return False
         if self.has_variants:
             return any(v.in_stock for v in self.active_variants)
@@ -629,6 +640,14 @@ class Product(SoftDeleteMixin, I18nMixin, OwnStructureMixin):
         return out
 
     @property
+    def card_sizes(self) -> str:
+        """FB-34 (дизайн «Lookbook»): размеры вариантов для карточки — «XS–XL»; один — сам по себе.
+
+        Порядок — владельца (`ProductVariant.sort_order`), варианты — из предзагрузки."""
+        sizes = list(dict.fromkeys(v.size_localized for v in self.active_variants if v.size))
+        return sizes[0] if len(sizes) == 1 else f"{sizes[0]}–{sizes[-1]}" if sizes else ""
+
+    @property
     def stock_value(self):
         """T5: Bestandswert (Bestand × EK) товара без вариантов, или None
         (не учитывается / EK не задан). Вариантные товары считают Wert на вариантах."""
@@ -649,10 +668,14 @@ class Product(SoftDeleteMixin, I18nMixin, OwnStructureMixin):
 
     @property
     def grundpreis(self):
-        """PAngV (value, ref) или None — для товара без вариантов."""
+        """PAngV (value, ref) или None — для товара без вариантов; от цены, что показана: с
+        навешенной акцией (`attach_promos`) — от цены акции."""
         from .pricing import grundpreis
 
-        return grundpreis(self.base_price, self.unit, self.content_amount)
+        promo = getattr(self, "promo_price", None)
+        return grundpreis(
+            self.base_price if promo is None else promo, self.unit, self.content_amount
+        )
 
     @property
     def modifier_groups_active(self):
@@ -875,7 +898,7 @@ class ProductVariant(TimestampedModel):
 
     @property
     def in_stock(self) -> bool:
-        if self.product.is_sold_out_today:  # KA-12 E3.4: «Heute ausverkauft» у товара
+        if self.product.is_sold_out:  # KA-12 E3.4: «Heute ausverkauft» у товара
             return False
         return self.stock_quantity is None or self.stock_quantity > 0
 
@@ -887,7 +910,19 @@ class ProductVariant(TimestampedModel):
         content = (
             self.content_amount if self.content_amount is not None else self.product.content_amount
         )
-        return grundpreis(self.price_value, self.product.unit, content)
+        return grundpreis(self.shown_price, self.product.unit, content)
+
+    @property
+    def shown_price(self):
+        """Цена для покупателя: у варианта без своей цены — акция товара, если витрина её
+        навесила (`product.promo`); считает та же функция, что у корзины."""
+        promo = getattr(self.product, "promo", None)
+        if promo is None:
+            return self.price_value
+        from apps.promotions.price_layer import promo_line_price
+
+        paid = promo_line_price(promo, self.product, self)
+        return self.price_value if paid is None else paid
 
 
 class OptionType(TimestampedModel):

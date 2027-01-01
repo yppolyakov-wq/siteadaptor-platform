@@ -33,7 +33,7 @@ def test_hint_shows_gap_when_below_threshold():
     t = _tenant(delivery_enabled=True, delivery_fee_cents=490, delivery_free_cents=8000)
     body = _cart_body(t, price="30.00")
     assert 'id="free-shipping-hint"' in body
-    assert "50.00" in body  # 80 − 30 = 50 € до бесплатной доставки
+    assert "Nur noch 50,00 €" in body  # 80 − 30, немецкая запись как у остальных цен
 
 
 def test_hint_hidden_when_threshold_reached():

@@ -3248,6 +3248,8 @@ SECTION_TITLE_KEYS = {
     "stay_rooms",
     "services",
     "blog",
+    # FB-34 («Outlet»): «Warum so günstig?» вместо «So funktioniert's»
+    "process",
 }
 _SECTION_TITLE_MAX = 80
 # FB-33 E5: заголовки, которые хранит `normalize`, но не правит канва и Студия: общий заголовок
@@ -4269,6 +4271,14 @@ def _clean_menu_node(raw, depth: int):
     desc = _s(raw.get("desc"))[:_MENU_DESC_MAX]
     if desc:
         node["desc"] = desc
+        tr = raw.get("desc_i18n")  # FB-34.26: как label_i18n; без подписи перевод не нужен
+        tr = {
+            loc: _s(text)[:_MENU_DESC_MAX]
+            for loc, text in (tr.items() if isinstance(tr, dict) else ())
+            if loc in _menu_locales() and _s(text)
+        }
+        if tr:
+            node["desc_i18n"] = tr
     if ntype == "category" and raw.get("auto"):
         node["auto"] = True
     if depth == 1 and raw.get("layout") in MENU_LAYOUTS:
@@ -6242,6 +6252,18 @@ def normalize_pickup_slots(raw) -> dict | None:
     }
 
 
+GIFT_WRAP_MAX_CENTS = 100_00
+
+
+def normalize_gift_wrap(raw) -> dict | None:
+    """FB-34.D3: {"price_cents": 0…GIFT_WRAP_MAX_CENTS} — магазин упаковывает в подарок; мусор → None
+    (не «бесплатно»: битая цена не должна дарить работу магазина)."""
+    cents = raw.get("price_cents") if isinstance(raw, dict) else None
+    if type(cents) is not int or not 0 <= cents <= GIFT_WRAP_MAX_CENTS:
+        return None
+    return {"price_cents": cents}
+
+
 PAYMENT_ON_SITE_KINDS = ("", "cash", "card", "both")
 
 
@@ -6597,6 +6619,9 @@ def _normalize_impl(config) -> dict:
     _slots = normalize_pickup_slots(config.get("pickup_slots"))
     if _slots:
         normalized["pickup_slots"] = _slots
+    _wrap = normalize_gift_wrap(config.get("gift_wrap"))  # FB-34.D3, presence-minimal
+    if _wrap:
+        normalized["gift_wrap"] = _wrap
     _on_site = normalize_payment_on_site(config.get("payment_on_site"))
     if _on_site is not None:
         normalized["payment_on_site"] = _on_site

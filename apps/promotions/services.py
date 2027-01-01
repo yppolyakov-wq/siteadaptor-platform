@@ -275,7 +275,7 @@ def hold_product_stock(reservation) -> None:
     target = _stock_target(reservation.promotion)
     if target is None:
         return
-    row = Product.objects.select_for_update().get(pk=target.pk)
+    row = Product.objects.select_for_update(no_key=True).get(pk=target.pk)
     if row.stock_quantity is None:
         return
     if row.stock_quantity < reservation.quantity:

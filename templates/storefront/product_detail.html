@@ -3,12 +3,12 @@
 {% block title %}{{ product }} — {{ request.tenant.name }}{% endblock %}
 {% block meta_description %}{{ product.description_text|striptags|default:product|truncatechars:160 }}{% endblock %}
 
-{% block detail_back %}{% if storefront_look == 'katalog' %}{% include "storefront/katalog/_crumbs.html" %}{% else %}<a href="{% url 'storefront-products' %}" class="text-sm text-gray-500 hover:underline">← {% trans "Our products" %}</a>{% endif %}{% endblock %}
+{% block detail_back %}{% if theke %}{% if product.category %}<a href="{% url 'storefront-category' product.category.slug %}" class="tk-link">‹ {{ product.category }}</a>{% else %}<a href="{% url 'storefront-products' %}" class="tk-link">‹ {% trans "Our products" %}</a>{% endif %}{% elif storefront_shop_page %}{% include "storefront/katalog/_crumbs.html" %}{% else %}<a href="{% url 'storefront-products' %}" class="text-sm text-gray-500 hover:underline">← {% if storefront_layout == "speisekarte" or storefront_layout == "lieferung" %}{% trans "Speisekarte" %}{% else %}{% trans "Our products" %}{% endif %}</a>{% endif %}{% endblock %}
 
 {% block detail_gallery %}
   {% comment %}В превью редактора рендерим партиал и для photoless-товара — у него своя
   пустая ветка с плиткой «＋ Добавить фото». На публичной без фото — статичный плейсхолдер.{% endcomment %}
-  {% if product.images or is_preview %}
+  {% if storefront_layout == "lieferung" %}{% size_rings product as rings %}{% endif %}{% if rings %}{% include "storefront/lieferung/_ringe.html" %}{% elif product.images or is_preview %}
     {% include "storefront/_media_gallery.html" with images=product.images alt=product edit_model="product" edit_pk=product.pk %}
   {% else %}
     <div class="aspect-square bg-gray-100 rounded-2xl flex items-center justify-center text-gray-300" aria-hidden="true">
@@ -19,7 +19,7 @@
 
 {% block detail_aside %}
 <div id="kaufen" class="scroll-mt-24" data-sf-section="product_detail">
-  {% if product.category %}<p class="text-sm text-gray-400">{{ product.category }}</p>{% endif %}
+{% if theke %}{% include "storefront/theke/_product.html" %}{% else %}  {% if product.category %}<p class="text-sm text-gray-400">{{ product.category }}</p>{% endif %}
   {% if product.badge_label %}<span class="inline-block mt-1 bg-amber-400 text-amber-950 text-xs font-bold px-2.5 py-1 rounded-full">{{ product.badge_label }}</span>{% endif %}
   <h1 class="text-2xl md:text-3xl font-bold mt-1" data-edit-model="product" data-edit-pk="{{ product.pk }}" data-edit-field="name">{{ product }}</h1>
   {% if review_summary.count %}
@@ -28,14 +28,14 @@
       <span class="font-semibold">{{ review_summary.avg }}</span>
       <span class="text-gray-400">({{ review_summary.count }})</span>
     </a>
-  {% endif %}
-  <div class="mt-3 text-2xl font-bold">
+  {% endif %}{% if "roh" in product.diets %}<p class="mt-2"><b class="sk-diet sk-raw">{% trans "Roh" %}</b></p>{% endif %}
+{% if storefront_look == 'outlet' and product.promo_price is not None and target_promo.has_discount and not product.price_on_request %}{% include "storefront/outlet/_price.html" with p=product promo=target_promo low=target_promo_lowest %}{% else %}  <div class="mt-3 text-2xl font-bold">
     {% comment %}SF-4b (вариант A): активная акция-цель — промо-цена крупно,
     база зачёркнута. data-price-edit остаётся на элементе ТОЛЬКО с базовой
     ценой (канва-правка пишет base_price; промо — производная).{% endcomment %}
-    {% if product.price_on_request %}{% include "storefront/_price_request.html" with p=product %}{% else %}{% if product.has_variants %}{% if storefront_look != 'katalog' or product.price_varies %}{% trans "from" %} {% endif %}{{ product.price_from }}{% elif target_promo and target_promo.new_price is not None %}<span class="text-rose-600">{{ target_promo.new_price }}</span>{% if target_promo.has_discount %} <span class="text-base font-normal text-gray-400 line-through" data-price-edit data-edit-pk="{{ product.pk }}" data-price="{{ product.base_price }}">{{ target_promo.old_price }}</span>{% endif %}{% else %}<span data-price-edit data-edit-pk="{{ product.pk }}" data-price="{{ product.base_price }}">{{ product.base_price }}</span>{% endif %} {{ product.currency|cursym }}{% endif %}
+    {% if product.price_on_request %}{% include "storefront/_price_request.html" with p=product %}{% else %}{% if product.has_variants and not product.promo_price %}{% if not storefront_shop_page or product.price_varies %}{% trans "from" %} {% endif %}{{ product.price_from }}{% elif target_promo and target_promo.new_price is not None %}<span class="text-rose-600">{{ target_promo.new_price }}</span>{% if target_promo.has_discount %} <span class="text-base font-normal text-gray-400 line-through" data-price-edit data-edit-pk="{{ product.pk }}" data-price="{{ product.base_price }}">{{ target_promo.old_price }}</span>{% endif %}{% else %}<span data-price-edit data-edit-pk="{{ product.pk }}" data-price="{{ product.base_price }}">{{ product.base_price }}</span>{% endif %} {{ product.currency|cursym }}{% endif %}
   </div>
-  {% comment %}O-1: UVP-Streichpreis + Ersparnis. Nur wenn KEINE Aktion läuft —
+{% endif %}  {% comment %}O-1: UVP-Streichpreis + Ersparnis. Nur wenn KEINE Aktion läuft —
   sonst stünden zwei Referenzpreise nebeneinander und der Kunde weiß nicht, worauf
   sich «gespart» bezieht.{% endcomment %}
   {% if product.savings and not target_promo %}
@@ -64,7 +64,7 @@
   {% comment %}P6 → SF-4b (вариант A): корзина теперь продаёт по промо-цене
   (create_order применяет тот же ценовой слой) — buy-box показывает её выше;
   rose-баннер остаётся ссылкой на страницу акции (описание/условия/срок).{% endcomment %}
-  {% if target_promo %}
+  {% if storefront_look == 'outlet' and product.promo_price is not None and target_promo.has_discount %}{% elif target_promo %}
   <a href="{% url 'storefront-promotion' target_promo.pk %}" class="mt-3 flex items-center gap-2 rounded-xl bg-rose-50 border border-rose-100 px-3 py-2.5 text-sm hover:border-rose-300 transition">
     <span class="bg-rose-600 text-white text-xs font-bold px-2 py-0.5 rounded-full shrink-0">{% if target_promo.discount_percent_display %}−{{ target_promo.discount_percent_display }} %{% else %}{% trans "Aktion" %}{% endif %}</span>
     <span class="font-bold text-rose-700">{{ target_promo.new_price }} {{ target_promo.currency|cursym }}</span>
@@ -85,11 +85,11 @@
   {% endif %}
   {% comment %}DL-16.6 (D2): описание и Kennzeichnung — партиалы; в раскладке «Tabs» они
   уезжают из правой колонки в панели тела (см. detail_body), здесь — «Untereinander».{% endcomment %}
-  {% if 'description' not in product_detail_hidden and product_detail_layout != 'tabs' %}<div data-sf-section="product_description">{% include "storefront/_product_description.html" %}</div>{% endif %}
+  {% if 'description' not in product_detail_hidden and product_detail_layout != 'tabs' and storefront_look != 'klassik' %}<div data-sf-section="product_description">{% include "storefront/_product_description.html" %}</div>{% endif %}
 
-  {% if 'info' not in product_detail_hidden and product_detail_layout != 'tabs' and product_has_info and storefront_look != 'katalog' %}<div data-sf-section="product_info">{% include "storefront/_product_info.html" %}</div>{% endif %}
+  {% if 'info' not in product_detail_hidden and product_detail_layout != 'tabs' and product_has_info and not storefront_shop_page %}<div data-sf-section="product_info">{% include "storefront/_product_info.html" %}</div>{% endif %}
 
-  {% if 'sizes' not in product_detail_hidden %}{% if product.category.size_table %}
+{% endif %}  {% if 'sizes' not in product_detail_hidden %}{% if product.category.size_table %}
     {% comment %}M2 Boutique: Größentabelle категории — details-модалка без JS
     (строки «S | 86–90 | …», первая строка = заголовки).{% endcomment %}
     <details class="mt-4" data-sf-section="product_sizes">
@@ -108,13 +108,13 @@
 
   {# UA3-1 слайс 2: buy-box — единый партиал, mode=cart из контракта sellable. #}
   {% sold_badge sellable.kind sellable.pk %}
-  {% if storefront_look == 'katalog' %}<div class="relative" data-kt-buy>{% endif %}{% include "storefront/_buybox.html" %}{% if storefront_look == 'katalog' %}{% include "storefront/_wish_heart.html" with p=product pos="absolute right-0 bottom-0" heart_size="w-14 h-14 text-2xl" heart_idle="text-gray-900" %}</div>{% endif %}
+  {% if storefront_shop_page %}<div class="relative" data-kt-buy>{% endif %}{% if not theke %}{% include "storefront/_buybox.html" %}{% endif %}{% if storefront_shop_page %}{% include "storefront/_wish_heart.html" with p=product pos="absolute right-0 bottom-0" heart_size="w-14 h-14 text-2xl" heart_idle="text-gray-900" %}</div>{% endif %}
   {# DL-16.6 (D3): полоса доверия под buy-box — Abholung/Lieferung/часы сегодня из данных #}
-  {% if 'trust' not in product_detail_hidden %}<div data-sf-section="product_trust">{% if storefront_look == 'katalog' %}{% include "storefront/katalog/_buy_info.html" %}{% else %}{% include "storefront/_trust_strip.html" %}{% endif %}</div>{% endif %}{% if storefront_look == 'katalog' %}{% include "storefront/katalog/_combo_teaser.html" %}{% endif %}
+  {% if 'trust' not in product_detail_hidden %}<div data-sf-section="product_trust">{% if storefront_shop_page %}{% include "storefront/katalog/_buy_info.html" %}{% else %}{% include "storefront/_trust_strip.html" %}{% endif %}</div>{% endif %}{% if storefront_shop_page %}{% include "storefront/katalog/_combo_teaser.html" %}{% endif %}{% if storefront_layout == "speisekarte" %}{% include "storefront/speisekarte/_gericht_tisch.html" %}{% endif %}
   {% comment %}M4-C: «отложить» на детали — под кнопкой покупки, статичной
   строкой (не абсолютным сердечком, как на карточке).{% endcomment %}
-  {% if storefront_look != 'katalog' %}{% include "storefront/_wish_heart.html" with p=product pos="mt-3 inline-flex" %}{% endif %}
-  {% if 'anprobe' not in product_detail_hidden and site_anprobe and storefront_orders_enabled and product.in_stock %}
+  {% if not storefront_shop_page %}{% include "storefront/_wish_heart.html" with p=product pos="mt-3 inline-flex" %}{% endif %}
+  {% if 'anprobe' not in product_detail_hidden and site_anprobe and storefront_orders_enabled and product.in_stock and not product.is_sold_out_today %}
     {% comment %}M3 Boutique (Click&Reserve): «In der Anprobe zurücklegen» — резерв
     48 ч БЕЗ оплаты (unverbindlich, kein Kaufvertrag); вторая форма с другим
     action — замки buybox целы (образец M2-Warteliste).{% endcomment %}
@@ -154,10 +154,10 @@
         {% include "storefront/_privacy_note.html" %}
       </form>
     </details>
-  {% endif %}{% endif %}
-  {% if 'instore' not in product_detail_hidden and storefront_look != 'katalog' %}<div data-sf-section="product_instore"><p class="mt-6 text-sm text-gray-500">
+  {% endif %}{% endif %}{% if storefront_look == 'lookbook' and 'info' not in product_detail_hidden and product_detail_layout != 'tabs' and product_has_info %}<div data-sf-section="product_info" data-lb-info><h2 class="font-semibold">{% trans "Material & Pflege" %}</h2>{% include "storefront/_product_info.html" %}</div>{% endif %}{% if storefront_look == 'lookbook' and storefront_orders_enabled %}<p class="mt-4 text-sm" data-lb-returns><a class="inline-flex min-h-[24px] items-center underline" href="{% url 'storefront-shipping' %}">{% trans "Versandkosten" %}</a> · <a class="inline-flex min-h-[24px] items-center underline" href="{% url 'storefront-withdrawal' %}">{% trans "Widerruf" %}</a></p>{% endif %}
+  {% if 'instore' not in product_detail_hidden and not storefront_shop_page and not theke and storefront_layout != "speisekarte" and storefront_layout != "lieferung" or storefront_layout == "lieferung" and not storefront_orders_active and 'instore' not in product_detail_hidden %}<div data-sf-section="product_instore"><p class="mt-6 text-sm text-gray-500">
     {% trans "Available in store." %}
-    {% if request.tenant.opening_hours %}<br>{{ request.tenant.opening_hours|linebreaksbr }}{% endif %}
+    {% if request.tenant.opening_hours %}<br>{{ request.tenant.opening_hours_localized|linebreaksbr }}{% endif %}
   </p>
   {% if request.tenant.address %}<p class="mt-2 text-sm text-gray-500">{{ request.tenant.address }}</p>{% endif %}</div>{% endif %}
   {% if 'question' not in product_detail_hidden and storefront_inbox_enabled %}
@@ -166,7 +166,7 @@
 </div>
 {% endblock %}
 
-{% block detail_body %}{% if 'info' not in product_detail_hidden %}{% include "storefront/_product_facts.html" %}{% if storefront_look == 'katalog' and product_detail_layout != 'tabs' %}{% include "storefront/katalog/_story.html" %}{% endif %}{% endif %}
+{% block detail_body %}{% if storefront_look == 'lookbook' and 'related' not in product_detail_hidden %}{% include "storefront/lookbook/_look.html" %}{% endif %}{% if 'info' not in product_detail_hidden and storefront_look == 'marke' and product_detail_layout != 'tabs' %}{% include "storefront/marke/_passport.html" %}{% elif 'info' not in product_detail_hidden %}{% include "storefront/_product_facts.html" %}{% if storefront_shop_page and storefront_look != 'klassik' and storefront_look != 'lookbook' and product_detail_layout != 'tabs' %}{% include "storefront/katalog/_story.html" %}{% endif %}{% endif %}{% if storefront_look == 'klassik' and product_detail_layout != 'tabs' %}{% include "storefront/klassik/_columns.html" %}{% endif %}
 {% if product_detail_layout == "tabs" %}
 {% comment %}DL-16.6 (D2, Studio «Aufbau: Tabs»): описание / Kennzeichnung / отзывы — <details>-
 аккордеон на телефоне, на md+ JS строит табы поверх ТЕХ ЖЕ панелей (без JS — аккордеон
@@ -197,15 +197,15 @@
 {% if detail_block_parts.lead %}{% page_blocks "product_detail" part=detail_block_parts.lead %}{% endif %}{% if detail_block_parts.lead_own %}{% page_blocks detail_block_parts.own_host part=detail_block_parts.lead_own %}{% endif %}{% if detail_block_parts.mid %}{% page_blocks "product_detail" part=detail_block_parts.mid %}{% endif %}{% if detail_block_parts.mid_own %}{% page_blocks detail_block_parts.own_host part=detail_block_parts.mid_own %}{% endif %}
 {% else %}
 {% if detail_block_parts.lead %}{% page_blocks "product_detail" part=detail_block_parts.lead %}{% endif %}{% if detail_block_parts.lead_own %}{% page_blocks detail_block_parts.own_host part=detail_block_parts.lead_own %}{% endif %}
-{% if 'reviews' not in product_detail_hidden %}{% include "storefront/_product_reviews.html" %}{% endif %}
+{% if 'reviews' not in product_detail_hidden %}{% if storefront_look != 'klassik' or detail_block_parts.lead or detail_block_parts.lead_own %}{% include "storefront/_product_reviews.html" %}{% endif %}{% endif %}
 {% if detail_block_parts.mid %}{% page_blocks "product_detail" part=detail_block_parts.mid %}{% endif %}{% if detail_block_parts.mid_own %}{% page_blocks detail_block_parts.own_host part=detail_block_parts.mid_own %}{% endif %}
 {% endif %}
 {% endblock %}
 
 {% block detail_wide %}
-{% if 'related' not in product_detail_hidden and related %}
+{% if theke and tk_related and 'related' not in product_detail_hidden %}{% include "storefront/theke/_related.html" %}{% elif storefront_layout == "lieferung" and 'related' not in product_detail_hidden and related %}{% include "storefront/lieferung/_dazu.html" %}{% elif 'related' not in product_detail_hidden and related %}
 <div class="mt-12" data-sf-section="product_related">
-  <h2 class="text-xl font-bold mb-4">{% if storefront_look == 'katalog' %}{% trans "Passt dazu" %}{% else %}{% trans "More from this category" %}{% endif %}</h2>
+  <h2 class="text-xl font-bold mb-4">{% if storefront_shop_page or storefront_layout == "speisekarte" %}{% trans "Passt dazu" %}{% else %}{% trans "More from this category" %}{% endif %}</h2>
   {% if related_strip %}
   {% comment %}DL-16.6 (D4): похожих больше, чем колонок ряда → горизонтальная лента со
   слайдером-примитивом (стрелки при наведении, точки, свайп) вместо второго ряда из
@@ -256,14 +256,14 @@
     }).catch(function () {});
 })();
 </script>{% endif %}
-{% endblock %}
+{% if storefront_layout == "speisekarte" %}{% include "storefront/speisekarte/_nachbarn.html" %}{% endif %}{% endblock %}
 
 {% block detail_buybar %}
 {# M20U-4: мобильная липкая панель покупки (только когда заказ доступен и в наличии) #}
 {% comment %}W4-6b: «nur auf Anfrage» — панель «в корзину» не показываем (CTA — заявка в buy-box).{% endcomment %}
-{% if orders_enabled and product.in_stock and product.primary_action != "request" %}
-  {% if product.has_variants %}{% blocktrans asvar buyprice with p=product.price_from c=product.currency|cursym %}from {{ p }} {{ c }}{% endblocktrans %}{% elif target_promo and target_promo.new_price is not None %}{% blocktrans asvar buyprice with p=target_promo.new_price c=product.currency|cursym %}{{ p }} {{ c }}{% endblocktrans %}{% else %}{% blocktrans asvar buyprice with p=product.base_price c=product.currency|cursym %}{{ p }} {{ c }}{% endblocktrans %}{% endif %}
-  {% include "storefront/_detail_buybar.html" with price=buyprice anchor="#kaufen" module="catalog" sold_out=False %}
+{% if theke and not product.tk_on %}{% elif orders_enabled and product.in_stock and product.primary_action != "request" %}
+  {% if product.has_variants and not product.promo_price %}{% blocktrans asvar buyprice with p=product.price_from c=product.currency|cursym %}from {{ p }} {{ c }}{% endblocktrans %}{% elif target_promo and target_promo.new_price is not None %}{% blocktrans asvar buyprice with p=target_promo.new_price c=product.currency|cursym %}{{ p }} {{ c }}{% endblocktrans %}{% else %}{% blocktrans asvar buyprice with p=product.base_price c=product.currency|cursym %}{{ p }} {{ c }}{% endblocktrans %}{% endif %}
+  {% include "storefront/_detail_buybar.html" with price=buyprice anchor="#kaufen" module="catalog" sold_out=False label=tk_buy_label %}
 {% endif %}
 {% comment %}FB-29.2c: баннеры, которым эта страница задана в «Wo zeigen».{% endcomment %}
 {% place_banners "product" product %}

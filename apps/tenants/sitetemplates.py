@@ -556,6 +556,108 @@ LOOK_FAMILIES = [
         "highlight": "#d9f36b",
         "theme": "",
     },
+    # FB-34 F1 (владелец, 2026-12-23): «Klassik» — дом одежды: белый и кремовый, Playfair Display,
+    # небольшие скругления, кнопка меню и разделы одной строкой.
+    {
+        "key": "klassik",
+        "label": _("Klassik"),
+        "description_de": _(
+            "Für Mode und Fachgeschäft: Serifen auf Creme, Service im Mittelpunkt."
+        ),
+        "font": "editorial",
+        "typography": {"weight_head": 600, "line_height": 1.6},
+        "site_defaults": {
+            "card_radius": 14,
+            "card_shadow": False,
+            "card_bg": "#ffffff",
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "theme": "",
+    },
+    # FB-34, дизайн D (владелец, 2026-12-23): «Lookbook» — бутик: Cormorant Garamond, фото аркой,
+    # розовый / шалфей / сирень, образы целиком.
+    {
+        "key": "lookbook",
+        "label": _("Lookbook"),
+        "description_de": _("Für Boutique und Mode: Fotos im Bogen, ganze Looks, zarte Farben."),
+        "font": "cormorant",
+        "typography": {"weight_head": 600, "line_height": 1.6},
+        "site_defaults": {
+            "card_radius": 22,
+            "card_shadow": False,
+            "card_bg": "#ffffff",
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "mosaik",
+        "theme": "",
+    },
+    # FB-34, дизайн B (владелец, 2026-12-23, «смягчить»): «Marke» — мастерская с немногими вещами:
+    # Bricolage Grotesque, небесный голубой, скруглённые углы, рассказ важнее поиска.
+    {
+        "key": "marke",
+        "label": _("Marke"),
+        "description_de": _(
+            "Für Werkstatt und kleine Marke: wenige Stücke, große Worte, viel Handwerk."
+        ),
+        "font": "bricolage",
+        "typography": {"weight_head": 700, "line_height": 1.6},
+        "site_defaults": {
+            "card_radius": 16,
+            "card_shadow": False,
+            "card_bg": "#ffffff",
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "theme": "",
+    },
+    # дизайн пекарни A «Theke» (утверждён 2026-12-23): сначала день и час, потом товар; белый,
+    # сливочный, выбранное — цвета масла, кнопки тёмно-синие
+    {
+        "key": "theke",
+        "label": _("Tüte"),
+        "description_de": _("Erst Tag und Uhrzeit, dann die Tüte füllen: für Vorbestellungen."),
+        "font": "archivo_black",
+        "typography": {"weight_head": 400, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 22,
+            "card_shadow": False,
+            "card_bg": "#ffffff",
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "highlight": "#ffdb7a",
+        "theme": "",
+    },
+    # FB-34, дизайн C (владелец, 2026-12-23): «Outlet» — магазин находок: вход по цене, жёлтый и
+    # малиновый, пастель, Nunito, скидка круглой наклейкой.
+    {
+        "key": "outlet",
+        "label": _("Outlet"),
+        "description_de": _(
+            "Für Restposten und Schnäppchen: Einstieg nach Preis, runde Formen, Bonbonfarben."
+        ),
+        "font": "organic",
+        "typography": {"weight_head": 800, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 26,
+            "card_shadow": False,
+            "card_bg": "#ffffff",
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "shop",
+        "hero_style": "split",
+        "theme": "",
+    },
     # FB-34.20 (владелец, 2026-12-25): ресторан «Speisekarte» — белый лист карты на светло-липовом.
     # `layout` — тема предлагается только под этим устройством страниц; `accent` — свой цвет темы
     # (строки в ARCHETYPE_LOOK_ACCENTS ей не нужны).
@@ -579,6 +681,90 @@ LOOK_FAMILIES = [
         "layout": "speisekarte",
         "accent": "#2f6b3f",
         "highlight": "#f8e7b4",
+        "theme": "",
+    },
+    # FB-34.60.6: доставка «Lieferung» — томатный на белом, светло-голубые поля, жёлтая корзина.
+    {
+        "key": "lieferung",
+        "label": _("Lieferdienst"),
+        "description_de": _(
+            "Für Lieferdienste: Tomatenrot und Hellblau, kräftige Überschriften, runde Fotos."
+        ),
+        "font": "alfaslab",
+        "typography": {"weight_head": 400, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 22,
+            "card_shadow": False,
+            "card_bg": "#ffffff",
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "layout": "lieferung",
+        "accent": "#c8291d",
+        "highlight": "#ffd95a",
+        "theme": "",
+    },
+    # FB-34.60.8: темы того же устройства — кухня меняет цвета, шрифт и форму фото, а не разметку.
+    {
+        "key": "burger",
+        "label": _("Burger"),
+        "description_de": _("Cheddargelb und Himbeere, große Schrift und freigestellte Fotos."),
+        "font": "space",
+        "typography": {"weight_head": 700, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 18,
+            "card_shadow": False,
+            "card_bg": "#ffffff",
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "layout": "lieferung",
+        "accent": "#c4175f",
+        "highlight": "#ffc233",
+        "theme": "",
+    },
+    {
+        "key": "sushi",
+        "label": _("Sushi"),
+        "description_de": _("Helles Grau, Schwarz und Lachs; ruhig, mit runden Knöpfen."),
+        "font": "manrope",
+        "typography": {"weight_head": 800, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 18,
+            "card_shadow": False,
+            "card_bg": "#ffffff",
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "layout": "lieferung",
+        "accent": "#17211f",
+        "highlight": "#ffe0d5",
+        "theme": "",
+    },
+    {
+        "key": "falafel",
+        "label": _("Falafel und Kebab"),
+        "description_de": _("Türkis und Aubergine, kräftige Schrift, runde Fotos."),
+        "font": "schibsted",
+        "typography": {"weight_head": 700, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 18,
+            "card_shadow": False,
+            "card_bg": "#ffffff",
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "layout": "lieferung",
+        "accent": "#6b1a52",
+        "highlight": "#a9dfe4",
         "theme": "",
     },
     # FB-34.50 (владелец, 2026-12-25): салон «Preisliste» — белый лист цен, васильковый, абрикос.
@@ -663,6 +849,15 @@ LOOK_FAMILIES = [
     },
 ]
 
+#: FB-34: дизайны с магазинной страницей товара и корзины (`templates/storefront/katalog/`):
+#: число кнопками, сумма на кнопке, правка корзины на месте. Новый дизайн магазина — строка здесь.
+SHOP_PAGE_LOOKS = ("katalog", "klassik", "lookbook", "marke", "outlet")
+
+
+def is_shop_page(cfg) -> bool:
+    return (cfg.get("design") or {}).get("look") in SHOP_PAGE_LOOKS
+
+
 _FAMILY_BY_KEY = {f["key"]: f for f in LOOK_FAMILIES}
 
 # Акценты per-архетип: {business_type: (klar, warm, nacht, fein, natur,
@@ -697,6 +892,16 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#b45309",
         # FB-34: katalog
         "#7c2d12",
+        # FB-34: klassik
+        "#5b3a1e",
+        # FB-34: lookbook
+        "#8a4b2a",
+        # FB-34: marke
+        "#312721",
+        # FB-34: theke
+        "#20307a",
+        # FB-34: outlet
+        "#c2410c",
     ),
     "butcher": (
         "#b91c1c",
@@ -722,6 +927,16 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#b91c1c",
         # FB-34: katalog
         "#7f1d1d",
+        # FB-34: klassik
+        "#6b1f24",
+        # FB-34: lookbook
+        "#8b2f3a",
+        # FB-34: marke
+        "#371e23",
+        # FB-34: theke
+        "#20307a",
+        # FB-34: outlet
+        "#b91c1c",
     ),
     "grocery": (
         "#15803d",
@@ -747,6 +962,16 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#dc2626",
         # FB-34: katalog
         "#14532d",
+        # FB-34: klassik
+        "#1f4a36",
+        # FB-34: lookbook
+        "#3f6b45",
+        # FB-34: marke
+        "#1c2d29",
+        # FB-34: theke
+        "#20307a",
+        # FB-34: outlet
+        "#15803d",
     ),
     "clothing": (
         "#111827",
@@ -772,6 +997,16 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#111827",
         # FB-34: katalog
         "#1f2937",
+        # FB-34: klassik
+        "#2c4a7c",
+        # FB-34: lookbook
+        "#8b2f52",
+        # FB-34: marke
+        "#212d42",
+        # FB-34: theke
+        "#20307a",
+        # FB-34: outlet
+        "#be185d",
     ),
     "restaurant": (
         "#b45309",
@@ -797,6 +1032,16 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#c2410c",
         # FB-34: katalog
         "#44403c",
+        # FB-34: klassik
+        "#4a2f27",
+        # FB-34: lookbook
+        "#8a3b2f",
+        # FB-34: marke
+        "#2b2324",
+        # FB-34: theke
+        "#20307a",
+        # FB-34: outlet
+        "#c2410c",
     ),
     "cafe": (
         "#92400e",
@@ -822,6 +1067,16 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#a16207",
         # FB-34: katalog
         "#6b4423",
+        # FB-34: klassik
+        "#5a3d2b",
+        # FB-34: lookbook
+        "#7d4a3a",
+        # FB-34: marke
+        "#312825",
+        # FB-34: theke
+        "#20307a",
+        # FB-34: outlet
+        "#b4232a",
     ),
     "retail": (
         "#4f46e5",
@@ -847,6 +1102,16 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#e11d48",
         # FB-34: katalog
         "#334155",
+        # FB-34: klassik
+        "#2c4a7c",
+        # FB-34: lookbook
+        "#7a3b6b",
+        # FB-34: marke
+        "#1b1d22",
+        # FB-34: theke
+        "#20307a",
+        # FB-34: outlet
+        "#d81b60",
     ),
     "online_shop": (
         "#4f46e5",
@@ -872,6 +1137,16 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#e11d48",
         # FB-34: katalog
         "#0d4f49",
+        # FB-34: klassik
+        "#2c4a7c",
+        # FB-34: lookbook
+        "#8b2f52",
+        # FB-34: marke
+        "#1b1d22",
+        # FB-34: theke
+        "#20307a",
+        # FB-34: outlet
+        "#d81b60",
     ),
     "tour_operator": (
         "#0e7490",
@@ -897,6 +1172,16 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#0f766e",
         # FB-34: katalog
         "#155e75",
+        # FB-34: klassik
+        "#1f4b5e",
+        # FB-34: lookbook
+        "#2f6470",
+        # FB-34: marke
+        "#1c2d37",
+        # FB-34: theke
+        "#20307a",
+        # FB-34: outlet
+        "#0369a1",
     ),
     "hotel": (
         "#0e7490",
@@ -922,6 +1207,16 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#1e3a5f",
         # FB-34: katalog
         "#1e3a5f",
+        # FB-34: klassik
+        "#22406b",
+        # FB-34: lookbook
+        "#44567f",
+        # FB-34: marke
+        "#1d293c",
+        # FB-34: theke
+        "#20307a",
+        # FB-34: outlet
+        "#1d4ed8",
     ),
     "friseur": (
         "#0f766e",
@@ -947,6 +1242,16 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#9d174d",
         # FB-34: katalog
         "#4c1d3d",
+        # FB-34: klassik
+        "#5a2f4a",
+        # FB-34: lookbook
+        "#8b2f52",
+        # FB-34: marke
+        "#312330",
+        # FB-34: theke
+        "#20307a",
+        # FB-34: outlet
+        "#be185d",
     ),
     "handwerker": (
         "#ea580c",
@@ -972,6 +1277,16 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#c2410c",
         # FB-34: katalog
         "#3f3f46",
+        # FB-34: klassik
+        "#3d4654",
+        # FB-34: lookbook
+        "#7a4a30",
+        # FB-34: marke
+        "#272b34",
+        # FB-34: theke
+        "#20307a",
+        # FB-34: outlet
+        "#1d4ed8",
     ),
     "werkstatt": (
         "#1e40af",
@@ -997,6 +1312,16 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#1d4ed8",
         # FB-34: katalog
         "#312e2b",
+        # FB-34: klassik
+        "#2f3f5a",
+        # FB-34: lookbook
+        "#4a5578",
+        # FB-34: marke
+        "#222936",
+        # FB-34: theke
+        "#20307a",
+        # FB-34: outlet
+        "#b91c1c",
     ),
     "events": (
         "#7c3aed",
@@ -1022,6 +1347,16 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#7c3aed",
         # FB-34: katalog
         "#4c1d95",
+        # FB-34: klassik
+        "#3f2f6b",
+        # FB-34: lookbook
+        "#6f3a86",
+        # FB-34: marke
+        "#28233c",
+        # FB-34: theke
+        "#20307a",
+        # FB-34: outlet
+        "#7c3aed",
     ),
     # GK-1: frisch/bio-грин + тёплый warm
     "catering": (
@@ -1048,6 +1383,16 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#15803d",
         # FB-34: katalog
         "#3f4a3a",
+        # FB-34: klassik
+        "#2f4a3a",
+        # FB-34: lookbook
+        "#4f6b3f",
+        # FB-34: marke
+        "#222d2a",
+        # FB-34: theke
+        "#20307a",
+        # FB-34: outlet
+        "#be123c",
     ),
     # fmt: on
 }
@@ -1109,7 +1454,7 @@ def layout_label(key: str) -> str:
 
 #: Темы, которые сами включают свои страницы (`storefront_look`): под чужим устройством страницы
 #: двух дизайнов смешались бы. «Katalog» уйдёт отсюда, когда получит своё `layout`.
-_LOOK_DRIVEN_PAGES = ("katalog",)
+_LOOK_DRIVEN_PAGES = (*SHOP_PAGE_LOOKS, "theke")
 
 
 def look_fits(family: dict | None, layout: str = "") -> bool:
@@ -1475,7 +1820,13 @@ COMPOSITIONS = {
     "bento": _("Bento: Kacheln-Mosaik als erster Bildschirm"),
     "boutique": _("Boutique: Kategorien → Neuheiten → Sale"),
     "katalog": _("Suche → Beliebt → Kategorien → Angebote"),
+    "klassik": _("Banner → Bereiche → Klassiker → Service"),
+    "lookbook": _("Bögen → Looks → Neuheiten → Farben"),
+    "marke": _("Versprechen → wenige Stücke → Werkstatt → Stimme"),
+    "theke": _("Tag und Uhrzeit → Theke → Tüte"),
+    "outlet": _("Fund der Woche → nach Preis → Neues → letzte Stücke"),
     "speisekarte": _("Gericht des Tages → Karte → Tisch → Anfahrt"),
+    "lieferung": _("Postleitzahl → Bereiche → Beliebt → Liefergebiet"),
     "salon_preise": _("Preise → Termin → Team → Anfahrt"),
     "salon_heute": _("Freie Zeiten → Leistung → Team → Anfahrt"),
     "salon_team": _("Team → Leistung → Termin → Anfahrt"),
@@ -2259,6 +2610,189 @@ BUNDLES = [
         },
     },
     {
+        # FB-34, дизайн F «Klassik» (владелец, 2026-12-23): меньше товаров, сервис и магазин на месте.
+        "key": "klassik",
+        "label": _("Klassik"),
+        "description_de": _(
+            "Für Mode und Fachgeschäft: Serifen auf Creme, Service im Mittelpunkt."
+        ),
+        "recommended_for": ("clothing", "retail"),
+        "look": "klassik",
+        "composition": "klassik",
+        "config": {
+            "hero_style": "split",
+            "nav_style": "panel",
+            "hero_widget": "none",
+            "card_style": "katalog",
+            "catalog_layout": {"preset": "cols3"},
+            "sections_on": ("hero", "categories", "products", "services", "contact"),
+            "sections_off": (
+                "archetypes",
+                "team",
+                "gallery",
+                "before_after",
+                "process",
+                "testimonials",
+                "trust",
+                "usp_bar",
+            ),
+            "sections_order": (
+                "hero",
+                "categories",
+                "products",
+                "services",
+                "promotions",
+                "reviews",
+                "contact",
+            ),
+            "section_layouts": {"products": {"preset": "cols4"}, "categories": {"preset": "cols2"}},
+            "page_presets": {"cart": "vertrauen"},
+        },
+    },
+    {
+        # FB-34, дизайн D «Lookbook» (владелец, 2026-12-23): продаёт образ, а не список.
+        "key": "lookbook",
+        "label": _("Lookbook"),
+        "description_de": _("Für Boutique und Mode: Fotos im Bogen, ganze Looks, zarte Farben."),
+        "recommended_for": ("clothing",),
+        "look": "lookbook",
+        "composition": "lookbook",
+        "config": {
+            "hero_style": "mosaik",
+            "nav_style": "panel",
+            "hero_widget": "none",
+            "card_style": "katalog",
+            "catalog_layout": {"preset": "cols3"},
+            "sections_on": ("hero", "products", "reviews", "contact"),
+            "sections_off": (
+                "archetypes",
+                "categories",
+                "team",
+                "gallery",
+                "before_after",
+                "process",
+                "testimonials",
+                "trust",
+                "usp_bar",
+            ),
+            "sections_order": (
+                "hero",
+                "products",
+                "promotions",
+                "reviews",
+                "contact",
+            ),
+            "section_layouts": {"products": {"preset": "cols4"}},
+            "page_presets": {"cart": "vertrauen"},
+        },
+    },
+    {
+        # FB-34, дизайн B «Marke» (владелец, 2026-12-23): немного вещей и рассказ, как их делают.
+        "key": "marke",
+        "label": _("Marke"),
+        "description_de": _(
+            "Für Werkstatt und kleine Marke: wenige Stücke, große Worte, viel Handwerk."
+        ),
+        "recommended_for": ("online_shop", "handwerker"),
+        "look": "marke",
+        "composition": "marke",
+        "config": {
+            "hero_style": "split",
+            "nav_style": "panel",
+            "hero_widget": "none",
+            "card_style": "katalog",
+            "catalog_layout": {"preset": "cols3"},
+            "sections_on": ("hero", "products", "process", "reviews", "contact"),
+            "sections_off": (
+                "archetypes",
+                "categories",
+                "team",
+                "gallery",
+                "before_after",
+                "testimonials",
+                "trust",
+                "usp_bar",
+            ),
+            "sections_order": (
+                "hero",
+                "products",
+                "promotions",
+                "process",
+                "reviews",
+                "contact",
+            ),
+            "section_layouts": {"products": {"preset": "cols2"}},
+            "page_presets": {"cart": "vertrauen"},
+        },
+    },
+    {
+        # FB-34.26, дизайн пекарни A «Theke» (владелец, 2026-12-23): сначала день и час, потом товар.
+        "key": "theke",
+        "label": _("Tüte"),
+        "description_de": _("Erst Tag und Uhrzeit, dann die Tüte füllen: für Vorbestellungen."),
+        "recommended_for": ("bakery",),
+        "look": "theke",
+        "composition": "theke",
+        "config": {
+            "hero_style": "split",
+            "nav_style": "panel",
+            "hero_widget": "none",
+            # выбор дня и часа живёт в приветственном экране, список — в секции «Produkte»
+            "sections_on": ("hero", "products", "contact"),
+            "sections_off": (
+                "archetypes",
+                "categories",
+                "team",
+                "gallery",
+                "before_after",
+                "testimonials",
+                "trust",
+                "usp_bar",
+            ),
+            "sections_order": (
+                "hero",
+                "products",
+                "promotions",
+                "process",
+                "reviews",
+                "contact",
+            ),
+        },
+    },
+    {
+        # FB-34, дизайн C «Outlet» (владелец, 2026-12-23): находки по цене, честный остаток.
+        "key": "outlet",
+        "label": _("Outlet"),
+        "description_de": _(
+            "Für Restposten und Schnäppchen: Einstieg nach Preis, runde Formen, Bonbonfarben."
+        ),
+        "recommended_for": ("online_shop", "retail"),
+        "look": "outlet",
+        "composition": "outlet",
+        "config": {
+            "hero_style": "split",
+            "nav_style": "shop",
+            "hero_widget": "none",
+            "media_shape": "square",
+            "card_style": "katalog",
+            "catalog_layout": {"cols": 5},
+            "sections_on": ("hero", "products", "process", "contact"),
+            "sections_off": (
+                "archetypes",
+                "categories",
+                "team",
+                "gallery",
+                "before_after",
+                "testimonials",
+                "trust",
+                "usp_bar",
+            ),
+            "sections_order": ("hero", "products", "promotions", "process", "reviews", "contact"),
+            "section_layouts": {"products": {"cols": 5, "rows": 2}},
+            "page_presets": {"cart": "vertrauen"},
+        },
+    },
+    {
         # FB-34.20, дизайн A «Speisekarte» (владелец, 2026-12-25): главное — стол и печатная карта.
         "key": "speisekarte",
         "label": _("Speisekarte"),
@@ -2289,6 +2823,43 @@ BUNDLES = [
             ),
             "sections_order": ("hero", "products", "gallery", "team", "about", "contact"),
             "section_styles": {"products": "preisliste_karte"},
+        },
+    },
+    {
+        # FB-34.60.6, дизайн B «Lieferung» (владелец, 2026-12-25): главное — адрес, цена доставки и заказ.
+        "key": "lieferung",
+        "label": _("Lieferdienst"),
+        "description_de": _(
+            "Für Lieferdienste: Tomatenrot und Hellblau, kräftige Überschriften, runde Fotos."
+        ),
+        "recommended_for": ("restaurant",),
+        "look": "lieferung",
+        "layout": "lieferung",
+        "composition": "lieferung",
+        "config": {
+            "hero_style": "split",
+            "nav_style": "panel",
+            "hero_widget": "none",
+            "catalog_layout": {"preset": "preisliste"},
+            "sections_on": ("hero", "categories", "products", "contact", "about"),
+            "sections_off": (
+                "archetypes",
+                "usp_bar",
+                "promotions",
+                "gallery",
+                "team",
+                "before_after",
+                "process",
+                "testimonials",
+                "reviews",
+                "trust",
+            ),
+            "sections_order": ("hero", "categories", "products", "contact", "about"),
+            "section_styles": {"categories": "square", "products": ""},
+            "section_layouts": {
+                "categories": {"preset": "custom", "cols": 6, "mobile": 2},
+                "products": {"preset": "custom", "cols": 4, "mobile": 1},
+            },
         },
     },
     {
@@ -2496,6 +3067,17 @@ BUNDLES = [
         },
     },
 ]
+
+
+def _delivery_theme(key: str) -> dict:
+    """FB-34.60.8: сборка темы на устройстве «Lieferung» — оси те же, своя только тема."""
+    base = next(b for b in BUNDLES if b["key"] == "lieferung")
+    fam = next(f for f in LOOK_FAMILIES if f["key"] == key)
+    named = {name: fam[name] for name in ("label", "description_de")}
+    return {**base, **named, "key": key, "look": key, "config": copy.deepcopy(base["config"])}
+
+
+BUNDLES += [_delivery_theme(key) for key in ("burger", "sushi", "falafel")]
 
 _BUNDLE_BY_KEY = {b["key"]: b for b in BUNDLES}
 

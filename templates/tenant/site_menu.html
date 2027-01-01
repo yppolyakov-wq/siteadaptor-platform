@@ -649,7 +649,7 @@ FB-33 M5c-4m: открытую вкладку выбирает сервер (`?t
       body.appendChild(field(T.image, imgWrap));
       var desc = el("textarea", { class: "ui-input", rows: 2, maxLength: 120 });
       desc.value = n.desc || "";
-      desc.addEventListener("input", function () { if (desc.value.trim()) n.desc = desc.value; else delete n.desc; markDirty(); });
+      desc.addEventListener("input", function () { delete n.desc_i18n; if (desc.value.trim()) n.desc = desc.value; else delete n.desc; markDirty(); });
       body.appendChild(field(T.desc, desc));
     }
 

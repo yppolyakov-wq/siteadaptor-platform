@@ -449,10 +449,14 @@ def storefront_home(request):
     from apps.catalog.models import Product as _Product
 
     has_products = bool(products_preview) or _Product.objects.filter(is_active=True).exists()
+    from apps.catalog import theke_page
+
     response = render(
         request,
         "storefront/home.html",
         {
+            # FB-34.22: дизайн «Theke» — день и час, строки с пакетом; чужому дизайну — пусто
+            **theke_page.home(request, site, [] if products_are_samples else products_preview),
             "products_are_samples": products_are_samples,
             "sample_sections": sample_sections,
             "sample_promotions": sample_promotions,
@@ -1464,6 +1468,23 @@ def loyalty_page(request):
 # descending) для keyset-пагинации (paginate сам ставит order_by(field, pk)).
 
 
+def _menu_filters(facets, diet_chips, heute_count) -> list[dict]:
+    """FB-34.20.2: «Nur zeigen» печатной карты — [{label, on, qs}]; остальной отбор и поиск
+    остаются, повторное нажатие снимает только своё."""
+    from django.utils.translation import gettext
+
+    options = [("heute", "1", gettext("Heute auf der Karte"))] if heute_count else []
+    options += [("diet", chip["code"], chip["label"]) for chip in diet_chips]
+    return [
+        {
+            "label": label,
+            "on": facets.get(key) == value,
+            "qs": _carry_qs({**facets, key: "" if facets.get(key) == value else value}),
+        }
+        for key, value, label in options
+    ]
+
+
 def _carry_qs(params: dict) -> str:
     """urlencode непустых параметров (для «Show more»/диет-чипов/скрытых полей).
 
@@ -1663,7 +1684,7 @@ def product_list(request, slug=None):
                 return redirect("storefront-products")
     # M20U-7 (per-page): конфиг витрины. SE-2a-2: при ?preview=1 — черновик из сессии
     # (раскладка/сортировка/фильтры/подкатегории видны на канве сразу).
-    from apps.tenants import siteconfig
+    from apps.tenants import siteconfig, sitetemplates
 
     is_preview = request.GET.get("preview") == "1"
     # STU-19b: + `?tpl=` — cabinet preview of one page setting (nothing is stored)
@@ -1676,7 +1697,8 @@ def product_list(request, slug=None):
     if category is not None and path_mode:
         own_page = detail_parts.object_page(request, raw_cfg, "category", category)
         raw_cfg = detail_parts.request_page_config(request, raw_cfg, own_page)
-    cfg = siteconfig.normalize(raw_cfg)
+
+    cfg = sitetemplates.layout_config(request, siteconfig.normalize(raw_cfg))
     from django.utils.translation import get_language
 
     from apps.core import page_title
@@ -2077,6 +2099,16 @@ def product_list(request, slug=None):
     if sort not in _sort_keys:
         sort = "newest"
     _field, _desc = _sort_keys[sort]
+    # FB-34.20.2: у устройства «Speisekarte» прайс-вид каталога — печатная карта. Другой вид
+    # (выбор посетителя, своя композиция раздела) остаётся прежней страницей.
+    # FB-34.60.6c: у «Lieferung» — «Bestellen»: разделы плитками и корзина рядом.
+    is_menu_card = (
+        sitetemplates.layout_of(cfg) in ("speisekarte", "lieferung")
+        and str(cfg["catalog_layout"]["preset"]).startswith("preisliste")
+        and cat_style in ("", "preisliste")
+    )
+    if is_menu_card and sort == "newest" and not request.GET.get("sort"):
+        _desc = False  # на карте блюда стоят, как их завели, а не «новые сверху»
     any_facet_active = bool(
         diet
         or badge
@@ -2105,7 +2137,11 @@ def product_list(request, slug=None):
         help_tile, page_limit = None, PRICE_LIST_LIMIT
     else:
         page_limit = cfg["catalog_layout"].get("page_size") or (
-            20 if cfg["catalog_layout"]["cols"] == 5 else 24
+            20
+            if cfg["catalog_layout"]["cols"] == 5
+            # «Marke»: ряды по 2 и по 3 вещи — полная страница кратна пяти
+            or (look == "marke" and cfg["catalog_layout"]["cols"] == 3)
+            else 24
         )
     # DL-11: размер страницы кратен колонкам десктопа И планшета (24 делится на
     # 2/3/4/6; при 5 колонках — 20), иначе каждая страница кончалась бы обрывком.
@@ -2242,13 +2278,45 @@ def product_list(request, slug=None):
     # остаётся только фильтр), а в сетке — плитка помощи.
     chip_look = look in _PHOTO_CHIP_LOOKS and cat_style == "navigator"
     photo_chips = list(subcategories if path_mode else categories) if chip_look else []
+    # FB-34 («Lookbook»): разделы — фишками под заголовком; у раздела без подразделов — соседи.
+    look_chips = []
+    if look in ("lookbook", "marke", "outlet") and cat_style in ("", "standard"):
+        look_chips = list(subcategories)
+        if not look_chips and category is not None and category.parent_id:
+            peers = Category.objects.filter(parent_id=category.parent_id, is_active=True)
+            look_chips = list(peers.order_by("sort_order", "slug"))
+        look_chips = look_chips or list(categories)
     from apps.core import banners as _banners
 
     _root_header_photo = cfg.get("hero_image") or _banners.first_image(cfg)
+    template, menu_sheets = "storefront/products.html", []
+    if is_menu_card:
+        from apps.catalog import menu_card
+        from apps.tenants.templatetags.siteui import price_groups_from
+
+        if sitetemplates.layout_of(cfg) == "lieferung":
+            template = "storefront/lieferung/bestellen.html"
+            menu_sheets = [menu_card.tiles(price_groups_from(page.items))]
+        else:
+            template = "storefront/speisekarte/karte.html"
+            menu_sheets = menu_card.sheets(price_groups_from(page.items))
+    from apps.catalog import theke_page
+
+    theke = theke_page.listing(
+        request,
+        cfg,
+        category,
+        narrowed=bool(
+            any_facet_active or q or ansicht or any(k in request.GET for k in ("sort", "cursor"))
+        ),
+    )
+    if theke:
+        template = "storefront/theke/listing.html"
     return render(
         request,
-        "storefront/products.html",
+        template,
         {
+            **theke,
             "page": page,
             # FB-29.8b: пустой каталог в предпросмотре дизайна — товары-примеры.
             "sample_products": (
@@ -2301,12 +2369,16 @@ def product_list(request, slug=None):
             "category_tabs": category_tabs,
             # DL-20: «Navigator» уводит подкатегории в боковую колонку, «Kompakt» —
             # в компактный указатель; плитки в общем потоке в обоих случаях лишние.
-            "subcats_hidden": cat_style in ("regale", "tabs", "navigator", "kompakt"),
+            "subcats_hidden": bool(look_chips)
+            or cat_style in ("regale", "tabs", "navigator", "kompakt"),
             # DL-20: боковая колонка «Navigator» — фасеты и структура рядом с товарами.
             "category_side_nav": cat_style == "navigator",
             "photo_chips": photo_chips,
+            "look_chips": look_chips,
             # заголовок — только имя раздела, и у раздела без подразделов тоже
-            "name_only_head": chip_look and category is not None,
+            "name_only_head": category is not None
+            and (cat_style == "navigator" or bool(look_chips))
+            and look in sitetemplates.SHOP_PAGE_LOOKS,
             "clear_qs": _carry_qs({"ansicht": ansicht, "preview": request.GET.get("preview")}),
             "help_tile": help_tile,
             "catalog_cells": len(page.items) + bool(help_tile),
@@ -2314,9 +2386,8 @@ def product_list(request, slug=None):
             if photo_chips
             else _cat_views.entries(subcategories if path_mode else categories),
             # DL-21.1: корень — те же композиции над корневыми направлениями.
-            "root_list_hidden": (
-                not path_mode and cat_style in ("regale", "tabs", "navigator", "kompakt")
-            )
+            "root_list_hidden": bool(look_chips)
+            or (not path_mode and cat_style in ("regale", "tabs", "navigator", "kompakt"))
             # Wegweiser: направления уже стоят плитками выше — второй список не рисуем
             or bool(wegweiser_departments),
             "wegweiser_departments": wegweiser_departments,
@@ -2447,6 +2518,11 @@ def product_list(request, slug=None):
             # 2026-09-03: число найденного — покупатель видит объём выдачи,
             # а не только первую страницу (пагинация каталога — курсорная).
             "result_count": products.count(),
+            "menu_sheets": menu_sheets,
+            "menu_filters": _menu_filters(_facets, chips["diet_chips"], chips.get("heute_count"))
+            if menu_sheets
+            else [],
+            "menu_section_count": sum(len(sheet) for sheet in menu_sheets),
             # Carry-over для формы сорта и ссылки «Show more».
             "filter_hidden": filter_hidden,
             "filter_qs": filter_qs,
@@ -2475,20 +2551,22 @@ def product_list(request, slug=None):
 _RELATED_ROW = 6
 
 
-def _fill_related(product, related, limit=_RELATED_ROW) -> list:
-    """FB-34 D8: своей полки не хватает на ряд — добираем из соседних полок того же раздела."""
+def _fill_related(product, related, limit=_RELATED_ROW, *, anywhere=False) -> list:
+    """FB-34 D8: своей полки не хватает на ряд — добираем из соседних полок того же раздела.
+    `anywhere` («Theke»): раздела выше нет — из всего прилавка (к хлебу — масло)."""
     from apps.catalog.facets import branch_ids
     from apps.catalog.models import Product
 
     row = min(_RELATED_ROW, limit)  # «Höchstens» владельца сильнее ширины ряда
     related = list(related)
     parent = product.category.parent
-    if len(related) >= row or parent is None:
+    if len(related) >= row or (parent is None and not anywhere):
         return related
     from .price_layer import attach_promos
 
+    near = {"category__in": branch_ids(parent.slug)} if parent else {}
     more = (
-        Product.objects.filter(is_active=True, category__in=branch_ids(parent.slug))
+        Product.objects.filter(is_active=True, **near)
         .select_related("category")
         .exclude(pk__in=[product.pk, *(p.pk for p in related)])
         .order_by("-is_featured", "-created_at")[: row - len(related)]
@@ -2531,7 +2609,7 @@ def product_detail(request, pk=None, pslug=None, cslug=None):
         product = get_object_or_404(Product, slug=pslug, category__isnull=True, is_active=True)
     # При ?preview=1 — черновик из сессии (on-canvas правка видимости секций детальной).
     # STU-19b: draft or cabinet `?tpl=` override (see page_settings.preview_raw)
-    from apps.tenants import siteconfig
+    from apps.tenants import siteconfig, sitetemplates
 
     from .price_layer import attach_promos
 
@@ -2553,8 +2631,16 @@ def product_detail(request, pk=None, pslug=None, cslug=None):
         if product.category_id
         else []
     )
-    if (_cfg.get("design") or {}).get("look") == "katalog" and product.category_id:
-        related = _fill_related(product, related, limit)
+    look = (_cfg.get("design") or {}).get("look")
+    theke = look == "theke"
+    if (theke or sitetemplates.is_shop_page(_cfg)) and product.category_id:
+        anywhere = theke or look == "lookbook"  # бутик без подразделов — тоже из всего магазина
+        related = _fill_related(product, related, limit, anywhere=anywhere)
+    layout = sitetemplates.layout_of(sitetemplates.layout_config(request, _cfg))
+    if layout == "lieferung" and product.category_id:
+        from apps.catalog import menu_card
+
+        related = attach_promos(menu_card.goes_with(product, min(limit, 6))) or related
     related_grid = siteconfig.grid_class_string(related_layout)
     # DL-16.6 (D4): «Automatisch» — похожих больше, чем колонок ряда → лента
     # [data-sf-slider]; в пределах ряда — сетка. «Slider» (scroll) отдаёт ленту движок
@@ -2564,9 +2650,22 @@ def product_detail(request, pk=None, pslug=None, cslug=None):
         # R7: «Höchstens N» в сетке — показать все N, неполный ряд не обрезать (DL-11)
         related_layout = {**related_layout, "tail": "show"}
     from apps.catalog import reviews as product_reviews
+    from apps.catalog import theke_page
     from apps.core.sellable import sellable_for
 
-    from .price_layer import mystery_promo_for_product, promo_for_product
+    from .price_layer import (
+        mystery_promo_for_product,
+        one_price,
+        promo_for_product,
+        promo_line_price,
+    )
+
+    target_promo = promo_for_product(product)
+    # цена, которую возьмёт корзина: размеры и ступени «ab N Stück» сверяются с ней
+    product.promo = target_promo
+    product.promo_price = (
+        promo_line_price(target_promo, product) if target_promo and one_price(product) else None
+    )
 
     return render(
         request,
@@ -2574,9 +2673,11 @@ def product_detail(request, pk=None, pslug=None, cslug=None):
         {
             "product": product,
             "own_page": own_page,
+            # FB-34.23: дизайн «Theke» — день, «Bestellen bis», плитки; чужому дизайну — пусто
+            **theke_page.product(request, _cfg, product, related),
             # P6 «ценовой слой»: активная акция на ЭТОТ товар — баннер с промо-ценой
             # и ссылкой на акцию (чекаут по промо-цене — там, /p/<uuid>/kaufen/).
-            "target_promo": (target_promo := promo_for_product(product)),
+            "target_promo": target_promo,
             # SF-3 (§11 PAngV): референс низшей цены — и под rose-тизером акции
             # (зачёркнутая цена в баннере тоже «Bekanntgabe» снижения).
             "target_promo_lowest": (
@@ -2616,6 +2717,7 @@ def product_detail(request, pk=None, pslug=None, cslug=None):
             "reviews": list(product_reviews.published_for(product)),
             "review_summary": product_reviews.summary(product),
             "review_form_token": uuid.uuid4().hex,
+            "card_sort": _cfg.get("catalog_sort", ""),  # соседи блюда — в порядке карты
             # Скрытые опц. секции детальной товара (билдер: group=catalog_detail).
             # FB-33 M2f (LMIV): у еды «Zutaten/Allergene» не скрывается ничем
             "product_detail_hidden": object_structure.effective_hidden(_cfg, "catalog", product)

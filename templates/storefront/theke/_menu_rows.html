@@ -1,0 +1,2 @@
+{% load i18n %}{% comment %}FB-34.26: товары раздела в панели меню. Товар с выбором — ссылкой: окно быстрого заказа открылось бы под панелью.{% endcomment %}{% if bag_slot %}<p class="tk-mute">{{ tk_day|date:"l, j. E" }}</p>{% endif %}
+{% for p in tk_rows %}{% include "storefront/theke/_row.html" with tk_in_menu=True %}{% empty %}<p class="tk-mute">{% trans "Hier ist gerade nichts." %}</p>{% endfor %}{% if tk_more %}<p><a href="{% url 'storefront-category' category.slug %}" class="tk-link">{% trans "Mehr ansehen" %}</a></p>{% endif %}

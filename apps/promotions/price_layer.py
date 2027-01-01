@@ -134,10 +134,15 @@ def promo_line_price(promo, product, variant=None):
     return promo.new_price
 
 
+def one_price(product) -> bool:
+    """Цена акции одна при любом выборе: варианта со своей ценой нет (его корзина не снижает)."""
+    return all(v.price is None for v in getattr(product, "active_variants", ()))
+
+
 def attach_promos(products, *, with_lowest=True):
     """SF-4b: bulk-атрибуты промо для карточных поверхностей (каталог/главная/
-    related/upsell/wishlist/quick-add): `promo`, `promo_price` (None у товара
-    с вариантами — «from …» с промо врал бы), `promo_badge`, `promo_lowest`
+    related/upsell/wishlist/quick-add): `promo`, `promo_price` (None, если
+    у варианта своя цена — «from …» с промо врал бы), `promo_badge`, `promo_lowest`
     (§11 PAngV: карточка с промо-ценой анонсирует снижение — референс рядом).
 
     Один запрос акций + один батч PriceLog; без акций — ноль лишних запросов."""
@@ -152,12 +157,17 @@ def attach_promos(products, *, with_lowest=True):
         # страницу; нужна и без `with_lowest` — `has_discount` читает её всегда.
         from . import reference_price
 
+        # у акции — тот же товар с готовыми вариантами, а не свой запрос на каждую
+        for p in products:
+            promo = pmap.get(p.pk)
+            if promo is not None and promo.product_id == p.pk:
+                promo.product = p
         reference_price.attach(list(pmap.values()))
     for p in products:
         # W4-6b: у «nur auf Anfrage» нет цены корзины — ни бейджа, ни «−10 % von 0».
         promo = None if getattr(p, "primary_action", "") == "request" else pmap.get(p.pk)
         p.promo = promo
-        p.promo_price = None if getattr(p, "has_variants", False) else promo_line_price(promo, p)
+        p.promo_price = promo_line_price(promo, p) if promo and one_price(p) else None
         # SF-7 (§11 PAngV): объявлять снижение — только от цены сравнения. Акция,
         # чья цена не ниже минимума 30 дней, продаёт по своей цене, но без
         # зачёркнутой цены, процента и «Sie sparen».
@@ -249,7 +259,7 @@ def scope_copy(promo, product):
     return clone
 
 
-def product_promo_map(product_ids, *, now=None, timeless_only=False):
+def product_promo_map(product_ids, *, now=None, timeless_only=False, light=False):
     """P6: bulk-версия для карточек листинга — {product_id: Promotion} одним
     запросом (без N+1 на странице каталога).
 
@@ -259,7 +269,9 @@ def product_promo_map(product_ids, *, now=None, timeless_only=False):
     не знает часовых окон): акции с правилами туда не уходят вовсе.
 
     KA-12 PR-1: + акции на категорию (с подкатегориями) и на весь магазин — копией
-    с этим товаром; правило конфликта прежнее: лучшая цена клиенту, без суммирования."""
+    с этим товаром; правило конфликта прежнее: лучшая цена клиенту, без суммирования.
+    `light` — нужны только цены (фильтр, счётчик по всему каталогу): у товара акции области
+    загружены лишь раздел и цена, показывать такую акцию нельзя."""
     now = now or timezone.now()
     product_ids = list(product_ids)
     out = {}
@@ -293,7 +305,8 @@ def product_promo_map(product_ids, *, now=None, timeless_only=False):
         return out
     from apps.catalog.models import Product
 
-    products = list(Product.objects.filter(pk__in=product_ids))
+    goods = Product.objects.filter(pk__in=product_ids)
+    products = list(goods.only("category", "base_price") if light else goods)
     chains = _category_chains(products) if any(p.category_id for p in scoped) else {}
     for product in products:
         for promo in scoped:

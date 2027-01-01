@@ -41,9 +41,26 @@ def test_order_confirmation_before():
 
     item = ProductFactory(base_price=Decimal("4.50"), name={"de": "Bauernbrot"})
     order = services.create_order(items=[(item, 2)], name="K", email="k@test.de", phone="+49 1")
+    # счётчик общий на базу — в снимке постоянный номер
+    assert order.pickup_number
+    type(order).objects.filter(pk=order.pk).update(pickup_number=42)
     req = _req(path=f"/bestellung/{order.reference_code}/", tenant=_tenant())
     html = public_views.order_confirmation(req, code=order.reference_code).content.decode()
     _check("confirm-order", _snap(html, order.reference_code))
+
+
+def test_order_without_number_keeps_the_old_page():
+    """Доставка, столик, запрос и заказы до FB-34.25 — код крупно, как раньше."""
+    from apps.catalog.tests.factories import ProductFactory
+    from apps.orders import public_views, services
+    from apps.orders.tests.test_orders import _req
+
+    item = ProductFactory(base_price=Decimal("4.50"), name={"de": "Bauernbrot"})
+    order = services.create_order(items=[(item, 2)], name="K", email="k@test.de", phone="+49 1")
+    type(order).objects.filter(pk=order.pk).update(pickup_number=None)
+    req = _req(path=f"/bestellung/{order.reference_code}/", tenant=_tenant())
+    html = public_views.order_confirmation(req, code=order.reference_code).content.decode()
+    _check("confirm-order-ohne-nummer", _snap(html, order.reference_code))
 
 
 def test_booking_confirmation_before():

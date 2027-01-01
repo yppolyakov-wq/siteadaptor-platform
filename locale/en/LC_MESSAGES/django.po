@@ -41934,6 +41934,268 @@ msgstr "Inscriptions without a pickup time"
 msgid "Mit Aufschrift? Bitte über die Produktseite bestellen."
 msgstr "With an inscription? Please order on the product page."
 
+#. FB-34 «Theke» — граница строк (в интерфейс не выводится)
+msgid "fb33-stack-anchor-fb34t"
+msgstr "fb33-stack-anchor-fb34t"
+
+#: apps/tenants/sitetemplates.py
+msgid "Tüte"
+msgstr "Bag"
+
+#: apps/tenants/sitetemplates.py
+msgid "Erst Tag und Uhrzeit, dann die Tüte füllen: für Vorbestellungen."
+msgstr "Pick a day and time first, then fill the bag: made for pre-orders."
+
+#: apps/orders/public_views.py
+msgid "Diese Menge geht nicht."
+msgstr "This quantity is not possible."
+
+#: apps/orders/bag.py
+#, python-format
+msgid "%(n)s Teil"
+msgid_plural "%(n)s Teile"
+msgstr[0] "%(n)s item"
+msgstr[1] "%(n)s items"
+
+#: apps/orders/bag.py
+msgid "Ihre Tüte"
+msgstr "Your bag"
+
+#: apps/orders/bag.py
+msgid "Ihre Tüte ist leer."
+msgstr "Your bag is empty."
+
+#: templates/storefront/theke/_bag.html
+#, python-format
+msgid "und %(n)s weitere Position"
+msgid_plural "und %(n)s weitere Positionen"
+msgstr[0] "and %(n)s more item"
+msgstr[1] "and %(n)s more items"
+
+#: templates/storefront/theke/_bag.html
+msgid "Weiter zur Abholung"
+msgstr "Continue to pickup"
+
+#: templates/storefront/theke/_bag.html
+msgid "Noch leer. Tippen Sie auf „+“, um etwas hineinzulegen."
+msgstr "Still empty. Tap “+” to put something in."
+
+#: templates/storefront/theke/_stepper.html
+#, python-format
+msgid "%(name)s: eins weniger"
+msgstr "%(name)s: one less"
+
+#: templates/storefront/theke/_stepper.html
+#, python-format
+msgid "%(name)s: in der Tüte ändern"
+msgstr "%(name)s: change in your bag"
+
+#: templates/storefront/theke/_stepper.html
+#, python-format
+msgid "%(name)s: auswählen"
+msgstr "%(name)s: choose"
+
+#: templates/storefront/theke/_stepper.html
+#, python-format
+msgid "%(name)s: in die Tüte"
+msgstr "%(name)s: add to bag"
+
+#: templates/storefront/theke/_phone_bar.html
+#, python-format
+msgid "%(t)s Uhr abholen"
+msgstr "Pick up %(t)s"
+
+#: templates/storefront/theke/_phone_bar.html
+msgid "Zur Tüte"
+msgstr "To your bag"
+
+#: templates/storefront/theke/_hero.html
+msgid "Tüte fertig."
+msgstr "Bag ready."
+
+#: templates/storefront/theke/_hero.html
+msgid "Wann holen Sie ab?"
+msgstr "When will you pick up?"
+
+#: templates/storefront/theke/_hero.html
+msgid "Tag und Uhrzeit wählen, Tüte füllen, abholen. Ohne Schlange."
+msgstr "Choose a day and time, fill your bag, pick it up. No queue."
+
+#: templates/storefront/theke/_hero.html
+msgid "Reserviert ist die Zeit erst mit der Bestellung."
+msgstr "The time is only reserved once you order."
+
+#: templates/storefront/theke/listing.html
+msgid "Sie sehen, was es an diesem Tag gibt."
+msgstr "You see what is available on this day."
+
+#: templates/storefront/theke/listing.html
+msgid "Weitere Produkte"
+msgstr "More products"
+
+#: templates/storefront/theke/listing.html
+msgid "Alle Produkte als Liste"
+msgstr "All products as a list"
+
+#: templates/storefront/theke/_home_list.html
+#, python-format
+msgid "Das gibt es am %(day)s."
+msgstr "Available on %(day)s."
+
+#: templates/storefront/theke/_time.html
+msgid "voll"
+msgstr "full"
+
+#: templates/storefront/theke/_day_picker.html
+msgid "später"
+msgstr "later"
+
+#: templates/storefront/theke/_row.html
+msgid "Allergene: bitte im Laden erfragen"
+msgstr "Allergens: please ask in the shop"
+
+#: templates/storefront/theke/_row.html
+msgid "an diesem Tag nicht"
+msgstr "not on this day"
+
+#: templates/storefront/theke/_row.html
+#, python-format
+msgid "wieder am %(day)s"
+msgstr "again on %(day)s"
+
+#: templates/storefront/theke/listing.html
+#, python-format
+msgid "%(n)s weiteres Produkt"
+msgid_plural "%(n)s weitere Produkte"
+msgstr[0] "%(n)s more product"
+msgstr[1] "%(n)s more products"
+
+#: templates/storefront/theke/_product.html
+msgid "Was drin ist"
+msgstr "What's inside"
+
+#: templates/storefront/theke/_product.html
+#, python-format
+msgid "Bestellen bis %(day)s, %(t)s Uhr."
+msgstr "Order by %(day)s, %(t)s."
+
+#: templates/storefront/theke/_product_form.html
+msgid "Wie viel?"
+msgstr "How much?"
+
+#: templates/storefront/theke/_product_form.html
+msgid "eins weniger"
+msgstr "one less"
+
+#: templates/storefront/theke/_product_form.html
+msgid "eins mehr"
+msgstr "one more"
+
+#: templates/storefront/theke/_product_form.html
+msgid "In die Tüte"
+msgstr "Into the bag"
+
+#: templates/storefront/cart.html
+msgid "Wann kommen Sie?"
+msgstr "When are you coming?"
+
+#: templates/storefront/theke/_checkout_form.html
+msgid "Auf welchen Namen?"
+msgstr "What name?"
+
+#: templates/storefront/cart.html
+msgid "Kein Konto nötig."
+msgstr "No account needed."
+
+#: templates/storefront/cart.html
+#, python-format
+msgid "Etwas ändern? Rufen Sie an: %(tel)s."
+msgstr "Need to change something? Call us: %(tel)s."
+
+#: templates/storefront/theke/_confirmation.html
+#, python-format
+msgid "Bis %(day)s!"
+msgstr "See you on %(day)s!"
+
+#: templates/storefront/theke/_confirmation.html
+#, python-format
+msgid "Ihre Bestellung ist da. Abholung: %(day)s, %(t)s Uhr."
+msgstr "We have your order. Pickup: %(day)s, %(t)s."
+
+#: templates/storefront/theke/_confirmation.html
+msgid "An der Kasse"
+msgstr "At the counter"
+
+#: templates/storefront/theke/_confirmation.html
+msgid "Nummer oder Namen sagen."
+msgstr "Just give your number or name."
+
+#: templates/storefront/theke/_confirmation.html
+msgid "Bezahlen"
+msgstr "Payment"
+
+#: templates/storefront/theke/_confirmation.html
+msgid "Etwas ändern?"
+msgstr "Need to change something?"
+
+#: templates/storefront/theke/_confirmation.html
+msgid "Kurz anrufen:"
+msgstr "Give us a call:"
+
+#: templates/storefront/theke/_confirmation.html
+msgid "Ihre Abholnummer"
+msgstr "Your pickup number"
+
+#: templates/storefront/theke/_home_list.html
+msgid "Was darf es sein?"
+msgstr "What would you like?"
+
+#: templates/storefront/theke/_menu_rows.html
+msgid "Hier ist gerade nichts."
+msgstr "Nothing here right now."
+
+#: templates/storefront/theke/_menu_rows.html
+msgid "Mehr ansehen"
+msgstr "See more"
+
+#: templates/storefront/theke/_slot_tiles.html
+msgid "Uhrzeit aufgehoben. Bitte neu wählen."
+msgstr "Time cleared. Please choose again."
+
+#: templates/storefront/theke/_slot_tiles.html
+#, python-format
+msgid "%(day)s, %(t)s Uhr ist nicht mehr frei. Bitte neu wählen."
+msgstr "%(day)s, %(t)s is no longer available. Please choose again."
+
+#: templates/storefront/theke/_script.html
+msgid "Das hat nicht geklappt. Bitte prüfen Sie Ihre Tüte."
+msgstr "That did not work. Please check your bag."
+
+#: templates/storefront/theke/_script.html
+msgid "Mehr ist gerade nicht da."
+msgstr "That is all we have right now."
+
+#: apps/orders/public_views.py
+msgid "Diese Zeit ist nicht mehr frei. Bitte wählen Sie eine andere."
+msgstr "This time is no longer available. Please choose another one."
+
+#: apps/tenants/sitetemplates.py
+msgid "Tag und Uhrzeit → Theke → Tüte"
+msgstr "Day and time → counter → bag"
+
+#: templates/emails/order_created.txt
+msgid "Abholnummer"
+msgstr "Pickup number"
+
+#: templates/storefront/theke/_confirmation.html
+msgid "Bis später!"
+msgstr "See you soon!"
+
+#: apps/orders/refusal.py
+#, python-format
+msgid "„%(item)s“ ist heute ausverkauft."
+msgstr "“%(item)s” is sold out today."
+
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"
 msgstr "fb33-stack-anchor-fb34"
@@ -42211,6 +42473,430 @@ msgstr "Dish of the day → Menu → Table → Directions"
 msgid "Aufbau der Seiten"
 msgstr "Page structure"
 
+msgid "Karte als PDF"
+msgstr "Menu as PDF"
+
+msgid "Allergene"
+msgstr "Allergens"
+
+msgid "Zusatzstoffe"
+msgstr "Additives"
+
+msgid "Bei einer starken Allergie sprechen Sie uns bitte vor dem Bestellen an."
+msgstr "If you have a severe allergy, please talk to us before you order."
+
+msgid "Tageskarte"
+msgstr "Today's menu"
+
+msgid "Ganze Karte lesen"
+msgstr "See the full menu"
+
+msgid "A bis N: Allergene"
+msgstr "A to N: allergens"
+
+msgid "Tisch für heute"
+msgstr "Table for today"
+
+msgid "Anderen Tag wählen"
+msgstr "Choose another day"
+
+msgid "Noch frei:"
+msgstr "Still free:"
+
+msgid "Heute ist online kein Tisch mehr frei."
+msgstr "No more tables online today."
+
+msgid "Speisekarte öffnen"
+msgstr "Open the menu"
+
+msgid "Heute auf der Tageskarte"
+msgstr "On today's menu"
+
+#, python-format
+msgid "Heute gibt es %(dish)s"
+msgstr "Today: %(dish)s"
+
+#, python-format
+msgid "heute %(n)s Gericht"
+msgid_plural "heute %(n)s Gerichte"
+msgstr[0] "%(n)s dish today"
+msgstr[1] "%(n)s dishes today"
+
+#, python-format
+msgid "%(n)s Person"
+msgid_plural "%(n)s Personen"
+msgstr[0] "%(n)s person"
+msgstr[1] "%(n)s people"
+
+msgid "Weitere Gerichte auf der Karte"
+msgstr "More dishes on the menu"
+
+msgid "Davor auf der Karte"
+msgstr "Before this on the menu"
+
+msgid "Danach auf der Karte"
+msgstr "Next on the menu"
+
+msgid "Ohne Konto."
+msgstr "No account needed."
+
+msgid "Wie viele Gäste?"
+msgstr "How many guests?"
+
+msgid "Welcher Tag?"
+msgstr "Which day?"
+
+msgid "Um wie viel Uhr?"
+msgstr "What time?"
+
+#, python-format
+msgid "Mehr als %(n)s? Rufen Sie uns bitte an:"
+msgstr "More than %(n)s? Please call us:"
+
+msgid "nichts frei"
+msgstr "nothing free"
+
+msgid "Frühere Tage"
+msgstr "Earlier days"
+
+msgid "Spätere Tage"
+msgstr "Later days"
+
+msgid "Mittags"
+msgstr "Lunch"
+
+msgid "Abends"
+msgstr "Evening"
+
+msgid "Dürfen wir etwas vorbereiten?"
+msgstr "Anything we can prepare?"
+
+msgid "Wer kommt?"
+msgstr "Who is coming?"
+
+msgid "Kinderstuhl"
+msgstr "High chair"
+
+msgid "Hund kommt mit"
+msgstr "Bringing a dog"
+
+msgid "Platz für Rollstuhl"
+msgstr "Space for a wheelchair"
+
+#, python-format
+msgid "Der Tisch gehört Ihnen bis %(t)s Uhr."
+msgstr "The table is yours until %(t)s."
+
+msgid "Mit E-Mail-Adresse bekommen Sie eine Bestätigung."
+msgstr "Leave an email address and we will send a confirmation."
+
+msgid "Wählen Sie noch eine Uhrzeit."
+msgstr "Now pick a time."
+
+msgid "erhältlich"
+msgstr "available"
+
+msgid "nicht erhältlich"
+msgstr "not available"
+
+msgid "Was die Buchstaben bedeuten"
+msgstr "What the letters mean"
+
+msgid "Die Zeiten konnten nicht geladen werden."
+msgstr "The times could not be loaded."
+
+#, python-format
+msgid "%(n)s Gericht"
+msgid_plural "%(n)s Gerichte"
+msgstr[0] "%(n)s dish"
+msgstr[1] "%(n)s dishes"
+
+#: FB-34.20.4
+#, python-format
+msgid "Bitte kürzen: höchstens %(n)s Zeichen."
+msgstr "Please shorten this: %(n)s characters at most."
+
+#: FB-34.20.4
+msgid "Das Formular folgt."
+msgstr "The form follows."
+
+#: FB-34.20.5
+#, python-format
+msgid "%(section)s auf der Speisekarte von %(name)s."
+msgstr "%(section)s on the menu of %(name)s."
+
+#: FB-34.20.5
+#, python-format
+msgid "Speisekarte von %(name)s online lesen."
+msgstr "Read the menu of %(name)s online."
+
+#: FB-34.20.5
+#, python-format
+msgid "Tisch bei %(name)s online reservieren: Tag und Uhrzeit wählen, ohne Konto."
+msgstr "Book a table at %(name)s online: choose day and time, no account needed."
+
+#: FB-34.20.5
+msgid "Ihre Reservierung wird gerade gespeichert. Einen Moment."
+msgstr "Your reservation is being saved. One moment."
+
+msgid "Klassik"
+msgstr "Classic"
+
+msgid "Für Mode und Fachgeschäft: Serifen auf Creme, Service im Mittelpunkt."
+msgstr "For fashion and specialist shops: serifs on cream, service at the centre."
+
+msgid "Banner → Bereiche → Klassiker → Service"
+msgstr "Banner → Departments → Classics → Service"
+
+#: apps/tenants/sitetemplates.py
+msgid "Für Boutique und Mode: Fotos im Bogen, ganze Looks, zarte Farben."
+msgstr "For boutiques and fashion: arched photos, complete looks, soft colours."
+
+#: apps/tenants/sitetemplates.py
+msgid "Bögen → Looks → Neuheiten → Farben"
+msgstr "Arches → Looks → New in → Colours"
+
+#: templates/storefront/lookbook/_colors.html
+msgid "Nach Farbe stöbern"
+msgstr "Browse by colour"
+
+#: templates/storefront/lookbook/_look.html
+msgid "So tragen wir es"
+msgstr "How we wear it"
+
+#: templates/storefront/_scene.html
+#, python-format
+msgid "Ganzen Look ansehen · %(sum)s %(cur)s"
+msgstr "See the complete look · %(sum)s %(cur)s"
+
+#: templates/storefront/_scene.html
+msgid "Ganzen Look ansehen"
+msgstr "See the complete look"
+
+msgid "Die Geschenkverpackung hat sich geändert – bitte prüfen Sie den Warenkorb."
+msgstr "Gift wrapping has changed – please check your cart."
+
+#, python-format
+msgid "Geschenkverpackung: Bitte einen Preis von 0 bis %(max)s € eintragen, z. B. 4,90."
+msgstr "Gift wrapping: please enter a price from 0 to %(max)s €, e.g. 4.90."
+
+msgid "Geschenkverpackung hinzugefügt"
+msgstr "Gift wrapping added"
+
+msgid "Geschenkverpackung entfernt"
+msgstr "Gift wrapping removed"
+
+msgid "Als Geschenk einpacken"
+msgstr "Wrap as a gift"
+
+msgid "Mit Grußkarte"
+msgstr "With a greeting card"
+
+msgid "Text für die Grußkarte (optional)"
+msgstr "Text for the greeting card (optional)"
+
+msgid "Geschenkverpackung"
+msgstr "Gift wrapping"
+
+msgid "Im Warenkorb „Als Geschenk einpacken“ anbieten"
+msgstr "Offer “Wrap as a gift” in the cart"
+
+msgid "Preis je Bestellung (€, 0 = kostenlos)"
+msgstr "Price per order (€, 0 = free)"
+
+msgid "Der Preis enthält die MwSt. Kunden können einen Text für die Karte schreiben; Sie sehen ihn in der Bestellung."
+msgstr "The price includes VAT. Customers can write a text for the card; you see it in the order."
+
+msgid "Bitte einen Preis eintragen, z. B. 4,90 – oder 0 für kostenlos."
+msgstr "Please enter a price, e.g. 4.90 – or 0 for free."
+
+msgid "Was drinsteckt"
+msgstr "What it is made of"
+
+msgid "Für Werkstatt und kleine Marke: wenige Stücke, große Worte, viel Handwerk."
+msgstr "For a workshop or small brand: few pieces, big words, plenty of craft."
+
+msgid "Versprechen → wenige Stücke → Werkstatt → Stimme"
+msgstr "Promise → a few pieces → workshop → a voice"
+
+msgid "Alles bis"
+msgstr "Everything up to"
+
+msgid "Fund der Woche"
+msgstr "Find of the week"
+
+msgid "Fund der Woche → nach Preis → Neues → letzte Stücke"
+msgstr "Find of the week → by price → new → last pieces"
+
+#, python-format
+msgid "Fund der Woche, bis %(d)s"
+msgstr "Find of the week, until %(d)s"
+
+msgid "Für Restposten und Schnäppchen: Einstieg nach Preis, runde Formen, Bonbonfarben."
+msgstr "For clearance stock and bargains: start by price, round shapes, candy colours."
+
+msgid "Größe wählen"
+msgstr "Choose a size"
+
+msgid "Nach Preis"
+msgstr "By price"
+
+msgid "Nur noch ein paar"
+msgstr "Only a few left"
+
+msgid "Outlet"
+msgstr "Outlet"
+
+#, python-format
+msgid "Sie sparen %(eur)s %(c)s"
+msgstr "You save %(eur)s %(c)s"
+
+msgid "Preis je nach Postleitzahl"
+msgstr "Price depends on postcode"
+
+msgid "Der Lieferpreis hängt von Ihrer Postleitzahl ab."
+msgstr "The delivery price depends on your postcode."
+
+msgid "Lieferung nach {plz}: {fee}."
+msgstr "Delivery to {plz}: {fee}."
+
+msgid "Ab {free} kostenlos."
+msgstr "Free from {free}."
+
+msgid "Mindestbestellwert {min}."
+msgstr "Minimum order {min}."
+
+msgid "Mindestbestellwert {min}, es fehlen noch {gap}."
+msgstr "Minimum order {min}, {gap} to go."
+
+msgid "Nach {plz} liefern wir leider nicht."
+msgstr "Sorry, we do not deliver to {plz}."
+
+msgid "Liefergebiete und Preise"
+msgstr "Delivery areas and prices"
+
+msgid "Übrige Orte"
+msgstr "All other areas"
+
+#, python-format
+msgid "Die Lieferung nach %(plz)s kostet jetzt %(fee)s €. Bitte prüfen Sie den Betrag und bestellen Sie noch einmal."
+msgstr "Delivery to %(plz)s now costs €%(fee)s. Please check the amount and place your order again."
+
+msgid "Bezahlt wird bei der Lieferung."
+msgstr "Payment is due on delivery."
+
+msgid "nicht möglich"
+msgstr "not available"
+
+msgid "Bitte geben Sie Ihre vollständige Postleitzahl ein, dann sehen Sie den genauen Lieferpreis."
+msgstr "Please enter your full postcode to see the exact delivery price."
+
+msgid "Lieferdienst"
+msgstr "Delivery service"
+
+msgid "Für Lieferdienste: Tomatenrot und Hellblau, kräftige Überschriften, runde Fotos."
+msgstr "For delivery services: tomato red and light blue, bold headings, round photos."
+
+msgid "Postleitzahl → Bereiche → Beliebt → Liefergebiet"
+msgstr "Postcode → Sections → Popular → Delivery area"
+
+msgid "Liefern"
+msgstr "Delivery"
+
+msgid "Selbst abholen"
+msgstr "Pickup"
+
+msgid "Ihre Postleitzahl"
+msgstr "Your postcode"
+
+msgid "Jetzt bestellen"
+msgstr "Order now"
+
+msgid "Hierhin liefern wir"
+msgstr "Where we deliver"
+
+msgid "Zum Abholen bestellen"
+msgstr "Order for collection"
+
+msgid "keiner"
+msgstr "none"
+
+msgid "je nach Ort"
+msgstr "depends on the area"
+
+msgid "Wie möchten Sie Ihr Essen bekommen?"
+msgstr "How would you like to get your food?"
+
+#, python-format
+msgid "%(name)s: in den Warenkorb"
+msgstr "%(name)s: add to cart"
+
+msgid "Ihre Bestellung ist noch leer."
+msgstr "Your order is still empty."
+
+msgid "Das hat nicht geklappt. Bitte prüfen Sie Ihre Bestellung."
+msgstr "That did not work. Please check your order."
+
+#, python-format
+msgid "%(name)s: einmal weniger"
+msgstr "%(name)s: one less"
+
+#, python-format
+msgid "%(name)s: einmal mehr"
+msgstr "%(name)s: one more"
+
+#, python-format
+msgid "%(name)s: entfernen"
+msgstr "%(name)s: remove"
+
+msgid "Lieferung nach {plz}"
+msgstr "Delivery to {plz}"
+
+msgid "Noch {gap} bis zum Mindestbestellwert von {min}."
+msgstr "{gap} more to reach the minimum order of {min}."
+
+msgid "Noch {gap}, dann liefern wir kostenlos."
+msgstr "{gap} more and we deliver for free."
+
+msgid "Ihre Bestellung"
+msgstr "Your order"
+
+msgid "Zur Kasse"
+msgstr "Checkout"
+
+msgid "Welche Größe?"
+msgstr "Which size?"
+
+msgid "Größen im Vergleich"
+msgstr "Sizes compared"
+
+msgid "Fast geschafft"
+msgstr "Almost done"
+
+msgid "Burger"
+msgstr "Burger"
+
+msgid "Cheddargelb und Himbeere, große Schrift und freigestellte Fotos."
+msgstr "Cheddar yellow and raspberry, large type and cut-out photos."
+
+msgid "Sushi"
+msgstr "Sushi"
+
+msgid "Helles Grau, Schwarz und Lachs; ruhig, mit runden Knöpfen."
+msgstr "Light grey, black and salmon; calm, with round buttons."
+
+msgid "Falafel und Kebab"
+msgstr "Falafel and kebab"
+
+msgid "Türkis und Aubergine, kräftige Schrift, runde Fotos."
+msgstr "Turquoise and aubergine, bold type, round photos."
+
+msgid "Roh"
+msgstr "Raw"
+
+msgid "Gegart"
+msgstr "Cooked"
+
 msgid "Weiß und Kornblau, Gewähltes in Aprikose, kräftige runde Schrift."
 msgstr "White and cornflower blue, your choice in apricot, bold rounded type."
 
@@ -42266,9 +42952,6 @@ msgstr "Instead of"
 msgid "Wann passt es?"
 msgstr "When suits you?"
 
-msgid "voll"
-msgstr "full"
-
 msgid "zu früh"
 msgstr "too soon"
 
@@ -42277,9 +42960,6 @@ msgstr "too short"
 
 msgid "Zum nächsten freien Tag"
 msgstr "To the next free day"
-
-msgid "Spätere Tage"
-msgstr "Later days"
 
 msgid "Alle Uhrzeiten"
 msgstr "All times"
@@ -42457,9 +43137,6 @@ msgstr "When would you like to come?"
 msgid "Welche Uhrzeit?"
 msgstr "What time?"
 
-msgid "Welcher Tag?"
-msgstr "Which day?"
-
 msgid "Wie erreichen wir Sie?"
 msgstr "How can we reach you?"
 
@@ -42629,9 +43306,6 @@ msgstr "Done at %(t)s. Tap whatever should be different."
 
 msgid "Was machen wir heute?"
 msgstr "What are we doing today?"
-
-msgid "Was darf es sein?"
-msgstr "What would you like?"
 
 msgid "Nach Minuten sortiert."
 msgstr "Sorted by minutes."
@@ -42872,3 +43546,115 @@ msgid "%(n)s weitere Behandlung"
 msgid_plural "%(n)s weitere Behandlungen"
 msgstr[0] "%(n)s more treatment"
 msgstr[1] "%(n)s more treatments"
+
+msgctxt "salon"
+msgid "Was darf es sein?"
+msgstr "What would you like?"
+
+#. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
+msgid "fb33-stack-anchor-s34"
+msgstr "fb33-stack-anchor-s34"
+
+#. FB-33 стопка 34 — 34f: отказ формы (apps/core/form_fields.py)
+msgid "Die Änderung wurde nicht gespeichert. Bitte den Wert prüfen und noch einmal speichern."
+msgstr "The change was not saved. Please check the value and save again."
+
+#. FB-33 стопка 34 — 34e: итог импорта (templates/imports/_status_card.html)
+#, python-format
+msgid "Bei %(n)s Artikel wurde der deutsche Text geändert, die Übersetzungen sind noch die alten."
+msgid_plural "Bei %(n)s Artikeln wurde der deutsche Text geändert, die Übersetzungen sind noch die alten."
+msgstr[0] "The German text of %(n)s item was changed; its translations are still the old ones."
+msgstr[1] "The German text of %(n)s items was changed; their translations are still the old ones."
+
+#. FB-33 стопка 34 — 34c2: оплаченные дни продвижения на паузе
+#, python-format
+msgid "Beworben – pausiert, noch %(n)s Tag"
+msgid_plural "Beworben – pausiert, noch %(n)s Tage"
+msgstr[0] "Promoted – paused, %(n)s day left"
+msgstr[1] "Promoted – paused, %(n)s days left"
+
+#. FB-33 стопка 34 — 34c2: пояснение к паузе
+msgid "Die bezahlten Tage laufen weiter, sobald das Angebot wieder im Stadtportal steht."
+msgstr "The paid days continue as soon as the offer is back on the city portal."
+
+#. FB-33 стопка 34 — 34b4, плашка: сам отменил
+#, python-format
+msgid "Ihr Abo ist beendet. Möchten Sie Ihre Website behalten? Dann starten Sie bitte vor dem %(day)s ein neues Abo, sonst schalten wir sie ab."
+msgstr "Your subscription has ended. Would you like to keep your website? Then please start a new subscription before %(day)s, otherwise we will switch it off."
+
+#. FB-33 стопка 34 — 34b4, плашка: сам отменил, день наступил
+msgid "Ihr Abo ist beendet. Möchten Sie Ihre Website behalten? Dann starten Sie bitte jetzt ein neues Abo, sonst schalten wir sie ab."
+msgstr "Your subscription has ended. Would you like to keep your website? Then please start a new subscription now, otherwise we will switch it off."
+
+#. FB-33 стопка 34 — 34b4, плашка: не оплачено
+#, python-format
+msgid "Die Zahlung für Ihr Abo ist nicht eingegangen. Bitte bezahlen Sie vor dem %(day)s, sonst schalten wir Ihre Website ab."
+msgstr "We have not received the payment for your subscription. Please pay before %(day)s, otherwise we will switch off your website."
+
+#. FB-33 стопка 34 — 34b4, плашка: не оплачено, день наступил
+msgid "Die Zahlung für Ihr Abo ist nicht eingegangen. Bitte bezahlen Sie jetzt, sonst schalten wir Ihre Website ab."
+msgstr "We have not received the payment for your subscription. Please pay now, otherwise we will switch off your website."
+
+#. FB-33 стопка 34 — 34b4, плашка: кнопка
+msgid "Neues Abo starten"
+msgstr "Start a new subscription"
+
+#. FB-33 стопка 34 — 34b4, письмо 2: тема
+#, python-format
+msgid "Erinnerung: Bitte bezahlen Sie Ihr Abo vor dem %(day)s"
+msgstr "Reminder: please pay for your subscription before %(day)s"
+
+#. FB-33 стопка 34 — 34b4, письмо 1: тема
+msgid "Die Zahlung für Ihr Abo ist nicht eingegangen"
+msgstr "We have not received the payment for your subscription"
+
+#. FB-33 стопка 34 — 34b4, письмо 2
+#, python-format
+msgid "Die Zahlung für das Abo von %(business)s ist noch offen."
+msgstr "The payment for the subscription of %(business)s is still outstanding."
+
+#. FB-33 стопка 34 — 34b4, письмо 1
+#, python-format
+msgid "Die Zahlung für das Abo von %(business)s ist nicht eingegangen."
+msgstr "We have not received the payment for the subscription of %(business)s."
+
+#. FB-33 стопка 34 — 34b4, письма: срок
+#, python-format
+msgid "Bitte bezahlen Sie vor dem %(day)s. Bis dahin läuft Ihre Website weiter. Ohne Zahlung schalten wir sie danach ab. Ihre Daten löschen wir dabei nicht."
+msgstr "Please pay before %(day)s. Until then your website keeps running. Without payment we will switch it off after that. We do not delete your data when we do so."
+
+#. FB-33 стопка 34 — 34b4, письма: куда идти
+msgid "Zur Zahlung: Melden Sie sich an und öffnen Sie „Abo & Rechnung“."
+msgstr "To pay: sign in and open “Subscription & billing”."
+
+#. FB-33 стопка 34 — 34b4, письма: уже оплатили
+msgid "Haben Sie inzwischen bezahlt? Dann brauchen Sie nichts mehr zu tun."
+msgstr "Have you paid in the meantime? Then there is nothing left to do."
+
+#. FB-33 стопка 34 — 34-BR, кнопка оплаты: Stripe не ответил
+msgid "Stripe antwortet gerade nicht. Bitte versuchen Sie es in ein paar Minuten noch einmal."
+msgstr "Stripe is not responding right now. Please try again in a few minutes."
+
+#. FB-33 стопка 34 — 34-BR, кнопка оплаты: уже оплачено
+msgid "Ihr Abo ist bezahlt. Sie müssen nichts weiter tun."
+msgstr "Your subscription is paid. There is nothing more you need to do."
+
+#. FB-33 стопка 34 — 34-BR, кнопка оплаты: оплачено, но сайт закрыт
+msgid "Ihr Abo ist bezahlt, aber Ihre Website ist noch abgeschaltet. Bitte schreiben Sie uns."
+msgstr "Your subscription is paid, but your website is still switched off. Please write to us."
+
+#. FB-33 стопка 34 — 34-BR, кнопка оплаты: платить негде
+msgid "Die Zahlung lässt sich gerade nicht öffnen. Bitte schreiben Sie uns."
+msgstr "The payment page cannot be opened right now. Please write to us."
+
+#. FB-33 стопка 34 — 34g, быстрая акция: первая отправка не ответила
+msgid "Das Speichern dauert länger als sonst. Bitte prüfen Sie die Liste: Fehlt Ihre Aktion, senden Sie sie bitte noch einmal ab."
+msgstr "Saving is taking longer than usual. Please check the list: if your promotion is missing, please submit it again."
+
+#. FB-33 стопка 34 — 34g, сбой импорта
+msgid "Der Import wurde abgebrochen. Ein Teil der Zeilen ist vielleicht schon gespeichert. Bitte prüfen Sie Ihre Liste, bevor Sie die Datei erneut hochladen."
+msgstr "The import was interrupted. Some of the rows may already be saved. Please check your list before you upload the file again."
+
+#. FB-33 стопка 34 — 34g, файл импорта не читается
+msgid "Die Datei lässt sich nicht lesen. Bitte speichern Sie sie in Excel als „CSV UTF-8“ oder als .xlsx und laden Sie sie erneut hoch."
+msgstr "The file cannot be read. Please save it in Excel as “CSV UTF-8” or as .xlsx and upload it again."

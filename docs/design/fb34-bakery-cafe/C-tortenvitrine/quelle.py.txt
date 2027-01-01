@@ -1,0 +1,117 @@
+exec(open("/home/user/siteadaptor-platform/docs/design/fb34-bakery-cafe/basis.py.txt").read())
+# Konditorei, Entwurf C „Tortenvitrine“: Anlass, Tag, Gäste. Die Größe wird am Maßband gewählt, der Preis läuft mit.
+# Beispiel: Konditorei Voss, Krefeld. Heute: Dienstag, 9. März 2027. Bestellt wird für Samstag, 20. März, zwölf Gäste.
+CSS = basis_css("Playfair Display", "playfair-display-latin-600", 600, "--i:#1f3328;--m:#5a6b5f;--r:#bf2458;--p:#e3edd0;--y:#fbe7ec;--g:#f5f8ef") + """<style>
+body{font-variant-numeric:lining-nums}h1{font-size:92px;line-height:1.02}h2{font-size:54px}h3{font-size:25px}a{color:var(--i);font-weight:650;text-decoration:underline;text-underline-offset:5px;text-decoration-color:var(--r);text-decoration-thickness:2px}
+.b{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:54px;padding:0 28px;border-radius:27px;background:var(--r);color:#fff;font-weight:650;white-space:nowrap}.b.wt{background:#fff;color:var(--i)}.b.hl{background:var(--p);color:var(--i)}.b.gr{height:68px;border-radius:34px;font-size:20px;padding:0 36px}
+.lg{font-size:31px;white-space:nowrap}.nv{display:flex;gap:4px}.nv span{height:44px;display:flex;align-items:center;padding:0 16px;border-radius:22px;font-weight:600;white-space:nowrap}.nv .on{background:#fff}.hw .nv .on{background:var(--p)}
+.c{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:58px;border-radius:29px;background:#fff;font-weight:650;line-height:1.25;padding:6px 20px;text-align:center}.c small{font-weight:450;font-size:14px;color:var(--m)}.c.on{background:var(--i);color:#fff}.c.on small{color:#e3edd0}.c.zu{background:none;color:#7c8a80}.hw .c{background:var(--g)}.hw .c.on{background:var(--i)}
+.vi{border-radius:400px 400px 36px 36px;overflow:hidden;background:var(--p)}
+.mb{position:relative;height:150px;background:#fff6d6;border-radius:0 26px 26px 0;box-shadow:0 10px 26px #1f332822;overflow:hidden}.mb .vo{position:absolute;left:0;top:0;bottom:0;background:#ffe48a}.mb .ti{position:absolute;left:0;right:0;bottom:0;height:34px;background:repeating-linear-gradient(90deg,var(--i) 0 2px,transparent 2px 1.13636%);opacity:.35}
+.mk{position:absolute;top:16px;transform:translateX(-50%);text-align:center;line-height:1.15;min-width:64px}.mk b{font:600 40px/1 'Playfair Display'}.mk.on b{color:#fff;background:var(--r);border-radius:50%;width:60px;height:60px;display:grid;place-items:center;margin:-6px auto 0}.mk small{display:block;font-size:14px;margin-top:4px}.ms{position:absolute;bottom:0;width:2px;height:44px;background:var(--i)}
+.rd{width:46px;height:46px;border-radius:50%;background:var(--p);display:grid;place-items:center;flex:none}
+.ft{margin-top:120px;background:var(--p);padding:60px 0 48px}.bar{display:none}
+@media(max-width:500px){h1{font-size:45px}h2{font-size:35px}.lg{font-size:25px}.nv{overflow:hidden}.nv span{padding:0 12px}.ft{margin-top:72px;padding:44px 0 120px}.mb{height:118px}.mk b{font-size:28px}.mk.on b{width:46px;height:46px;margin:-6px auto 0}.mk{min-width:44px;top:14px}.mk small{font-size:13px}.ms{height:32px}.mb .ti{height:24px}.c{padding:6px 14px}
+.bar{display:block;position:fixed;left:0;right:0;bottom:0;background:#fff;padding:10px 16px 14px;box-shadow:0 -8px 30px #1f33281f;z-index:5}.bar .b{width:100%;height:60px;border-radius:30px;justify-content:space-between;font-size:17px;padding:0 24px}}</style>"""
+
+
+def eu(x): return f"{x:.2f}".replace(".", ",") + " €"
+
+
+GR = [(8, 20), (12, 24), (16, 28), (20, 32)]
+# Torte: (Preise für 8/12/16/20, Foto, Lage, Zoom, was drin ist, Allergene, Anlässe, Tage vorher)
+F = {"Blutorange": ((38, 52, 68, 84), "torte-blutorange", "50% 62%", (1.05, "50% 60%"), "Mango, Sahne, lockerer Biskuit", "Weizen, Ei, Milch", "Geburtstag", 3),
+     "Erdbeer Sahne": ((34, 46, 60, 74), "torte-erdbeer", "50% 45%", None, "getupfte Sahne, frische Beeren", "Weizen, Ei, Milch", "Geburtstag", 3),
+     "Prinzessin": ((40, 54, 70, 86), "torte-prinzessin", "49% 50%", (1.3, "49% 58%"), "Marzipan, Himbeere, Vanille", "Weizen, Ei, Milch, Mandel", "Taufe", 5),
+     "Brombeere": ((42, 56, 72, 90), "torte-brombeere", "46% 78%", (1.35, "44% 82%"), "Walnussboden, Creme, Blüten", "Weizen, Ei, Milch, Walnuss", "Jubiläum", 3),
+     "Rosenkleid": ((58, 74, 92, 112), "torte-rosen", "48% 50%", (1.1, "48% 45%"), "Fondant, Vanille, Zuckerrosen", "Weizen, Ei, Milch", "Geburtstag", 10),
+     "Bunte Schichten": ((36, 49, 64, 79), "torte-streusel", "47% 60%", (1.3, "46% 66%"), "vier Farben, Streusel außen", "Weizen, Ei, Milch, Soja", "Einschulung", 4),
+     "Schokolade": ((35, 48, 62, 77), "chocolate-cake", "50% 50%", (1.1, "55% 45%"), "Zartbitter, saftig, ohne Sahne", "Weizen, Ei, Milch, Soja", "Geburtstag", 3)}
+HAUPT = "Blutorange"
+PREIS, SCHRIFT, WEG = F[HAUPT][0][1], 4.0, 9.0
+MIT = PREIS + SCHRIFT
+SUMME, AN = MIT + WEG, 20.0
+assert (eu(MIT), eu(SUMME), eu(SUMME - AN)) == ("56,00 €", "65,00 €", "45,00 €")
+
+
+def bild(x): return im(*F[x][1:4])
+
+
+def band(preise=1, on=1):
+    """Maßband: Zentimeter oben, Gäste groß, darunter Striche je halbem Zentimeter."""
+    def x(cm): return (cm - 12) / 22 * 100
+    m = "".join(f"<span class='mk {'on' if i == on else ''}' style='left:{x(cm)}%'><b>{g}</b><small>{eu(F[HAUPT][0][i]).replace(',00', '') if preise else f'{cm} cm'}</small></span><i class='ms' style='left:{x(cm)}%'></i>" for i, (g, cm) in enumerate(GR))
+    return f"<div class='mb'><div class='vo' style='width:{x(GR[on][1])}%'></div><div class='ti'></div><span class='gz'>Gäste</span>{m}</div>"
+
+
+NV = ["Torten", "Anlässe", "Stück für heute", "So läuft es", "Die Konditorei"]
+def nav(on): return "".join(f"<span class='{'on' if x == on else ''}'>{x}</span>" for x in NV)
+def kopf(on="", re="Bestellen ab drei Tage vorher", hell=0): return f"<div class='{'hw' if hell else ''}'><div class='w fl sp' style='height:98px'><div class='fl' style='gap:18px'><span class='b {'hl' if hell else 'wt'}'>{sv('m')}Menü</span><span class='lg'>Konditorei Voss</span></div><div class='nv de'>{nav(on)}</div><span class='de' style='font-weight:600'>{re}</span></div><div class='mo'><div class='nv' style='padding:0 0 10px 4px'>{nav(on)}</div></div></div>"
+def bar(a, b=""): return f"<div class='bar'><span class='b' style='{'' if b else 'justify-content:center'}'><span>{a}</span>{f'<span>{b}</span>' if b else ''}</span></div>"
+def pillen(xs, on): return "<div class='pi'>" + "".join(f"<span class='c {'on' if x == on else ''}'>{x}</span>" for x in xs) + "</div>"
+
+
+FT = "<div class='ft'><div class='w g g1' style='grid-template-columns:1.4fr 1fr 1fr'><div><span class='lg'>Konditorei Voss</span><p style='margin-top:10px'>Ostwall 48, 47798 Krefeld<br>02151 555 01 63</p></div><div><b>Dienstag bis Samstag</b> 9–18 Uhr<br><b>Sonntag</b> 11–17 Uhr<br>Montag geschlossen</div><div style='display:grid;gap:6px;justify-items:start'><span>Allergene</span><span>Impressum</span><span>Datenschutz</span><span>AGB und Widerruf</span></div></div><div class='w'><p class='sm mu' style='margin-top:30px'>Alle Preise inklusive Mehrwertsteuer. In unserer Backstube verarbeiten wir auch Haselnuss, Erdnuss und Sesam.</p></div></div>"
+
+CSS += """<style>.gz{position:absolute;left:32px;top:26px;font:600 30px/1 'Playfair Display'}.pi{display:flex;flex-wrap:wrap;gap:10px}.vt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:52px 28px}.vh{height:430px}
+@media(max-width:500px){.gz{left:16px;top:24px;font-size:22px}.pi{gap:8px}.vt{grid-template-columns:repeat(2,minmax(0,1fr));gap:30px 14px}.vh{height:226px}.vi{border-radius:200px 200px 24px 24px}}</style>"""
+
+
+def karte(x, i=1, ab=0): return f"<div><div class='vi vh'>{bild(x)}</div><h3 style='margin-top:18px'>{x}</h3><p class='sm mu' style='margin-top:3px'>{F[x][4]}</p><p style='margin-top:6px'><b class='pr'>{'ab ' if ab else ''}{eu(F[x][0][0 if ab else i])}</b></p>{'' if ab else f'<p class=sm style=margin-top:2px>enthält {F[x][5]}</p>'}</div>"
+
+
+ANL = ["Geburtstag", "Hochzeit", "Taufe", "Jubiläum", "Einfach so"]
+home = f"""<div style='background:var(--p)'>{kopf()}<div class='w hg'><div class='ht'><h1>Zwölf Gäste, eine Torte</h1><p style='font-size:21px;margin:20px 0 34px;max-width:520px'>Sagen Sie uns, was gefeiert wird und wie viele kommen. Größe und Preis stehen sofort fest.</p><h3 style='margin-bottom:12px'>Was wird gefeiert?</h3>{pillen(ANL, 'Geburtstag')}<h3 style='margin:26px 0 12px'>Wann?</h3><span class='c tg'>{sv('k')}<span>Samstag, 20. März</span></span></div><div class='hb'>{im('torte-blutorange', '50% 70%')}</div></div></div>
+<div class='bd'>{band()}<div class='w fl sp bu'><span style='font-size:20px'><b>Blutorange, 24 cm.</b> Zwölf Stücke, {eu(PREIS)}.</span><span class='b gr'>Torten für zwölf ansehen</span></div></div>
+<div class='w sec'><div class='fl sp ho2'><h2>In der Vitrine</h2><a>Alle sieben Torten</a></div><div class='vt'>{''.join(karte(x, 0, 1) for x in ('Prinzessin', 'Erdbeer Sahne', 'Brombeere', 'Rosenkleid'))}</div></div>
+<div class='sec'><div style='background:var(--y);padding:min(92px,15vw) 0'><div class='w g g1' style='grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:88px;align-items:center'><div class='p' style='height:min(560px,88vw);border-radius:40px'>{im('toertchen-papaya', '40% 50%', (1.25, '43% 35%'))}</div><div><h2>Erst kosten, dann bestellen</h2><p style='font-size:19px;margin:18px 0 28px;max-width:500px'>Jede Füllung gibt es als kleines Törtchen für 5,80 €. Drei davon auf einem Teller, dazu Kaffee, und die Entscheidung fällt von allein.</p><span class='b wt'>Törtchen für heute zurücklegen</span></div></div></div></div>
+<div class='w sec'><h2 style='margin-bottom:34px'>So läuft es</h2><div class='g g1' style='grid-template-columns:repeat(3,minmax(0,1fr));gap:30px 56px'>{''.join(f"<div style='border-top:2px solid var(--i);padding-top:20px'><h3>{a}</h3><p style='margin-top:8px'>{b}</p></div>" for a, b in (("Drei Tage vorher", "So viel Zeit brauchen Biskuit und Creme. Für Zuckerrosen sind es zehn Tage."), ("20 € vorab", "Damit kaufen wir ein. Den Rest bezahlen Sie, wenn Sie die Torte sehen."), ("Abholen oder bringen lassen", "Bis 15 Kilometer fahren wir selbst, die Torte steht auf der Rückbank.")))}</div></div>
+<div class='w sec'><div class='g g1' style='grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;align-items:center;gap:32px;background:var(--g);border-radius:40px;padding:min(48px,7vw)'><div><h2 style='font-size:min(42px,8.4vw)'>Ostwall 48, Krefeld</h2><p style='margin-top:8px'>Zum Einladen dürfen Sie direkt vor der Tür halten.</p></div><div><b>Dienstag bis Samstag</b> 9–18 Uhr<br><b>Sonntag</b> 11–17 Uhr</div><span class='b wt'>{sv('o')}Weg zu uns</span></div></div>{FT}{bar('Torten für zwölf', 'Sa, 20. März')}
+<style>.hg{{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:56px;align-items:center;padding-right:0}}.ht{{padding:0 0 60px}}.hb{{height:760px;border-radius:380px 0 0 0;overflow:hidden}}.bd{{position:relative;margin-top:-66px}}.bd .mb{{margin-right:64px}}.bu{{padding-top:28px}}.tg{{display:inline-flex;flex-direction:row;gap:10px}}.ho2{{align-items:baseline;margin-bottom:34px;flex-wrap:wrap}}@media(max-width:500px){{.hg{{display:block;padding:0}}.ht{{padding:8px 16px 26px}}.ht p{{font-size:17px!important;margin:12px 0 22px!important}}.hb{{height:400px;border-radius:200px 200px 0 0;margin:0 16px}}.bd{{margin-top:-40px}}.bd .mb{{margin-right:16px}}.bu .b{{display:none}}.bu{{padding-top:18px}}}}</style>"""
+
+leer = f"<div><div class='vi vh' style='display:grid;place-items:center;text-align:center;padding:30% 14px 0;background:var(--y)'><span style='line-height:1.4'><span class='rd' style='background:#fff;margin:0 auto 14px'>{sv('p')}</span><b>Foto oder Skizze anhängen</b></span></div><h3 style='margin-top:18px'>Ihre eigene Idee</h3><p class='sm mu' style='margin-top:3px'>Antwort mit Preis bis morgen Abend</p></div>"
+torten = f"""<div style='background:var(--p);padding-bottom:44px'>{kopf('Torten')}<div class='w' style='padding-top:10px'><h1 style='font-size:min(80px,11.4vw)'>Für zwölf, am 20. März</h1><div class='fl sp fz'>{pillen(['Alle', 'Geburtstag', 'Taufe', 'Jubiläum', 'Einschulung'], 'Alle')}<a class='de'>Tag oder Gäste ändern</a></div></div></div>
+<div class='w' style='padding-top:min(56px,9vw)'><div class='vt'>{''.join(karte(x) for x in F)}{leer}</div></div>
+<div class='w sec'><div class='g g1' style='grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:26px;background:var(--y);border-radius:40px;padding:min(44px,7vw)'><div><h2 style='font-size:min(40px,8vw)'>Mehrere Etagen für die Hochzeit</h2><p style='margin-top:8px;font-size:18px'>Dafür nehmen wir uns eine Stunde Zeit, mit Probieren am Tisch.</p></div><span class='b wt'>Probiertermin ansehen</span></div></div>{FT}{bar('Tag oder Gäste ändern')}
+<style>.fz{{margin-top:26px;flex-wrap:wrap}}</style>"""
+
+FUELL = [("Mango", "fruchtig, wie auf dem Foto"), ("Himbeere", "säuerlich, ohne Mango"), ("Zitrone", "frisch, mit Quark")]
+torte = f"""{kopf('Torten', hell=1)}<div class='w' style='padding-top:12px'><div class='g g1' style='grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:80px;align-items:center'><div class='tb'><div class='vi' style='height:min(800px,112vw)'>{im('torte-blutorange', '50% 74%', (1.12, '50% 66%'))}</div><span class='sc'>Für Tilda, 7</span></div>
+<div class='hw'><h1 style='font-size:min(84px,13vw)'>Blutorange</h1><p style='font-size:20px;margin:14px 0 26px'>Zwei lockere Böden, geschlagene Sahne und Mango, die langsam über den Rand läuft. Obenauf Blutorange und Erdbeere.</p><h3 style='margin-bottom:12px'>Welche Füllung?</h3><div class='g g1' style='grid-template-columns:repeat(3,minmax(0,1fr));gap:10px'>{''.join(f"<span class='c {'on' if not i else ''}' style='min-height:80px;border-radius:26px;padding:6px 10px'>{a}<small>{b}</small></span>" for i, (a, b) in enumerate(FUELL))}</div>
+<h3 style='margin:26px 0 12px'>Was soll daraufstehen?</h3><div class='fl' style='height:60px;border-radius:26px;background:var(--g);padding:0 22px;font-size:18px;justify-content:space-between'><span>Für Tilda, 7</span><span class='mu pr'>plus {eu(SCHRIFT)}</span></div>
+<div class='fl sp de' style='margin-top:34px'><span><span class='n' style='font-size:52px'>{eu(MIT)}</span><br><span class='mu'>24 cm, zwölf Stücke, mit Schriftzug</span></span><span class='b gr'>Diese Torte bestellen</span></div></div></div></div>
+<div style='padding-top:min(72px,12vw)'><div class='w'><h2 style='margin-bottom:22px;font-size:min(40px,8.4vw)'>Kommen doch mehr?</h2></div><div class='br'>{band()}</div></div>
+<div class='w' style='padding-top:min(72px,12vw)'><div class='g g1' style='grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px 80px'><div style='border-top:2px solid var(--i);padding-top:20px'><h3>Was drin ist</h3><p style='margin-top:8px'><b>Weizen</b>mehl, <b>Ei</b>, Zucker, <b>Sahne</b>, Mango, Blutorange, Erdbeere, <b>Butter</b>, Vanille. <span class='mu'>Allergene sind fett gedruckt.</span></p></div><div style='border-top:2px solid var(--i);padding-top:20px'><h3>Bis zum Fest</h3><p style='margin-top:8px'>Im Kühlschrank bis zum nächsten Abend frisch. Eine halbe Stunde vor dem Anschneiden herausnehmen.</p></div></div></div>
+<div class='w sec'><h2 style='margin-bottom:26px;font-size:min(40px,8.4vw)'>Passt dazu</h2><div class='pd'>{''.join(f"<div class='fl' style='gap:14px'><div class='p' style='width:76px;height:76px;border-radius:38px 38px 14px 14px;flex:none'>{im(f, *l)}</div><span class='sm' style='flex:1;line-height:1.35'><b>{a}</b><br><span class='pr'>{eu(c)}</span></span><span class='rd'>{sv('p')}</span></div>" for a, c, f, l in (("Buchstabenkerzen", 6.5, 'birthday-cake', ('30% 30%', (1.6, '30% 30%'))), ("Zwölf Muffins", 26.0, 'dessert', ('50% 50%',)), ("Ein Törtchen zum Kosten", 5.8, 'toertchen-papaya', ('43% 35%', (2.4, '43% 34%')))))}</div></div>{FT}{bar('Diese Torte bestellen', eu(MIT))}
+<style>.tb{{position:relative}}.sc{{position:absolute;left:50%;bottom:26px;transform:translateX(-50%) rotate(-2deg);background:#fff;border-radius:20px;padding:12px 30px;font:600 34px/1.2 'Playfair Display';color:var(--r);white-space:nowrap;box-shadow:0 10px 24px #1f332833}}.br .mb{{margin-right:64px}}.pd{{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 56px}}@media(max-width:500px){{.sc{{font-size:25px;bottom:16px}}.br .mb{{margin-right:16px}}.pd{{grid-template-columns:minmax(0,1fr)}}.hw .g1 .c{{min-height:64px!important}}}}</style>"""
+
+
+def feld(a, b, br=""): return f"<div style='{br}'><b>{a}</b><div style='height:60px;border-radius:26px;background:var(--g);display:flex;align-items:center;padding:0 22px;margin-top:6px;font-size:18px'>{b}</div></div>"
+
+
+WO = [("Mi", "17.", ""), ("Do", "18.", ""), ("Fr", "19.", "voll"), ("Sa", "20.", "noch 3"), ("So", "21.", "")]
+def zeile(a, b, c): return f"<div class='fl sp' style='padding:9px 0;align-items:flex-start;gap:20px'><span><b>{a}</b>{f'<br><span class=mu>{b}</span>' if b else ''}</span><span class='pr'>{c}</span></div>"
+
+
+ende = f"""{kopf('', hell=1)}<div class='w hw' style='padding-top:12px'><div class='g g1' style='grid-template-columns:minmax(0,1fr) 600px;gap:80px;align-items:start'><div><h1 style='font-size:min(76px,11.2vw)'>Wann ist das Fest?</h1><div class='ta'>{''.join(f"<span class='c {'on' if b == '20.' else 'zu' if c == 'voll' else ''}' style='min-height:104px;border-radius:28px;padding:6px 4px'>{a}<span class='n' style='font-size:min(34px,7vw)'>{b}</span><small>{c or 'frei'}</small></span>" for a, b, c in WO)}</div>
+<h2 style='font-size:min(36px,7.6vw);margin:min(48px,10vw) 0 16px'>Wie kommt sie zu Ihnen?</h2><div class='g g1' style='grid-template-columns:repeat(2,minmax(0,1fr));gap:10px'><span class='c' style='min-height:80px'>Ich hole sie ab<small>ab 10 Uhr, Ostwall 48</small></span><span class='c on' style='min-height:80px'>Bitte bringen<small>zwischen 11 und 12 Uhr, {eu(WEG)}</small></span></div>
+<h2 style='font-size:min(36px,7.6vw);margin:min(48px,10vw) 0 16px'>Wohin?</h2><div class='g g1' style='grid-template-columns:repeat(2,minmax(0,1fr));gap:18px'>{feld('Name', 'Ruth Kaminski')}{feld('Straße und Hausnummer', 'Musterweg 7, 47800 Krefeld')}{feld('E-Mail für die Bestätigung', 'ruth@beispiel.de')}{feld('Handy für den Fahrer', '0170 555 01 87')}</div></div>
+<div class='kt'><div class='vi' style='height:min(340px,72vw);border-radius:300px 300px 28px 28px'>{im('torte-blutorange', '50% 52%')}</div><h2 style='font-size:min(36px,7.4vw);margin:24px 14px 12px'>Samstag, 20. März</h2>{zeile('Blutorange, 24 cm', 'zwölf Stücke, Füllung Mango', eu(PREIS))}{zeile('Schriftzug', 'Für Tilda, 7', eu(SCHRIFT))}{zeile('Bringen', 'zwischen 11 und 12 Uhr', eu(WEG))}<div class='fl sp' style='align-items:baseline;border-top:2px solid #fff;margin-top:12px;padding-top:16px'><span class='n' style='font-size:25px'>Zusammen</span><span class='n' style='font-size:46px'>{eu(SUMME)}</span></div><p style='margin-top:6px'>Heute {eu(AN)}, bei der Übergabe {eu(SUMME - AN)}.</p><span class='b gr de' style='width:100%;margin-top:22px;display:flex'>Zahlungspflichtig bestellen</span><p class='sm' style='margin-top:16px'>Kostenlos ändern oder absagen bis Mittwoch, 17. März. Danach behalten wir die 20 €.</p></div></div></div>{FT}{bar('Zahlungspflichtig bestellen', eu(SUMME))}
+<style>.ta{{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:28px}}.kt{{background:var(--p);border-radius:320px 320px 44px 44px;padding:22px 22px 32px}}.kt>*:not(.vi){{margin-left:14px;margin-right:14px}}.kt .b{{width:calc(100% - 28px)!important}}@media(max-width:500px){{.ta{{gap:6px}}.kt{{border-radius:190px 190px 32px 32px;padding:12px 12px 24px}}.kt>*:not(.vi){{margin-left:8px;margin-right:8px}}}}</style>"""
+
+PUNKTE = [("Torten", "sieben Sorten, für 8 bis 20 Gäste"), ("Anlässe", "Geburtstag, Taufe, Hochzeit"), ("Stück für heute", "Törtchen und Kuchen im Laden"), ("So läuft es", "drei Tage vorher, 20 € vorab"), ("Die Konditorei", "Ostwall 48, Krefeld")]
+def mini(xs, sp, h): return f"<div class='g' style='grid-template-columns:repeat({sp},minmax(0,1fr));gap:20px 14px'>" + "".join(f"<div style='text-align:center'><div class='vi' style='height:{h}px;border-radius:100px 100px 18px 18px'>{bild(x)}</div><p style='font-size:14px;margin-top:8px;line-height:1.3'><b>{x}</b><br><span class='pr'>ab {eu(F[x][0][0])}</span></p></div>" for x in xs) + "</div>"
+
+
+menu_d = f"""<div style='height:1000px;overflow:hidden;position:relative'>{home}<div style='position:absolute;inset:0;background:#1f332855'></div><div style='position:absolute;left:24px;top:24px;width:1140px;background:#fff;border-radius:48px;padding:22px 40px 40px 24px'><div class='fl' style='gap:18px'><span class='b hl'>{sv('x')}Schließen</span><span class='lg'>Konditorei Voss</span></div><div class='g' style='grid-template-columns:minmax(0,1fr) 560px;gap:48px;margin-top:34px'><div style='padding-left:14px'>{''.join(f"<div style='padding:12px 0'><span class='n' style='font-size:42px'>{a}</span><br><span class='mu'>{b}</span></div>" for a, b in PUNKTE)}</div><div><h3 style='margin-bottom:16px'>Welche Torte?</h3>{mini([x for x in F if x != 'Schokolade'], 3, 184)}</div></div></div></div>"""
+
+
+def menu_m(op):
+    r = ""
+    for i, (a, b) in enumerate(PUNKTE):
+        auf = op and i == 0
+        r += f"<div style='{'background:var(--g);border-radius:30px;padding:4px 14px 18px;margin:0 -6px 8px' if auf else ''}'><div class='fl' style='min-height:74px'><span style='flex:1;line-height:1.35'><span class='n' style='font-size:29px'>{a}</span><br><span class='sm mu'>{b}</span></span>{sv('n' if auf else 'd' if i < 1 else 'r')}</div>{mini([x for x in F if x != 'Schokolade'], 3, 118) if auf else ''}</div>"
+    return f"<div style='min-height:844px;padding:18px 16px 24px'><div class='fl sp' style='margin-bottom:14px'><span class='b hl'>{sv('x')}Schließen</span><span class='lg' style='font-size:22px'>Konditorei Voss</span></div>{r}" + ("" if op else f"<div style='background:var(--p);border-radius:30px;padding:20px;margin-top:22px'><h3>Samstag, 20. März</h3><p style='margin:4px 0 14px'>noch drei Torten möglich</p><span class='b' style='width:100%'>Torte aussuchen</span></div>") + "</div>"
+
+
+run("C-tortenvitrine", CSS, [("1-startseite", home), ("2-torten", torten), ("3-torte", torte), ("4-bestellen", ende)], menu_d, [menu_m(0), menu_m(1)], rahmen="#cddab4")
