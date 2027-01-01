@@ -2669,3 +2669,11 @@ def product_story(product) -> str:
     Höhe» сюда нельзя: это габариты посылки, а не товара."""
     images = [i.get("url") if isinstance(i, dict) else i for i in product.images or []]
     return images[-1] if len(images) > 1 else ""
+
+
+@register.filter
+def any_priced(items) -> bool:
+    """FB-34.70.0: § 312j BGB — есть ли платное среди того, что гость может выбрать."""
+    from apps.core import legal_buttons
+
+    return legal_buttons.any_priced(items)

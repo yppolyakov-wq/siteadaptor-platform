@@ -1,4 +1,4 @@
-{% load i18n attribution %}
+{% load i18n attribution siteui %}
 {% comment %}Багфикс 2026-07-27: динамическая часть страницы слотов РЕСУРСА
 (ресторан «Tisch», групповые курсы) — календарь, навигация по дням, сетка
 времён, форма брони. Полная страница (booking_slots.html) включает её в
@@ -105,7 +105,7 @@
   {% if deposit_required %}
     <p class="text-sm text-amber-700 bg-amber-50 rounded-lg px-3 py-2">{% blocktrans %}A deposit of {{ deposit_eur }} € is required — you'll pay securely in the next step.{% endblocktrans %}</p>
   {% endif %}
-  <button type="submit" class="w-full text-white rounded-lg px-4 py-3 font-medium hover:opacity-90" style="background: var(--accent);">{% if deposit_required or service.price_cents %}{% trans "Zahlungspflichtig buchen" %}{% else %}{% trans "Book now" %}{% endif %}</button>
+  <button type="submit" class="w-full text-white rounded-lg px-4 py-3 font-medium hover:opacity-90" style="background: var(--accent);">{% if deposit_required or service.price_cents or extras|any_priced %}{% trans "Zahlungspflichtig buchen" %}{% else %}{% trans "Book now" %}{% endif %}</button>
   {% include "storefront/_privacy_note.html" %}
 </form>
 {% elif slots %}

@@ -1,4 +1,4 @@
-{% load i18n %}{% comment %}FB-34.60.10.4: выбор, «Wer kommt?» и «Ihr Abend» по часам. Поля формы — общий кусок.{% endcomment %}{% blocktrans count n=party asvar guests %}{{ n }} Gast{% plural %}{{ n }} Gäste{% endblocktrans %}
+{% load i18n siteui %}{% comment %}FB-34.60.10.4: выбор, «Wer kommt?» и «Ihr Abend» по часам. Поля формы — общий кусок.{% endcomment %}{% blocktrans count n=party asvar guests %}{{ n }} Gast{% plural %}{{ n }} Gäste{% endblocktrans %}
 <p hidden data-box-status>{{ day|date:"l, j. E" }}{% if selected %}, {{ selected.0|time:"H:i" }}{% endif %}, {{ guests }}. {% if selected %}{% trans "Das Formular folgt." %}{% elif not slots %}{% trans "No free slots on this day — try another date." %}{% else %}{% trans "Wählen Sie noch eine Uhrzeit." %}{% endif %}</p>
 <div class="ab-sky ab-head ab-head-pick">
   <h1 class="ab-title">{% if selected %}{% include "storefront/abend/_tag.html" %}, {% blocktrans with t=selected.0|time:"H:i" %}{{ t }} Uhr{% endblocktrans %}, {{ guests }}{% else %}{% trans "Wann dürfen wir Sie erwarten?" %}{% endif %}</h1>
@@ -17,7 +17,7 @@
     <dl class="ab-plan"><div><dt>{{ selected.0|time:"H:i" }}</dt><dd><b>{% trans "Wir erwarten Sie" %}</b><br>{{ guests }}</dd></div>{% if evening.band %}<div><dt>{{ selected.1|time:"H:i" }}</dt><dd>{% trans "Bis dahin gehört der Tisch Ihnen" %}</dd></div>{% endif %}</dl>
     {% if no_show_terms %}<p class="ab-hint" data-no-show-terms>{% trans "Nach wiederholtem Nichterscheinen bitten wir bei Online-Buchungen um eine Anzahlung." %}</p>{% endif %}
     {% if deposit_required %}<p class="ab-hint"><b>{% blocktrans %}A deposit of {{ deposit_eur }} € is required — you'll pay securely in the next step.{% endblocktrans %}</b></p>{% endif %}
-    <button type="submit" form="sk-book" class="lf-btn ab-big">{% if deposit_required %}{% trans "Zahlungspflichtig buchen" %}{% elif evening.request_only %}{% trans "Tisch anfragen" %}{% else %}{% trans "Tisch reservieren" %}{% endif %}</button>
+    <button type="submit" form="sk-book" class="lf-btn ab-big">{% if deposit_required or extras|any_priced %}{% trans "Zahlungspflichtig buchen" %}{% elif evening.request_only %}{% trans "Tisch anfragen" %}{% else %}{% trans "Tisch reservieren" %}{% endif %}</button>
     <p class="ab-hint">{% trans "Mit E-Mail-Adresse bekommen Sie eine Bestätigung." %}</p>
   </section>
 </div>{% endif %}

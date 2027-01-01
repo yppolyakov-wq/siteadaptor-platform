@@ -1,4 +1,4 @@
-{% load i18n attribution %}
+{% load i18n attribution siteui %}
 {% comment %}UA3-2: ШАГ SUBMIT buy-box услуги — POST-форма брони выбранного слота.
 Разметка 1:1 из service_slots.html; action — из контракта (sellable.submit_url =
 storefront-service-book, паритет-замок test_buybox_parity). Включается ТОЛЬКО через
@@ -53,6 +53,6 @@ storefront/_buybox.html при sellable.buybox_ready (= выбранный ?slot
   {% if deposit_required %}<p class="text-xs text-gray-500" data-cancel-terms>{% blocktrans with h=service.cancel_window_hours %}Kostenlos stornierbar bis {{ h }} Std. vorher{% endblocktrans %}{% if service.late_cancel == "keep_deposit" %} · {% trans "danach Anzahlung einbehalten" %}{% else %} · {% trans "danach erstattet" %}{% endif %}.</p>{% endif %}
   {% if no_show_terms %}<p class="text-xs text-gray-500" data-no-show-terms>{% trans "Nach wiederholtem Nichterscheinen bitten wir bei Online-Buchungen um eine Anzahlung." %}</p>{% endif %}
   {% if deposit_required %}{% blocktrans asvar dep_note %}A deposit of {{ deposit_eur }} € is required — you'll pay securely in the next step.{% endblocktrans %}{% endif %}
-  {% if service.price_cents or deposit_required %}{% trans "Zahlungspflichtig buchen" as sub_label %}{% else %}{% trans "Book now" as sub_label %}{% endif %}
+  {% if service.price_cents or day_price_eur or deposit_required or extras|any_priced %}{% trans "Zahlungspflichtig buchen" as sub_label %}{% else %}{% trans "Book now" as sub_label %}{% endif %}
   {% include "storefront/_buybox_contact.html" with submit_label=sub_label deposit_note=dep_note %}
 </form>

@@ -1,4 +1,4 @@
-{% load i18n attribution %}{% comment %}FB-34.20.4: бронь стола на одной странице. Поля формы и адрес — те же, что в
+{% load i18n attribution siteui %}{% comment %}FB-34.20.4: бронь стола на одной странице. Поля формы и адрес — те же, что в
 `_booking_slots_box.html` (общая страница брони); здесь другой только вид и пожелания кнопками.{% endcomment %}
 <p hidden data-box-status>{{ day|date:"l, j. E" }}{% if selected %}, {{ selected.0|time:"H:i" }}{% endif %}, {% blocktrans count n=party %}{{ n }} Person{% plural %}{{ n }} Personen{% endblocktrans %}. {% if selected %}{% trans "Das Formular folgt." %}{% elif not slots %}{% trans "No free slots on this day — try another date." %}{% else %}{% trans "Wählen Sie noch eine Uhrzeit." %}{% endif %}</p>
 {% if slot_gone %}<p class="sk-alert" role="alert">{% trans "This slot is no longer available. Please pick another." %}</p>{% endif %}
@@ -38,7 +38,7 @@
   </ul>
   {% if no_show_terms %}<p class="sk-note" data-no-show-terms>{% trans "Nach wiederholtem Nichterscheinen bitten wir bei Online-Buchungen um eine Anzahlung." %}</p>{% endif %}
   {% if deposit_required %}<p class="text-sm text-amber-700 bg-amber-50 rounded-lg px-3 py-2 mt-3">{% blocktrans %}A deposit of {{ deposit_eur }} € is required — you'll pay securely in the next step.{% endblocktrans %}</p>{% endif %}
-  <button type="submit" form="sk-book" class="sk-btn w-full mt-5">{% if deposit_required %}{% trans "Zahlungspflichtig buchen" %}{% else %}{% trans "Tisch reservieren" %}{% endif %}</button>
+  <button type="submit" form="sk-book" class="sk-btn w-full mt-5">{% if deposit_required or extras|any_priced %}{% trans "Zahlungspflichtig buchen" %}{% else %}{% trans "Tisch reservieren" %}{% endif %}</button>
   {% else %}
   <h2 class="sk-sum-title" id="sk-sum">{% blocktrans count n=party %}{{ n }} Person{% plural %}{{ n }} Personen{% endblocktrans %}</h2>
   <p class="sk-sum-line">{{ day|date:"l, j. E" }}</p>
