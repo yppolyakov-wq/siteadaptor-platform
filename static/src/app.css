@@ -4844,7 +4844,7 @@ html:not(.dark) :is([data-sf-look="burger"], [data-sf-look="sushi"], [data-sf-lo
 .sw-visit { display: grid; gap: 1.25rem; margin-bottom: 2.5rem; color: var(--sp-ink); }
 .sw-visit .sw-small { margin: 0 0 .5rem; color: var(--sp-link); }
 .sw-menu-row { display: grid; gap: .625rem; padding-block: .875rem; }
-.sw-menu-name { display: inline-flex; align-items: center; min-height: 44px; font-family: var(--font-head); font-size: 1.5rem; font-weight: 700; letter-spacing: -.03em; color: var(--sp-ink); overflow-wrap: anywhere; }
+.sw-menu-name { display: inline-flex; align-items: center; min-height: 44px; font-family: var(--font-head); font-size: 1.5rem; font-weight: 700; letter-spacing: -.03em; color: var(--sp-ink); overflow-wrap: anywhere; hyphens: auto; }
 .sw-menu-name:hover { text-decoration: underline; text-underline-offset: 5px; }
 .sw-menu-pics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .sw-menu-pics .sw-pic { --sw-big: 44px; height: 84px; aspect-ratio: auto; border-radius: 18px; }

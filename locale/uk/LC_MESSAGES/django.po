@@ -44206,9 +44206,6 @@ msgstr "Торкніться фото й побачите час і ціну."
 msgid "Wann haben Sie %(n)s Minuten?"
 msgstr "Коли у вас є %(n)s хвилин?"
 
-msgid "Was passt zu Ihnen?"
-msgstr "Що вам підходить?"
-
 msgid "Zeigen Sie auf ein Bild. Was dazugehört, wie lange es dauert und was es kostet, steht direkt daneben."
 msgstr "Покажіть на фото. Що входить, скільки триває й скільки коштує, написано поруч."
 

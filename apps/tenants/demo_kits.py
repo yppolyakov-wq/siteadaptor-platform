@@ -26180,18 +26180,18 @@ _BRIDE_WORKS = [
         "Marlen",
     ),
     (
-        "Hoher Knoten mit Blüten",
-        "Für Kleider mit Spitze und hohem Ausschnitt. Ab Schulterlänge.",
-        "braut-bluetenkranz",
-        0,
-        "",
-        "Jule",
-    ),
-    (
         "Geflochtener Knoten",
         "Für schulterfreie und rückenfreie Kleider. Ab Schulterlänge.",
         "hairstyle",
         1,
+        "",
+        "Jule",
+    ),
+    (
+        "Hoher Knoten mit Blüten",
+        "Für Kleider mit Spitze und hohem Ausschnitt. Ab Schulterlänge.",
+        "braut-bluetenkranz",
+        0,
         "",
         "Jule",
     ),
@@ -26256,7 +26256,14 @@ KITS["haarnadel"] = _bride_kit()
 _NAIL_SERVICES = [
     ("Gellack", 60, "42", "Ist sofort trocken.", "", {"skills": ["Mai", "Rieke"]}),
     ("Maniküre mit Lack", 45, "32", "Trocknet an der Luft.", "", {"skills": ["Mai", "Rieke"]}),
-    ("French", 75, "48", "Mit weißer Spitze.", "", {"skills": ["Mai"]}),
+    (
+        "Gellack mit Blüten",
+        75,
+        "50",
+        "Zwei Nägel bemalen wir von Hand.",
+        "",
+        {"skills": ["Rieke"]},
+    ),
     ("Verlängern mit Gel", 120, "72", "In der Form, die Sie möchten.", "", {"skills": ["Rieke"]}),
     ("Verstärken mit Gel", 90, "58", "Auf dem eigenen Nagel.", "", {"skills": ["Rieke"]}),
     ("Auffüllen", 90, "52", "Wenn das Gel herausgewachsen ist.", "", {"skills": ["Rieke"]}),
@@ -26300,9 +26307,9 @@ _NAIL_WORKS = [
     ),
     (
         "Kleine Blüten",
-        "Gellack in Milchweiß. Das Bemalen nehmen Sie bei der Buchung dazu.",
+        "Milchweiß, dazu zwei bemalte Nägel.",
         "naegel-malerei",
-        0,
+        2,
         "",
         "Rieke",
     ),
@@ -26339,7 +26346,7 @@ def _nails_kit() -> DemoKit:
         "können Sie sich auch noch an der Farbwand.",
         hero_image_kw="naegel-feile-hell",
         about_title="Ist noch etwas drauf?",
-        about_text="Alten Lack abzulösen braucht Zeit. Nehmen Sie es bei der Buchung dazu, dann "
+        about_text="Altes Gel abzulösen braucht Zeit. Nehmen Sie es bei der Buchung dazu, dann "
         "warten Sie nicht, und die nächste Kundin auch nicht.",
         services=_NAIL_SERVICES,
         collections=_NAIL_COLLECTIONS,

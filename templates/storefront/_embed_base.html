@@ -15,7 +15,7 @@ G10: минимальный шаблон для встраивания брон�
     body { font-family: ui-sans-serif, system-ui, sans-serif; background: transparent; }
   </style>
 </head>
-<body class="text-gray-900 antialiased"{% if storefront_layout %} data-sf-layout="{{ storefront_layout }}"{% endif %}>
+<body class="text-gray-900 antialiased"{% if storefront_layout %}{% if storefront_look %} data-sf-look="{{ storefront_look }}"{% endif %} data-sf-layout="{{ storefront_layout }}"{% endif %}>
   {% include "storefront/_demo_banner.html" %}
   <main class="max-w-3xl mx-auto p-4">
     {% block content %}{% endblock %}

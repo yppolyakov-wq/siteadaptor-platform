@@ -323,6 +323,13 @@ def test_theme_brings_only_colours_and_type(kit, look):
     family = next(f for f in sitetemplates.LOOK_FAMILIES if f["key"] == look)
     assert family["layout"] == KEY and look not in sitetemplates.SALON_LAYOUTS
     assert (demo_kits.KITS[kit].look, demo_kits.KITS[kit].bundle) == (look, KEY)
+    tenant = TenantFactory(business_type="friseur")
+    demo_kits.apply_kit(tenant, kit)
+    tenant.refresh_from_db()
+    # виджет на чужом сайте берёт цвета той же темы, что и сайт
+    for query in ("", "?embed=1"):
+        response = _get(views.termin_index, tenant, "/termin/", query)
+        assert f'data-sf-look="{look}" ' in response.content.decode(), query
 
 
 def test_bride_books_trial_and_wedding_day_one_by_one():
@@ -346,6 +353,8 @@ def test_service_named_like_the_work_is_not_written_twice(salon, shop):
     # длина с фото остаётся, пустой строки над минутами нет
     assert "Ombré" not in facts["Ombré"] and "Bis zur Taille" in facts["Ombré"]
     assert "<br>" not in facts["Schnitt"] and "<br>" in facts["Ombré"]
+    page = _one(salon, Work.objects.get(title="Ombré"))
+    assert "Ombré: Ombré" not in page
 
 
 @pytest.mark.parametrize("shared", [False, True])

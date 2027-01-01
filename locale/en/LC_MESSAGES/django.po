@@ -43765,9 +43765,6 @@ msgstr "Tap a picture to see time and price."
 msgid "Wann haben Sie %(n)s Minuten?"
 msgstr "When do you have %(n)s minutes?"
 
-msgid "Was passt zu Ihnen?"
-msgstr "What suits you?"
-
 msgid "Zeigen Sie auf ein Bild. Was dazugehört, wie lange es dauert und was es kostet, steht direkt daneben."
 msgstr "Point at a picture. What is included, how long it takes and what it costs is right next to it."
 

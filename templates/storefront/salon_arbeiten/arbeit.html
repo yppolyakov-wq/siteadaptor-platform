@@ -2,7 +2,7 @@
 {% load i18n siteui %}
 {% comment %}FB-34.50.13: одна работа — цена по длине, кто сделал, когда свободно, похожие. Запись получает работу с собой (`?arbeit=`).{% endcomment %}
 {% block title %}{{ w.title }} — {{ request.tenant.name }}{% endblock %}
-{% block meta_description %}{% if w.text %}{{ w.text|truncatechars:155 }}{% else %}{{ w.title }}: {{ w.name }}, {{ request.tenant.name }}{% endif %}{% endblock %}
+{% block meta_description %}{% if w.text %}{{ w.text|truncatechars:155 }}{% else %}{{ w.title }}{% if w.name != w.title %}: {{ w.name }}{% endif %}, {{ request.tenant.name }}{% endif %}{% endblock %}
 {% block content %}{% url 'storefront-service-slots' w.service.pk as slots %}
 <div class="sw-page">
 <a href="{% url 'storefront-arbeiten' %}{% if kind.key %}?art={{ kind.key|urlencode }}{{ tail }}{% elif tail %}?{{ tail|slice:"1:" }}{% endif %}" class="sp-back"><span>← {% trans "Alle Arbeiten" %}{% if kind.key %}: <span{% if kind.name_lang %} lang="{{ kind.name_lang }}"{% endif %}>{{ kind.name }}</span>{% endif %}</span></a>
@@ -12,7 +12,7 @@
     <h1 class="sp-title" id="sw-titel"{% if w.title_lang %} lang="{{ w.title_lang }}"{% endif %}>{{ w.title }}</h1>
     {% if w.text %}<p class="sp-intro"{% if w.text_lang %} lang="{{ w.text_lang }}"{% endif %}>{{ w.text }}</p>{% endif %}
     {% include "storefront/salon_arbeiten/_angaben.html" with c=w %}{% if not w.own_time %}{% include "storefront/salon_arbeiten/_frei.html" with c=w %}{% endif %}
-    {% if lengths and not w.request %}<h2 class="sw-small" id="sw-laenge">{% trans "Was passt zu Ihnen?" %}</h2>
+    {% if lengths and not w.request %}<h2 class="sw-small" id="sw-laenge">{% trans "Variante wählen" %}</h2>
     <ul role="list" class="sw-lengths" aria-labelledby="sw-laenge">{% for l in lengths %}<li><a href="{{ slots }}{{ l.query }}" rel="nofollow"{% if l.on_photo %} class="sw-same"{% endif %}><span{% if l.variant_lang %} lang="{{ l.variant_lang }}"{% endif %}>{% if l.variant_name %}{{ l.variant_name }}{% else %}{% trans "Standard" %}{% endif %}</span> {% if l.cents %}<strong>{{ l.price|floatformat:"-2" }} €</strong>{% endif %} <small>{{ l.minutes }} {% trans "Min." %}{% if l.on_photo %} · {% trans "wie im Bild" %}{% endif %}</small></a></li>{% endfor %}</ul>{% endif %}
     <div class="sw-go">{% if w.request %}{% if jobs_active %}<a href="{% url 'storefront-anfrage' %}?betreff={{ w.title|urlencode }}" class="sp-button">{% trans "Request a quote" %}</a>{% elif request.tenant.public_phone %}<a href="tel:{{ request.tenant.public_phone }}" class="sp-button">{{ request.tenant.public_phone }}</a>{% endif %}{% else %}<a href="{{ slots }}{{ book }}" rel="nofollow" class="sp-button">{% trans "So möchte ich es auch" %}</a>{% endif %}
       {% if w.master %}<div class="sw-by">{% if w.master.photo_url %}<img src="{{ w.master.photo_url }}" alt="" width="52" height="52">{% endif %}<div><p>{% blocktrans with name=w.master.name_localized %}von {{ name }} gemacht{% endblocktrans %}</p>{% if w.own_time %}{% include "storefront/salon_arbeiten/_frei.html" with c=w %}{% endif %}</div></div>{% endif %}</div>
