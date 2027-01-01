@@ -1,6 +1,6 @@
 {% load i18n siteui richtext shipping_tags %}{% comment %}FB-34.23: страница хлеба — имя, выбор плитками, кнопка с суммой, «Bestellen bis», состав.
 Поля и адрес формы — те же, что у `_add_to_cart_form.html`; без скриптов выбор работает радиокнопками. Вход: product.{% endcomment %}
-  {% if backplan %}{% include "storefront/backplan/_loaf_def.html" %}{% endif %}<h1 class="tk-h1" data-edit-model="product" data-edit-pk="{{ product.pk }}" data-edit-field="name">{{ product }}</h1>
+  {% if backplan %}{% include "storefront/backplan/_loaf_def.html" %}{% endif %}<h1 class="tk-h1" data-edit-model="product" data-edit-pk="{{ product.pk }}" data-edit-field="name">{% if backplan %}{% lang_name product %}{% else %}{{ product }}{% endif %}</h1>
   {% if review_summary.count %}<a href="#bewertungen" class="inline-flex min-h-[24px] items-center gap-1.5 text-sm"><span aria-hidden="true">★</span><span class="font-semibold">{{ review_summary.avg }}</span> <span class="tk-mute">({{ review_summary.count }})</span></a>{% endif %}
   {% if 'description' not in product_detail_hidden and product_detail_layout != 'tabs' %}<div class="tk-lead" data-sf-section="product_description">{% include "storefront/_product_description.html" %}</div>{% endif %}
   {% if product.price_on_request %}<p class="tk-sum">{% include "storefront/_price_request.html" with p=product %}</p>{% elif not product.has_variants %}

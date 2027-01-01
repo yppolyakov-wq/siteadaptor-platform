@@ -26096,3 +26096,10 @@ COMMIT продажи вариантов (`no_key`). Формы каталога
 - Обязательный выбор за гостя не делаем (соус с молоком).
 - Демо `burger_delivery` (`zwei-haende.`), `sushi_delivery` (`reiskorn.`), `falafel_delivery` (`mit-scharf.`), 5 языков,
   фото CC0. Без миграций. Замки — `apps/tenants/tests/test_fb34_60_themes.py`.
+
+## 2027-01-01 — FB-34.30–34.35: дизайн пекарни B «Backplan» (код, к проверке владельцем)
+Главный вопрос гостя — в какой день прийти за своим хлебом. Главная: «Freitag gibt es Rosinenbrot», неделя таблицей «хлеб × день» от сегодня, хлеб дня,
+«Morgen aus dem Ofen». Витрина — тот же план построчно, строка раскрывается без скриптов (`?brot=`). На странице хлеба первый выбор — день (`?tag=`),
+«Für Freitag zurücklegen» запоминает день без часа (`pickup_choice.remember_day`): часа, которого гость не называл, отмеченным нет. Корзина ищет день, когда есть
+всё, и предлагает часы только этого дня; общего дня нет — говорит прямо. Общее с «Theke» — `apps/catalog/bakery_day.py`, своё — `apps/catalog/backplan_page.py`,
+шаблоны `templates/storefront/backplan/`. Демо — `tiedemann.` (`apps/tenants/demo_backplan.py`). Без миграций. Снимки — `docs/design/fb34-width/backplan/`.

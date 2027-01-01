@@ -373,3 +373,33 @@ def test_confirmation_says_when_to_come():
     _r, resp = _call(orders_views.order_confirmation, _shop(), code=_order().reference_code)
     main = resp.content.decode().split("<main", 1)[1].split("</main>")[0]
     assert "tk-ticket" in main and "Ihre Abholnummer" in main
+
+
+def test_the_chosen_day_is_said_not_only_coloured():
+    rye = _bread("Roggenlaib", (1, 4))
+    html = _cart(_shop(), rye, **{pickup_choice.DAY_KEY: _day(4).isoformat()})
+    head = html.split("data-bp-cart", 1)[1].split("</thead>")[0]
+    now = re.search(r'data-bp-col="([\d-]+)"[^>]*aria-current="true"', head).group(1)
+    assert now == _day(4).isoformat() and head.count("aria-current") == 1
+    assert html.split('data-bp-tabs="', 1)[1].split('"')[0].split() == [
+        _day(1).isoformat(),
+        _day(4).isoformat(),
+    ]
+
+
+def test_plan_has_its_own_heading_and_days_say_what_to_choose():
+    bread = _bread("Roggenlaib", (1,))
+    html = _plan(_shop())
+    assert html.index('<h2 id="bp-plan-t"') < html.index("<h3")
+    legend = _page(_shop(), bread).split("<legend>", 1)[1].split("</legend>")[0]
+    assert "Wann holen Sie ab?" in legend and "Gebacken" in legend
+
+
+def test_untranslated_name_is_marked_german():
+    from django.utils import translation
+
+    _bread("Roggenlaib", (0, 3))
+    _bread("Laugenbrezel")
+    with translation.override("ru"):
+        for html in (_home(_shop()), _plan(_shop())):
+            assert '<span lang="de">' in html

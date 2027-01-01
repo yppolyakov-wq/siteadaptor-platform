@@ -10,8 +10,8 @@ SEO, крошки и блоки владельца — прежние (роди�
 </div>{% endblock %}
 {% block listing_facets %}{% endblock %}
 {% block listing_toolbar %}{% endblock %}
-{% block listing_grid %}{% if bp_plan.rows %}<div role="table" aria-label="{% trans "Was es wann gibt" %}" class="bp-plan" data-bp-plan>
-  <div role="row" class="bp-row bp-kopf"><div role="columnheader" class="bp-name tk-mute text-sm">{% blocktrans with day=bp_plan.days.0.date|date:"l, j. E" %}Woche ab {{ day }}{% endblocktrans %}</div><div role="none" class="bp-cells">{% for d in bp_plan.days %}<div role="columnheader" class="bp-d{% if d.today %} bp-red{% elif d.closed %} bp-zu{% endif %}"{% if d.today %} aria-current="date"{% endif %}>{% include "storefront/backplan/_day.html" %}</div>{% endfor %}</div><div role="columnheader" class="tk-mute text-sm bp-wide text-right">{% trans "Preis" %}</div></div>
+{% block listing_grid %}{% if bp_plan.rows %}<h2 id="bp-plan-t" class="sr-only">{% trans "Was es wann gibt" %}</h2><div role="table" aria-labelledby="bp-plan-t" class="bp-plan" data-bp-plan>
+  <div role="row" class="bp-row bp-kopf"><div role="columnheader" class="bp-name tk-mute text-sm"><span class="sr-only">{% trans "Brot" %}, </span>{% blocktrans with day=bp_plan.days.0.date|date:"l, j. E" %}Woche ab {{ day }}{% endblocktrans %}</div><div role="none" class="bp-cells">{% for d in bp_plan.days %}<div role="columnheader" class="bp-d{% if d.today %} bp-red{% elif d.closed %} bp-zu{% endif %}"{% if d.today %} aria-current="date"{% endif %}>{% include "storefront/backplan/_day.html" %}</div>{% endfor %}</div><div role="columnheader" class="tk-mute text-sm bp-wide text-right">{% trans "Preis" %}</div></div>
   {% for row in bp_plan.rows %}{% if bp_row and row.product == bp_row.product %}{% include "storefront/backplan/_plan_row.html" with picked=True %}{% else %}{% include "storefront/backplan/_plan_row.html" with picked=False %}{% endif %}{% endfor %}
 </div>
 <p class="tk-mute mt-5 text-sm">{% trans "Der Plan gilt jede Woche." %}</p>{% if bp_plan.more %}<p class="mt-3"><a href="?sort=name" class="tk-link">{% trans "Alle Produkte als Liste" %}</a></p>{% endif %}{% endif %}
