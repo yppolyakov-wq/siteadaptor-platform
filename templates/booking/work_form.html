@@ -11,7 +11,9 @@
   {% csrf_token %}
   {% if work %}{% if work.photo_url %}<img src="{{ work.photo_url }}" alt="" width="320" height="240" class="w-full max-w-xs rounded-xl object-cover">{% endif %}<p class="text-sm text-gray-600">{% trans "Für ein anderes Bild legen Sie bitte eine neue Arbeit an: Die Einwilligung gilt für dieses Bild." %}</p>
   {% else %}<div><label for="work-photo" class="block text-sm font-medium mb-1">{% trans "Bild" %} <span aria-hidden="true" class="text-red-700">*</span></label>
-    <input id="work-photo"{% if first_error == "photo" %} autofocus{% endif %} name="photo" type="file" accept="image/*" required{% if errors.photo %} aria-invalid="true" aria-describedby="work-photo-err"{% endif %} class="block w-full text-sm">{% if errors.photo %}<p id="work-photo-err" data-field-error class="mt-1 text-sm text-red-700">{{ errors.photo }}</p>{% endif %}</div>{% endif %}
+    <div class="relative inline-block rounded-lg focus-within:ring-2 focus-within:ring-indigo-600">{% include "catalog/_photo_add_tile.html" with target="photo" %}
+      <input id="work-photo"{% if first_error == "photo" %} autofocus{% endif %} name="photo" type="file" accept="image/*" required tabindex="-1"{% if errors.photo %} aria-invalid="true" aria-describedby="work-photo-err"{% endif %} class="sr-only"></div>
+    {% if errors.photo %}<p id="work-photo-err" data-field-error class="mt-1 text-sm text-red-700">{{ errors.photo }}</p>{% endif %}</div>{% endif %}
 
   <fieldset role="radiogroup" aria-required="true" aria-describedby="work-consent-hint{% if errors.consent %} work-consent-err{% endif %}"{% if errors.consent %} aria-invalid="true"{% endif %}><legend class="text-sm font-medium mb-1">{% trans "Darf das Bild auf Ihre Website?" %} <span aria-hidden="true" class="text-red-700">*</span></legend>
     <p id="work-consent-hint" class="mb-1 text-sm text-gray-600">{% trans "Auch von hinten ist ein Mensch oft zu erkennen. Bei Kindern stimmen die Eltern zu. Heben Sie die Einwilligung auf." %}</p>
