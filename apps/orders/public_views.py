@@ -999,7 +999,7 @@ def cart_bag(request):
 @require_GET
 def cart_menu(request, slug):
     """FB-34.26: товары раздела на выбранный день — в панель меню дизайна «Theke»."""
-    from apps.catalog import backplan_page, theke_page
+    from apps.catalog import backplan_page, theke_page, vitrine_page
     from apps.catalog.models import Category
 
     _require_orders_active(request)
@@ -1007,6 +1007,8 @@ def cart_menu(request, slug):
     page, template = theke_page, "storefront/theke/_menu_rows.html"
     if backplan_page.is_on(cfg, request):  # FB-34.35: «Wann gibt es …?»
         page, template = backplan_page, "storefront/backplan/_menu_rows.html"
+    elif vitrine_page.is_on(cfg, request):  # FB-34.44: «Welche Torte?»
+        page, template = vitrine_page, "storefront/vitrine/_menu_rows.html"
     elif not theke_page.is_on(cfg, request):
         raise Http404
     if ratelimit.hit("cart_menu", ratelimit.client_ip(request), limit=300, window=RL_WINDOW):
@@ -1040,6 +1042,10 @@ def _bag_response(request):
         from apps.catalog import backplan_page
 
         data["day"] = backplan_page.day_words(request)
+    elif look == "vitrine":
+        from apps.catalog import vitrine_page
+
+        data["day"] = vitrine_page.day_words(request)
     response = JsonResponse(data)
     response["Cache-Control"] = "private, no-store"
     return response
@@ -1429,9 +1435,9 @@ def cart_view(request):
     )
     # FB-34.24: дизайн «Theke» — плитки дня и часа, состав в пакете; чужому дизайну — пусто
     # FB-34.34: «Backplan» — сетка корзины и только те дни, когда есть всё
-    from apps.catalog import backplan_page, theke_page
+    from apps.catalog import backplan_page, theke_page, vitrine_page
 
-    for page in (theke_page, backplan_page):
+    for page in (theke_page, backplan_page, vitrine_page):
         ctx.update(
             page.checkout(
                 request,
@@ -2026,7 +2032,7 @@ def order_confirmation(request, code):
     ):
         return HttpResponse(status=429)
     order = get_object_or_404(Order, reference_code=code)
-    from apps.catalog import backplan_page, theke_page
+    from apps.catalog import backplan_page, theke_page, vitrine_page
     from apps.telegram.notify import deep_link_for_page
     from apps.tenants import siteconfig
 
@@ -2038,6 +2044,7 @@ def order_confirmation(request, code):
             "order": order,
             **theke_page.confirmation(request, order, cfg),
             **backplan_page.confirmation(request, order, cfg),
+            **vitrine_page.confirmation(request, order, cfg),
             "just_paid": request.GET.get("paid") == "1",
             # FB-33 D4a: кнопка «Jetzt bezahlen» и тексты вместо неё — одно условие.
             "pay_state": order_payments.pay_state(order, getattr(request, "tenant", None)),

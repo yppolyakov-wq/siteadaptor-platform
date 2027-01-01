@@ -42441,6 +42441,178 @@ msgstr "Nicht alles ist noch da"
 msgid "Davon ist nicht mehr genug da: %(names)s. Bitte nehmen Sie es heraus oder verringern Sie die Menge."
 msgstr "Davon ist nicht mehr genug da: %(names)s. Bitte nehmen Sie es heraus oder verringern Sie die Menge."
 
+#. FB-34 «Tortenvitrine» — граница строк (в интерфейс не выводится)
+msgid "fb33-stack-anchor-fb34c"
+msgstr "fb33-stack-anchor-fb34c"
+
+#: templates/storefront/vitrine/listing.html
+msgid "Torten"
+msgstr "Torten"
+
+#: apps/tenants/sitetemplates.py
+msgid "Tortenvitrine"
+msgstr "Tortenvitrine"
+
+#: apps/tenants/sitetemplates.py
+msgid "Erst die Gäste, dann die Torte: Pistazie, Rosé und Himbeerrot."
+msgstr "Erst die Gäste, dann die Torte: Pistazie, Rosé und Himbeerrot."
+
+#: apps/tenants/sitetemplates.py
+msgid "Gäste und Tag → Torten → Kosten → Laden"
+msgstr "Gäste und Tag → Torten → Kosten → Laden"
+
+#: apps/catalog/vitrine_page.py
+msgid "Diese Torte bestellen"
+msgstr "Diese Torte bestellen"
+
+#: templates/storefront/vitrine/_start.html
+#, python-format
+msgid "%(n)s Gäste, eine Torte"
+msgstr "%(n)s Gäste, eine Torte"
+
+#: templates/storefront/vitrine/_start.html
+msgid "Ihre Gäste, eine Torte"
+msgstr "Ihre Gäste, eine Torte"
+
+#: templates/storefront/vitrine/_start.html
+msgid "Sagen Sie uns, wie viele kommen. Größe und Preis stehen sofort fest."
+msgstr "Sagen Sie uns, wie viele kommen. Größe und Preis stehen sofort fest."
+
+#: templates/storefront/vitrine/_home_list.html
+msgid "Alle ansehen"
+msgstr "Alle ansehen"
+
+#: templates/storefront/vitrine/listing.html
+msgid "Anlass"
+msgstr "Anlass"
+
+#: templates/storefront/vitrine/listing.html
+msgid "Außerdem bei uns"
+msgstr "Außerdem bei uns"
+
+#: templates/storefront/vitrine/_idea.html
+msgid "Beschreiben Sie uns Ihre Torte"
+msgstr "Beschreiben Sie uns Ihre Torte"
+
+#: templates/storefront/vitrine/_cart_notes.html
+msgid "Das gibt es nicht am selben Tag. Nehmen Sie bitte eines heraus oder bestellen Sie zweimal."
+msgstr "Das gibt es nicht am selben Tag. Nehmen Sie bitte eines heraus oder bestellen Sie zweimal."
+
+#: templates/storefront/vitrine/_form.html
+#, python-format
+msgid "Der größte reicht für %(n)s Gäste. Für mehr nehmen Sie zwei."
+msgstr "Der größte reicht für %(n)s Gäste. Für mehr nehmen Sie zwei."
+
+#: templates/storefront/vitrine/_start.html
+msgid "Einfach so"
+msgstr "Einfach so"
+
+#: templates/storefront/vitrine/_idea.html
+msgid "Foto oder Skizze anhängen"
+msgstr "Foto oder Skizze anhängen"
+
+#: templates/storefront/vitrine/listing.html
+#, python-format
+msgid "Für %(day)s"
+msgstr "Für %(day)s"
+
+#: templates/storefront/vitrine/listing.html
+#, python-format
+msgid "Für %(n)s Gäste"
+msgstr "Für %(n)s Gäste"
+
+#: templates/storefront/vitrine/listing.html
+#, python-format
+msgid "Für %(n)s, am %(day)s"
+msgstr "Für %(n)s, am %(day)s"
+
+#: templates/storefront/vitrine/_say_head.html
+msgid "Ihre Auswahl"
+msgstr "Ihre Auswahl"
+
+#: templates/storefront/vitrine/_say_bar.html
+msgid "Ihre Auswahl ansehen"
+msgstr "Ihre Auswahl ansehen"
+
+#: templates/storefront/vitrine/_idea.html
+msgid "Ihre eigene Idee"
+msgstr "Ihre eigene Idee"
+
+#: templates/storefront/vitrine/_form.html
+msgid "Im Preis enthalten."
+msgstr "Im Preis enthalten."
+
+#: templates/storefront/vitrine/_home_list.html
+msgid "In der Vitrine"
+msgstr "In der Vitrine"
+
+#: templates/storefront/vitrine/_start.html
+msgid "Noch offen"
+msgstr "Noch offen"
+
+#: templates/storefront/vitrine/listing.html
+msgid "Tag oder Gäste ändern"
+msgstr "Tag oder Gäste ändern"
+
+#: templates/storefront/vitrine/listing.html
+msgid "Tag und Gäste wählen"
+msgstr "Tag und Gäste wählen"
+
+#: templates/storefront/vitrine/_start.html
+msgid "Torten ansehen"
+msgstr "Torten ansehen"
+
+#: templates/storefront/vitrine/_start.html
+#, python-format
+msgid "Torten für %(n)s ansehen"
+msgstr "Torten für %(n)s ansehen"
+
+#: templates/storefront/cart.html
+msgid "Wann ist das Fest?"
+msgstr "Wann ist das Fest?"
+
+#: templates/storefront/vitrine/_start.html
+msgid "Wann?"
+msgstr "Wann?"
+
+#: templates/storefront/vitrine/_form.html
+msgid "Was soll daraufstehen?"
+msgstr "Was soll daraufstehen?"
+
+#: templates/storefront/vitrine/_start.html
+msgid "Was wird gefeiert?"
+msgstr "Was wird gefeiert?"
+
+#: templates/storefront/vitrine/listing.html
+msgid "Welche Torte?"
+msgstr "Welche Torte?"
+
+#: templates/storefront/vitrine/_form.html
+msgid "Zurzeit nicht zu bestellen"
+msgstr "Zurzeit nicht zu bestellen"
+
+#: templates/storefront/vitrine/_card.html
+#, python-format
+msgid "frühestens am %(day)s"
+msgstr "frühestens am %(day)s"
+
+#: templates/storefront/vitrine/_price.html
+#, python-format
+msgid "für %(n)s Gäste"
+msgstr "für %(n)s Gäste"
+
+#: templates/storefront/vitrine/_price.html
+#, python-format
+msgid "reicht für %(n)s Gäste"
+msgstr "reicht für %(n)s Gäste"
+
+#: templates/storefront/vitrine/listing.html
+#, python-format
+msgid "Mindestens einen Tag vorher bestellen"
+msgid_plural "Mindestens %(n)s Tage vorher bestellen"
+msgstr[0] "Mindestens einen Tag vorher bestellen"
+msgstr[1] "Mindestens %(n)s Tage vorher bestellen"
+
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"
 msgstr "fb33-stack-anchor-fb34"

@@ -52,6 +52,9 @@
  "apps/billing/usage.py": [
   "Nutzungsgebühr"
  ],
+ "apps/catalog/guest_marks.py": [
+  "(?:gäste|gaeste|personen|pers\\.)"
+ ],
  "apps/core/admin_dashboard.py": [
   "Aktive Abos",
   "Betriebe",
@@ -545,6 +548,46 @@
   "Wie lange bleibt das Brot frisch?",
   "Wittkorn",
   "Zwei Stellplätze vor der Tür, eine Stufe mit Rampe. In unserer Backstube verarbeiten wir auch Nüsse, Sesam, Soja und Lupine."
+ ],
+ "apps/tenants/demo_vitrine.py": [
+  ", Zuckerstreusel, Sojalecithin, Farbstoffe aus Gemüse",
+  "12 Gäste · 24 cm",
+  "16 Gäste · 28 cm",
+  "20 Gäste · 32 cm",
+  "8 Gäste · 20 cm",
+  "Die Torte steht im Karton bereit. Zum Einladen halten Sie vor der Tür.",
+  "Ein Stück, auf Mürbeteig.",
+  "Ein Stück, mit Kirschen.",
+  "Ein Stück, mit Vanillecreme.",
+  "Ein Stück, mit frischen Beeren.",
+  "Ein kleines Törtchen kostet 5,80 €. Drei davon auf einem Teller, dazu Kaffee, und die Entscheidung fällt von allein.",
+  "Erst kosten, dann bestellen",
+  "Ihr Schriftzug",
+  "Im Kühlschrank bis zum nächsten Abend. Eine halbe Stunde vor dem Anschneiden herausnehmen.",
+  "Ja. Schicken Sie uns eine Anfrage, dann nehmen wir uns eine Stunde Zeit, mit Probieren am Tisch.",
+  "Jubiläum",
+  "Konditorei Voss",
+  "Käsekuchen",
+  "Machen Sie Hochzeitstorten mit mehreren Etagen?",
+  "Sagen Sie uns, was gefeiert wird und wie viele kommen. Größe und Preis stehen sofort fest.",
+  "Schwarzwälder Kirsch",
+  "Sieben Sorten, für 8 bis 20 Gäste",
+  "Sieben Sorten, für 8 bis 20 Gäste.",
+  "So viel Zeit brauchen Biskuit und Creme. Für Zuckerrosen sind es zehn Tage.",
+  "Stück für heute",
+  "Törtchen Mango",
+  "Törtchen und Kuchen aus der Theke.",
+  "Törtchen und Kuchen im Laden",
+  "Vier Farben, außen Streusel.",
+  "Walnussboden, Creme, Blüten.",
+  "Was daraufstehen soll, sehen Sie gleich auf dem Foto.",
+  "Welche Füllung?",
+  "Wie bleibt die Torte bis zum Fest frisch?",
+  "Zartbitter, saftig, ohne Sahne.",
+  "Zehn Stück, mit Haltern.",
+  "Zum Einladen dürfen Sie direkt vor der Tür halten. In unserer Backstube verarbeiten wir auch Haselnuss, Erdnuss und Sesam.",
+  "Zum Kosten, bevor Sie bestellen.",
+  "Zwei lockere Böden, Sahne und Mango, die über den Rand läuft."
  ],
  "apps/tenants/google_places.py": [
   "Google Places nicht konfiguriert: GOOGLE_PLACES_API_KEY fehlt"

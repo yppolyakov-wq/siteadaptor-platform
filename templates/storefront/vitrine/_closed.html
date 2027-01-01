@@ -1,0 +1,1 @@
+{% load i18n %}{% if not product.tk_on and product.primary_action != "request" %}{% if tk_order or not product.in_stock %}<div class="tk-day" data-tk-day><p class="font-semibold">{% if not product.in_stock %}{% trans "Sold out" %}{% else %}{% trans "Zurzeit nicht zu bestellen" %}{% endif %}</p></div>{% endif %}{% endif %}

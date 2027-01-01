@@ -24888,6 +24888,16 @@ def _backplan_kit() -> DemoKit:
 KITS["bakery_plan"] = _backplan_kit()
 
 
+def _vitrine_kit() -> DemoKit:
+    """FB-34.45: кондитерская «Voss» — витрина дизайна «Tortenvitrine»."""
+    from .demo_vitrine import vitrine_kit
+
+    return vitrine_kit(DemoKit, _p)
+
+
+KITS["bakery_cakes"] = _vitrine_kit()
+
+
 #: Бюджет ширины строки меню в пикселях. Контейнер шапки — `max-w-7xl`, и на меню
 #: приходится ~788 px на широком экране (замер 1280/1440/1920), но на 1024 px
 #: остаётся заметно меньше. Берём с запасом, чтобы `fitNav` не уводил хвост в
@@ -25425,6 +25435,10 @@ def apply_kit(tenant, key: str, busy: list | None = None) -> bool:
             # FB-34 D4/D6: цифры о товаре, скидка от количества
             facts=item.get("facts", ""),
             quantity_discounts=item.get("quantity_discounts", []),
+            # FB-34.45: торт на заказ — срок, предел и надпись
+            order_lead_days=item.get("lead_days", 0),
+            order_ahead_days=item.get("ahead_days"),
+            inscription_max=item.get("inscription", 0),
             metadata={"demo": True},
         )
         lock += 1

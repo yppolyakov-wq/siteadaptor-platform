@@ -789,6 +789,27 @@ LOOK_FAMILIES = [
         "highlight": "#e6ecdd",
         "theme": "",
     },
+    {
+        # FB-34.40, дизайн кондитерской C «Tortenvitrine»: фисташка, розовый, малиновая кнопка.
+        "key": "vitrine",
+        "label": _("Tortenvitrine"),
+        "description_de": _("Erst die Gäste, dann die Torte: Pistazie, Rosé und Himbeerrot."),
+        "font": "editorial",
+        "typography": {"weight_head": 600, "line_height": 1.55},
+        "site_defaults": {
+            "card_radius": 32,
+            "card_shadow": False,
+            "card_bg": "",
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "layout": "vitrine",
+        "accent": "#bf2458",
+        "highlight": "#e3edd0",
+        "theme": "",
+    },
 ]
 
 #: FB-34: дизайны с магазинной страницей товара и корзины (`templates/storefront/katalog/`):
@@ -1766,6 +1787,7 @@ COMPOSITIONS = {
     "speisekarte": _("Gericht des Tages → Karte → Tisch → Anfahrt"),
     "lieferung": _("Postleitzahl → Bereiche → Beliebt → Liefergebiet"),
     "backplan": _("Brot des Tages → Woche → morgen → Laden"),
+    "vitrine": _("Gäste und Tag → Torten → Kosten → Laden"),
 }
 
 
@@ -2828,6 +2850,41 @@ BUNDLES += [
             "section_layouts": {"products": {"preset": "cols3"}},
             # неделя живёт в приветственном экране, «Morgen aus dem Ofen» — в секции «Produkte»
             "sections_on": ("hero", "products", "contact"),
+            "sections_off": (
+                "archetypes",
+                "categories",
+                "team",
+                "gallery",
+                "before_after",
+                "testimonials",
+                "trust",
+                "usp_bar",
+            ),
+            "sections_order": (
+                "hero",
+                "products",
+                "promotions",
+                "process",
+                "reviews",
+                "contact",
+            ),
+        },
+    },
+    {
+        # FB-34.40, дизайн кондитерской C: размер выбирают числом гостей, до торта.
+        "key": "vitrine",
+        "label": _("Tortenvitrine"),
+        "description_de": _("Erst die Gäste, dann die Torte: Pistazie, Rosé und Himbeerrot."),
+        "recommended_for": ("bakery",),
+        "look": "vitrine",
+        "layout": "vitrine",
+        "composition": "vitrine",
+        "config": {
+            "hero_style": "split",
+            "nav_style": "panel",
+            "hero_widget": "none",
+            "section_layouts": {"products": {"preset": "cols4"}},
+            "sections_on": ("hero", "products", "process", "contact"),
             "sections_off": (
                 "archetypes",
                 "categories",

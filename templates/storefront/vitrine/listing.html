@@ -1,0 +1,21 @@
+{% extends "storefront/products.html" %}
+{% load i18n siteui richtext %}
+{% comment %}FB-34.42: торты с ценой на названное число гостей. SEO, крошки и блоки владельца — прежние (родитель);
+поиск, фильтр, сортировка ведут на обычный листинг.{% endcomment %}
+{% block listing_header %}<div class="vt-top">
+  {% if catalog_breadcrumbs %}<nav aria-label="Breadcrumb" class="mb-2 text-sm flex flex-wrap items-center gap-1" data-breadcrumbs>{% for name, url in catalog_breadcrumbs %}{% if not forloop.first %}<span aria-hidden="true">›</span>{% endif %}{% if url %}<a href="{{ url }}" class="tk-link inline-flex min-h-[24px] items-center">{{ name }}</a>{% else %}<span aria-current="page">{{ name }}</span>{% endif %}{% endfor %}</nav>{% endif %}
+  <h1 class="tk-h1"{% if not current_category and not vt_guests and not vt_day %} data-edit="catalog_title"{% endif %}>{% if vt_guests and vt_day %}{% blocktrans with n=vt_guest_words day=vt_day|date:"j. E" %}Für {{ n }}, am {{ day }}{% endblocktrans %}{% elif vt_guests %}{% blocktrans with n=vt_guest_words %}Für {{ n }} Gäste{% endblocktrans %}{% elif vt_day %}{% blocktrans with day=vt_day|date:"l, j. E" %}Für {{ day }}{% endblocktrans %}{% elif current_category %}{{ current_category }}{% elif storefront_page_titles.catalog.title %}{{ catalog_head_title }}{% else %}{% trans "Welche Torte?" %}{% endif %}</h1>
+  {% if catalog_intro and not current_category %}<p class="mt-2 whitespace-pre-line max-w-2xl" data-edit="catalog_intro">{{ catalog_intro }}</p>{% endif %}
+  <div class="vt-bar">{% if vt_occasions %}<nav aria-label="{% trans "Anlass" %}"><ul role="list" class="vt-chips"><li><a href="{{ request.path }}{% if vt_all_query %}?{{ vt_all_query }}{% endif %}"{% if not vt_occasion %} aria-current="page"{% endif %}>{% trans "Alle" %}</a></li>{% for c in vt_occasions %}<li><a href="{{ request.path }}?{{ c.query }}"{% if c.on %} aria-current="page"{% endif %}>{{ c.label }}</a></li>{% endfor %}</ul></nav>{% endif %}
+  <details class="vt-change"><summary class="tk-link">{% if vt_guests or vt_day %}{% trans "Tag oder Gäste ändern" %}{% else %}{% trans "Tag und Gäste wählen" %}{% endif %}</summary><form method="get" action="{{ request.path }}" class="vt-change-form">{% if vt_occasion %}<input type="hidden" name="kollektion" value="{{ vt_occasion.slug }}">{% endif %}
+    <div><label for="vt-n">{% trans "Gäste" %}</label><select id="vt-n" name="gaeste" class="vt-select"><option value="">{% trans "Noch offen" %}</option>{% for n in vt_numbers %}<option value="{{ n }}"{% if n == vt_guests %} selected{% endif %}>{{ n }}</option>{% endfor %}{% if vt_guests and vt_guests not in vt_numbers %}<option value="{{ vt_guests }}" selected>{{ vt_guests }}</option>{% endif %}</select></div>
+    {% if vt_days %}<div><label for="vt-tag">{% trans "Wann?" %}</label><select id="vt-tag" name="tag" class="vt-select"><option value="">{% trans "Noch offen" %}</option>{% for d in vt_days %}<option value="{{ d|date:'Y-m-d' }}"{% if d == vt_day %} selected{% endif %}>{{ d|date:"l, j. E" }}</option>{% endfor %}</select></div>{% endif %}
+    <button type="submit" class="tk-btn">{% trans "Anzeigen" %}</button></form></details></div>
+</div>{% endblock %}
+{% block listing_facets %}{% endblock %}
+{% block listing_toolbar %}{% endblock %}
+{% block listing_grid %}<h2 class="sr-only">{% trans "Torten" %}</h2><ul role="list" class="vt-cards" data-vt-cakes>{% for p in vt_cakes %}{% include "storefront/vitrine/_card.html" %}{% endfor %}{% if vt_idea %}{% include "storefront/vitrine/_idea.html" %}{% endif %}</ul>
+<p class="tk-mute mt-5 text-sm">{% trans "inkl. MwSt." %}{% if vt_lead %} · {% blocktrans count n=vt_lead %}Mindestens einen Tag vorher bestellen{% plural %}Mindestens {{ n }} Tage vorher bestellen{% endblocktrans %}{% endif %}</p>
+{% if vt_rest %}<section class="vt-sec"><h2 class="tk-h2">{% trans "Außerdem bei uns" %}</h2><ul role="list" class="vt-cards vt-small">{% for p in vt_rest %}{% include "storefront/vitrine/_card.html" %}{% endfor %}</ul>{% if vt_more %}<p class="mt-6"><a href="?sort=name" class="tk-link">{% trans "Alle Produkte als Liste" %}</a></p>{% endif %}</section>{% endif %}{% if tk_order %}{% include "storefront/vitrine/_phone_bar.html" %}{% endif %}{% endblock %}
+{% block listing_pagination %}{% endblock %}
+{% block listing_empty %}{% endblock %}

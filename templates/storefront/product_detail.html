@@ -203,7 +203,7 @@
 {% endblock %}
 
 {% block detail_wide %}
-{% if theke and tk_related and 'related' not in product_detail_hidden %}{% if backplan %}{% include "storefront/backplan/_related.html" %}{% else %}{% include "storefront/theke/_related.html" %}{% endif %}{% elif storefront_layout == "lieferung" and 'related' not in product_detail_hidden and related %}{% include "storefront/lieferung/_dazu.html" %}{% elif 'related' not in product_detail_hidden and related %}
+{% if theke and tk_related and 'related' not in product_detail_hidden %}{% if vitrine %}{% include "storefront/vitrine/_related.html" %}{% elif backplan %}{% include "storefront/backplan/_related.html" %}{% else %}{% include "storefront/theke/_related.html" %}{% endif %}{% elif storefront_layout == "lieferung" and 'related' not in product_detail_hidden and related %}{% include "storefront/lieferung/_dazu.html" %}{% elif 'related' not in product_detail_hidden and related %}
 <div class="mt-12" data-sf-section="product_related">
   <h2 class="text-xl font-bold mb-4">{% if storefront_shop_page or storefront_layout == "speisekarte" %}{% trans "Passt dazu" %}{% else %}{% trans "More from this category" %}{% endif %}</h2>
   {% if related_strip %}

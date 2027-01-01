@@ -449,7 +449,7 @@ def storefront_home(request):
     from apps.catalog.models import Product as _Product
 
     has_products = bool(products_preview) or _Product.objects.filter(is_active=True).exists()
-    from apps.catalog import backplan_page, theke_page
+    from apps.catalog import backplan_page, theke_page, vitrine_page
 
     response = render(
         request,
@@ -457,6 +457,8 @@ def storefront_home(request):
         {
             # FB-34.31: «Backplan» — неделя хлебов сеткой
             **backplan_page.home(request, site, products_preview),
+            # FB-34.41: «Tortenvitrine» — повод, день и лента «Gäste»
+            **vitrine_page.home(request, site, products_preview),
             # FB-34.22: дизайн «Theke» — день и час, строки с пакетом; чужому дизайну — пусто
             **theke_page.home(request, site, [] if products_are_samples else products_preview),
             "products_are_samples": products_are_samples,
@@ -2302,7 +2304,7 @@ def product_list(request, slug=None):
         else:
             template = "storefront/speisekarte/karte.html"
             menu_sheets = menu_card.sheets(price_groups_from(page.items))
-    from apps.catalog import backplan_page, theke_page
+    from apps.catalog import backplan_page, theke_page, vitrine_page
 
     narrowed = bool(
         any_facet_active or q or ansicht or any(k in request.GET for k in ("sort", "cursor"))
@@ -2314,6 +2316,14 @@ def product_list(request, slug=None):
         theke = backplan_page.listing(request, cfg, category, narrowed=narrowed)
         if theke:
             template = "storefront/backplan/listing.html"
+    if not theke:  # FB-34.42: «Tortenvitrine» — повод фильтрует и здесь, прочее — обычный листинг
+        other = {
+            k: v for k, v in _facets.items() if k not in ("kategorie", "kollektion", "preview")
+        }
+        other_filter = any(other.values()) or any(k in request.GET for k in ("sort", "cursor"))
+        theke = vitrine_page.listing(request, cfg, category, narrowed=other_filter)
+        if theke:
+            template = "storefront/vitrine/listing.html"
     return render(
         request,
         template,
@@ -2636,7 +2646,7 @@ def product_detail(request, pk=None, pslug=None, cslug=None):
     look = (_cfg.get("design") or {}).get("look")
     theke = look == "theke"
     layout = sitetemplates.layout_of(sitetemplates.layout_config(request, _cfg))
-    bakery = theke or layout == "backplan"
+    bakery = theke or layout in ("backplan", "vitrine")
     if (bakery or sitetemplates.is_shop_page(_cfg)) and product.category_id:
         anywhere = bakery or look == "lookbook"  # бутик без подразделов — тоже из всего магазина
         related = _fill_related(product, related, limit, anywhere=anywhere)
@@ -2652,7 +2662,7 @@ def product_detail(request, pk=None, pslug=None, cslug=None):
     if related_mode == "raster" and not related_layout.get("tail"):
         # R7: «Höchstens N» в сетке — показать все N, неполный ряд не обрезать (DL-11)
         related_layout = {**related_layout, "tail": "show"}
-    from apps.catalog import backplan_page, theke_page
+    from apps.catalog import backplan_page, theke_page, vitrine_page
     from apps.catalog import reviews as product_reviews
     from apps.core.sellable import sellable_for
 
@@ -2680,6 +2690,8 @@ def product_detail(request, pk=None, pslug=None, cslug=None):
             **theke_page.product(request, _cfg, product, related),
             # FB-34.33: «Backplan» — день первым выбором
             **backplan_page.product(request, _cfg, product, related),
+            # FB-34.43: «Tortenvitrine» — лента меняет размер
+            **vitrine_page.product(request, _cfg, product, related),
             # P6 «ценовой слой»: активная акция на ЭТОТ товар — баннер с промо-ценой
             # и ссылкой на акцию (чекаут по промо-цене — там, /p/<uuid>/kaufen/).
             "target_promo": target_promo,

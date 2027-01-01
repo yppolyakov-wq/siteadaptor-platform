@@ -828,3 +828,10 @@ Slots ohne ehrliches Foto behalten den thematischen SVG-Platzhalter.
 - `burger-rosa-zwiebel.webp` — https://commons.wikimedia.org/wiki/File:Gourmet_Hamburger_(Unsplash).jpg — CC0 1.0 — фон вырезан, сам бургер не менялся
 - `falafel-teller.webp` — https://commons.wikimedia.org/wiki/File:Falafel_-_Sheppy's_2025-07-27.jpg — CC0 1.0 — обрезка по тарелке
 - `sushi-lachs-dreierlei.webp` — https://commons.wikimedia.org/wiki/File:%E7%84%BC%E3%81%8D%E3%82%B5%E3%83%BC%E3%83%A2%E3%83%B3%E3%80%81%E3%82%B5%E3%83%BC%E3%83%A2%E3%83%B3%E3%80%81%E3%81%A8%E3%82%8D%E3%82%B5%E3%83%BC%E3%83%A2%E3%83%B3.jpg — CC0 1.0 — тарелка вырезана, нигири расставлены шире, сами не менялись
+- `torte-blutorange.webp` — https://commons.wikimedia.org/wiki/File:Blood_Orange_Chiffon_Cake_with_Mango_Curd_%28Unsplash%29.jpg — CC0 1.0 — обрезка
+- `torte-erdbeer.webp` — https://commons.wikimedia.org/wiki/File:Strawberry_layer_cake.jpg — CC0 1.0 — обрезка
+- `torte-prinzessin.webp` — https://commons.wikimedia.org/wiki/File:Princess_Cake_2025-Oct-02.jpg — CC0 1.0 — обрезка
+- `torte-brombeere.webp` — https://commons.wikimedia.org/wiki/File:Winter_Cake_%28Unsplash%29.jpg — CC0 1.0 — обрезка без бутылки
+- `torte-rosen.webp` — https://commons.wikimedia.org/wiki/File:Fifteenth_birthday_cake_%28Unsplash%29.jpg — CC0 1.0 — обрезка
+- `torte-streusel.webp` — https://commons.wikimedia.org/wiki/File:Colorful_Cake_%28Unsplash%29.jpg — CC0 1.0 — обрезка
+- `toertchen-papaya.webp` — https://commons.wikimedia.org/wiki/File:Coconut_and_Papaya_cake_%28Unsplash%29.jpg — CC0 1.0

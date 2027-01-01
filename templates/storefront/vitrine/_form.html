@@ -1,0 +1,30 @@
+{% load i18n siteui attribution %}{% comment %}FB-34.43: торт — начинка, надпись, лента «Gäste», день и кнопка с суммой. Имена полей — как у `theke/_product_form.html`:
+`variant`, `mod-<группа>`, `inscription`, `bake_day`, `qty`; сумму считает сервер.{% endcomment %}<form method="post" action="{% url 'storefront-cart-add' %}" class="js-add-form tk-form" data-tk-buy data-vt-box data-price-url="{% url 'storefront-cart-price' %}" data-sum="{% trans "Summe" %}">
+  {% csrf_token %}{% portal_attribution_fields %}<input type="hidden" name="product" value="{{ product.pk }}">
+  {% if product.has_modifiers %}{% for g in product.modifier_groups_active %}{% if g.is_multi %}{% include "storefront/_modifier_group.html" with g=g %}{% else %}<fieldset><legend>{{ g.name_localized }}{% if g.is_required %} {% include "storefront/_required_mark.html" %}{% endif %}</legend><div class="tk-opts">
+    {% if not g.is_required %}<div><input type="radio" class="sr-only" name="mod-{{ g.pk }}" value="" id="tk-m-{{ g.pk }}-0" checked><label class="tk-opt" for="tk-m-{{ g.pk }}-0"><span>{% trans "none" %}</span></label></div>{% endif %}
+    {% for o in g.active_options %}<div><input type="radio" class="sr-only" name="mod-{{ g.pk }}" value="{{ o.pk }}" id="tk-m-{{ o.pk }}"{% if g.is_required %} required{% endif %}><label class="tk-opt" for="tk-m-{{ o.pk }}"><span>{{ o.label_localized }}</span>{% if o.price_delta %} <small>+{{ o.price_delta }} {{ product.currency|cursym }}</small>{% endif %}</label></div>{% endfor %}
+  </div></fieldset>{% endif %}{% endfor %}{% endif %}
+  {% if product.inscription_max %}<div data-inscription><label class="vt-q" for="insc-{{ product.pk }}">{% trans "Was soll daraufstehen?" %}</label><input type="text" id="insc-{{ product.pk }}" name="inscription" data-vt-write pattern=".{0,{{ product.inscription_max }}}" title="{% blocktrans with n=product.inscription_max %}Höchstens {{ n }} Zeichen.{% endblocktrans %}" autocomplete="off" aria-describedby="insc-hint-{{ product.pk }}" class="tk-input"><p id="insc-hint-{{ product.pk }}" class="tk-mute mt-1 text-sm">{% trans "Im Preis enthalten." %} {% blocktrans with n=product.inscription_max %}Höchstens {{ n }} Zeichen.{% endblocktrans %}</p></div>{% endif %}
+  {% if vt_tape %}{% include "storefront/vitrine/_tape.html" with field="variant" currency=product.currency %}{% if vt_fit == "less" %}<p class="tk-note">{% blocktrans with n=vt_mark.n %}Der größte reicht für {{ n }} Gäste. Für mehr nehmen Sie zwei.{% endblocktrans %}</p>{% endif %}{% elif tk_variants %}<fieldset><legend>{% trans "Wie viel?" %}</legend><div class="tk-opts">
+    {% for v in tk_variants %}<div><input type="radio" class="sr-only" name="variant" value="{{ v.pk }}" id="tk-v-{{ forloop.counter }}" required{% if v == tk_first %} checked{% endif %}{% if not v.in_stock %} disabled{% endif %}><label class="tk-opt" for="tk-v-{{ forloop.counter }}"><span>{{ v.label_localized }}</span> <b>{{ v.shown_price }} {{ product.currency|cursym }}</b>{% if not v.in_stock %} <small>{% trans "sold out" %}</small>{% endif %}</label></div>{% endfor %}
+  </div></fieldset>{% endif %}
+  {% if vt_days %}{% include "storefront/vitrine/_days.html" %}{% endif %}
+  {% if vt_tape %}<p class="vt-now">{% for m in vt_tape %}<span class="vt-for" data-vt-for="{{ forloop.counter }}"><strong>{{ m.price }} {{ product.currency|cursym }}</strong> <span class="tk-mute">{% if m.size %}{{ m.size }}, {% endif %}{% blocktrans with n=m.words %}{{ n }} Gäste{% endblocktrans %}</span></span>{% endfor %}</p>{% endif %}
+  <div class="tk-buy"><div class="tk-qty"><button type="button" data-tk-q="-1" aria-label="{% trans "eins weniger" %}" hidden>−</button><input type="number" name="qty" value="1" min="1" max="50" inputmode="numeric" aria-label="{% trans "Quantity" %}"><button type="button" data-tk-q="1" aria-label="{% trans "eins mehr" %}" hidden>+</button></div><button type="submit" class="tk-btn">{{ tk_buy_label }} <span data-tk-price></span></button></div>{% if vt_days %}{% include "storefront/backplan/_until.html" with bp_days=vt_days %}{% endif %}
+  <span class="sr-only" role="status" data-tk-say></span>
+</form>
+{% include "storefront/_buy_sum_script.html" %}{% if product.inscription_max %}<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
+// бирка на фото повторяет надпись; голосу её читает само поле
+(function () {
+  var field = document.querySelector("[data-vt-write]"), tag;
+  function paint() {
+    var boxes = document.querySelectorAll(".js-media-zoom"), text = field.value.trim();
+    if (!boxes.length) return;
+    if (!tag) { tag = document.createElement("span"); tag.className = "vt-tag"; tag.setAttribute("aria-hidden", "true"); boxes[0].appendChild(tag); }
+    tag.textContent = text; tag.hidden = !text;
+  }
+  field.addEventListener("input", paint);
+  window.addEventListener("pageshow", paint);
+})();
+</script>{% endif %}
