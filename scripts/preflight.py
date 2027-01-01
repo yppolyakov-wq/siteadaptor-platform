@@ -355,6 +355,8 @@ SOURCE_SCANNERS = (
 )
 # Перечисляют и читают `*.py`, но не сканеры исходников `apps/` — замок полноты их пропускает.
 NOT_SCANNERS = {
+    "apps/tenants/tests/test_demo_photo_sources.py::test_every_photo_has_a_source": "файлы фото и `SOURCES.md`, не код `apps/`",
+    "apps/tenants/tests/test_demo_photo_sources.py::test_generated_set_is_recorded": "файлы фото и `SOURCES.md`, не код `apps/`",
     "apps/core/tests/test_fb33_m6a1_field.py::test_m6_goldens_equal_in_both_born_modes": "рендер эталонов (БД, минуты) — эталоны гоняет CI",
     "apps/core/tests/test_fb33_m6b1_readers.py::test_m6_legacy_goldens_unchanged": "рендер эталонов (БД, минуты) — эталоны гоняет CI",
     "apps/core/tests/test_standlib.py::test_new_stands_must_use_standlib": "читает `scripts/*_stand.py`, не `apps/` — его берёт справка по скрипту",
