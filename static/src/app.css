@@ -4751,6 +4751,35 @@ html:not(.dark) :is([data-sf-look="burger"], [data-sf-look="sushi"], [data-sf-lo
   --sp-paper: #1f2937;
   --sp-link: color-mix(in srgb, var(--accent, #9c1a52) 30%, #fff);
 }
+/* FB-34.50.14: темы «Brautfrisuren» и «Nägel» — только цвета. */
+[data-sf-look="salon_braut"][data-sf-layout="salon_arbeiten"] {
+  --sp-ink: #262d20;
+  --sp-muted: #586050;
+  --sp-soft: #f1f4e8;
+  --sp-pick: #dbe4c8;
+  --sp-link: var(--accent-text, #ad3520);
+}
+.dark [data-sf-look="salon_braut"][data-sf-layout="salon_arbeiten"] {
+  --sp-ink: #f1f4e8;
+  --sp-muted: #b8c0ab;
+  --sp-soft: #252d1e;
+  --sp-pick: #3c4a2c;
+  --sp-link: color-mix(in srgb, var(--accent, #ad3520) 30%, #fff);
+}
+[data-sf-look="salon_naegel"][data-sf-layout="salon_arbeiten"] {
+  --sp-ink: #1d2433;
+  --sp-muted: #566074;
+  --sp-soft: #edf4fa;
+  --sp-pick: #d3e5f5;
+  --sp-link: var(--accent-text, #a3142e);
+}
+.dark [data-sf-look="salon_naegel"][data-sf-layout="salon_arbeiten"] {
+  --sp-ink: #edf4fa;
+  --sp-muted: #aab6c8;
+  --sp-soft: #1e2a3a;
+  --sp-pick: #29425c;
+  --sp-link: color-mix(in srgb, var(--accent, #a3142e) 30%, #fff);
+}
 [data-sf-layout="salon_arbeiten"] :is(.sp-chip, .sp-soft-button, .sp-button) { border-radius: 999px; }
 [data-sf-layout="salon_arbeiten"] :is(.sp-place-photo, .sp-card, .sp-visit) { border-radius: 34px; }
 .sw-page, .sw-start { --sw-big: clamp(104px, 13vw, 190px); color: var(--sp-ink); }

@@ -26049,6 +26049,29 @@ def _works_menus() -> dict:
     }
 
 
+def _works_staff(people) -> dict:
+    """Команда салона «Arbeiten»: вторник–пятница до 19 часов, суббота до 14."""
+    return {
+        "resources": [
+            {
+                "name": name,
+                "type": "staff",
+                "capacity": 1,
+                "start": "09:00",
+                "end": "19:00",
+                "slot": 15,
+                "weekdays": range(1, 6),
+                "hours": {5: _SA},
+                "title": title,
+                "bio": bio,
+                "photo_kw": photo,
+            }
+            for name, title, bio, photo in people
+        ],
+        "team": [(name, title, photo) for name, title, _bio, photo in people],
+    }
+
+
 def _works_kit() -> DemoKit:
     """FB-34.50.13: салон «Schopf» в устройстве «Arbeiten» — на своём адресе.
 
@@ -26076,23 +26099,7 @@ def _works_kit() -> DemoKit:
         collections=_WORK_COLLECTIONS,
         works=_WORKS,
         section_layouts={"team": {"preset": "cols3"}},
-        resources=[
-            {
-                "name": name,
-                "type": "staff",
-                "capacity": 1,
-                "start": "09:00",
-                "end": "19:00",
-                "slot": 15,
-                "weekdays": range(1, 6),
-                "hours": {5: _SA},
-                "title": title,
-                "bio": bio,
-                "photo_kw": photo,
-            }
-            for name, title, bio, photo in _WORK_PEOPLE
-        ],
-        team=[(name, title, photo) for name, title, _bio, photo in _WORK_PEOPLE],
+        **_works_staff(_WORK_PEOPLE),
         extras=[("Pflegekur", "16", "booking", False, None, 20)],
         faq=[
             (
@@ -26110,6 +26117,253 @@ def _works_kit() -> DemoKit:
 
 
 KITS["schopf"] = _works_kit()
+
+
+def _two_dates(extra: str) -> dict:
+    """Проба и день свадьбы — два варианта одной причёски: записываются по отдельности (связанной
+    пары записей в системе нет, FB-34.50.36)."""
+    return {
+        "skills": ["Jule", "Marlen"],
+        "variants": [("Probe", "0", 0), ("Hochzeitstag", extra, 0)],
+    }
+
+
+_BRIDE_SERVICES = [
+    (
+        "Hoher Knoten mit Blüten",
+        90,
+        "85",
+        "Oben am Kopf gesteckt und von frischen Blüten umrahmt.",
+        "",
+        _two_dates("40"),
+    ),
+    ("Geflochtener Knoten", 75, "75", "Erst geflochten, dann tief gesteckt.", "", _two_dates("35")),
+    (
+        "Kranz mit Pferdeschwanz",
+        60,
+        "65",
+        "Vom Ohr bis in den Nacken geflochten.",
+        "",
+        _two_dates("35"),
+    ),
+    ("Seitenzopf", 45, "50", "Locker über die Schulter.", "", _two_dates("30")),
+    ("Brautjungfer", 30, "35", "Geflochten, auf Wunsch mit Blüten.", "", {"skills": ["Marlen"]}),
+    ("Mutter der Braut", 45, "58", "Locker hochgesteckt.", "", {"skills": ["Jule", "Marlen"]}),
+    ("Gäste", 45, "38", "Waschen und föhnen.", "", {"skills": ["Jule", "Marlen"]}),
+    ("Blumenkind", 15, "18", "Zwei Zöpfe oder ein kleiner Kranz.", "", {"skills": ["Marlen"]}),
+]
+
+_BRIDE_COLLECTIONS = [
+    (
+        "Hochsteckfrisuren",
+        {"services": [0, 1], "text": "Der Nacken ist frei und der Schleier hat festen Halt."},
+    ),
+    (
+        "Zopffrisuren",
+        {"services": [2, 3], "text": "Geflochten statt gesteckt, das geht schneller."},
+    ),
+    ("Für alle, die mitkommen", {"services": [4, 5, 6, 7]}),
+]
+
+_BRIDE_PEOPLE = [
+    ("Jule", "Hochstecken", "Steckt so, dass der Schleier hält.", "hairstylist-woman"),
+    ("Marlen", "Flechten", "Flechtet Blüten mit ein.", "receptionist-woman"),
+]
+
+_BRIDE_WORKS = [
+    (
+        "Kranz mit Pferdeschwanz",
+        "Für kurze Kleider und lange Feste. Braucht Haar bis unter die Schulter.",
+        "flechtkranz",
+        2,
+        "",
+        "Marlen",
+    ),
+    (
+        "Hoher Knoten mit Blüten",
+        "Für Kleider mit Spitze und hohem Ausschnitt. Ab Schulterlänge.",
+        "braut-bluetenkranz",
+        0,
+        "",
+        "Jule",
+    ),
+    (
+        "Geflochtener Knoten",
+        "Für schulterfreie und rückenfreie Kleider. Ab Schulterlänge.",
+        "hairstyle",
+        1,
+        "",
+        "Jule",
+    ),
+    (
+        "Seitenzopf",
+        "Für die Trauung im Garten. Trägt auch frische Blüten.",
+        "seitenzopf",
+        3,
+        "",
+        "Marlen",
+    ),
+]
+
+
+def _bride_kit() -> DemoKit:
+    """FB-34.50.14: свадебные причёски «Haarnadel» — тема на устройстве «Arbeiten», свой адрес.
+
+    Макет — `docs/design/fb34-salon/C-thema-braut/`; имена, цены и часы придуманы."""
+    menus = _works_menus()
+    for part in menus.values():
+        part["items"][0]["label"] = "Brautfrisuren"
+    return replace(
+        KITS["schopf"],
+        key="haarnadel",
+        label="Haarnadel",
+        subdomain="haarnadel",
+        look="salon_braut",
+        accent="#ad3520",
+        city="Konstanz",
+        address="Seegasse 14, 78462 Konstanz",
+        phone="0171 3920029",
+        hero_title="So möchte ich Ja sagen",
+        hero_text="Zeigen Sie auf die Frisur, die Ihnen gefällt. Die Probe und den Hochzeitstag "
+        "buchen Sie einzeln, jeden mit eigener Uhrzeit.",
+        about_title="Hält das bis zum letzten Tanz?",
+        about_text="Versprechen können wir es nicht. Deshalb gibt es die Probe: Tragen Sie die "
+        "Frisur an dem Tag bis abends. Was sich gelöst hat, stecken wir am Hochzeitstag anders.",
+        services=_BRIDE_SERVICES,
+        collections=_BRIDE_COLLECTIONS,
+        works=_BRIDE_WORKS,
+        section_layouts={"team": {"preset": "cols2"}},
+        extras=[],
+        faq=[
+            (
+                "Was bringe ich zur Probe mit?",
+                "Schleier oder Schmuck und ein Bild vom Ausschnitt des Kleids. Das Haar am besten "
+                "am Vortag waschen.",
+            ),
+            (
+                "Wann ist die Probe am besten?",
+                "Vier bis acht Wochen vor der Hochzeit.",
+            ),
+        ],
+        menus=menus,
+        **_works_staff(_BRIDE_PEOPLE),
+    )
+
+
+KITS["haarnadel"] = _bride_kit()
+
+
+_NAIL_SERVICES = [
+    ("Gellack", 60, "42", "Ist sofort trocken.", "", {"skills": ["Mai", "Rieke"]}),
+    ("Maniküre mit Lack", 45, "32", "Trocknet an der Luft.", "", {"skills": ["Mai", "Rieke"]}),
+    ("French", 75, "48", "Mit weißer Spitze.", "", {"skills": ["Mai"]}),
+    ("Verlängern mit Gel", 120, "72", "In der Form, die Sie möchten.", "", {"skills": ["Rieke"]}),
+    ("Verstärken mit Gel", 90, "58", "Auf dem eigenen Nagel.", "", {"skills": ["Rieke"]}),
+    ("Auffüllen", 90, "52", "Wenn das Gel herausgewachsen ist.", "", {"skills": ["Rieke"]}),
+    ("Maniküre ohne Lack", 30, "24", "Feilen, Nagelhaut, Creme.", "", {"skills": ["Mai"]}),
+    ("Feilen und polieren", 15, "14", "Nur die Form.", "", {"skills": ["Mai", "Rieke"]}),
+]
+
+_NAIL_COLLECTIONS = [
+    (
+        "Lack und Gellack",
+        {
+            "services": [0, 1, 2],
+            "text": "Die Farbe suchen Sie an der Farbwand aus, in Ruhe und bei Tageslicht.",
+        },
+    ),
+    ("Gel", {"services": [3, 4, 5]}),
+    ("Maniküre", {"services": [6, 7]}),
+]
+
+_NAIL_PEOPLE = [
+    ("Mai", "Gellack und Maniküre", "Lackiert ruhig und ohne Ränder.", "receptionist-woman"),
+    ("Rieke", "Gel und Malerei", "Malt Blüten, die man erst von Nahem sieht.", "hairstylist-woman"),
+]
+
+_NAIL_WORKS = [
+    (
+        "Kirsche, glänzend",
+        "Ein dunkles Rot, das im Schatten fast braun aussieht. Kurz und oval.",
+        "naegel-kirsche",
+        0,
+        "",
+        "Mai",
+    ),
+    (
+        "Perlmutt, lang",
+        "Mit Gel verlängert und gerade gefeilt.",
+        "naegel-hell",
+        3,
+        "",
+        "Rieke",
+    ),
+    (
+        "Kleine Blüten",
+        "Gellack in Milchweiß. Das Bemalen nehmen Sie bei der Buchung dazu.",
+        "naegel-malerei",
+        0,
+        "",
+        "Rieke",
+    ),
+    (
+        "Milchweiß",
+        "Deckt ganz und wirkt weich. Oval, halblang.",
+        "naegel-weiss-blueten",
+        0,
+        "",
+        "Mai",
+    ),
+    ("Kurz und rot", "Lack, rund gefeilt.", "naegel-rot-haende", 1, "", "Mai"),
+    ("Fast nichts", "Nur gefeilt und gepflegt.", "naegel-natur-bluete", 6, "", "Mai"),
+]
+
+
+def _nails_kit() -> DemoKit:
+    """FB-34.50.14: ногти «Zehnerlei» — тема на устройстве «Arbeiten», свой адрес.
+
+    Макет — `docs/design/fb34-salon/C-thema-naegel/`; имена, цены и часы придуманы. Об аллергии в
+    форме не спрашиваем (данные о здоровье) — просим позвонить."""
+    return replace(
+        KITS["schopf"],
+        key="zehnerlei",
+        label="Zehnerlei",
+        subdomain="zehnerlei",
+        look="salon_naegel",
+        accent="#a3142e",
+        city="Münster",
+        address="Rosenplatz 6, 48143 Münster",
+        phone="0171 3920084",
+        hero_title="Welche Farbe heute?",
+        hero_text="Zeigen Sie auf ein Bild. Dauer und Preis stehen daneben, und umentscheiden "
+        "können Sie sich auch noch an der Farbwand.",
+        hero_image_kw="naegel-feile-hell",
+        about_title="Ist noch etwas drauf?",
+        about_text="Alten Lack abzulösen braucht Zeit. Nehmen Sie es bei der Buchung dazu, dann "
+        "warten Sie nicht, und die nächste Kundin auch nicht.",
+        services=_NAIL_SERVICES,
+        collections=_NAIL_COLLECTIONS,
+        works=_NAIL_WORKS,
+        section_layouts={"team": {"preset": "cols2"}},
+        extras=[
+            ("Zwei Nägel bemalen", "8", "booking", False, None, 10),
+            ("Gel ablösen", "15", "booking", False, None, 30),
+        ],
+        faq=[
+            (
+                "Ich vertrage Gel oder Kleber nicht. Was nun?",
+                "Bitte rufen Sie vor dem Buchen an. Schreiben Sie nichts dazu ins Formular.",
+            ),
+            (
+                "Muss ich die Farbe vorher wissen?",
+                "Nein. Sie buchen die Zeit, die Farbe wählen Sie im Studio.",
+            ),
+        ],
+        **_works_staff(_NAIL_PEOPLE),
+    )
+
+
+KITS["zehnerlei"] = _nails_kit()
 
 
 def _klassik_kit() -> DemoKit:

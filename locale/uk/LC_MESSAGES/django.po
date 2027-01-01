@@ -44262,6 +44262,15 @@ msgstr "Нічого не підійшло? Нижче всі дні."
 msgid "Die Website zeigt die ersten %(n)s Arbeiten nach Ihrer Reihenfolge."
 msgstr "Сайт показує перші %(n)s робіт у вашому порядку."
 
+msgid "Brautfrisuren"
+msgstr "Весільні зачіски"
+
+msgid "Weiß und zarter Salbei, Knöpfe in Koralle."
+msgstr "Білий колір і ніжна шавлія, кнопки коралові."
+
+msgid "Weiß und helles Blau, Knöpfe in Kirsche."
+msgstr "Білий і світло-блакитний, кнопки вишневі."
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

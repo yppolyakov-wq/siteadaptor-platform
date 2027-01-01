@@ -843,3 +843,11 @@ FB-34.50.7 (2026-12-26, демо «Kurz & Gut»): кадрировано до г
 - `wellen-braun.webp` — https://commons.wikimedia.org/wiki/File%3ASplayed_Out_Hair_%28Unsplash%29.jpg — CC0 1.0 — обрезка: только волосы, лица нет
 - `seitenzopf.webp` — https://commons.wikimedia.org/wiki/File%3ABraided_Hair_%28Unsplash%29.jpg — CC0 1.0 — без обрезки
 - `flechtkranz.webp` — https://commons.wikimedia.org/wiki/File%3AWoman_with_braid_%28Unsplash%29.jpg — CC0 1.0 — обрезка
+- `braut-bluetenkranz.webp` — https://commons.wikimedia.org/wiki/File%3AAlvin_Mahmudov_2016-12-06_%28Unsplash%29.jpg — CC0 1.0 — обрезка: только причёска, лица нет
+- `naegel-kirsche.webp` — https://commons.wikimedia.org/wiki/File%3AGetting_her_nails_painted_%28Unsplash%29.jpg — CC0 1.0 — обрезка, цвет лака сдвинут к вишнёвому
+- `naegel-hell.webp` — https://stocksnap.io/photo/female-nails-CDE7ZLPS70 — CC0 1.0 (stocksnap, автор: Matt Moloney) — обрезка: чужой рисунок срезан
+- `naegel-weiss-blueten.webp` — https://stocksnap.io/photo/people-woman-EYUL67K1U8 — CC0 1.0 (stocksnap, автор: Tiko Giorgadze)
+- `naegel-malerei.webp` — https://commons.wikimedia.org/wiki/File%3ANail-art-in-progress-by-diamond-nails.jpg — CC0 1.0
+- `naegel-rot-haende.webp` — https://commons.wikimedia.org/wiki/File%3ACrossed_hands_%28Unsplash%29.jpg — CC0 1.0
+- `naegel-natur-bluete.webp` — https://commons.wikimedia.org/wiki/File%3AFlowers_on_Fingers_%28Unsplash%29.jpg — CC0 1.0
+- `naegel-feile-hell.webp` — https://stocksnap.io/photo/beauty-woman-OCZSBORYR9 — CC0 1.0 (stocksnap, автор: Beauty and Fashion)

@@ -43964,6 +43964,15 @@ msgstr "Uygun bir şey yok mu? Tüm günler aşağıda."
 msgid "Die Website zeigt die ersten %(n)s Arbeiten nach Ihrer Reihenfolge."
 msgstr "Web sitesi sizin sıranıza göre ilk %(n)s çalışmayı gösterir."
 
+msgid "Brautfrisuren"
+msgstr "Gelin saçı"
+
+msgid "Weiß und zarter Salbei, Knöpfe in Koralle."
+msgstr "Beyaz ve açık adaçayı, mercan düğmeler."
+
+msgid "Weiß und helles Blau, Knöpfe in Kirsche."
+msgstr "Beyaz ve açık mavi, vişne düğmeler."
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

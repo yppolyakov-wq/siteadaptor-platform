@@ -43817,6 +43817,15 @@ msgstr "Nothing that suits you? All days are listed below."
 msgid "Die Website zeigt die ersten %(n)s Arbeiten nach Ihrer Reihenfolge."
 msgstr "The website shows the first %(n)s works in your order."
 
+msgid "Brautfrisuren"
+msgstr "Bridal hair"
+
+msgid "Weiß und zarter Salbei, Knöpfe in Koralle."
+msgstr "White and soft sage, buttons in coral."
+
+msgid "Weiß und helles Blau, Knöpfe in Kirsche."
+msgstr "White and light blue, buttons in cherry."
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

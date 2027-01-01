@@ -294,20 +294,58 @@ def test_queries_do_not_grow_with_works(salon, shop):
     assert [count(*p) for p in pages] == before
 
 
-def test_works_demo_stands_in_this_design():
+@pytest.mark.parametrize(("key", "count"), [("schopf", 10), ("haarnadel", 4), ("zehnerlei", 6)])
+def test_works_demo_stands_in_this_design(key, count):
     from apps.tenants import demo_kits
 
     tenant = TenantFactory(business_type="friseur")
-    assert demo_kits.apply_kit(tenant, "schopf")
+    assert demo_kits.apply_kit(tenant, key)
     tenant.refresh_from_db()
     assert sitetemplates.layout_of(tenant.site_config) == KEY
-    assert len(_titles(_list(tenant))) == 10
-    assert "Milan" not in _home(tenant) and "Münster" not in _home(tenant)
+    assert len(_titles(_list(tenant))) == count
+    # от демо-салона «friseur» (Milan, Münster) ничего не осталось
+    home = _home(tenant)
+    assert "Milan" not in home and ("Münster" in home) == (key == "zehnerlei")
     # согласия ничьего у нас нет: на снимках демо человека не узнать, источник записан
     assert set(Work.objects.values_list("consent", flat=True)) == {"no_person"}
     sources = open("static/demo/photos/SOURCES.md", encoding="utf-8").read()
-    for work in demo_kits.KITS["schopf"].works:
+    for work in demo_kits.KITS[key].works:
         assert f"`{work[2]}.webp`" in sources, work[2]
+
+
+@pytest.mark.parametrize(
+    ("kit", "look"), [("haarnadel", "salon_braut"), ("zehnerlei", "salon_naegel")]
+)
+def test_theme_brings_only_colours_and_type(kit, look):
+    """FB-34.50.14: у темы нет своего устройства — страницы одни на все три."""
+    from apps.tenants import demo_kits
+
+    family = next(f for f in sitetemplates.LOOK_FAMILIES if f["key"] == look)
+    assert family["layout"] == KEY and look not in sitetemplates.SALON_LAYOUTS
+    assert (demo_kits.KITS[kit].look, demo_kits.KITS[kit].bundle) == (look, KEY)
+
+
+def test_bride_books_trial_and_wedding_day_one_by_one():
+    """FB-34.50.14: пары записей нет — проба и день свадьбы стоят рядом, каждый со своей ценой."""
+    from apps.tenants import demo_kits
+
+    tenant = TenantFactory(business_type="friseur")
+    demo_kits.apply_kit(tenant, "haarnadel")
+    tenant.refresh_from_db()
+    html = _one(tenant, Work.objects.get(title="Hoher Knoten mit Blüten"))
+    lengths = html.split('class="sw-lengths"')[1].split("</ul>")[0]
+    assert [x in lengths for x in ("Probe", "85 €", "Hochzeitstag", "125 €")] == [True] * 4
+
+
+def test_service_named_like_the_work_is_not_written_twice(salon, shop):
+    Work.objects.filter(pk=shop.bob.pk).update(title="Schnitt")
+    Work.objects.filter(pk=shop.kupfer.pk).update(title="Ombré")
+    html = _list(salon)
+    facts = {t: html.split(f">{t}</a></h3>")[1].split("</p>")[0] for t in ("Schnitt", "Ombré")}
+    assert "Schnitt" not in facts["Schnitt"] and "60 Min." in facts["Schnitt"]
+    # длина с фото остаётся, пустой строки над минутами нет
+    assert "Ombré" not in facts["Ombré"] and "Bis zur Taille" in facts["Ombré"]
+    assert "<br>" not in facts["Schnitt"] and "<br>" in facts["Ombré"]
 
 
 @pytest.mark.parametrize("shared", [False, True])

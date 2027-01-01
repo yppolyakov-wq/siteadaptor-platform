@@ -887,6 +887,45 @@ LOOK_FAMILIES = [
         "highlight": "#fbd9e4",
         "theme": "",
     },
+    # FB-34.50.14: темы на устройстве «Arbeiten» — свои только цвета и шрифт.
+    {
+        "key": "salon_braut",
+        "label": _("Brautfrisuren"),
+        "description_de": _("Weiß und zarter Salbei, Knöpfe in Koralle."),
+        "font": "space",
+        "typography": {"weight_head": 700, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 34,
+            "card_shadow": False,
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "layout": "salon_arbeiten",
+        "accent": "#ad3520",
+        "highlight": "#dbe4c8",
+        "theme": "",
+    },
+    {
+        "key": "salon_naegel",
+        "label": _("Nägel"),
+        "description_de": _("Weiß und helles Blau, Knöpfe in Kirsche."),
+        "font": "archivo",
+        "typography": {"weight_head": 700, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 34,
+            "card_shadow": False,
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "layout": "salon_arbeiten",
+        "accent": "#a3142e",
+        "highlight": "#d3e5f5",
+        "theme": "",
+    },
 ]
 
 #: FB-34: дизайны с магазинной страницей товара и корзины (`templates/storefront/katalog/`):
