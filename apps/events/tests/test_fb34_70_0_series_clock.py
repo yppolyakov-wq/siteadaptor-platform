@@ -69,3 +69,19 @@ def test_end_never_precedes_start_in_the_night_of_change():
     start = datetime(2027, 3, 21, 2, 30, tzinfo=BERLIN)
     _source, made = _series(start, start.replace(hour=3, minute=15), count=1)
     assert made[0].ends_at - made[0].starts_at == timedelta(minutes=45)
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "expected"),
+    [
+        # три дня остаются тремя днями и в коротком месяце
+        ((2027, 1, 29, 10, 0), (2027, 1, 31, 16, 0), ("28.02.2027 10:00", "02.03.2027 16:00")),
+        # вечер через полночь в конце месяца: конец не раньше начала
+        ((2027, 3, 30, 22, 0), (2027, 3, 31, 0, 30), ("30.04.2027 22:00", "01.05.2027 00:30")),
+    ],
+)
+def test_monthly_copy_keeps_its_length(start, end, expected):
+    _source, made = _series(
+        datetime(*start, tzinfo=BERLIN), datetime(*end, tzinfo=BERLIN), interval="monthly"
+    )
+    assert (_local(made[0].starts_at), _local(made[0].ends_at)) == expected

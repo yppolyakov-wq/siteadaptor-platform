@@ -591,6 +591,23 @@ def _shift(dt, interval, i):
     return wall.replace(tzinfo=zone).astimezone(UTC)
 
 
+def _keep_length(source, starts_at):
+    """Конец повтора: та же длительность по МЕСТНЫМ часам от нового начала. Сдвигать конец отдельно
+    нельзя: 29.–31.01 «раз в месяц» становилось однодневным 28.02, а в ночь перевода часов конец
+    вставал раньше начала (FB-34.70.0)."""
+    from datetime import UTC
+
+    from django.utils import timezone
+
+    zone = timezone.get_default_timezone()
+
+    def wall(dt):
+        return timezone.localtime(dt, zone).replace(tzinfo=None, fold=0)
+
+    end = wall(starts_at) + (wall(source.ends_at) - wall(source.starts_at))
+    return end.replace(tzinfo=zone).astimezone(UTC)
+
+
 def create_series(source, *, interval, count):
     """RT3: создать `count` повторов события `source` с шагом interval.
 
@@ -636,10 +653,7 @@ def create_series(source, *, interval, count):
             clone.series_id = series_id
             clone.starts_at = _shift(source.starts_at, interval, i)
             if source.ends_at:
-                clone.ends_at = _shift(source.ends_at, interval, i)
-                if source.ends_at > source.starts_at and clone.ends_at <= clone.starts_at:
-                    # ночь перевода часов: начало ушло на час вперёд, а конец нет
-                    clone.ends_at = clone.starts_at + (source.ends_at - source.starts_at)
+                clone.ends_at = _keep_length(source, clone.starts_at)
             clone.save()
             clone.teachers.set(source.teachers.all())
             clone.accommodation_units.set(source.accommodation_units.all())

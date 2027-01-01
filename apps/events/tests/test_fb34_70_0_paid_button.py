@@ -76,6 +76,15 @@ def test_old_main_price_does_not_count_when_kinds_are_free():
     assert PAID not in _page(_event(price_cents=900, tiers=[{"label": "Frei", "price_cents": 0}]))
 
 
+def test_price_section_shows_the_price_of_the_ticket_kinds():
+    """Основная цена при видах билета не продаётся — страница печатает цену вида, как и портал."""
+    event = _event(price_cents=500, tiers=[{"label": "Ticket", "price_cents": 2400}])
+    event.details = {"price_includes": ["Material"]}
+    event.save()
+    body = _page(event)
+    assert "24,00 €" in body and "5,00 €" not in body
+
+
 def test_paid_extra_binds_and_free_extra_does_not():
     extra = Extra.objects.create(label="Leihrad", price_cents=0, scope=Extra.SCOPE_ALL)
     event = _event()
