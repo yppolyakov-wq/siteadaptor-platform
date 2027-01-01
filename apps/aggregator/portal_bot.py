@@ -362,7 +362,8 @@ def _price(item) -> str:
     price = getattr(item, "new_price", None)
     if price is None:
         return ""
-    return f"{formats.number_format(price, 2)} €"
+    text = f"{formats.number_format(price, 2)} €"
+    return f"{_('from')} {text}" if getattr(item, "price_is_from", False) else text
 
 
 def _card(item) -> str:

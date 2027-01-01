@@ -25,6 +25,10 @@ X_FOR_Y = "x_for_y"  # n штук по цене pay
 MIN_QTY = "min_qty"  # от n штук −p %
 OTHER = "other"  # своё условие текстом
 
+#: FB-34.70.0: не условие акции, а метка листинга портала «цена от» (виды билета стоят по-разному;
+#: своего поля у листинга нет). В `KINDS` не входит: у акции такого вида нет, `label` её не печатает.
+FROM = "from"
+
 KINDS = (NTH, X_FOR_Y, MIN_QTY, OTHER)
 PERCENT_KINDS = (NTH, MIN_QTY)
 NOTE_MAX = 80

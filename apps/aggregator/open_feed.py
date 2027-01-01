@@ -284,7 +284,8 @@ def atom_feed(request, *, title: str, home_url: str, page, preview: bool) -> str
             # подпись несёт свободный текст владельца — тоже через _xml_safe (ревью)
             summary = f"{_xml_safe(it.price_condition_label)} · {summary}"
         if price_visible(it):
-            summary = f"{it.new_price:.2f} {it.currency or 'EUR'} · {summary}"
+            price_from = f"{_('from')} " if it.price_is_from else ""
+            summary = f"{price_from}{it.new_price:.2f} {it.currency or 'EUR'} · {summary}"
         categories = [it.city_category] if it.city_category else []
         if it.is_featured_now:
             categories.append("sponsored")

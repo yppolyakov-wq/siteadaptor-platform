@@ -539,16 +539,24 @@ class Event(I18nMixin, TimestampedModel, OwnStructureMixin):
                     return t["price_cents"]
         return self.price_cents
 
-    @property
-    def from_price_cents(self) -> int:
-        """Минимальная цена (для «ab X €» на витрине): мин. тир или price_cents."""
+    def _ticket_prices(self) -> list[int]:
+        """Цены, по которым билет продаётся: виды билета, без них — основная цена."""
         from .details import tier_open
 
         # KA-12 T-3: «ab X €» — по тирам, которые ещё продаются (не прошедшая ранняя цена).
-        prices = [t["price_cents"] for t in self.tier_list if tier_open(t)]
-        if not prices:
-            prices = [t["price_cents"] for t in self.tier_list]
-        return min(prices) if prices else self.price_cents
+        tiers = self.tier_list
+        prices = [t["price_cents"] for t in tiers if tier_open(t)]
+        return prices or [t["price_cents"] for t in tiers] or [self.price_cents]
+
+    @property
+    def from_price_cents(self) -> int:
+        """Минимальная цена (для «ab X €» на витрине): мин. тир или price_cents."""
+        return min(self._ticket_prices())
+
+    @property
+    def price_varies(self) -> bool:
+        """FB-34.70.0: виды билета стоят по-разному — цену показывать с «ab»."""
+        return len(set(self._ticket_prices())) > 1
 
     @property
     def from_price_eur(self):

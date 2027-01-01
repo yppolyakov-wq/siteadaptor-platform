@@ -580,15 +580,19 @@ def _event_snapshot(event_id):
 
     from django.utils import timezone
 
+    from apps.core import price_conditions
     from apps.events.models import Event
 
     event = Event.objects.filter(id=event_id).first()
     if event is None or not event.is_published or event.starts_at < timezone.now():
         return None
+    price, varies = event.from_price_cents, event.price_varies
     return {
         "title": event.i18n_full("title", "title_i18n"),
         "teaser": _description_i18n(event.i18n_full("description", "description_i18n")),
-        "new_price": (Decimal(event.price_cents) / 100) if event.price_cents else None,
+        # FB-34.70.0: есть виды билета — продаются они, а не основная цена
+        "new_price": (Decimal(price) / 100) if price else None,
+        "price_condition": {"kind": price_conditions.FROM} if price and varies else {},
         "starts_at": event.starts_at,
         "ends_at": event.ends_at,
         "image_url": event.image_url,
@@ -686,6 +690,7 @@ def sync_event_group_listing(tenant_schema, group_ref) -> str:
         {
             **_tenant_base_defaults(tenant),
             **_neutral_v2v4(),
+            "price_condition": snap["price_condition"],
             "city": snap["city"] or _tenant_base_defaults(tenant)["city"],
             # T-8.17: выездное событие в другом городе — район бизнеса к нему не относится
             "district": _event_district(tenant, snap["city"]),
@@ -752,6 +757,7 @@ def sync_event_listing(tenant_schema, event_id) -> str:
         {
             **_tenant_base_defaults(tenant),
             **_neutral_v2v4(),
+            "price_condition": snap["price_condition"],
             # город события точнее города бизнеса (выездной/филиал) — если задан
             "city": snap["city"] or _tenant_base_defaults(tenant)["city"],
             # T-8.17: выездное событие в другом городе — район бизнеса к нему не относится

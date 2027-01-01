@@ -284,6 +284,14 @@ class AggregatorListing(I18nMixin, models.Model):
         return districts.label(self.city, self.district)
 
     @property
+    def price_is_from(self) -> bool:
+        """FB-34.70.0: `new_price` — меньшая из разных цен (виды билета) → печатать с «ab»."""
+        from apps.core import price_conditions
+
+        cond = self.price_condition
+        return isinstance(cond, dict) and cond.get("kind") == price_conditions.FROM
+
+    @property
     def price_condition_label(self) -> str:
         """В2: подпись условия цены на языке посетителя («2. Stück −50 %») или ""."""
         cond = self.price_condition if isinstance(self.price_condition, dict) else {}

@@ -72,6 +72,12 @@ def offer_data(listing, *, url: str) -> dict | None:
         offer["price"] = f"{listing.new_price:.2f}"
         offer["priceCurrency"] = listing.currency or "EUR"
         kind = listing.listing_kind
+        if getattr(listing, "price_is_from", False):  # виды билета стоят по-разному
+            offer["priceSpecification"] = {
+                "@type": "PriceSpecification",
+                "minPrice": f"{listing.new_price:.2f}",
+                "priceCurrency": listing.currency or "EUR",
+            }
         if kind == "menu" and listing.price_per_person:
             offer["priceSpecification"] = {
                 "@type": "UnitPriceSpecification",
