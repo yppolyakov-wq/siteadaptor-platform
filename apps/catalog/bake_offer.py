@@ -157,14 +157,21 @@ def short_of(summed) -> list:
 
 
 def last_slots(request, product) -> dict:
-    """{день: последнее свободное окно} — с учётом срока самого товара."""
+    """{день: последнее свободное окно} — с учётом срока самого товара. Окна считаем по разу на
+    срок: товаров на странице много, разных сроков два-три."""
     from apps.orders import pickup_slots, preorder
 
     cfg = pickup_slots.config(request.tenant)
     if not cfg or request.session.get("table"):
         return {}
-    cfg = preorder.slot_config(cfg, preorder.need([product]))
-    return {d: row[-1][0] for d, row in pickup_slots.slots_for(request.tenant, cfg=cfg) if row}
+    known = request.__dict__.setdefault("_bp_windows", {})
+    need = preorder.need([product])
+    key = (need.lead, need.ahead) if need else None  # старая отметка «ausverkauft» — не новый срок
+    if key not in known:
+        cfg = preorder.slot_config(cfg, need)
+        rows = pickup_slots.slots_for(request.tenant, cfg=cfg)
+        known[key] = {d: row[-1][0] for d, row in rows if row}
+    return known[key]
 
 
 def until(request, product, day, slots=None):

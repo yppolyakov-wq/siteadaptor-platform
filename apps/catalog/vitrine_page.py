@@ -117,20 +117,19 @@ def _occasions(products) -> list:
 
 
 def _able(request, product, base) -> list:
-    """Дни, на которые торт можно заказать. Окна считаем по разу на срок: тортов много, сроков
-    два-три — один ответ главной, списку и карточкам."""
-    known = request.__dict__.setdefault("_vt_windows", {})
-    key = (product.order_lead_days, product.order_ahead_days, product.sold_out_until)
-    if key not in known:
-        known[key] = list(last_slots(request, product))
-    return [d for d in known[key] if base["tk_range"].has(product, d)]
+    """Дни, на которые торт можно заказать — один ответ главной, списку и карточкам."""
+    known = request.__dict__.setdefault("_vt_able", {})
+    if product.pk not in known:
+        slots = last_slots(request, product)
+        known[product.pk] = [d for d in slots if base["tk_range"].has(product, d)]
+    return known[product.pk]
 
 
 def _days_of(request, cakes, base) -> list:
     """Дни, в которые есть хоть один из тортов."""
     if not base["tk_order"]:
         return []
-    return sorted({d for p in cakes for d in _able(request, p, base)})
+    return sorted({d for p in cakes if p.in_stock for d in _able(request, p, base)})
 
 
 def home(request, site, products) -> dict:
@@ -161,18 +160,19 @@ def home(request, site, products) -> dict:
     }
 
 
-def _place(request, products, guests, day, base) -> None:
-    """Торту в списке: размер на названное число, цена, успевает ли к дню, ссылка с выбором."""
+def _place(request, products, guests, day, base, asked) -> None:
+    """Торту в списке: размер на названное число, цена, успевает ли к дню, ссылка с выбором. В ссылке
+    всегда день, который назвал гость (`asked`): не выходит — страница торта скажет это сама."""
     for p in products:
         p.vt_mark, p.vt_fit = guest_marks.pick(p.vt_marks, guests) if guests else (None, "")
-        p.vt_from, p.vt_off, on_day = None, False, day
+        p.vt_from, p.vt_off = None, False
         if day:
             able = _able(request, p, base)
             if day not in able:
-                on_day, p.vt_off = None, True
+                p.vt_off = True
                 p.vt_from = able[0] if able and able[0] > day else None
         # число — какое назвали: что торта на столько нет, скажет его страница
-        p.vt_query = _query(guests, on_day)
+        p.vt_query = _query(guests, asked)
 
 
 def listing(request, cfg, category, *, narrowed: bool) -> dict:
@@ -198,9 +198,11 @@ def listing(request, cfg, category, *, narrowed: bool) -> dict:
     rest = prepare(found_in(category, REST_TILES + 1, only=others))
     guests, wanted = asked["vt_guests"], asked["vt_day"]
     day = wanted if wanted in days else None
-    _place(request, cakes, guests, day, base)
+    # названный день не выходит ни у одного торта — говорим, а не теряем молча
+    lost = wanted if wanted and days and not day and _can_choose(request, wanted, base) else None
+    _place(request, cakes, guests, day, base, day or lost)
     for p in rest:
-        p.vt_query = _query(None, day)
+        p.vt_query = _query(None, day or lost)
     leads = [p.order_lead_days for p in cakes]
     return {
         **base,
@@ -208,8 +210,7 @@ def listing(request, cfg, category, *, narrowed: bool) -> dict:
         "vt_guests": guests,
         "vt_guest_words": words(guests) if guests else "",
         "vt_day": day,
-        # названный день не выходит ни у одного торта — говорим, а не теряем молча
-        "vt_lost": wanted if wanted and not day and _can_choose(request, wanted, base) else None,
+        "vt_lost": lost,
         "vt_days": days,
         "vt_numbers": sorted({m["n"] for p in cakes for m in p.vt_marks}),
         "vt_occasions": [
@@ -274,15 +275,16 @@ def _strip(request, product, base) -> tuple[list, list, dict]:
     able = [d for d in slots if rng.has(product, d)]
     if not able:
         return [], [], {}
-    asked = [d for d in (pickup_choice.parse_day(request.GET.get("tag")), base["bp_picked"]) if d]
+    named = (pickup_choice.parse_day(request.GET.get("tag")), base["bp_picked"])
+    asked = [d for d in named if d and d >= rng.today]  # прошедший из адреса — не выбор
     chosen = next((d for d in asked if d in able), able[0])
     promised = base["bp_promised"]
     say = {
         "day": chosen,
         # назван другой день: предлагаем свой вслух, а не переставляем молча
-        "lost": asked[0] if asked and asked[0] != chosen and asked[0] >= rng.today else None,
-        # день у корзины один — новый сдвинет и то, что уже выбрано
-        "moves": bool(promised and promised != chosen and request.session.get("cart")),
+        "lost": asked[0] if asked and asked[0] != chosen else None,
+        # день у корзины один — новый, и выбранный самим гостем, сдвинет всё, что уже в ней
+        "moves": bool(promised and any(request.session.get(k) for k in ("cart", "combo_cart"))),
     }
 
     def cell(d):
@@ -314,7 +316,9 @@ def product(request, cfg, item, related) -> dict:
     chosen, fit = guest_marks.pick(item.vt_marks, asked)
     near = mark(list(related), base)
     for p in near:
-        p.vt_query = _query(asked, say.get("day") if request.GET.get("tag") else None)
+        p.vt_query = _query(
+            asked, (say.get("lost") or say.get("day")) if request.GET.get("tag") else None
+        )
     return {
         **base,
         "theke": True,
@@ -359,9 +363,8 @@ def day_words(request) -> dict:
 
 def menu(request, category) -> dict:
     """«Welche Torte?» в панели меню: первые торты раздела арками; раздел без них — товары."""
-    found = prepare(found_in(category, SCAN))
-    cakes = _cakes(found)
-    rows = cakes or found
+    cakes = _cakes(prepare(found_in(category, SCAN, only=_sized())))
+    rows = cakes or prepare(found_in(category, MENU_TILES + 1))
     return {
         "category": category,
         "vt_cakes": bool(cakes),

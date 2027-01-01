@@ -14,6 +14,9 @@ from django.utils.formats import date_format
 from apps.catalog import guest_marks, vitrine_page
 from apps.catalog.models import (
     Category,
+    Combo,
+    ComboGroup,
+    ComboOption,
     OptionType,
     OptionValue,
     ProductVariant,
@@ -242,7 +245,8 @@ def test_cake_that_needs_longer_says_from_when():
     html = _list(_shop(), f"?gaeste=12&tag={_day(4).isoformat()}")
     assert "zwölf, am" in _h1(html)
     assert f"frühestens am {date_format(_day(10), 'j. F')}" in _card(html, "Rosenkleid")
-    assert "tag=" not in _card(html, "Rosenkleid") and "tag=" in _card(html, "Blutorange")
+    # день едет и к торту, который не успеет: его страница скажет «geht es nicht»
+    assert "tag=" in _card(html, "Rosenkleid") and "tag=" in _card(html, "Blutorange")
 
 
 def test_occasion_keeps_guests_and_day():
@@ -334,6 +338,38 @@ def test_card_keeps_the_guests_that_were_asked():
     assert "gaeste=30" in _card(_list(_shop(), "?gaeste=30"), "Blutorange")
 
 
+def test_named_day_travels_to_a_cake_that_cannot_make_it():
+    """Повторное ревью: карточка говорила «frühestens…», а страница торта о дне уже не знала."""
+    _cake("Schnell")
+    slow = _cake("Langsam", order_lead_days=10)
+    wanted = _day(4).isoformat()
+    assert f"tag={wanted}" in _card(_list(_shop(), f"?tag={wanted}"), "Langsam")
+    near = re.findall(r'href="[^"]*tag=([^"&]*)', _page(_shop(), slow, f"?tag={wanted}"))
+    assert near and set(near) == {wanted}
+
+
+def test_day_only_a_sold_out_cake_could_make_is_not_offered():
+    _cake("Nah", order_ahead_days=5)
+    _cake("Weit", sold_out_until=_day(90), order_ahead_days=60)
+    offered = _offered(_list(_shop(), "?gaeste=12"))
+    assert offered and offered[-1] <= _day(6).isoformat()
+
+
+def test_no_word_about_another_day_when_there_is_none_to_choose():
+    tenant = _tenant(look="vitrine", hours={})
+    tenant.site_config["design"]["layout"] = "vitrine"
+    _cake()
+    assert "Das geht nicht" not in _list(tenant, f"?tag={_day(3).isoformat()}")
+
+
+@pytest.mark.parametrize(
+    "name", ["q", "marke", "zustand", "kategorie", "groesse", "farbe", "herkunft", "kollektion"]
+)
+def test_nul_in_a_filter_is_ignored(name):
+    _cake()
+    assert "Blutorange" in _list(_shop(), f"?{name}=%00")
+
+
 # страница торта
 
 
@@ -352,6 +388,26 @@ def test_cake_page_warns_before_moving_the_day_of_the_cart():
     session = {"cart": {f"{fast.pk}:{size.pk}": 1}, pickup_choice.DAY_KEY: _day(3).isoformat()}
     html = _page(_shop(), slow, session=session)
     assert "geht es nicht" in html and "für Ihre ganze Auswahl" in html
+
+
+def test_past_day_in_the_address_does_not_hide_the_day_of_the_cart():
+    slow = _cake("Langsam", order_lead_days=10)
+    session = {pickup_choice.DAY_KEY: _day(3).isoformat()}
+    html = _page(_shop(), slow, f"?tag={_day(-2).isoformat()}", session=session)
+    assert "geht es nicht" in html and date_format(_day(3), "l, j. F") in html
+
+
+def test_cart_with_only_a_set_is_warned_too():
+    bread = ProductFactory(name={"de": "Brot"})
+    combo = Combo.objects.create(name="Frühstück", price=Decimal("9"))
+    group = ComboGroup.objects.create(combo=combo, label="Brot")
+    option = ComboOption.objects.create(group=group, product=bread)
+    slow = _cake("Langsam", order_lead_days=10)
+    session = {
+        "combo_cart": {f"{combo.pk}|{option.pk}": 1},
+        pickup_choice.DAY_KEY: _day(3).isoformat(),
+    }
+    assert "für Ihre ganze Auswahl" in _page(_shop(), slow, session=session)
 
 
 def test_bigger_size_is_explained():
@@ -380,6 +436,10 @@ def test_cart_asks_for_the_day_only_where_it_can_be_chosen():
     for tenant, kept in shops:
         html = _get(orders_views.cart_view, tenant, "/warenkorb/", session=kept)[1]
         assert "Wann ist das Fest?" not in _h1(html)
+
+
+def test_empty_cart_does_not_ask_for_the_day():
+    assert "Wann ist das Fest?" not in _h1(_get(orders_views.cart_view, _shop(), "/warenkorb/")[1])
 
 
 def test_tape_picks_the_size_from_the_address():
@@ -540,6 +600,34 @@ def test_other_goods_with_a_lead_time_cost_no_query_each():
     with CaptureQueriesContext(connection) as many:
         _list(tenant, day)
     assert len(many) <= len(few)
+
+
+@pytest.mark.parametrize("view", ["home", "list"])
+def test_old_sold_out_marks_cost_no_query_each(view):
+    """Повторное ревью: отметка «ausverkauft» сама не стирается — прошедшие даты не повод считать."""
+    tenant = _shop()
+    tenant.site_config["pickup_slots"]["capacity"] = 6
+    show = {"home": _home, "list": _list}[view]
+    for i in range(9):
+        _cake(f"Torte {i}", order_lead_days=2)
+    show(tenant)
+    with CaptureQueriesContext(connection) as few:
+        show(tenant)
+    for i in range(10):
+        _cake(f"Neu {i}", order_lead_days=2, sold_out_until=_day(-3 - i))
+    with CaptureQueriesContext(connection) as many:
+        show(tenant)
+    assert len(many) <= len(few)
+
+
+def test_menu_finds_the_cakes_behind_many_other_goods(monkeypatch):
+    from apps.tenants.tests.test_fb34_theke_design import _menu
+
+    monkeypatch.setattr(vitrine_page, "SCAN", 2)
+    _cake()
+    for i in range(5):
+        ProductFactory(name={"de": f"A{i}"}, category=Category.objects.get(slug="torten"))
+    assert "vt-arch" in _menu(_shop(), "torten")
 
 
 @pytest.mark.parametrize("look", ["", "theke", "backplan"])

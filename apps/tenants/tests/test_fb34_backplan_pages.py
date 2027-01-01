@@ -140,6 +140,24 @@ def test_queries_do_not_grow_with_breads(view):
     assert len(many) <= len(few), {q["sql"][:200] for q in many} - {q["sql"][:200] for q in few}
 
 
+@pytest.mark.parametrize("view", ["home", "plan"])
+def test_long_lead_breads_cost_no_query_each(view):
+    """Ревью безопасности: у окон есть предел, срок дольше дней магазина — окна считал каждый хлеб."""
+    tenant, show = _shop(), {"home": _home, "plan": _plan}[view]
+    tenant.site_config["pickup_slots"]["capacity"] = 6
+    for i in range(9):
+        _bread(f"Brot {i}", (i % 7, i % 7 + 2), order_lead_days=20)
+        _bread(f"Semmel {i}", order_lead_days=20)
+    show(tenant)
+    with CaptureQueriesContext(connection) as few:
+        show(tenant)
+    for i in range(12):
+        _bread(f"Laib {i}", (i % 7,), order_lead_days=20)
+    with CaptureQueriesContext(connection) as many:
+        show(tenant)
+    assert len(many) <= len(few)
+
+
 # витрина-план
 
 

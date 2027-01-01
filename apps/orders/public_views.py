@@ -831,7 +831,10 @@ def cart_add(request):
 
     from apps.catalog.models import Product, ProductVariant
 
-    product = get_object_or_404(Product, pk=request.POST.get("product"), is_active=True)
+    try:
+        product = get_object_or_404(Product, pk=request.POST.get("product"), is_active=True)
+    except (ValidationError, ValueError):  # не UUID — такого товара нет
+        raise Http404 from None
     if product.primary_action == "request" and not _quote_cart(request.tenant):
         # W4-6b: «nur auf Anfrage» — корзины нет (кнопки нет; это ручной/протухший POST).
         return _add_error(

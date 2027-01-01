@@ -1681,7 +1681,7 @@ def product_list(request, slug=None):
             Category.objects.select_related("parent"), slug=slug, is_active=True
         )
     else:
-        slug = request.GET.get("kategorie", "")
+        slug = facets_registry.text(request.GET.get("kategorie"))
         if slug:
             category = Category.objects.filter(slug=slug, is_active=True).first()
             if category is None:
