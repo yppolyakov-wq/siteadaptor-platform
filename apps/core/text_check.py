@@ -307,6 +307,7 @@ class CheckInput:
     ends_at: datetime | None = None
     quantity: int | None = None
     price_condition: dict | None = None
+    price_from: bool = False  # new_price — меньшая из разных: другие суммы в тексте законны
     mystery: bool = False
     perishable: bool = False
     is_food: bool = False
@@ -461,7 +462,7 @@ def _in_context(text: str, start: int, end: int) -> bool:
 
 
 def _price_conflict(inp):
-    if inp.price_condition or inp.mystery:
+    if inp.price_condition or inp.price_from or inp.mystery:
         return []
     money_ok = [v for v in (_num(inp.new_price), _num(inp.old_price)) if v is not None]
     if len(money_ok) == 2:

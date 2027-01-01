@@ -106,14 +106,15 @@ def _fact(value) -> str:
 def build_prompt(listing, *, marker: str) -> str:
     """Факты из полей листинга (их строит код) + тексты в рамке случайного маркера."""
     mystery = bool(listing.is_surprise)
+    price = ("from " if listing.price_is_from else "") + _fact(listing.new_price)
     lines = [
         f"Business type: {listing.business_type or 'other'}",
         "Facts from the data fields (not from the text):",
-        f"- price: {'hidden' if mystery else _fact(listing.new_price)} EUR",
+        f"- price: {'hidden' if mystery else price} EUR",
         f"- comparison price shown: {'hidden' if mystery else _fact(listing.old_price)} EUR",
         f"- discount percent: {_fact(listing.discount_percent)}",
         f"- has end date: {'yes' if listing.ends_at else 'no'}",
-        f"- price condition: {'yes' if listing.price_condition else 'no'}",
+        f"- price condition: {'yes' if listing.price_condition and not listing.price_is_from else 'no'}",
         f"- mystery offer: {'yes' if mystery else 'no'}",
     ]
     head = "\n".join(lines)

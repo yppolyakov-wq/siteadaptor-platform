@@ -637,6 +637,9 @@ def create_series(source, *, interval, count):
             clone.starts_at = _shift(source.starts_at, interval, i)
             if source.ends_at:
                 clone.ends_at = _shift(source.ends_at, interval, i)
+                if source.ends_at > source.starts_at and clone.ends_at <= clone.starts_at:
+                    # ночь перевода часов: начало ушло на час вперёд, а конец нет
+                    clone.ends_at = clone.starts_at + (source.ends_at - source.starts_at)
             clone.save()
             clone.teachers.set(source.teachers.all())
             clone.accommodation_units.set(source.accommodation_units.all())

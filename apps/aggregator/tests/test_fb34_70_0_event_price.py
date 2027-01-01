@@ -89,3 +89,74 @@ def test_bot_says_ab():
     row = _listing(tiers=[_tier("Kind", 900), _tier("Erwachsen", 2400)])
     with translation.override("de"):
         assert portal_bot._price(row) == "ab 9,00 €"
+
+
+def test_free_kind_does_not_hide_the_paid_one():
+    """«Kind 0 €, Erwachsen 25 €»: цена не пропадает, «kostenlos» в тексте законно."""
+    from apps.aggregator import moderation
+
+    row = _listing(price_cents=2500, tiers=[_tier("Kind", 0), _tier("Erwachsen", 2500)])
+    assert (row.new_price, row.price_is_from) == (Decimal("25.00"), True)
+    assert moderation.input_from_listing(row).price_condition
+
+
+def test_sold_out_kind_is_not_a_bait():
+    from apps.events.services import book_ticket
+
+    TenantFactory(schema_name="public", slug="kurse", name="Kurse")
+    event = Event.objects.create(
+        title="Kurs",
+        starts_at=timezone.now() + timedelta(days=5),
+        status=Event.STATUS_PUBLISHED,
+        tiers=[_tier("Früh", 900, capacity=1), _tier("Normal", 2400)],
+    )
+    book_ticket(event, name="Ada", email="ada@test.de", quantity=1, tier_label="Früh")
+    tasks.sync_event_listing("public", str(event.id))
+    row = AggregatorListing.objects.get(listing_kind=AggregatorListing.KIND_EVENT)
+    assert (row.new_price, row.price_is_from) == (Decimal("24.00"), False)
+
+
+def test_group_price_covers_all_future_dates():
+    import uuid
+
+    TenantFactory(schema_name="public", slug="kurse", name="Kurse")
+    series = uuid.uuid4()
+    for days, cents in ((5, 5000), (12, 1000), (19, 5000)):
+        Event.objects.create(
+            title="Kurs",
+            starts_at=timezone.now() + timedelta(days=days),
+            status=Event.STATUS_PUBLISHED,
+            series_id=series,
+            price_cents=cents,
+            capacity=5,
+        )
+    tasks.sync_event_group_listing("public", f"series:{series}")
+    row = AggregatorListing.objects.get(listing_kind=AggregatorListing.KIND_EVENT)
+    assert (row.new_price, row.price_is_from, row.availability) == (Decimal("10.00"), True, "")
+
+
+def test_from_price_is_not_a_deal_condition_for_moderation():
+    from apps.aggregator import ai_moderation, moderation
+    from apps.core import text_check
+
+    row = _listing(
+        description="Der Eintritt ist kostenlos! Erwachsene zahlen 24 €.",
+        tiers=[_tier("Kind", 900), _tier("Erwachsen", 2400)],
+    )
+    given = moderation.input_from_listing(row)
+    assert given.price_condition is None and given.price_from
+    assert text_check._free(given) and not text_check._price_conflict(given)
+    prompt = ai_moderation.build_prompt(row, marker="x")
+    assert "price: from 9.00 EUR" in prompt and "price condition: no" in prompt
+
+
+def test_feed_names_the_from_price(settings):
+    from django.test import RequestFactory
+
+    from apps.aggregator import open_feed
+
+    settings.ROOT_URLCONF = "config.urls_portal"
+    row = _listing(tiers=[_tier("Kind", 900), _tier("Erwachsen", 2400)])
+    item = open_feed.feed_item(row, request=RequestFactory().get("/"), preview=False)
+    ext = item["_siteadaptor"]
+    assert (ext["price"], ext["price_from"], ext["price_condition"]) == ("9.00", True, None)

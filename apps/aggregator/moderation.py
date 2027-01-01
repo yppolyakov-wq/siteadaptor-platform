@@ -94,7 +94,13 @@ def input_from_listing(listing) -> tc.CheckInput:
         old_price=listing.old_price,
         percent=listing.discount_percent,
         ends_at=listing.ends_at,
-        price_condition=listing.price_condition or None,
+        # FB-34.70.0: «ab» — не условие акции; «kostenlos» законно, только если вид билета бесплатен
+        price_condition=(
+            None
+            if listing.price_is_from and not listing.price_condition.get("free")
+            else listing.price_condition or None
+        ),
+        price_from=listing.price_is_from,
         mystery=bool(listing.is_surprise),
         is_food=listing.business_type in FOOD_BUSINESS_TYPES,
     )

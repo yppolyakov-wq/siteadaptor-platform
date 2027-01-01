@@ -72,6 +72,10 @@ def test_only_free_or_gone_ticket_kinds_do_not_bind():
     assert PAID not in _page(event)
 
 
+def test_old_main_price_does_not_count_when_kinds_are_free():
+    assert PAID not in _page(_event(price_cents=900, tiers=[{"label": "Frei", "price_cents": 0}]))
+
+
 def test_paid_extra_binds_and_free_extra_does_not():
     extra = Extra.objects.create(label="Leihrad", price_cents=0, scope=Extra.SCOPE_ALL)
     event = _event()
@@ -152,6 +156,11 @@ def test_service_with_priced_day_or_variant_binds():
     """Услуга «0 €» с доплатой варианта или сезонной ценой: платит выбранный день."""
     assert PAID not in _service(day_price_eur=0)
     assert PAID in _service(day_price_eur=12.0)
+
+
+def test_stay_rate_with_surcharge_binds():
+    rate = {"total_eur": 20, "plan": SimpleNamespace(pk=1)}
+    assert PAID in _stay(rate_options=[rate])
 
 
 @pytest.mark.parametrize("look", ["speisekarte", "abend", "familie"])

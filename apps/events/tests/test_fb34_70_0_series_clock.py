@@ -3,7 +3,7 @@
 `_shift` прибавлял недели к UTC: курс «19:00» после последнего воскресенья октября становился
 «18:00», а весной — «20:00»."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -63,3 +63,9 @@ def test_source_event_is_not_moved():
     source, _made = _series(start, count=1)
     source.refresh_from_db()
     assert source.starts_at == start
+
+
+def test_end_never_precedes_start_in_the_night_of_change():
+    start = datetime(2027, 3, 21, 2, 30, tzinfo=BERLIN)
+    _source, made = _series(start, start.replace(hour=3, minute=15), count=1)
+    assert made[0].ends_at - made[0].starts_at == timedelta(minutes=45)

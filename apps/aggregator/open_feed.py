@@ -143,7 +143,7 @@ def _origin(url: str) -> str:
 
 def _condition_ext(listing) -> dict | None:
     cond = listing.price_condition if isinstance(listing.price_condition, dict) else {}
-    if not cond.get("kind"):
+    if not cond.get("kind") or listing.price_is_from:
         return None
     return {
         "kind": cond.get("kind"),
@@ -172,6 +172,8 @@ def feed_item(listing, *, request, preview: bool) -> dict:
         ),
         "currency": listing.currency or "EUR",
         "price_unit": _price_unit(listing) if visible else None,
+        # FB-34.70.0: true — `price` меньшая из разных (виды билета), показывать с «ab»
+        "price_from": visible and listing.price_is_from,
         "valid_from": listing.starts_at.isoformat() if listing.starts_at else None,
         "valid_until": listing.ends_at.isoformat() if listing.ends_at else None,
         "availability": availability_iri(listing),

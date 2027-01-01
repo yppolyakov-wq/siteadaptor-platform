@@ -553,10 +553,11 @@ class Event(I18nMixin, TimestampedModel, OwnStructureMixin):
         """Минимальная цена (для «ab X €» на витрине): мин. тир или price_cents."""
         return min(self._ticket_prices())
 
-    @property
-    def price_varies(self) -> bool:
-        """FB-34.70.0: виды билета стоят по-разному — цену показывать с «ab»."""
-        return len(set(self._ticket_prices())) > 1
+    def prices_on_sale(self) -> set[int]:
+        """FB-34.70.0: цены, по которым билет можно купить сейчас, — для портала. Раскупленный
+        вид не в счёт («ab 9 €» без мест по 9 € — приманка); раскуплено всё — цены всех видов."""
+        on_sale = {t["price_cents"] for t in self.tiers_display if not t["sold_out"]}
+        return on_sale or set(self._ticket_prices())
 
     @property
     def from_price_eur(self):

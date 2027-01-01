@@ -572,27 +572,36 @@ def sync_aggregator_stay(*, tenant_schema, unit_id):
     return {"result": sync_stay_listing(tenant_schema, unit_id)}
 
 
+def _event_price(prices: set[int]) -> dict:
+    """FB-34.70.0: цена события — по видам билета, а не по основной цене; разные — с «ab».
+
+    Бесплатный вид рядом с платными («Kind 0 €») цену не прячет: показываем меньшую платную."""
+    from decimal import Decimal
+
+    from apps.core import price_conditions
+
+    paid = [p for p in prices if p]
+    if not paid:
+        return {"new_price": None, "price_condition": {}}
+    mark = {"kind": price_conditions.FROM, "free": 0 in prices} if len(prices) > 1 else {}
+    return {"new_price": Decimal(min(paid)) / 100, "price_condition": mark}
+
+
 def _event_snapshot(event_id):
     """Снимок события в ТЕКУЩЕЙ (tenant) схеме → dict или None.
 
     Листим опубликованные будущие события (прошедшие/черновики/отменённые — нет)."""
-    from decimal import Decimal
-
     from django.utils import timezone
 
-    from apps.core import price_conditions
     from apps.events.models import Event
 
     event = Event.objects.filter(id=event_id).first()
     if event is None or not event.is_published or event.starts_at < timezone.now():
         return None
-    price, varies = event.from_price_cents, event.price_varies
     return {
         "title": event.i18n_full("title", "title_i18n"),
         "teaser": _description_i18n(event.i18n_full("description", "description_i18n")),
-        # FB-34.70.0: есть виды билета — продаются они, а не основная цена
-        "new_price": (Decimal(price) / 100) if price else None,
-        "price_condition": {"kind": price_conditions.FROM} if price and varies else {},
+        **_event_price(event.prices_on_sale()),
         "starts_at": event.starts_at,
         "ends_at": event.ends_at,
         "image_url": event.image_url,
@@ -630,6 +639,17 @@ def _move_grouped_events(tenant_schema) -> None:
         refs = {str(e.pk): group for e in rows if (group := _event_group_ref(e))}
     if refs:
         featured_terms.move(tenant_schema=tenant_schema, kind=kind, refs=refs)
+
+
+def _with_seats(qs):
+    """Даты группы с проданными местами — пачками, без запроса на каждую дату."""
+    from itertools import batched
+
+    from apps.events.listing import attach_seat_counts
+
+    for chunk in batched(qs.iterator(chunk_size=50), 50):
+        attach_seat_counts(chunk)
+        yield from chunk
 
 
 def sync_event_group_listing(tenant_schema, group_ref) -> str:
@@ -671,11 +691,16 @@ def sync_event_group_listing(tenant_schema, group_ref) -> str:
             # ближайший без мест при свободных следующих не делает тур «Ausverkauft».
             # Без среза: `all()` останавливается на первом свободном заезде, а срез
             # давал бы ложное «Ausverkauft» у ежедневной серии длиннее среза.
-            snap["availability"] = (
-                AVAILABILITY_SOLD_OUT
-                if all(e.is_sold_out for e in qs.order_by("starts_at").iterator(chunk_size=50))
-                else ""
-            )
+            # FB-34.70.0: цена — по тем же датам, где места есть (у дат она бывает разной).
+            prices: set[int] = set()
+            for date in _with_seats(qs.order_by("starts_at")):
+                if not date.is_sold_out:
+                    prices |= date.prices_on_sale()
+                    snap["availability"] = ""
+            if prices:
+                snap.update(_event_price(prices))
+            else:
+                snap["availability"] = AVAILABILITY_SOLD_OUT
 
     if snap is None or tenant is None or _withheld(tenant) or not tenant.is_module_active("events"):
         featured_terms.drop(AggregatorListing.objects.filter(**key))
