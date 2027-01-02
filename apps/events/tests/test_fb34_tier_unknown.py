@@ -73,3 +73,33 @@ def test_event_without_kinds_is_sold_as_before(cents, status):
 
 def test_cabinet_may_still_write_a_ticket_without_a_kind():
     assert services.book_ticket(_event(price_cents=1900), name="A").price_cents == 1900
+
+
+def _raced(monkeypatch, change):
+    """Между оценкой вьюхи и блокировкой события случилось `change`."""
+    real = services.book_ticket
+
+    def late(*args, **kwargs):
+        change()
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(public_views.services, "book_ticket", late)
+
+
+def test_price_set_while_the_guest_pays_nothing_is_not_confirmed(monkeypatch):
+    event = _event([], price_cents=0)
+    _raced(monkeypatch, lambda: Event.objects.filter(pk=event.pk).update(price_cents=2500))
+    _book(event, {"name": "Ruth", "email": "ruth@example.com"})
+    ticket = Ticket.objects.get()
+    assert (ticket.status, ticket.payable_cents) == ("pending", 2500)
+
+
+def test_gift_card_spent_by_another_order_does_not_confirm_the_rest(monkeypatch):
+    from apps.loyalty.models import Voucher
+
+    card = Voucher.objects.create(code="GS-50", label="50 €", balance_cents=5000, max_uses=0)
+    event = _event([], price_cents=5000)
+    _raced(monkeypatch, lambda: Voucher.objects.filter(pk=card.pk).update(balance_cents=100))
+    _book(event, {"name": "Ruth", "email": "ruth@example.com", "voucher_code": "GS-50"})
+    ticket = Ticket.objects.get()
+    assert (ticket.status, ticket.payable_cents) == ("pending", 4900)

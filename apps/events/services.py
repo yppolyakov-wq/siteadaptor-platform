@@ -293,6 +293,10 @@ def book_ticket(
     enqueue_ticket_email(ticket, "created")
     # auto_confirm (ручная запись/оплата) → переводим FSM-ом, чтобы сработал
     # finance-хук (выручка пишется на pending→confirmed, идемпотентно).
+    if channel == "storefront":
+        # «Бесплатно» решает сам билет под блокировкой: оценку вьюха сделала раньше, и цену вида или
+        # остаток ваучера могли сменить — платный билет подтвердился бы без оплаты.
+        auto_confirm = auto_confirm and ticket.payable_cents == 0
     if auto_confirm:
         from .state_machine import TicketSM
 
