@@ -23,6 +23,7 @@ MONTHS_AHEAD = 24
 MONTH_LIMIT = 300  # вечеров на листе месяца
 SOON_LIMIT = 3
 SIBLINGS = 4
+BERLIN = _berlin()
 STRIP_LIMIT = 3
 
 
@@ -100,8 +101,15 @@ def present(genres: list[dict]) -> list[dict]:
     )
     used = {genre["key"] for word in words if (genre := genre_book.find(genres, word))}
     known = [g for g in genres if g["key"] in used]
-    other = [genre_book.genre_for(genres, w) for w in words if not genre_book.find(genres, w)]
-    return (known + other)[: genre_book.MAX_GENRES]
+    # «Comedy» и «comedy» — одна кнопка
+    other = {
+        w.casefold(): genre_book.genre_for(genres, w)
+        for w in reversed(words)
+        if not genre_book.find(genres, w)
+    }
+    return (known + sorted(other.values(), key=lambda g: g["name"].casefold()))[
+        : genre_book.MAX_GENRES
+    ]
 
 
 def _asked_month(raw) -> date | None:
@@ -119,10 +127,11 @@ def month(config, tenant, raw_month="", raw_genre="", weekend=False) -> dict:
     current = today.replace(day=1)
     first = _asked_month(raw_month)
     last_allowed = date(current.year + MONTHS_AHEAD // 12, current.month, 1)
+    nearest = _on_sale().values_list("starts_at", flat=True).first()
+    near = timezone.localtime(nearest, _berlin()).date().replace(day=1) if nearest else current
+    usual = min(near, last_allowed)
     if first is None or not current <= first <= last_allowed:
-        nearest = _on_sale().values_list("starts_at", flat=True).first()
-        near = timezone.localtime(nearest, _berlin()).date().replace(day=1) if nearest else current
-        first = min(near, last_allowed)
+        first = usual
     after = _next_month(first)
     genres = genre_book.genres_of(config)
     rows = dress(
@@ -159,6 +168,7 @@ def month(config, tenant, raw_month="", raw_genre="", weekend=False) -> dict:
     later = dress(_on_sale().filter(starts_at__gte=_midnight(after))[:SOON_LIMIT], genres)
     return {
         "first": first,
+        "usual": first == usual,
         "weeks": weeks,
         "rows": rows,
         "closed": sorted(closed.items()),

@@ -1,11 +1,12 @@
 {% extends "storefront/event_detail.html" %}
 {% load i18n siteui attribution richtext seo %}{% comment %}FB-34.70.3: вечер дизайна «Spielplan». Форма брони — общая (`_event_book.html`), разделы — в порядке владельца;
 программа — по часам, люди — «Auf der Bühne».{% endcomment %}
+{% block title %}{{ event.title_text }}, {{ evening.event.local|day_month }} {{ evening.event.local|date:"Y" }} — {{ request.tenant.name }}{% endblock %}
 {% block content %}{% entity_jsonld sellable review_summary %}{% with L=event.landing e=evening.event %}
 <div data-stu-area="detail" class="sp-page g-{{ e.genre.color }}">
   <p class="sp-back">{% funnel_steps "event" 2 %}<a href="{% url 'storefront-events' %}?monat={{ e.local|date:"Y-m" }}" class="sp-link">‹ {% blocktrans with m=e.local|date:"F" %}Zurück zum {{ m }}{% endblocktrans %}</a></p>
-  <header class="sp-head"><p class="sp-date"><span class="sp-day sp-day-big" aria-hidden="true">{{ e.local|date:"j" }}</span><span class="sp-when"><span class="sr-only">{{ e.local|date:"j. " }}</span>{{ e.local|date:"l, E" }}<br>{% blocktrans with t=e.local|date:"H:i" %}{{ t }} Uhr{% endblocktrans %}</span></p>
-    <h1 class="sp-title" data-edit-model="event" data-edit-pk="{{ event.pk }}" data-edit-field="title">{{ event.title_text }}</h1></header>
+  <header class="sp-head"><p class="sp-date"><span class="sp-day sp-day-big" aria-hidden="true">{{ e.local|date:"j" }}</span><time class="sp-when" datetime="{{ e.local|date:"c" }}"><span class="sr-only">{{ e.local|date:"l" }}, {{ e.local|day_month }} {{ e.local|date:"Y" }}, </span><span aria-hidden="true">{{ e.local|date:"l, E" }}</span><br>{% blocktrans with t=e.local|date:"H:i" %}{{ t }} Uhr{% endblocktrans %}{% if evening.until %}<br>{% blocktrans with date=evening.until|day_month %}bis {{ date }}{% endblocktrans %}{% endif %}</time></p>
+    <div class="min-w-0"><h1 class="sp-title"{% title_lang event %} data-edit-model="event" data-edit-pk="{{ event.pk }}" data-edit-field="title">{{ event.title_text }}</h1>{% sold_badge sellable.kind sellable.pk %}{% include "storefront/_entity_label.html" with label=event.badge_label cls="inline-block mt-3" %}</div></header>
   <div class="sp-evening">
     <div class="sp-evening-main">
       {% if event.images %}{% include "storefront/_media_gallery.html" with images=event.images alt=event.title_text edit_model="event" edit_pk=event.pk %}{% endif %}
@@ -15,7 +16,7 @@
     <div class="sp-evening-side">
       <div class="sp-book" data-sp-book data-seats="{% trans "Karten" context "event tickets" %}">{% include "storefront/_event_book.html" %}{% if not event_over %}{{ evening.prices|json_script:"sp-prices" }}{% include "storefront/spielplan/_summe.html" %}{% endif %}
         {% if not event_over and event.capacity and not e.full %}<p class="sp-sub">{% blocktrans with n=event.seats_left all=event.capacity %}Noch {{ n }} von {{ all }} Plätzen frei.{% endblocktrans %}</p>{% endif %}</div>
-      {% if L.hosts %}<div class="sp-stage"><h2 class="sp-h3">{% trans "Auf der Bühne" %}</h2><ul role="list">{% for h in L.hosts %}<li>{{ h.name }}{% if h.role %}, {{ h.role }}{% endif %}</li>{% endfor %}</ul></div>{% endif %}
+      {% if L.hosts and "hosts" in event_detail_order %}<div class="sp-stage"><h2 class="sp-h3">{% trans "Auf der Bühne" %}</h2><ul role="list">{% for h in L.hosts %}<li>{{ h.name }}{% if h.role %}, {{ h.role }}{% endif %}</li>{% endfor %}</ul></div>{% endif %}
       <div class="sp-info"><h2 class="sp-h3">{% trans "Gut zu wissen" %}</h2>{% with e=event %}<p>{% include "storefront/spielplan/_ort.html" %}</p>{% endwith %}
         {% if not event_over %}{% if event.cancel_fee_lines %}{% include "storefront/_event_cancel_fees.html" %}{% elif event.is_refundable %}<p>{% if event.free_cancel_days %}{% blocktrans with d=event.free_cancel_days %}Free cancellation up to {{ d }} days before the start.{% endblocktrans %}{% else %}{% trans "Free cancellation up to the start." %}{% endif %}</p>{% else %}<p>{% trans "This ticket is non-refundable." %}</p>{% endif %}{% if event.min_participants %}<p>{% blocktrans with n=event.min_participants %}Findet ab {{ n }} Teilnehmenden statt.{% endblocktrans %}</p>{% endif %}{% endif %}
         <p><a href="{% url 'storefront-event-ical' event.pk %}" class="sp-link">{% trans "In den Kalender" %}</a></p>
@@ -23,7 +24,7 @@
     </div>
   </div>
   <div data-sf-section="event_detail" class="sp-parts">
-    {% for k in event_detail_order %}<div data-ed-section="{{ k }}">{% if k == "program" %}{% if evening.steps %}<section class="sp-steps"><h2 class="sp-h2">{% trans "So läuft der Abend" %}</h2><ol role="list">{% for a in evening.steps %}<li>{% if a.lead %}<p class="sp-hour">{{ a.lead }}</p>{% endif %}<h3 class="sp-h3">{{ a.name }}</h3>{% if a.text %}<p class="sp-sub">{{ a.text }}</p>{% endif %}</li>{% endfor %}</ol></section>{% endif %}{% elif k == "hosts" and L.hosts and not event.teachers.exists %}{% else %}{% include "storefront/_event_thematic.html" %}{% endif %}</div>{% endfor %}
+    {% if detail_layout == "tabs" %}{% include "storefront/_event_tabs.html" with ev=event %}{% elif detail_flow %}{% for it in detail_flow %}{% if it.section %}<div data-ed-section="{{ it.section }}">{% include "storefront/spielplan/_teil.html" with k=it.section %}</div>{% else %}{% page_blocks it.host|default:"event_detail" part=it.part %}{% endif %}{% endfor %}{% else %}{% for k in event_detail_order %}<div data-ed-section="{{ k }}">{% include "storefront/spielplan/_teil.html" %}</div>{% endfor %}{% endif %}
   </div>
   {% if jobs_active and 'groups' not in event_detail_hidden %}<section class="sp-group"><h2 class="sp-h3">{% trans "Groups & companies" %}</h2><p>{% trans "Booking for a team or a private group? Request an individual offer." %}</p><p><a href="{% url 'storefront-anfrage' %}?betreff={% trans 'Group inquiry' %}: {{ event.title_text|urlencode }}" class="sp-btn sp-btn-soft">{% trans "Request an offer" %}</a></p></section>{% endif %}
   {% if event_dates %}{% include "storefront/_event_dates.html" %}{% endif %}

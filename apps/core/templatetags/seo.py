@@ -286,7 +286,8 @@ def canonical_link(context):
         return ""
     from apps.tenants.hosts import public_base_url
 
-    href = public_base_url(tenant) + request.path
+    # FB-34.70.2: лист месяца — самостоятельная страница; прочие параметры адрес не меняют
+    href = public_base_url(tenant) + request.path + context.get("storefront_canonical_query", "")
     return mark_safe(f'<link rel="canonical" href="{escape(href)}">')
 
 

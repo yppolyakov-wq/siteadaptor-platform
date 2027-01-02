@@ -13,22 +13,29 @@
     b.addEventListener("click", function () { var n = Math.max(1, Math.min(prices.max, (parseInt(qty.value, 10) || 1) + by)); if (String(n) !== qty.value) { qty.value = n; qty.dispatchEvent(new Event("change", { bubbles: true })); } });
     return b;
   }
+  // имя поля — его подпись, а не кнопка «−», ставшая первой внутри <label>
+  var label = qty.closest("label"), less, more;
+  if (label) { qty.setAttribute("aria-label", label.textContent.trim()); qty.id = qty.id || "sp-qty"; label.htmlFor = qty.id; }
   qty.parentNode.insertBefore(wrap, qty);
-  wrap.appendChild(button(-1, "−", "{% filter escapejs %}{% trans "eine Karte weniger" %}{% endfilter %}")); wrap.appendChild(qty);
-  wrap.appendChild(button(1, "+", "{% filter escapejs %}{% trans "eine Karte mehr" %}{% endfilter %}"));
+  wrap.appendChild(less = button(-1, "−", "{% filter escapejs %}{% trans "eine Karte weniger" %}{% endfilter %}")); wrap.appendChild(qty);
+  wrap.appendChild(more = button(1, "+", "{% filter escapejs %}{% trans "eine Karte mehr" %}{% endfilter %}"));
   form.insertBefore(line, form.querySelector('[data-rv1-step="1"]').nextSibling);
   var step1 = form.querySelector('[data-rv1-step="1"]'); step1.insertBefore(line, go);
   function money(cents) { return (cents / 100).toLocaleString(document.documentElement.lang || "de", { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 }) + " €"; }
+  var shown;
   function sum() {
     var n = Math.max(1, parseInt(qty.value, 10) || 1), tier = form.querySelector('input[name="tier"]:checked'), unit = form.querySelector('input[name="stay_unit"]:checked');
     var each = tier ? prices.tiers[tier.value] : prices.base, total = (each || 0) * n;
     if (unit && unit.value) total += prices.units[unit.value] || 0;
     form.querySelectorAll('input[name="extra"]:checked').forEach(function (x) { total += prices.extras[x.value] || 0; });
+    less.setAttribute("aria-disabled", n <= 1); more.setAttribute("aria-disabled", n >= prices.max);
+    var now = n + "|" + total; if (now === shown) return; shown = now;  // имя и почта не перечитывают сумму вслух
     line.textContent = ""; var a = document.createElement("span"), b = document.createElement("b");
     a.textContent = box.getAttribute("data-seats") + ": " + n; b.textContent = money(total); line.appendChild(a); line.appendChild(b);
   }
   form.addEventListener("change", sum); form.addEventListener("input", sum); sum();
+  if (!step2.hidden) step2.insertBefore(line, step2.firstChild);  // отказ сервера открыл сразу второй шаг
   go.addEventListener("click", function () { if (!step2.hidden) { step2.insertBefore(line, step2.firstChild); var f = step2.querySelector("input:not([type=hidden])"); if (f) f.focus({ preventScroll: true }); } });
-  var back = form.querySelector("[data-rv1-back]"); if (back) back.addEventListener("click", function () { step1.insertBefore(line, go); go.focus({ preventScroll: true }); });
+  var back = form.querySelector("[data-rv1-back]"); if (back) back.addEventListener("click", function () { step1.insertBefore(line, go); go.focus(); });
 })();
 </script>

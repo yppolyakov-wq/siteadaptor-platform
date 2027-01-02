@@ -3,9 +3,12 @@
 import re
 from datetime import datetime
 from unittest import mock
+from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
 import pytest
+from django.http import QueryDict
+from django.utils import translation
 
 from apps.events import public_views
 from apps.events.models import Event
@@ -163,3 +166,82 @@ def test_other_designs_keep_their_pages(house):  # noqa: F811
     index = _call(public_views.veranstaltung_index, house)[1].content.decode()
     assert "sp-page" not in index and "sp-strong" not in _home(house)
     assert Event.objects.filter(starts_at__gt=NOW).exists()
+
+
+# ── находки ревью 2027-01-02 ──
+
+
+def _month(tenant, **query):
+    def view(request):
+        request.GET = QueryDict(urlencode(query))
+        request.path = "/veranstaltung/"
+        return public_views.veranstaltung_index(request)
+
+    return _call(view, tenant)[1].content.decode()
+
+
+def test_search_in_the_header_finds_evenings(house):  # noqa: F811
+    _event("Duo am Kai", _at(3, 12))
+    _event("Lesung", _at(3, 13))
+    html = _main(_month(house, q="Kai"))
+    assert "Duo am Kai" in html and "Lesung" not in html and "sp-sheet" not in html
+
+
+def test_month_page_is_its_own_address_for_search_engines(house):  # noqa: F811
+    _event("Duo", _at(3, 12))
+    _event("Sommer", datetime(2027, 6, 5, 20, tzinfo=ZoneInfo("Europe/Berlin")))
+
+    def canonical(**query):
+        return re.search(r'rel="canonical" href="([^"]+)"', _month(house, **query)).group(1)
+
+    assert canonical(monat="2027-06").endswith("/veranstaltung/?monat=2027-06")
+    assert canonical(monat="2027-06", cat="Musik").endswith("?monat=2027-06")
+    for query in ({}, {"monat": "2027-03"}, {"monat": "2027-05"}, {"monat": "Unsinn"}):
+        assert canonical(**query).endswith("/veranstaltung/")  # обычный, пустой и чужой месяц
+
+
+def test_evening_keeps_the_owners_blocks(house):  # noqa: F811
+    """Свой блок, поставленный между разделами страницы события, виден и в этом дизайне."""
+    event = _event("Duo", _at(3, 12), program=["19:00 — Einlass"])
+    flow = [{"section": "program"}, {"part": "ids:abc"}]
+    with mock.patch("apps.core.detail_parts.flow", return_value=flow):
+        html = _main(_evening(house, event))
+    assert html.count("data-ed-section=") == 1 and "So läuft der Abend" in html
+
+
+def test_evening_says_the_year_and_the_last_day(house):  # noqa: F811
+    event = _event("Werkwoche", _at(3, 12), ends_at=_at(3, 14))
+    html = _evening(house, event)
+    assert "<title>Werkwoche, 12. März 2027 — " in html
+    assert 'datetime="2027-03-12T20:00:00+01:00"' in _main(html) and "bis 14. März" in _main(html)
+    html = _main(_evening(house, _event("Duo", _at(3, 12), ends_at=_at(3, 12, 23))))
+    assert "bis 12. März" not in html
+
+
+def test_date_is_read_in_order_and_hidden_people_stay_hidden(house):  # noqa: F811
+    event = _event("Duo", _at(3, 12), details={"hosts": [{"name": "Piet"}]})
+    html = _main(_evening(house, event))
+    assert '<span class="sr-only">Freitag, 12. März 2027, </span>' in html
+    with mock.patch("apps.core.object_structure.effective_hidden", return_value={"hosts"}):
+        assert "Auf der Bühne" not in _main(_evening(house, event))
+
+
+def test_title_without_translation_names_its_language(house):  # noqa: F811
+    _event("Duo", _at(3, 12))
+    _event("Lesung", _at(3, 11), title_i18n={"en": "Reading"})
+    with translation.override("en"):
+        html = _main(_month(house))
+    assert '<b lang="de">Duo</b>' in html and "<b>Reading</b>" in html
+
+
+def test_genre_is_a_word_not_only_a_colour(house):  # noqa: F811
+    _event("Duo", _at(3, 12))
+    sheet = _main(_month(house)).split("<table", 1)[1].split("</table>")[0]
+    assert '<span class="sp-ev-genre">Musik</span>' in sheet
+
+
+def test_home_does_not_preload_a_photo_it_never_shows(house):  # noqa: F811
+    config = {**house.site_config, "hero_image": "/static/x.webp"}
+    type(house).objects.filter(pk=house.pk).update(site_config=config)
+    house.refresh_from_db()
+    assert 'rel="preload" as="image"' not in _home(house)

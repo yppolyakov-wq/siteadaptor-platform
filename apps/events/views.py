@@ -101,7 +101,8 @@ def _genre_rows(request) -> dict | None:
     for row in rows:
         words = row.get("label_i18n", {})
         row["words"] = [(loc, words.get(loc, "")) for loc in langs]
-    return {"rows": rows, "colors": genres.COLORS, "max": genres.LABEL_MAX}
+    marked = any(row.get("home") for row in rows)
+    return {"rows": rows, "colors": genres.COLORS, "max": genres.LABEL_MAX, "home": marked}
 
 
 @login_required

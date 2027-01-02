@@ -2095,6 +2095,17 @@ def lang_name(obj):
 
 
 @register.simple_tag
+def title_lang(event):
+    """FB-34.70: ` lang="de"` у названия события без перевода на язык гостя; иначе пусто."""
+    from django.utils.html import format_html
+
+    from apps.catalog.week_plan import text_lang
+
+    lang = text_lang({"de": event.title, **(event.title_i18n or {})})
+    return format_html(' lang="{}"', lang) if lang else ""
+
+
+@register.simple_tag
 def first_photo(rows):
     """Фото первого блюда списка, у которого оно есть: большая картинка рядом со списком."""
     photos = (r["product"].primary_image or {} for r in rows or ())

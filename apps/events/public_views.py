@@ -80,7 +80,14 @@ def _schedule_month(request, cfg):
     return render(
         request,
         "storefront/spielplan/monat.html",
-        {"month": sheet, "carry": "&" + urlencode(carry) if carry else ""},
+        {
+            "month": sheet,
+            "carry": "&" + urlencode(carry) if carry else "",
+            # обычный месяц живёт на чистом адресе, пустой и чужой — тоже
+            "storefront_canonical_query": ""
+            if sheet["usual"] or not sheet["rows"]
+            else f"?monat={sheet['first']:%Y-%m}",
+        },
     )
 
 
@@ -90,8 +97,10 @@ def _evening(event, cfg, agenda, extras, accommodation) -> dict:
     from .genres import genres_of
 
     schedule.dress([event], genres_of(cfg))
+    ends = timezone.localtime(event.ends_at, schedule.BERLIN) if event.ends_at else None
     return {
         "event": event,
+        "until": ends if ends and ends.date() > event.local.date() else None,
         "steps": schedule.evening(agenda),
         "siblings": schedule.siblings(event, cfg),
         "prices": {
@@ -107,7 +116,7 @@ def _evening(event, cfg, agenda, extras, accommodation) -> dict:
 def veranstaltung_index(request):
     _require_events_active(request)
     plan = _schedule_config(request)
-    if plan is not None:
+    if plan is not None and not (request.GET.get("q") or "").strip():  # поиск — общим списком
         return _schedule_month(request, plan)
     # LB-3d: выборка, свёртка серий, отсчёт и места — общие с блоком «Liste»
     # (`events/listing.py`), чтобы две выдачи не разъехались.
