@@ -53,7 +53,7 @@ def test_binding_wording_in_paid_flows():
         "storefront/_buybox_stay_form.html",
         "storefront/_buybox_service_form.html",
         "storefront/_booking_slots_box.html",
-        "storefront/event_detail.html",
+        "storefront/_event_book.html",
     ):
         src = (TEMPLATES / name).read_text()
         assert "Zahlungspflichtig buchen" in src, name

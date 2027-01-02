@@ -1,0 +1,4 @@
+{% load i18n siteui %}{% comment %}Полоса одного жанра — с отметкой «Eigene Reihe» в кабинете.{% endcomment %}{% schedule_strip as s %}{% if s %}<section data-reveal class="sp-strip g-{{ s.genre.color }}">{% section_title site 'events' as st %}{% section_intro site 'events' as si %}
+  <h2 class="sp-h2" data-edit="section_titles.events">{% if st %}{{ st }}{% else %}{{ s.genre.name }}{% endif %}</h2>{% if si or is_preview %}<p class="whitespace-pre-line" data-edit="section_intros.events">{{ si }}</p>{% endif %}
+  <ul role="list" class="sp-minis">{% for e in s.rows %}{% include "storefront/spielplan/_karte_klein.html" %}{% endfor %}</ul>
+</section>{% endif %}

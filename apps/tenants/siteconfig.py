@@ -6316,6 +6316,13 @@ def _normalize_impl(config) -> dict:
     # (kacheln = дефолт → ключ не материализуется, golden-паритет).
     if config.get("sortiment_view") == "liste":
         normalized["sortiment_view"] = "liste"
+    # FB-34.70.1: жанры событий с цветом; ключ ТОЛЬКО при непустом (golden-паритет).
+    if config.get("event_genres"):
+        from apps.events import genres as _genres
+
+        own_genres = _genres.normalize(config["event_genres"])
+        if own_genres:
+            normalized["event_genres"] = own_genres
     # DL-8a: выбранный дизайн ({look, bundle, layout}) — пишут apply_look/apply_bundle;
     # `layout` (FB-34.20) — устройство страниц, его пишет только выбор сборки;
     # питает бейдж «Aktiv» страницы Design и data-sf-look витрины. Валидация

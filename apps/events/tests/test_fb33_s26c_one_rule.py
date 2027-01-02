@@ -34,6 +34,9 @@ WINDOWS = {
     ("apps/events/models.py", "upcoming_departures"): "заезды тура: стартовавший недоступен (1g)",
     ("apps/events/models.py", "upcoming_events"): "менеджер «опубликованные будущие» (1g)",
     ("apps/events/public_views.py", "veranstaltung_calendar"): "окно месяца календаря",
+    ("apps/events/schedule.py", "_on_sale"): "афиша: вечера, которые ещё не начались",
+    ("apps/events/schedule.py", "week"): "афиша: граница семи дней",
+    ("apps/events/schedule.py", "month"): "афиша: границы листа месяца",
     ("apps/events/public_views.py", "veranstaltung_ical_feed"): "окно iCal-фида",
 }
 

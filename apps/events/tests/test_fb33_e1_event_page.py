@@ -66,7 +66,7 @@ def test_event_page_inline_scripts_carry_request_nonce(monkeypatch):
 
 
 def test_event_template_every_inline_script_has_nonce():
-    text = TEMPLATE.read_text()
+    text = TEMPLATE.read_text() + (TEMPLATE.parent / "_event_book.html").read_text()
     tags = re.findall(r"<script[^>]*>", text)
     assert tags and all('nonce="{{ request.csp_nonce }}"' in t for t in tags)
 

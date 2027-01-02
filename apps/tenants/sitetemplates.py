@@ -796,6 +796,29 @@ LOOK_FAMILIES = [
         "highlight": "#fde4e3",
         "theme": "",
     },
+    # FB-34.70.1: афиша «Spielplan» — число месяца главный знак, у жанра свой цвет.
+    {
+        "key": "spielplan",
+        "label": _("Spielplan"),
+        "description_de": _(
+            "Für Bühnen und Häuser mit vielen Abenden: große Zahlen, Farben je Genre."
+        ),
+        "font": "archivo_black",
+        "typography": {"weight_head": 400, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 28,
+            "card_shadow": False,
+            "card_bg": "#ffffff",
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "layout": "spielplan",
+        "accent": "#231fb5",
+        "highlight": "#fbeeed",
+        "theme": "",
+    },
 ]
 
 #: FB-34: дизайны с магазинной страницей товара и корзины (`templates/storefront/katalog/`):
@@ -1686,6 +1709,7 @@ COMPOSITIONS = {
     "mittagstisch": _("Woche → Immer da → Stempelkarte und Büro → Anfahrt"),
     "abend": _("Tisch am Abend → Karte → Plätze → Team → Anfahrt"),
     "familie": _("Gedeckter Tisch → Tische nach Größe → Kinder → Feiern → Anfahrt"),
+    "spielplan": _("Diese Woche → Das Haus → Eigene Reihe → Verschenken → Anfahrt"),
 }
 
 
@@ -2723,6 +2747,40 @@ BUNDLES += [
             ),
             "sections_order": ("hero", "products", "cta", "about", "contact"),
             "section_styles": {"products": "", "cta": ""},
+        },
+    },
+    {
+        # FB-34.70.1–.4, дизайн A «Spielplan» (владелец, 2026-12-25; план — 2027-01-02).
+        "key": "spielplan",
+        "label": _("Spielplan"),
+        "description_de": _(
+            "Für Bühnen und Häuser mit vielen Abenden: große Zahlen, Farben je Genre."
+        ),
+        "recommended_for": ("events",),
+        "look": "spielplan",
+        "layout": "spielplan",
+        "composition": "spielplan",
+        "config": {
+            "hero_style": "split",
+            "nav_style": "panel",
+            "nav_cta": False,
+            "hero_widget": "none",
+            "sections_on": ("hero", "about", "events", "cta", "contact"),
+            "sections_off": (
+                "archetypes",
+                "usp_bar",
+                "products",
+                "categories",
+                "promotions",
+                "gallery",  # первое фото стоит в «Über uns»
+                "before_after",
+                "process",
+                "testimonials",
+                "reviews",
+                "trust",
+            ),
+            "sections_order": ("hero", "about", "events", "cta", "contact"),
+            "section_styles": {"about": "", "events": "", "cta": ""},
         },
     },
 ]

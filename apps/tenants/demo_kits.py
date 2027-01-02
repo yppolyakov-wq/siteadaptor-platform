@@ -24878,6 +24878,16 @@ def _familie_kit() -> DemoKit:
 KITS["family_table"] = _familie_kit()
 
 
+def _spielplan_kit() -> DemoKit:
+    """FB-34.70.4: «Kulturhaus Fährgasse» — витрина дизайна «Spielplan»."""
+    from .demo_spielplan import faehrgasse_kit
+
+    return faehrgasse_kit(DemoKit)
+
+
+KITS["stage_house"] = _spielplan_kit()
+
+
 #: Бюджет ширины строки меню в пикселях. Контейнер шапки — `max-w-7xl`, и на меню
 #: приходится ~788 px на широком экране (замер 1280/1440/1920), но на 1024 px
 #: остаётся заметно меньше. Берём с запасом, чтобы `fitNav` не уводил хвост в
@@ -26831,8 +26841,12 @@ def _seed_kit_modules(tenant, kit: DemoKit, refs: dict) -> None:
                 hour = spec.get("hour", 10)
                 # PH-12f: час спеки — местный (Берлин), а `now` — UTC: без localtime 10:00
                 # превращалось в 11:00 на витрине.
-                starts = timezone.localtime(now + timedelta(days=in_days)).replace(
-                    hour=hour, minute=0, second=0, microsecond=0
+                today = timezone.localtime(now)
+                if "weekday" in spec:  # FB-34.70.4: день недели, не раньше завтрашнего
+                    ahead = (spec["weekday"] - today.weekday() - 1) % 7 + 1
+                    in_days = ahead + 7 * spec.get("week", 0)
+                starts = (today + timedelta(days=in_days)).replace(
+                    hour=hour, minute=spec.get("minute", 0), second=0, microsecond=0
                 )
                 duration_days = spec.get("duration_days")
                 duration_hours = spec.get("duration_hours")
@@ -27677,6 +27691,16 @@ def _seed_kit_records(tenant, kit: DemoKit, refs: dict, products: list) -> None:
                     _ev_revenue.record_revenue(sold)
                 except Exception:
                     pass
+            # FB-34.70.4: распроданный вечер — настоящими билетами, а не пометкой.
+            for spec, event_id in zip(kit.events, refs["events"], strict=False):
+                if isinstance(spec, dict) and spec.get("sold"):
+                    book_ticket(
+                        Event.objects.get(pk=event_id),
+                        name="Gruppe Wegner",
+                        email="wegner@example.com",
+                        quantity=spec["sold"],
+                        auto_confirm=True,
+                    )
             # R1: пара записей в лист ожидания (как будто событие популярно).
             from apps.events.models import EventWaitlistEntry
 

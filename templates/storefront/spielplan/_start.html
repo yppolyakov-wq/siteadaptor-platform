@@ -1,0 +1,10 @@
+{% load i18n siteui %}{% comment %}FB-34.70.2: первый экран «Spielplan» — вечера недели крупными числами. Вход: lead (баннер).{% endcomment %}{% schedule_week as w %}
+<section class="sp-start" data-hero-split>
+  <h1 class="sp-title"{% if not lead.from_banner %} data-edit="hero_title"{% endif %}>{{ lead.title|default:request.tenant.name }}</h1>
+  {% if lead.text %}<p class="sp-intro whitespace-pre-line"{% if not lead.from_banner and "hero" not in sample_wrapped %} data-edit="hero_text"{% endif %}>{{ lead.text }}</p>{% endif %}
+  {% if w.rows %}{% include "storefront/spielplan/_genres.html" with genres=w.genres all_on=True %}
+  <h2 class="sp-week">{% if w.this_week %}{% trans "In den nächsten sieben Tagen" %}{% else %}{% trans "Die nächsten Abende" %}{% endif %}</h2>
+  <ul role="list" class="sp-rows">{% for e in w.rows %}{% include "storefront/spielplan/_zeile.html" %}{% endfor %}</ul>
+  <p class="sp-after"><a href="{% url 'storefront-events' %}?monat={{ w.month|date:"Y-m" }}" class="sp-btn sp-btn-soft">{% blocktrans with m=w.month|date:"F" %}Der ganze {{ m }}{% endblocktrans %}</a></p>
+  {% else %}<p class="sp-empty">{% trans "Gerade steht kein Abend im Spielplan. Schauen Sie bald wieder vorbei." %}</p>{% include "storefront/sections/_hero_cta.html" with cta_label=lead.button_label cta_href=lead.href %}{% endif %}
+</section>

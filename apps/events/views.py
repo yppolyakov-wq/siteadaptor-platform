@@ -68,8 +68,70 @@ def event_list(request):
     )
     attach_seat_counts(page.items)
     return render(
-        request, "events/event_list.html", {"events": page.items, "page": page, "nav": "events"}
+        request,
+        "events/event_list.html",
+        {"events": page.items, "page": page, "nav": "events", "genre_rows": _genre_rows(request)},
     )
+
+
+def _genre_rows(request) -> dict | None:
+    """FB-34.70.1: карточка «Genres» — только у дизайна, который их показывает. Строки: свои жанры,
+    затем записанные у событий слова без жанра, затем пустая."""
+    from apps.core.i18n_input import extra_locales
+    from apps.tenants import sitetemplates
+
+    from . import genres
+
+    tenant = getattr(request, "tenant", None)
+    config = getattr(tenant, "site_config", None) or {}
+    if sitetemplates.layout_of(config) not in genres.LAYOUTS:
+        return None
+    own = genres.normalize(config.get("event_genres"))
+    used = (
+        Event.objects.exclude(category="").order_by("category").values_list("category", flat=True)
+    )
+    rows = [{**g, "saved": True} for g in own]
+    for word in used.distinct():
+        if not genres.find(rows, word):
+            rows.append({"key": word, "label": genres.genre_for(own, word)["name"], "color": ""})
+    rows = rows[: genres.MAX_GENRES]
+    if len(rows) < genres.MAX_GENRES:
+        rows.append({"key": "", "label": "", "color": ""})
+    langs = extra_locales(tenant)
+    for row in rows:
+        words = row.get("label_i18n", {})
+        row["words"] = [(loc, words.get(loc, "")) for loc in langs]
+    return {"rows": rows, "colors": genres.COLORS, "max": genres.LABEL_MAX}
+
+
+@login_required
+@require_POST
+def genres_save(request):
+    """Имя, цвет и перевод жанров; пустое имя убирает строку, события сохраняют своё слово."""
+    from apps.core.i18n_input import extra_locales
+
+    from . import genres
+
+    rows = []
+    for n in range(genres.MAX_GENRES):
+        rows.append(
+            {
+                "key": request.POST.get(f"g{n}-key", ""),
+                "label": request.POST.get(f"g{n}-label", ""),
+                "color": request.POST.get(f"g{n}-color", ""),
+                "home": request.POST.get("home") == str(n),
+                "label_i18n": {
+                    loc: request.POST.get(f"g{n}-label_{loc}", "")
+                    for loc in extra_locales(request.tenant)
+                },
+            }
+        )
+    wanted = sum(1 for row in rows if row["label"].strip())
+    if len(genres.save(request.tenant, rows)) < wanted:
+        messages.warning(request, _("Gespeichert. Doppelte Genres haben wir zusammengefasst."))
+    else:
+        messages.success(request, _("Genres gespeichert."))
+    return redirect("events:list")
 
 
 @login_required

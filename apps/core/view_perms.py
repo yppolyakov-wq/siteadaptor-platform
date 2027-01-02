@@ -213,6 +213,7 @@ RULES: dict[str, Rule] = {
     "events:edit": _r(S, SE),
     "events:action": _r(S, SE),  # отмена — точечно veranstaltung.absagen
     "events:series": _r(S, SE),
+    "events:genres": _r(S, SE),
     "events:event-inline-edit": _r(S, SE),
     "events:event-photo-edit": _r(S, SE),
     "events:teacher-list": _r(S, SE),

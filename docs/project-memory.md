@@ -1026,6 +1026,8 @@ FB-33 стопка 20 (после выката, 2026-12-05):
   (`site_config["design"]["layout"]`), `layout_config` — то же для запроса с предпросмотром, `design_of`, `look_fits` — какие темы
   подходят дизайну. Новый дизайн — строка реестра, а не проверка темы в шаблоне.
 - `apps/orders/delivery_start.py` (FB-34.60) — «liefern oder abholen» до корзины; цена по индексу в браузере — только `templates/storefront/_zone_pick.html`; оформления корзины рядом с меню — `apps/orders/bag.py::LOOKS`.
+- `apps/events/genres.py::genres_of, genre_for, save` (FB-34.70.1) — жанры бизнеса с цветом; писатель один, список цветов закрыт.
+- `apps/events/schedule.py::week, month, siblings, nearest` (FB-34.70.2) — афиша «Spielplan»: неделя, лист месяца, соседние вечера.
 - `apps/booking/evening.py::choice` (FB-34.60.10) — выбор стола «Abend»: неделя дней, времена с «voll», предложение, полоса вечера; новых правил брони нет.
 - `apps/catalog/family_table.py::table` (FB-34.60.11) — наборы «Familie»: главный за человека, столы по размеру, праздничный; цена — та, что возьмёт корзина (`combo_price_from`).
 - `apps/catalog/menu_card.py` (FB-34.60) — вечерняя карта (`evening`, `grid`, `courses`, `siblings`), печатная карта «Speisekarte», плитки «Bestellen» (`tiles`): листы и колонки напитков (`sheets`), блюда дня (`today`),

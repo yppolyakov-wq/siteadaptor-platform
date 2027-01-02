@@ -2,7 +2,8 @@
 ST-7b: стили — "" белая карточка | plain — без карточки | accent — карточка с
 акцент-рамкой слева | single — узкая колонка по центру.{% endcomment %}
 {% if site.about_title or site.about_text %}
-{% if section_row.style == "plain" %}
+{% if storefront_layout == "spielplan" and not section_row.style %}{% include "storefront/spielplan/_haus.html" %}
+{% elif section_row.style == "plain" %}
 <section data-reveal class="mb-10 p-1 md:p-2">
   <h2 class="text-xl md:text-2xl font-bold mb-3" data-edit="about_title">{% if site.about_title %}{{ site.about_title }}{% else %}{% trans "About us" %}{% endif %}</h2>
   <p class="text-gray-600 whitespace-pre-line" data-edit="about_text">{{ site.about_text }}</p>

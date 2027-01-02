@@ -50,8 +50,65 @@ def _require_events_active(request):
         raise Http404
 
 
+def _schedule_config(request) -> dict | None:
+    """FB-34.70.2: конфиг этого показа, если страницы событий рисует дизайн «Spielplan»."""
+    from apps.tenants import siteconfig, sitetemplates
+
+    from . import genres
+
+    cfg = siteconfig.normalize(page_settings.raw_config(request))
+    cfg = sitetemplates.layout_config(request, cfg)
+    return cfg if sitetemplates.layout_of(cfg) in genres.LAYOUTS else None
+
+
+def _schedule_month(request, cfg):
+    """Лист месяца: `?monat=2027-03&cat=Musik&tage=wochenende`."""
+    from urllib.parse import urlencode
+
+    from . import schedule
+
+    weekend = request.GET.get("tage") == "wochenende"
+    sheet = schedule.month(
+        cfg, request.tenant, request.GET.get("monat"), request.GET.get("cat"), weekend
+    )
+    sheet["all_on"] = not weekend and sheet["chosen"] is None
+    carry = {}
+    if sheet["chosen"]:
+        carry["cat"] = sheet["chosen"]["key"]
+    if weekend:
+        carry["tage"] = "wochenende"
+    return render(
+        request,
+        "storefront/spielplan/monat.html",
+        {"month": sheet, "carry": "&" + urlencode(carry) if carry else ""},
+    )
+
+
+def _evening(event, cfg, agenda, extras, accommodation) -> dict:
+    """Страница вечера «Spielplan»: одетый вечер, ход по часам, соседи, цены для строки суммы."""
+    from . import schedule
+    from .genres import genres_of
+
+    schedule.dress([event], genres_of(cfg))
+    return {
+        "event": event,
+        "steps": schedule.evening(agenda),
+        "siblings": schedule.siblings(event, cfg),
+        "prices": {
+            "base": event.price_cents,
+            "max": event.seats_left if event.seats_left is not None else 50,
+            "tiers": {t["label"]: t["price_cents"] for t in event.tier_list},
+            "units": {str(o["unit"].pk): o["price_cents"] for o in accommodation},
+            "extras": {str(x.pk): x.price_cents for x in extras},
+        },
+    }
+
+
 def veranstaltung_index(request):
     _require_events_active(request)
+    plan = _schedule_config(request)
+    if plan is not None:
+        return _schedule_month(request, plan)
     # LB-3d: выборка, свёртка серий, отсчёт и места — общие с блоком «Liste»
     # (`events/listing.py`), чтобы две выдачи не разъехались.
     from . import listing
@@ -420,7 +477,12 @@ def veranstaltung_detail(request, pk):
     kept = _take_event_input(request, event)
     if kept:
         ctx["event_input"] = kept
-    response = render(request, "storefront/event_detail.html", ctx)
+    template = "storefront/event_detail.html"
+    plan = _schedule_config(request)
+    if plan is not None:
+        template = "storefront/spielplan/abend.html"
+        ctx["evening"] = _evening(event, plan, ctx["agenda"], ctx["extras"], ctx["accommodation"])
+    response = render(request, template, ctx)
     if kept:
         patch_cache_control(response, no_store=True, private=True)
     return response
@@ -986,11 +1048,19 @@ def veranstaltung_confirmation(request, code):
     )
     from apps.telegram.notify import deep_link_for_page
 
+    plan, template, evening = _schedule_config(request), "storefront/event_confirmation.html", None
+    if plan is not None:
+        from . import schedule
+        from .genres import genres_of
+
+        template = "storefront/spielplan/karten.html"
+        evening = schedule.dress([ticket.event], genres_of(plan))[0]
     return render(
         request,
-        "storefront/event_confirmation.html",
+        template,
         {
             "ticket": ticket,
+            "evening": evening,
             "event": ticket.event,
             "just_paid": request.GET.get("paid") == "1",
             "telegram_link": deep_link_for_page(request, ticket.customer),

@@ -43275,6 +43275,160 @@ msgstr "Bugün paket servisi yok"
 msgid "Für diese Reservierung ist eine Anzahlung von %(sum)s € nötig. Bitte prüfen Sie den Betrag und bestätigen Sie noch einmal."
 msgstr "Bu rezervasyon için %(sum)s € ön ödeme gerekiyor. Lütfen tutarı kontrol edip yeniden onaylayın."
 
+msgid "Blau"
+msgstr "Mavi"
+
+msgid "Rot"
+msgstr "Kırmızı"
+
+msgid "Grün"
+msgstr "Yeşil"
+
+msgid "Gelb"
+msgstr "Sarı"
+
+msgid "Violett"
+msgstr "Mor"
+
+msgid "Petrol"
+msgstr "Petrol yeşili"
+
+msgid "Genres und Farben"
+msgstr "Türler ve renkler"
+
+msgid "Neues Genre"
+msgstr "Yeni tür"
+
+msgid "Genres speichern"
+msgstr "Türleri kaydet"
+
+msgid "Genres gespeichert."
+msgstr "Türler kaydedildi."
+
+msgid "Gespeichert. Doppelte Genres haben wir zusammengefasst."
+msgstr "Kaydedildi. Yinelenen türleri birleştirdik."
+
+msgid "Eigene Reihe auf der Startseite"
+msgstr "Ana sayfada kendi satırı"
+
+msgid "Keine eigene Reihe auf der Startseite"
+msgstr "Ana sayfada ayrı satır yok"
+
+msgid "Eintritt frei"
+msgstr "Giriş ücretsiz"
+
+msgid "ausverkauft, Warteliste offen"
+msgstr "tükendi, bekleme listesi açık"
+
+msgid "Spielplan"
+msgstr "Program"
+
+msgid "Für Bühnen und Häuser mit vielen Abenden: große Zahlen, Farben je Genre."
+msgstr "Çok etkinlikli sahneler ve mekânlar için: büyük tarihler, her türe bir renk."
+
+msgid "Diese Woche → Das Haus → Eigene Reihe → Verschenken → Anfahrt"
+msgstr "Bu hafta → Mekân → Özel sıra → Hediye → Yol tarifi"
+
+msgid "Genres"
+msgstr "Türler"
+
+msgid "In den nächsten sieben Tagen"
+msgstr "Önümüzdeki yedi gün"
+
+msgid "Die nächsten Abende"
+msgstr "Sıradaki etkinlikler"
+
+#, python-format
+msgid "Der ganze %(m)s"
+msgstr "%(m)s programının tamamı"
+
+msgid "Gerade steht kein Abend im Spielplan. Schauen Sie bald wieder vorbei."
+msgstr "Şu anda programda etkinlik yok. Yakında tekrar bakın."
+
+msgid "Monat wechseln"
+msgstr "Ay değiştir"
+
+msgid "In diesem Monat passt kein Abend zu Ihrer Auswahl."
+msgstr "Bu ay seçiminize uyan etkinlik yok."
+
+msgid "Die anderen bleiben blass stehen, falls Sie es sich überlegen."
+msgstr "Fikriniz değişirse diye diğerleri soluk renkte görünür."
+
+msgid "In diesem Monat steht kein Abend im Spielplan."
+msgstr "Bu ay programda etkinlik yok."
+
+msgid "Schon mal vormerken"
+msgstr "Şimdiden not edin"
+
+msgid "Geschlossen:"
+msgstr "Kapalı:"
+
+msgid "Ganzer Spielplan"
+msgstr "Tüm program"
+
+#, python-format
+msgid "Zurück zum %(m)s"
+msgstr "Geri: %(m)s"
+
+msgid "Auf der Bühne"
+msgstr "Sahnede"
+
+msgid "So läuft der Abend"
+msgstr "Akşamın akışı"
+
+msgid "In den Kalender"
+msgstr "Takvime ekle"
+
+#, python-format
+msgid "Mehr aus „%(g)s“"
+msgstr "“%(g)s” türünden daha fazlası"
+
+#, python-format
+msgid "Noch %(n)s von %(all)s Plätzen frei."
+msgstr "%(all)s yerden %(n)s tanesi boş."
+
+msgid "Diese Buchung ist storniert"
+msgstr "Bu rezervasyon iptal edildi"
+
+msgid "Ihre Anfrage ist da"
+msgstr "Talebiniz bize ulaştı"
+
+#, python-format
+msgid "Bis %(d)s!"
+msgstr "%(d)s görüşmek üzere!"
+
+msgid "Ein Code für alle. Am Einlass vom Handy zeigen, das genügt."
+msgstr "Herkes için tek kod. Girişte telefondan göstermeniz yeterli."
+
+msgid "eine Karte weniger"
+msgstr "bir bilet azalt"
+
+msgid "eine Karte mehr"
+msgstr "bir bilet artır"
+
+msgid "So erkennen Gäste im Spielplan auf einen Blick, was sie erwartet. Ein leerer Name entfernt das Genre; Ihre Veranstaltungen bleiben."
+msgstr "Misafirler ne beklediklerini bir bakışta görür. Boş ad türü siler; etkinlikleriniz kalır."
+
+#, python-format
+msgid "%(n)s Platz frei"
+msgid_plural "%(n)s Plätze frei"
+msgstr[0] "%(n)s yer boş"
+msgstr[1] "%(n)s yer boş"
+
+#, python-format
+msgid "%(n)s Abend passt zu Ihrer Auswahl."
+msgid_plural "%(n)s Abende passen zu Ihrer Auswahl."
+msgstr[0] "Seçiminize uyan %(n)s etkinlik var."
+msgstr[1] "Seçiminize uyan %(n)s etkinlik var."
+
+msgctxt "event tickets"
+msgid "Karten"
+msgstr "Bilet"
+
+msgctxt "event tickets"
+msgid "voll"
+msgstr "dolu"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

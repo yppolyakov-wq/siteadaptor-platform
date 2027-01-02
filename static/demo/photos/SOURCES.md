@@ -804,3 +804,5 @@ Slots ohne ehrliches Foto behalten den thematischen SVG-Platzhalter.
 - `garstufe-medium.webp` — собственный рисунок (градиент, скрипт), FB-34.60.10 — CC0
 - `garstufe-medium-well.webp` — собственный рисунок (градиент, скрипт), FB-34.60.10 — CC0
 - `garstufe-durch.webp` — собственный рисунок (градиент, скрипт), FB-34.60.10 — CC0
+- `concert-hall.webp` — https://commons.wikimedia.org/wiki/File:Concert_crowd_(Unsplash).jpg — CC0 1.0 (Wikimedia Commons, автор: Hannah Rodrigo)
+- `stage-guitar.webp` — https://commons.wikimedia.org/wiki/File:Musicians_at_Velour_Live_Music_Gallery_(Unsplash).jpg — CC0 1.0 (Wikimedia Commons, автор: NeONBRAND; кадр без лица)

@@ -43572,6 +43572,164 @@ msgstr "Сегодня с собой не продаём"
 msgid "Für diese Reservierung ist eine Anzahlung von %(sum)s € nötig. Bitte prüfen Sie den Betrag und bestätigen Sie noch einmal."
 msgstr "Для этого бронирования нужен задаток %(sum)s €. Проверьте сумму и подтвердите ещё раз."
 
+msgid "Blau"
+msgstr "Синий"
+
+msgid "Rot"
+msgstr "Красный"
+
+msgid "Grün"
+msgstr "Зелёный"
+
+msgid "Gelb"
+msgstr "Жёлтый"
+
+msgid "Violett"
+msgstr "Фиолетовый"
+
+msgid "Petrol"
+msgstr "Бирюзовый"
+
+msgid "Genres und Farben"
+msgstr "Жанры и цвета"
+
+msgid "Neues Genre"
+msgstr "Новый жанр"
+
+msgid "Genres speichern"
+msgstr "Сохранить жанры"
+
+msgid "Genres gespeichert."
+msgstr "Жанры сохранены."
+
+msgid "Gespeichert. Doppelte Genres haben wir zusammengefasst."
+msgstr "Сохранено. Повторяющиеся жанры мы объединили."
+
+msgid "Eigene Reihe auf der Startseite"
+msgstr "Отдельный ряд на главной"
+
+msgid "Keine eigene Reihe auf der Startseite"
+msgstr "Без отдельного ряда на главной"
+
+msgid "Eintritt frei"
+msgstr "Вход свободный"
+
+msgid "ausverkauft, Warteliste offen"
+msgstr "мест нет, открыт лист ожидания"
+
+msgid "Spielplan"
+msgstr "Афиша"
+
+msgid "Für Bühnen und Häuser mit vielen Abenden: große Zahlen, Farben je Genre."
+msgstr "Для сцен и площадок с частыми вечерами: крупные числа, свой цвет у каждого жанра."
+
+msgid "Diese Woche → Das Haus → Eigene Reihe → Verschenken → Anfahrt"
+msgstr "Эта неделя → О доме → Отдельный ряд → Подарок → Как добраться"
+
+msgid "Genres"
+msgstr "Жанры"
+
+msgid "In den nächsten sieben Tagen"
+msgstr "В ближайшие семь дней"
+
+msgid "Die nächsten Abende"
+msgstr "Ближайшие вечера"
+
+#, python-format
+msgid "Der ganze %(m)s"
+msgstr "Весь месяц: %(m)s"
+
+msgid "Gerade steht kein Abend im Spielplan. Schauen Sie bald wieder vorbei."
+msgstr "Сейчас в афише пусто. Загляните чуть позже."
+
+msgid "Monat wechseln"
+msgstr "Сменить месяц"
+
+msgid "In diesem Monat passt kein Abend zu Ihrer Auswahl."
+msgstr "В этом месяце нет вечеров по вашему выбору."
+
+msgid "Die anderen bleiben blass stehen, falls Sie es sich überlegen."
+msgstr "Остальные видны бледным — вдруг передумаете."
+
+msgid "In diesem Monat steht kein Abend im Spielplan."
+msgstr "В этом месяце в афише ничего нет."
+
+msgid "Schon mal vormerken"
+msgstr "Запомните дату"
+
+msgid "Geschlossen:"
+msgstr "Закрыто:"
+
+msgid "Ganzer Spielplan"
+msgstr "Вся афиша"
+
+#, python-format
+msgid "Zurück zum %(m)s"
+msgstr "Назад: %(m)s"
+
+msgid "Auf der Bühne"
+msgstr "На сцене"
+
+msgid "So läuft der Abend"
+msgstr "Как пройдёт вечер"
+
+msgid "In den Kalender"
+msgstr "В календарь"
+
+#, python-format
+msgid "Mehr aus „%(g)s“"
+msgstr "Ещё из раздела «%(g)s»"
+
+#, python-format
+msgid "Noch %(n)s von %(all)s Plätzen frei."
+msgstr "Свободно мест: %(n)s из %(all)s."
+
+msgid "Diese Buchung ist storniert"
+msgstr "Эта бронь отменена"
+
+msgid "Ihre Anfrage ist da"
+msgstr "Ваша заявка у нас"
+
+#, python-format
+msgid "Bis %(d)s!"
+msgstr "%(d)s — до встречи!"
+
+msgid "Ein Code für alle. Am Einlass vom Handy zeigen, das genügt."
+msgstr "Один код на всех. Покажите его на входе с телефона."
+
+msgid "eine Karte weniger"
+msgstr "на один билет меньше"
+
+msgid "eine Karte mehr"
+msgstr "на один билет больше"
+
+msgid "So erkennen Gäste im Spielplan auf einen Blick, was sie erwartet. Ein leerer Name entfernt das Genre; Ihre Veranstaltungen bleiben."
+msgstr "Гости сразу видят, что их ждёт. Пустое имя убирает жанр, ваши события остаются."
+
+#, python-format
+msgid "%(n)s Platz frei"
+msgid_plural "%(n)s Plätze frei"
+msgstr[0] "осталось %(n)s место"
+msgstr[1] "осталось %(n)s места"
+msgstr[2] "осталось %(n)s мест"
+msgstr[3] "осталось %(n)s места"
+
+#, python-format
+msgid "%(n)s Abend passt zu Ihrer Auswahl."
+msgid_plural "%(n)s Abende passen zu Ihrer Auswahl."
+msgstr[0] "По вашему выбору — %(n)s вечер."
+msgstr[1] "По вашему выбору — %(n)s вечера."
+msgstr[2] "По вашему выбору — %(n)s вечеров."
+msgstr[3] "По вашему выбору — %(n)s вечера."
+
+msgctxt "event tickets"
+msgid "Karten"
+msgstr "Билеты"
+
+msgctxt "event tickets"
+msgid "voll"
+msgstr "мест нет"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

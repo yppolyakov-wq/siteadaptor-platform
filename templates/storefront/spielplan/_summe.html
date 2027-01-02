@@ -1,0 +1,34 @@
+{% load i18n %}{% comment %}Сумма под выбором: только показ, списывает сервер. Без скриптов цена стоит у каждого вида билета.{% endcomment %}<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
+(function () {
+  var box = document.querySelector("[data-sp-book]"), form = box && box.querySelector("[data-rv1]"), src = document.getElementById("sp-prices");
+  if (!form || !src) return;
+  var prices = JSON.parse(src.textContent), qty = form.querySelector("[data-rv1-qty]"), line = document.createElement("p");
+  line.className = "sp-sum"; line.setAttribute("role", "status");
+  var step2 = form.querySelector('[data-rv1-step="2"]'), go = form.querySelector("[data-rv1-next]");
+  if (!qty || !go || !step2) return;
+  // счётчик вместо голого числа: само поле остаётся, его и шлёт форма
+  var wrap = document.createElement("span"); wrap.className = "sp-step";
+  function button(by, text, name) {
+    var b = document.createElement("button"); b.type = "button"; b.textContent = text; b.setAttribute("aria-label", name);
+    b.addEventListener("click", function () { var n = Math.max(1, Math.min(prices.max, (parseInt(qty.value, 10) || 1) + by)); if (String(n) !== qty.value) { qty.value = n; qty.dispatchEvent(new Event("change", { bubbles: true })); } });
+    return b;
+  }
+  qty.parentNode.insertBefore(wrap, qty);
+  wrap.appendChild(button(-1, "−", "{% filter escapejs %}{% trans "eine Karte weniger" %}{% endfilter %}")); wrap.appendChild(qty);
+  wrap.appendChild(button(1, "+", "{% filter escapejs %}{% trans "eine Karte mehr" %}{% endfilter %}"));
+  form.insertBefore(line, form.querySelector('[data-rv1-step="1"]').nextSibling);
+  var step1 = form.querySelector('[data-rv1-step="1"]'); step1.insertBefore(line, go);
+  function money(cents) { return (cents / 100).toLocaleString(document.documentElement.lang || "de", { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 }) + " €"; }
+  function sum() {
+    var n = Math.max(1, parseInt(qty.value, 10) || 1), tier = form.querySelector('input[name="tier"]:checked'), unit = form.querySelector('input[name="stay_unit"]:checked');
+    var each = tier ? prices.tiers[tier.value] : prices.base, total = (each || 0) * n;
+    if (unit && unit.value) total += prices.units[unit.value] || 0;
+    form.querySelectorAll('input[name="extra"]:checked').forEach(function (x) { total += prices.extras[x.value] || 0; });
+    line.textContent = ""; var a = document.createElement("span"), b = document.createElement("b");
+    a.textContent = box.getAttribute("data-seats") + ": " + n; b.textContent = money(total); line.appendChild(a); line.appendChild(b);
+  }
+  form.addEventListener("change", sum); form.addEventListener("input", sum); sum();
+  go.addEventListener("click", function () { if (!step2.hidden) { step2.insertBefore(line, step2.firstChild); var f = step2.querySelector("input:not([type=hidden])"); if (f) f.focus({ preventScroll: true }); } });
+  var back = form.querySelector("[data-rv1-back]"); if (back) back.addEventListener("click", function () { step1.insertBefore(line, go); go.focus({ preventScroll: true }); });
+})();
+</script>

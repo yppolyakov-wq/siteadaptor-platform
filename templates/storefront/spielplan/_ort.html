@@ -1,0 +1,1 @@
+{% load i18n %}{% if e.is_online %}{% trans "Online event" %}{% elif e.location %}{{ e.location }}{% elif e.city %}{{ e.city }}{% endif %}

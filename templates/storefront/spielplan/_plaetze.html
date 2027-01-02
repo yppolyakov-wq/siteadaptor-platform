@@ -1,0 +1,1 @@
+{% load i18n %}{% if e.full %}{% trans "ausverkauft, Warteliste offen" %}{% elif e.seats_left is not None %}{% blocktrans count n=e.seats_left %}{{ n }} Platz frei{% plural %}{{ n }} Plätze frei{% endblocktrans %}{% endif %}

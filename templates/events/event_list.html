@@ -19,7 +19,7 @@
   </div>
 </div>
 
-{% if events %}
+{% if genre_rows %}{% include "events/_genres.html" %}{% endif %}{% if events %}
 <div class="bg-white border border-gray-200 rounded-lg divide-y divide-gray-100">
   {% for e in events %}
     <a href="{% url 'events:detail' e.pk %}" class="flex items-center justify-between px-4 py-3 hover:bg-gray-50">

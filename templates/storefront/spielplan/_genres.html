@@ -1,0 +1,5 @@
+{% load i18n %}{% comment %}Кнопки жанров: ссылки на лист месяца, имя всегда словом. Вход: genres, chosen, weekend, all_on, first.{% endcomment %}{% url 'storefront-events' as plan %}{% if genres %}<nav aria-label="{% trans "Genres" %}"><ul role="list" class="sp-chips">
+  <li><a href="{{ plan }}{% if first %}?monat={{ first|date:"Y-m" }}{% endif %}" class="sp-chip"{% if all_on %} aria-current="true"{% endif %}>{% trans "Alles" %}</a></li>
+  <li><a href="{{ plan }}?{% if first %}monat={{ first|date:"Y-m" }}&amp;{% endif %}tage=wochenende" class="sp-chip"{% if weekend %} aria-current="true"{% endif %}>{% trans "Am Wochenende" %}</a></li>
+  {% for g in genres %}<li><a href="{{ plan }}?{% if first %}monat={{ first|date:"Y-m" }}&amp;{% endif %}cat={{ g.key|urlencode:"" }}" class="sp-chip g-{{ g.color }}"{% if chosen.key == g.key %} aria-current="true"{% endif %}><span class="sp-dot" aria-hidden="true"></span>{{ g.name }}</a></li>{% endfor %}
+</ul></nav>{% endif %}

@@ -62,6 +62,8 @@ def test_sidebar_anchor_composition_is_frozen():
 # [OK] — самостоятельный хром (мастер) или служебные JSON.
 EXPECTED_UNLISTED = frozenset(
     {
+        # [POST] FB-34.70.1: карточка «Genres» в списке событий
+        "events:genres",
         # [OK] T-8.23c: экраны лёгкого кабинета — вход из ЕГО меню (lite_cabinet.LITE_NAV)
         "lite-business",
         "lite-share",

@@ -2677,3 +2677,43 @@ def any_priced(items) -> bool:
     from apps.core import legal_buttons
 
     return legal_buttons.any_priced(items)
+
+
+def _schedule(context, name, empty=None):
+    """FB-34.70.2: кусок афиши «Spielplan» (`events/schedule.py`), раз на запрос."""
+    from apps.events import schedule
+
+    request = context.get("request")
+    config = context.get("site") or getattr(getattr(request, "tenant", None), "site_config", None)
+    memo = getattr(request, "_schedule_parts", None) if request is not None else None
+    if memo is None:
+        memo = {}
+        if request is not None:
+            request._schedule_parts = memo
+    if name not in memo:
+        memo[name] = _menu_part(lambda: getattr(schedule, name)(config), empty)
+    return memo[name]
+
+
+@register.simple_tag(takes_context=True)
+def schedule_week(context):
+    return _schedule(context, "week")
+
+
+@register.simple_tag(takes_context=True)
+def schedule_strip(context):
+    return _schedule(context, "strip")
+
+
+@register.simple_tag(takes_context=True)
+def schedule_nearest(context):
+    return _schedule(context, "nearest", [])
+
+
+@register.filter
+def day_month(value):
+    """FB-34.70: «12. März», «12 марта», «12 March» — точка после числа только в немецком."""
+    from django.utils.formats import date_format
+    from django.utils.translation import get_language
+
+    return date_format(value, "j. E" if (get_language() or "de")[:2] == "de" else "j E")

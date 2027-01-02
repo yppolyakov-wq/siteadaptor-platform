@@ -1,0 +1,1 @@
+{% load i18n %}{% if e.price_from or e.price_varies %}{% if e.price_varies %}{% trans "from" %} {% endif %}{{ e.price_from|floatformat:"-2" }} €{% else %}{% trans "Eintritt frei" %}{% endif %}

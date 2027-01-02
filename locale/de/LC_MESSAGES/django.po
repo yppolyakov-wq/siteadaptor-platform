@@ -43215,6 +43215,160 @@ msgstr "Heute nicht zum Mitnehmen"
 msgid "Für diese Reservierung ist eine Anzahlung von %(sum)s € nötig. Bitte prüfen Sie den Betrag und bestätigen Sie noch einmal."
 msgstr "Für diese Reservierung ist eine Anzahlung von %(sum)s € nötig. Bitte prüfen Sie den Betrag und bestätigen Sie noch einmal."
 
+msgid "Blau"
+msgstr "Blau"
+
+msgid "Rot"
+msgstr "Rot"
+
+msgid "Grün"
+msgstr "Grün"
+
+msgid "Gelb"
+msgstr "Gelb"
+
+msgid "Violett"
+msgstr "Violett"
+
+msgid "Petrol"
+msgstr "Petrol"
+
+msgid "Genres und Farben"
+msgstr "Genres und Farben"
+
+msgid "Neues Genre"
+msgstr "Neues Genre"
+
+msgid "Genres speichern"
+msgstr "Genres speichern"
+
+msgid "Genres gespeichert."
+msgstr "Genres gespeichert."
+
+msgid "Gespeichert. Doppelte Genres haben wir zusammengefasst."
+msgstr "Gespeichert. Doppelte Genres haben wir zusammengefasst."
+
+msgid "Eigene Reihe auf der Startseite"
+msgstr "Eigene Reihe auf der Startseite"
+
+msgid "Keine eigene Reihe auf der Startseite"
+msgstr "Keine eigene Reihe auf der Startseite"
+
+msgid "Eintritt frei"
+msgstr "Eintritt frei"
+
+msgid "ausverkauft, Warteliste offen"
+msgstr "ausverkauft, Warteliste offen"
+
+msgid "Spielplan"
+msgstr "Spielplan"
+
+msgid "Für Bühnen und Häuser mit vielen Abenden: große Zahlen, Farben je Genre."
+msgstr "Für Bühnen und Häuser mit vielen Abenden: große Zahlen, Farben je Genre."
+
+msgid "Diese Woche → Das Haus → Eigene Reihe → Verschenken → Anfahrt"
+msgstr "Diese Woche → Das Haus → Eigene Reihe → Verschenken → Anfahrt"
+
+msgid "Genres"
+msgstr "Genres"
+
+msgid "In den nächsten sieben Tagen"
+msgstr "In den nächsten sieben Tagen"
+
+msgid "Die nächsten Abende"
+msgstr "Die nächsten Abende"
+
+#, python-format
+msgid "Der ganze %(m)s"
+msgstr "Der ganze %(m)s"
+
+msgid "Gerade steht kein Abend im Spielplan. Schauen Sie bald wieder vorbei."
+msgstr "Gerade steht kein Abend im Spielplan. Schauen Sie bald wieder vorbei."
+
+msgid "Monat wechseln"
+msgstr "Monat wechseln"
+
+msgid "In diesem Monat passt kein Abend zu Ihrer Auswahl."
+msgstr "In diesem Monat passt kein Abend zu Ihrer Auswahl."
+
+msgid "Die anderen bleiben blass stehen, falls Sie es sich überlegen."
+msgstr "Die anderen bleiben blass stehen, falls Sie es sich überlegen."
+
+msgid "In diesem Monat steht kein Abend im Spielplan."
+msgstr "In diesem Monat steht kein Abend im Spielplan."
+
+msgid "Schon mal vormerken"
+msgstr "Schon mal vormerken"
+
+msgid "Geschlossen:"
+msgstr "Geschlossen:"
+
+msgid "Ganzer Spielplan"
+msgstr "Ganzer Spielplan"
+
+#, python-format
+msgid "Zurück zum %(m)s"
+msgstr "Zurück zum %(m)s"
+
+msgid "Auf der Bühne"
+msgstr "Auf der Bühne"
+
+msgid "So läuft der Abend"
+msgstr "So läuft der Abend"
+
+msgid "In den Kalender"
+msgstr "In den Kalender"
+
+#, python-format
+msgid "Mehr aus „%(g)s“"
+msgstr "Mehr aus „%(g)s“"
+
+#, python-format
+msgid "Noch %(n)s von %(all)s Plätzen frei."
+msgstr "Noch %(n)s von %(all)s Plätzen frei."
+
+msgid "Diese Buchung ist storniert"
+msgstr "Diese Buchung ist storniert"
+
+msgid "Ihre Anfrage ist da"
+msgstr "Ihre Anfrage ist da"
+
+#, python-format
+msgid "Bis %(d)s!"
+msgstr "Bis %(d)s!"
+
+msgid "Ein Code für alle. Am Einlass vom Handy zeigen, das genügt."
+msgstr "Ein Code für alle. Am Einlass vom Handy zeigen, das genügt."
+
+msgid "eine Karte weniger"
+msgstr "eine Karte weniger"
+
+msgid "eine Karte mehr"
+msgstr "eine Karte mehr"
+
+msgid "So erkennen Gäste im Spielplan auf einen Blick, was sie erwartet. Ein leerer Name entfernt das Genre; Ihre Veranstaltungen bleiben."
+msgstr "So erkennen Gäste im Spielplan auf einen Blick, was sie erwartet. Ein leerer Name entfernt das Genre; Ihre Veranstaltungen bleiben."
+
+#, python-format
+msgid "%(n)s Platz frei"
+msgid_plural "%(n)s Plätze frei"
+msgstr[0] "%(n)s Platz frei"
+msgstr[1] "%(n)s Plätze frei"
+
+#, python-format
+msgid "%(n)s Abend passt zu Ihrer Auswahl."
+msgid_plural "%(n)s Abende passen zu Ihrer Auswahl."
+msgstr[0] "%(n)s Abend passt zu Ihrer Auswahl."
+msgstr[1] "%(n)s Abende passen zu Ihrer Auswahl."
+
+msgctxt "event tickets"
+msgid "Karten"
+msgstr "Karten"
+
+msgctxt "event tickets"
+msgid "voll"
+msgstr "voll"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

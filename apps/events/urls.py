@@ -8,6 +8,7 @@ app_name = "events"
 
 urlpatterns = [
     path("", views.event_list, name="list"),
+    path("genres/", views.genres_save, name="genres"),  # FB-34.70.1: POST карточки «Genres»
     path("teachers/", views.teacher_list, name="teacher-list"),
     path("teachers/new/", views.teacher_create, name="teacher-create"),
     path("teachers/<uuid:pk>/edit/", views.teacher_edit, name="teacher-edit"),

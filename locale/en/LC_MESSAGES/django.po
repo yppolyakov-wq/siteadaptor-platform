@@ -43128,6 +43128,160 @@ msgstr "Not available to take home today"
 msgid "Für diese Reservierung ist eine Anzahlung von %(sum)s € nötig. Bitte prüfen Sie den Betrag und bestätigen Sie noch einmal."
 msgstr "This reservation requires a deposit of €%(sum)s. Please check the amount and confirm again."
 
+msgid "Blau"
+msgstr "Blue"
+
+msgid "Rot"
+msgstr "Red"
+
+msgid "Grün"
+msgstr "Green"
+
+msgid "Gelb"
+msgstr "Yellow"
+
+msgid "Violett"
+msgstr "Purple"
+
+msgid "Petrol"
+msgstr "Teal"
+
+msgid "Genres und Farben"
+msgstr "Genres and colours"
+
+msgid "Neues Genre"
+msgstr "New genre"
+
+msgid "Genres speichern"
+msgstr "Save genres"
+
+msgid "Genres gespeichert."
+msgstr "Genres saved."
+
+msgid "Gespeichert. Doppelte Genres haben wir zusammengefasst."
+msgstr "Saved. We merged duplicate genres."
+
+msgid "Eigene Reihe auf der Startseite"
+msgstr "Own row on the home page"
+
+msgid "Keine eigene Reihe auf der Startseite"
+msgstr "No separate row on the home page"
+
+msgid "Eintritt frei"
+msgstr "Free entry"
+
+msgid "ausverkauft, Warteliste offen"
+msgstr "sold out, waiting list open"
+
+msgid "Spielplan"
+msgstr "Programme"
+
+msgid "Für Bühnen und Häuser mit vielen Abenden: große Zahlen, Farben je Genre."
+msgstr "For stages and venues with many evenings: big dates, a colour per genre."
+
+msgid "Diese Woche → Das Haus → Eigene Reihe → Verschenken → Anfahrt"
+msgstr "This week → The venue → Own row → Gifts → Directions"
+
+msgid "Genres"
+msgstr "Genres"
+
+msgid "In den nächsten sieben Tagen"
+msgstr "In the next seven days"
+
+msgid "Die nächsten Abende"
+msgstr "Coming up next"
+
+#, python-format
+msgid "Der ganze %(m)s"
+msgstr "All of %(m)s"
+
+msgid "Gerade steht kein Abend im Spielplan. Schauen Sie bald wieder vorbei."
+msgstr "There is nothing on the programme right now. Please check back soon."
+
+msgid "Monat wechseln"
+msgstr "Change month"
+
+msgid "In diesem Monat passt kein Abend zu Ihrer Auswahl."
+msgstr "Nothing this month matches your choice."
+
+msgid "Die anderen bleiben blass stehen, falls Sie es sich überlegen."
+msgstr "The others stay visible in pale, in case you change your mind."
+
+msgid "In diesem Monat steht kein Abend im Spielplan."
+msgstr "There is nothing on the programme this month."
+
+msgid "Schon mal vormerken"
+msgstr "Save the date"
+
+msgid "Geschlossen:"
+msgstr "Closed:"
+
+msgid "Ganzer Spielplan"
+msgstr "Full programme"
+
+#, python-format
+msgid "Zurück zum %(m)s"
+msgstr "Back to %(m)s"
+
+msgid "Auf der Bühne"
+msgstr "On stage"
+
+msgid "So läuft der Abend"
+msgstr "How the evening goes"
+
+msgid "In den Kalender"
+msgstr "Add to calendar"
+
+#, python-format
+msgid "Mehr aus „%(g)s“"
+msgstr "More from “%(g)s”"
+
+#, python-format
+msgid "Noch %(n)s von %(all)s Plätzen frei."
+msgstr "%(n)s of %(all)s seats left."
+
+msgid "Diese Buchung ist storniert"
+msgstr "This booking is cancelled"
+
+msgid "Ihre Anfrage ist da"
+msgstr "We have your request"
+
+#, python-format
+msgid "Bis %(d)s!"
+msgstr "See you on %(d)s!"
+
+msgid "Ein Code für alle. Am Einlass vom Handy zeigen, das genügt."
+msgstr "One code for everyone. Just show it on your phone at the door."
+
+msgid "eine Karte weniger"
+msgstr "one ticket fewer"
+
+msgid "eine Karte mehr"
+msgstr "one ticket more"
+
+msgid "So erkennen Gäste im Spielplan auf einen Blick, was sie erwartet. Ein leerer Name entfernt das Genre; Ihre Veranstaltungen bleiben."
+msgstr "Guests see at a glance what to expect. An empty name removes the genre; your events stay."
+
+#, python-format
+msgid "%(n)s Platz frei"
+msgid_plural "%(n)s Plätze frei"
+msgstr[0] "%(n)s seat left"
+msgstr[1] "%(n)s seats left"
+
+#, python-format
+msgid "%(n)s Abend passt zu Ihrer Auswahl."
+msgid_plural "%(n)s Abende passen zu Ihrer Auswahl."
+msgstr[0] "%(n)s evening matches your choice."
+msgstr[1] "%(n)s evenings match your choice."
+
+msgctxt "event tickets"
+msgid "Karten"
+msgstr "Tickets"
+
+msgctxt "event tickets"
+msgid "voll"
+msgstr "sold out"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"
