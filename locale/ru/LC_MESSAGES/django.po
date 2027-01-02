@@ -42977,6 +42977,356 @@ msgstr "Тогда этот день будет для всего, что вы �
 msgid "%(n)s bis %(m)s Tage vorher bestellen"
 msgstr "Заказывайте за %(n)s–%(m)s дней"
 
+#. FB-34 «Frühstück» — граница строк (в интерфейс не выводится)
+msgid "fb33-stack-anchor-fb34d"
+msgstr "fb33-stack-anchor-fb34d"
+
+#: templates/storefront/fruehstueck/_allergens.html
+msgid "Allergene: bitte im Café erfragen"
+msgstr "Аллергены: спросите в кафе"
+
+#: templates/storefront/fruehstueck/_allergens.html
+#, python-format
+msgid "enthält %(list)s"
+msgstr "содержит: %(list)s"
+
+#: templates/storefront/fruehstueck/_anders.html
+msgid "So oder lieber anders?"
+msgstr "Так или по-другому?"
+
+#: templates/storefront/fruehstueck/_anders.html
+msgid "Allergene der Extras: bitte im Café erfragen."
+msgstr "Аллергены в добавках: спросите в кафе."
+
+#: templates/storefront/fruehstueck/_anders.html
+msgid "So übernehmen"
+msgstr "Оставить так"
+
+#: templates/storefront/fruehstueck/_ende.html
+msgid "Handy, falls es später wird"
+msgstr "Мобильный, если задержитесь"
+
+#: templates/storefront/fruehstueck/_ende.html
+msgid "E-Mail für die Bestätigung"
+msgstr "E-mail для подтверждения"
+
+#: templates/storefront/fruehstueck/_ende.html
+msgid "Noch etwas?"
+msgstr "Что-нибудь ещё?"
+
+#: templates/storefront/fruehstueck/_ende.html
+msgid "Anzahlung für den Tisch"
+msgstr "Предоплата за стол"
+
+#: templates/storefront/fruehstueck/_ende.html
+msgid "Bezahlt wird im Café"
+msgstr "Оплата в кафе"
+
+#: templates/storefront/fruehstueck/_ende.html
+msgid "Ihre Auswahl ist ein Wunsch: Das Café sieht sie vorher, bestellt und bezahlt wird vor Ort."
+msgstr "Ваш выбор — пожелание: кафе увидит его заранее, заказ и оплата на месте."
+
+#: templates/storefront/fruehstueck/_ende.html
+msgid "Etwas ändern oder absagen? Rufen Sie uns bitte an:"
+msgstr "Изменить или отменить? Позвоните нам:"
+
+#: templates/storefront/fruehstueck/_gebucht.html
+msgid "Ihre Auswahl haben wir dem Café mitgegeben. Bestellt und bezahlt wird vor Ort."
+msgstr "Ваш выбор мы передали кафе. Заказ и оплата на месте."
+
+#: templates/storefront/fruehstueck/_home_list.html
+msgid "Jeder bekommt seinen Teller"
+msgstr "Каждому — своя тарелка"
+
+#: templates/storefront/fruehstueck/_home_list.html
+msgid "In die Mitte kommt, was alle mögen"
+msgstr "В середину — то, что любят все"
+
+#: templates/storefront/fruehstueck/_home_list.html
+msgid "Das stellen wir zum Teilen hin. Nachlegen geht vor Ort immer."
+msgstr "Это мы ставим на всех. Добавить на месте можно всегда."
+
+#: templates/storefront/fruehstueck/_home_list.html
+msgid "Alle Preise inkl. MwSt."
+msgstr "Все цены с НДС"
+
+#: templates/storefront/fruehstueck/_menue.html
+msgid "Nächste freie Morgen"
+msgstr "Ближайшие свободные утра"
+
+#: templates/storefront/fruehstueck/_menue.html
+msgid "Tisch decken"
+msgstr "Накрыть стол"
+
+#: templates/storefront/fruehstueck/_morgen.html
+msgid "In den nächsten Wochen ist online kein Tisch mehr frei. Rufen Sie uns bitte an."
+msgstr "В ближайшие недели онлайн свободных столов нет. Позвоните нам."
+
+#: templates/storefront/fruehstueck/_morgen.html
+#, python-format
+msgid "%(t)s Uhr"
+msgstr "%(t)s"
+
+#: templates/storefront/fruehstueck/_start.html
+msgid "Für wie viele decken wir?"
+msgstr "На сколько человек накрываем?"
+
+#: templates/storefront/fruehstueck/_start.html
+msgid "Tisch und Frühstück zusammen aussuchen. Bestellt und bezahlt wird im Café."
+msgstr "Выберите стол и завтрак вместе. Заказ и оплата — в кафе."
+
+#: templates/storefront/fruehstueck/_summe.html
+msgid "Wer bekommt was?"
+msgstr "Кому что?"
+
+#: templates/storefront/fruehstueck/_summe.html
+msgid "Name oder Spitzname, wenn Sie mögen. Nur das Café sieht ihn."
+msgstr "Имя или прозвище, если хотите. Его видит только кафе."
+
+#: templates/storefront/fruehstueck/_summe.html
+msgid "bestellt im Café"
+msgstr "закажет в кафе"
+
+#: templates/storefront/fruehstueck/_summe.html
+msgid "für die Mitte"
+msgstr "в середину"
+
+#: templates/storefront/fruehstueck/_summe.html
+msgid "zusammen etwa"
+msgstr "вместе около"
+
+#: templates/storefront/fruehstueck/_summe.html
+msgid "Teller ändern"
+msgstr "Изменить тарелки"
+
+#: templates/storefront/fruehstueck/_summe.html
+#, python-format
+msgid "Name für Teller %(n)s"
+msgstr "Имя для тарелки %(n)s"
+
+#: templates/storefront/fruehstueck/_summe.html
+#, python-format
+msgid "Teller %(n)s"
+msgstr "Тарелка %(n)s"
+
+#: templates/storefront/fruehstueck/_teller.html
+msgid "Auf meinen Tisch"
+msgstr "На мой стол"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Der Tisch ist gedeckt"
+msgstr "Стол накрыт"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Fast gedeckt"
+msgstr "Почти накрыт"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Tag, Zeit oder Personen ändern"
+msgstr "Изменить день, время или число гостей"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Wie viele?"
+msgstr "Сколько вас?"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Welcher Morgen?"
+msgstr "Какое утро?"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Anderer Tag"
+msgstr "Другой день"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Ab wann?"
+msgstr "Со скольки?"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Ihr Tisch"
+msgstr "Ваш стол"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "wählt gerade"
+msgstr "сейчас выбирает"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "In der Mitte"
+msgstr "В середине"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Teller abräumen"
+msgstr "Убрать тарелку"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Und in die Mitte?"
+msgstr "А в середину?"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Wer noch nichts hat, bestellt im Café."
+msgstr "Кто ещё не выбрал, закажет в кафе."
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Weiter zur Reservierung"
+msgstr "Дальше к брони"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "%(name)s ist versorgt"
+msgstr "%(name)s: тарелка готова"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "Teller %(n)s ist gedeckt"
+msgstr "Тарелка %(n)s готова"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "%(name)s hat noch nichts"
+msgstr "%(name)s: пока пусто"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "Teller %(n)s ist noch leer"
+msgstr "Тарелка %(n)s ещё пуста"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "Ihr Tisch gehört Ihnen bis %(t)s Uhr."
+msgstr "Стол ваш до %(t)s."
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "Teller %(n)s (%(what)s) ist bei %(party)s Personen nicht dabei."
+msgstr "Тарелка %(n)s (%(what)s) не входит: гостей %(party)s."
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "Was isst %(name)s?"
+msgstr "%(name)s: что на завтрак?"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "Was kommt auf Teller %(n)s?"
+msgstr "Что положить на тарелку %(n)s?"
+
+#: templates/storefront/fruehstueck/_wahl.html
+#, python-format
+msgid "%(n)s Personen oder mehr"
+msgstr "%(n)s человек или больше"
+
+#: templates/storefront/fruehstueck/_zeile.html
+#, python-format
+msgid "%(what)s in die Mitte"
+msgstr "%(what)s — в середину"
+
+#: templates/storefront/fruehstueck/_zeile.html
+#, python-format
+msgid "%(what)s auf Teller %(n)s"
+msgstr "%(what)s — на тарелку %(n)s"
+
+#: templates/storefront/fruehstueck/tisch.html
+msgid "Das hat nicht geklappt. Ihr Tisch ist noch da, bitte versuchen Sie es noch einmal."
+msgstr "Не получилось. Ваш стол на месте, попробуйте ещё раз."
+
+#: apps/booking/breakfast_page.py
+msgid "Ein Preis hat sich gerade geändert. Bitte sehen Sie noch einmal über den Tisch."
+msgstr "Одна из цен только что изменилась. Посмотрите на стол ещё раз."
+
+#: apps/booking/breakfast_page.py
+msgid "Ihre Nachricht ist zu lang. Bitte kürzen Sie sie etwas."
+msgstr "Сообщение слишком длинное. Сократите его немного."
+
+#: apps/booking/breakfast_page.py
+msgid "Diesen Tag gibt es nicht mehr. Bitte wählen Sie einen anderen."
+msgstr "Этот день уже недоступен. Выберите другой."
+
+#: apps/booking/breakfast_page.py
+#, python-format
+msgid "Für mehr als %(n)s Personen decken wir gern auf Anfrage — bitte rufen Sie uns an."
+msgstr "Если вас больше %(n)s, позвоните нам — накроем с удовольствием."
+
+#: apps/booking/breakfast_page.py
+msgid "So weit im Voraus nehmen wir noch keine Reservierung an."
+msgstr "Так далеко вперёд мы пока не бронируем."
+
+#: apps/booking/breakfast_page.py
+#, python-format
+msgid "Um %(t)s Uhr ist kein Tisch mehr frei. Bitte wählen Sie eine andere Zeit."
+msgstr "На %(t)s свободного стола нет. Выберите другое время."
+
+#: apps/booking/breakfast_page.py
+#, python-format
+msgid "Teller %(n)s: „%(what)s“ — %(why)s."
+msgstr "Тарелка %(n)s: «%(what)s» — %(why)s."
+
+#: apps/booking/breakfast_page.py
+#, python-format
+msgid "Teller %(n)s: das Gericht — %(why)s."
+msgstr "Тарелка %(n)s: блюдо — %(why)s."
+
+#: apps/booking/breakfast_page.py
+#, python-format
+msgid "Für die Mitte: „%(what)s“ — %(why)s."
+msgstr "В середину: «%(what)s» — %(why)s."
+
+#: apps/booking/table_plates.py
+msgid "an diesem Tag nicht auf der Karte"
+msgstr "в этот день нет в меню"
+
+#: apps/booking/table_plates.py
+msgid "ausverkauft"
+msgstr "распродано"
+
+#: apps/booking/table_plates.py
+msgid "gibt es nicht mehr"
+msgstr "больше нет"
+
+#: apps/booking/table_plates.py
+msgid "eine Auswahl gibt es nicht mehr"
+msgstr "одного из вариантов больше нет"
+
+#: apps/booking/public_views.py
+msgid "Einen Moment bitte: Warten Sie eine Minute und laden Sie die Seite neu."
+msgstr "Минутку: подождите немного и обновите страницу."
+
+#: apps/booking/public_views.py
+msgid "Ihr Tisch ist schon reserviert, die Änderung ist nicht angekommen. Bitte rufen Sie uns an."
+msgstr "Ваш стол уже забронирован, но изменение не дошло. Позвоните нам."
+
+#: apps/booking/public_views.py
+msgid "Die Anzahlung für diese Zeit hat sich geändert. Bitte prüfen Sie sie noch einmal."
+msgstr "Предоплата за это время изменилась. Проверьте её ещё раз."
+
+#: apps/tenants/sitetemplates.py
+msgid "Frühstückstisch"
+msgstr "Стол к завтраку"
+
+#: apps/tenants/sitetemplates.py
+msgid "Der Gast deckt den Tisch: Himmelblau, Weiß und Orange."
+msgstr "Гость накрывает стол: небесный, белый и оранжевый."
+
+#: apps/tenants/sitetemplates.py
+msgid "Tisch und Morgen → Teller → für die Mitte → Café"
+msgstr "Стол и утро → тарелки → в середину → кафе"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "%(n)s Teller"
+msgid_plural "%(n)s Teller"
+msgstr[0] "%(n)s тарелка"
+msgstr[1] "%(n)s тарелки"
+msgstr[2] "%(n)s тарелок"
+msgstr[3] "%(n)s тарелки"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "%(n)s für die Mitte"
+msgid_plural "%(n)s für die Mitte"
+msgstr[0] "%(n)s в середину"
+msgstr[1] "%(n)s в середину"
+msgstr[2] "%(n)s в середину"
+msgstr[3] "%(n)s в середину"
+
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"
 msgstr "fb33-stack-anchor-fb34"

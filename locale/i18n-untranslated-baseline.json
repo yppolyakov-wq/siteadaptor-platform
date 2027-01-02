@@ -52,6 +52,10 @@
  "apps/billing/usage.py": [
   "Nutzungsgebühr"
  ],
+ "apps/booking/table_plates.py": [
+  "Frühstück:",
+  "in die Mitte"
+ ],
  "apps/catalog/guest_marks.py": [
   "(?:gäste|gaeste|personen|pers\\.)"
  ],
@@ -255,6 +259,38 @@
   "Weizenbrötchen",
   "Weizenmehl, Roggenmehl, Wasser, Walnüsse, Sauerteig, Salz",
   "Wie lange hält sich das Brot?"
+ ],
+ "apps/tenants/demo_breakfast.py": [
+  "Am Wochenende zwei Stunden, von Dienstag bis Freitag so lange Sie mögen.",
+  "Brötchen, Saft und Honig",
+  "Brötchenkorb",
+  "Café",
+  "Café Sonntagskind",
+  "Dienstags einfach reinkommen",
+  "Ei in Tomate, dazu Röstbrot.",
+  "Ein Glas zum Teilen.",
+  "Erdbeere, aus Münster.",
+  "Für die Mitte",
+  "Große Tasse, 0,3 l.",
+  "Hörsterplatz 8, 48147 Münster",
+  "Hörsterplatz 8, Münster",
+  "Mit Beeren und Puderzucker.",
+  "Mit Frischkäse und Tomate.",
+  "Mit Heidelbeeren und Sahne.",
+  "Muss ich die Teller vorher aussuchen?",
+  "Münster",
+  "Nein. Ein Tisch reicht, den Rest bestellen Sie im Café.",
+  "Röstbrot",
+  "Rührei",
+  "Sechs Stück, Butter dazu.",
+  "Speck, Röstbrot, Kartoffeln, Obst.",
+  "Teller",
+  "Tomate und Paprika",
+  "Von Dienstag bis Freitag brauchen Sie keine Reservierung. Dieselben Teller, dieselben Preise, und niemand braucht Ihren Platz um zwölf.",
+  "Wie lange gehört uns der Tisch?",
+  "Zum Teilen für den ganzen Tisch.",
+  "Zwei Kinderstühle, Rampe am Seiteneingang, Hunde willkommen.",
+  "mild, für Kinder"
  ],
  "apps/tenants/demo_home.py": [
   "1,2 l | reicht für vier Becher\n40 min | bleibt der Tee heiß\n5 Jahre | gibt es den Deckel nach\n24 × 15 × 16 cm | Breite, Tiefe, Höhe",

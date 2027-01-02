@@ -1,0 +1,15 @@
+{% extends "storefront/booking_slots.html" %}
+{% load i18n siteui %}{% comment %}FB-34.52: стол накрывают одной формой. Без скриптов каждая кнопка — обычная отправка; скрипт меняет
+область на месте и бережёт набранное во вкладке (`_tisch_script.html`).{% endcomment %}
+{% block title %}{% trans "Tisch decken" %} — {{ request.tenant.name }}{% if request.tenant.city %}, {{ request.tenant.city }}{% endif %}{% endblock %}
+{% block meta_description %}{% blocktrans with name=request.tenant.name %}Tisch bei {{ name }} online reservieren: Tag und Uhrzeit wählen, ohne Konto.{% endblocktrans %}{% endblock %}
+{% block content %}
+{% page_flow "booking_slots" as pf %}{% for it in pf.page_flow %}{% if it.part %}{% page_blocks "booking_slots" it.part %}{% endif %}{% endfor %}
+<p class="sr-only" role="status" data-fr-live></p>
+<p class="fr-say" role="alert" data-fr-fail hidden>{% trans "Das hat nicht geklappt. Ihr Tisch ist noch da, bitte versuchen Sie es noch einmal." %}</p>
+<form method="post" action="{% url 'storefront-tisch' %}{% if request.GET.preview or request.GET.bundle %}?{{ request.GET.urlencode }}{% endif %}" id="fr-form" data-fr-form{% if request.method == "GET" %} data-fresh{% endif %}>
+{% include "storefront/fruehstueck/_tisch_box.html" %}
+</form>
+{% include "storefront/fruehstueck/_tisch_script.html" %}
+{% if pf.page_flow %}{% page_blocks "booking_slots" pf.tail_part %}{% else %}{% page_blocks "booking_slots" %}{% endif %}
+{% endblock %}

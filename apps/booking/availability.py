@@ -189,6 +189,15 @@ def free_slots_many(resources, first, last=None) -> dict:
     """{день: {pk: [(start, end), …]}} — `free_slots` сразу для многих ресурсов и дней:
     закрытые дни, области занятости и брони читаются один раз, сколько бы столов ни было.
     Правило то же (замок `test_free_slots_many_equals_free_slots`)."""
+    return {
+        day: {pk: [(s, e) for s, e, free in rows if free] for pk, rows in tables.items()}
+        for day, tables in slots_many(resources, first, last).items()
+    }
+
+
+def slots_many(resources, first, last=None) -> dict:
+    """{день: {pk: [(start, end, свободно), …]}} — вся сетка вместе с занятым («voll»): закрытый
+    день пуст, прошедшие времена не отдаём."""
     from django.db.models import prefetch_related_objects
 
     from .occupancy import scope_map
@@ -206,9 +215,8 @@ def free_slots_many(resources, first, last=None) -> dict:
     return {
         day: {
             pk: [
-                (start, end)
+                (start, end, _spots_left(r, board._near(r, day), start, end) > 0)
                 for start, end in _day_grid(board._day_windows(r, day), day, None, now)
-                if _spots_left(r, board._near(r, day), start, end) > 0
             ]
             for pk, r in resources.items()
         }

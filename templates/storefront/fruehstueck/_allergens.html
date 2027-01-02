@@ -1,0 +1,1 @@
+{% load i18n siteui %}{% comment %}FB-34.52: аллергены у каждой тарелки (LMIV); пусто — не «ohne», а «fragen Sie». Вход: p.{% endcomment %}{% if p.allergen_labels %}{% blocktrans with list=p.allergen_labels|join:", " %}enthält {{ list }}{% endblocktrans %}{% else %}{% trans "Allergene: bitte im Café erfragen" %}{% endif %}

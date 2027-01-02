@@ -120,6 +120,23 @@ def table_slots(day, party: int, fitting=None) -> list:
     return [(s, e, merged[(s, e)]) for s, e in sorted(merged)]
 
 
+def day_times(day, fitting) -> list:
+    """Времена дня для показа вместе с занятыми: [{start, end, free, tables}] — по одному на начало,
+    «voll» — когда заняты все столы. Свободное — то же, что `table_slots`."""
+    from . import availability
+
+    rows: dict = {}
+    grid = availability.slots_many(fitting, day)[day] if fitting else {}
+    for table in fitting:
+        for start, end, free in grid[table.pk]:
+            row = rows.setdefault(start, {"start": start, "end": end, "free": False, "tables": []})
+            if free and not row["free"]:
+                row["free"], row["end"] = True, end
+            if free and row["end"] == end:
+                row["tables"].append(table)
+    return [rows[start] for start in sorted(rows)]
+
+
 def free_days(first, last, fitting) -> set:
     """Дни периода, где есть хоть один свободный стол, — одним чтением (полоса дней)."""
     from . import availability

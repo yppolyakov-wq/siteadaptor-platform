@@ -24898,6 +24898,16 @@ def _vitrine_kit() -> DemoKit:
 KITS["bakery_cakes"] = _vitrine_kit()
 
 
+def _breakfast_kit() -> DemoKit:
+    """FB-34.55: кафе «Sonntagskind» — витрина дизайна «Frühstückstisch»."""
+    from .demo_breakfast import breakfast_kit
+
+    return breakfast_kit(DemoKit, _p)
+
+
+KITS["cafe_breakfast"] = _breakfast_kit()
+
+
 #: Бюджет ширины строки меню в пикселях. Контейнер шапки — `max-w-7xl`, и на меню
 #: приходится ~788 px на широком экране (замер 1280/1440/1920), но на 1024 px
 #: остаётся заметно меньше. Берём с запасом, чтобы `fitNav` не уводил хвост в

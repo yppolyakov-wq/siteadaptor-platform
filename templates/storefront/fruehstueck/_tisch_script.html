@@ -1,0 +1,103 @@
+{% load i18n %}{% comment %}FB-34.52: кнопка `setze` меняет область на месте. Форма бережётся во вкладке (язык, «Назад», меню) и стирается
+после брони (`_gebucht.html`). Сбой сети или лимит — фраза, стол на экране цел.{% endcomment %}<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
+(function () {
+  var form = document.getElementById("fr-form"), live = document.querySelector("[data-fr-live]"), fail = document.querySelector("[data-fr-fail]");
+  var KEY = "fr-tisch", last = 0, sending = false;
+  if (!form || !window.fetch || !window.FormData || !window.URLSearchParams) return;
+  function pairs() {
+    return Array.from(new FormData(form)).filter(function (p) { return typeof p[1] === "string" && ["csrfmiddlewaretoken", "website", "box", "setze"].indexOf(p[0]) < 0; });
+  }
+  function keep() { try { sessionStorage.setItem(KEY, JSON.stringify(pairs())); } catch (e) { /* нет места или запрещено */ } }
+  function saved() { try { return JSON.parse(sessionStorage.getItem(KEY) || "null"); } catch (e) { return null; } }
+  function bar() { // высоту полосы мерит `_base.html` у прежнего узла — после замены меряем новый
+    var b = form.querySelector("[data-buybar]"), set = function () { document.documentElement.style.setProperty("--sf-buybar-h", (b && b.isConnected ? b.offsetHeight : 0) + "px"); };
+    setTimeout(set, 60);
+  }
+  function post(list, done) {
+    var turn = ++last, body = new URLSearchParams();
+    list.forEach(function (p) { body.append(p[0], p[1]); });
+    body.append("box", "1");
+    body.append("csrfmiddlewaretoken", form.querySelector("[name=csrfmiddlewaretoken]").value);
+    var stop = window.AbortController && new AbortController();
+    var timer = stop && setTimeout(function () { stop.abort(); }, 10000);
+    fail.hidden = true;
+    form.setAttribute("aria-busy", "true");
+    fetch(form.action, { method: "POST", body: body, credentials: "same-origin", signal: stop ? stop.signal : undefined }).then(function (r) {
+      if (!r.ok || r.redirected) throw new Error(r.status);
+      return r.text();
+    }).then(function (html) {
+      clearTimeout(timer);
+      if (turn !== last) return;
+      var open = form.querySelector("[data-fr-change]"), was = open && open.open;
+      form.innerHTML = html;
+      open = form.querySelector("[data-fr-change]");
+      if (open && was) open.open = true;
+      form.removeAttribute("aria-busy");
+      bar();
+      keep();
+      done();
+    }).catch(function () {
+      clearTimeout(timer);
+      if (turn !== last) return;
+      form.removeAttribute("aria-busy");
+      fail.hidden = false;
+      fail.scrollIntoView({ block: "center" });
+    });
+  }
+  function tell() {
+    var said = [].map.call(form.querySelectorAll(".fr-top .fr-say"), function (p) { return p.textContent; });
+    var h1 = form.querySelector("[data-fr-h1]"), sum = form.querySelector(".fr-sum");
+    live.textContent = "";
+    setTimeout(function () { live.textContent = [h1.textContent].concat(said, sum ? [sum.textContent] : []).join(". ").replace(/\s+/g, " "); }, 60);
+  }
+  form.addEventListener("submit", function (e) {
+    var by = e.submitter;
+    if (!by || by.name !== "setze") { // бронь — обычная отправка; двойное нажатие — одна
+      if (sending) { e.preventDefault(); return; }
+      sending = true;
+      keep();
+      return;
+    }
+    e.preventDefault();
+    var list = pairs(), value = by.value;
+    list.push(["setze", value]);
+    post(list, function () {
+      tell();
+      var top = value === "ende" || value === "wahl" || value.indexOf("platz:") === 0 || value.indexOf("leer:") === 0;
+      var twin = [].filter.call(form.querySelectorAll('[name="setze"]'), function (b) { return b.value === value && !b.disabled; })[0];
+      if (top || !twin || !value) { twin = form.querySelector(value.indexOf("platz:") === 0 ? "#fr-what" : "[data-fr-h1]") || form.querySelector("[data-fr-h1]"); twin.setAttribute("tabindex", "-1"); }
+      twin.focus({ preventScroll: !top });
+      if (value === "ende" || value === "wahl") window.scrollTo(0, 0);
+    });
+  });
+  form.addEventListener("change", function (e) {
+    if (e.target.name && e.target.name.indexOf("mod-") === 0) { // цена тарелки — сразу
+      var id = e.target.id, list = pairs();
+      list.push(["setze", ""]);
+      post(list, function () { tell(); var t = document.getElementById(id); if (t) t.focus({ preventScroll: true }); });
+      return;
+    }
+    keep();
+  });
+  form.addEventListener("input", keep);
+  window.addEventListener("pageshow", function () { sending = false; });
+  var old = form.hasAttribute("data-fresh") && saved();
+  if (old && old.some(function (p) { return /^t[0-9]+$|^mitte$|^name$/.test(p[0]) && p[1]; })) {
+    // вернулись (язык, меню, «Назад»): стол прежний, названное в адресе — сильнее
+    var asked = new URLSearchParams(location.search);
+    old = old.filter(function (p) { return !(asked.has(p[0]) && ["gaeste", "tag", "slot"].indexOf(p[0]) >= 0) && p[0] !== "form_token"; });
+    ["gaeste", "tag", "slot"].forEach(function (k) { if (asked.has(k)) old.push([k, asked.get(k)]); });
+    if (asked.has("tag") && !asked.has("slot")) old = old.filter(function (p) { return p[0] !== "slot"; });
+    old.push(["form_token", form.querySelector("[name=form_token]").value], ["setze", asked.get("teller") ? "teller:" + asked.get("teller") : ""]);
+    if (asked.get("teller")) { // новая тарелка — на первое пустое место
+      var n = +((old.filter(function (p) { return p[0] === "gaeste"; })[0] || [0, 1])[1]), free = 1;
+      for (var i = 1; i <= n; i++) if (!old.some(function (p) { return p[0] === "t" + i && p[1]; })) { free = i; break; }
+      old = old.filter(function (p) { return p[0] !== "platz" && p[0] !== "schritt"; });
+      old.push(["platz", String(free)]);
+    }
+    post(old, tell);
+  }
+  var wrong = form.querySelector("[aria-invalid]");
+  if (wrong) wrong.focus();
+})();
+</script>

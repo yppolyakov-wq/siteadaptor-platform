@@ -449,6 +449,7 @@ def storefront_home(request):
     from apps.catalog.models import Product as _Product
 
     has_products = bool(products_preview) or _Product.objects.filter(is_active=True).exists()
+    from apps.booking import breakfast_page
     from apps.catalog import backplan_page, theke_page, vitrine_page
 
     response = render(
@@ -459,6 +460,8 @@ def storefront_home(request):
             **backplan_page.home(request, site, products_preview),
             # FB-34.41: «Tortenvitrine» — повод, день и лента «Gäste»
             **vitrine_page.home(request, site, products_preview),
+            # FB-34.51: «Frühstückstisch» — «Wie viele?», тарелки и общее
+            **breakfast_page.home(request, site),
             # FB-34.22: дизайн «Theke» — день и час, строки с пакетом; чужому дизайну — пусто
             **theke_page.home(request, site, [] if products_are_samples else products_preview),
             "products_are_samples": products_are_samples,
@@ -2662,6 +2665,7 @@ def product_detail(request, pk=None, pslug=None, cslug=None):
     if related_mode == "raster" and not related_layout.get("tail"):
         # R7: «Höchstens N» в сетке — показать все N, неполный ряд не обрезать (DL-11)
         related_layout = {**related_layout, "tail": "show"}
+    from apps.booking import breakfast_page
     from apps.catalog import backplan_page, theke_page, vitrine_page
     from apps.catalog import reviews as product_reviews
     from apps.core.sellable import sellable_for
@@ -2692,6 +2696,8 @@ def product_detail(request, pk=None, pslug=None, cslug=None):
             **backplan_page.product(request, _cfg, product, related),
             # FB-34.43: «Tortenvitrine» — лента меняет размер
             **vitrine_page.product(request, _cfg, product, related),
+            # FB-34.53: «Frühstückstisch» — эта тарелка на стол
+            **breakfast_page.product(request, _cfg, product),
             # P6 «ценовой слой»: активная акция на ЭТОТ товар — баннер с промо-ценой
             # и ссылкой на акцию (чекаут по промо-цене — там, /p/<uuid>/kaufen/).
             "target_promo": target_promo,

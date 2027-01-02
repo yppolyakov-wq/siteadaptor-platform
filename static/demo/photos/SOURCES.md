@@ -835,3 +835,10 @@ Slots ohne ehrliches Foto behalten den thematischen SVG-Platzhalter.
 - `torte-rosen.webp` — https://commons.wikimedia.org/wiki/File:Fifteenth_birthday_cake_%28Unsplash%29.jpg — CC0 1.0 — обрезка
 - `torte-streusel.webp` — https://commons.wikimedia.org/wiki/File:Colorful_Cake_%28Unsplash%29.jpg — CC0 1.0 — обрезка
 - `toertchen-papaya.webp` — https://commons.wikimedia.org/wiki/File:Coconut_and_Papaya_cake_%28Unsplash%29.jpg — CC0 1.0
+- `fruehstueck-eier.webp` — https://commons.wikimedia.org/wiki/File:Brunching_with_Friends_%28Unsplash%29.jpg — CC0 1.0 — вырезка из кадра стола
+- `fruehstueck-eierpfanne.webp` — https://commons.wikimedia.org/wiki/File:Brunching_with_Friends_%28Unsplash%29.jpg — CC0 1.0 — вырезка из кадра стола
+- `fruehstueck-waffel.webp` — https://commons.wikimedia.org/wiki/File:Brunching_with_Friends_%28Unsplash%29.jpg — CC0 1.0 — вырезка из кадра стола
+- `fruehstueck-tisch.webp` — https://commons.wikimedia.org/wiki/File:Brunching_with_Friends_%28Unsplash%29.jpg — CC0 1.0 — уменьшено
+- `fruehstueck-pfannkuchen.webp` — https://commons.wikimedia.org/wiki/File:Breakfast_table_with_pancakes_%28Unsplash%29.jpg — CC0 1.0 — вырезка из кадра стола
+- `fruehstueck-kakao.webp` — https://commons.wikimedia.org/wiki/File:Breakfast_table_with_pancakes_%28Unsplash%29.jpg — CC0 1.0 — вырезка из кадра стола
+- `fruehstueck-muster.webp` — https://commons.wikimedia.org/wiki/File:Breakfast_table_with_pancakes_%28Unsplash%29.jpg — CC0 1.0 — уменьшено

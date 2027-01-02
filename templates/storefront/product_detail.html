@@ -110,7 +110,7 @@
   {% sold_badge sellable.kind sellable.pk %}
   {% if storefront_shop_page %}<div class="relative" data-kt-buy>{% endif %}{% if not theke %}{% include "storefront/_buybox.html" %}{% endif %}{% if storefront_shop_page %}{% include "storefront/_wish_heart.html" with p=product pos="absolute right-0 bottom-0" heart_size="w-14 h-14 text-2xl" heart_idle="text-gray-900" %}</div>{% endif %}
   {# DL-16.6 (D3): полоса доверия под buy-box — Abholung/Lieferung/часы сегодня из данных #}
-  {% if 'trust' not in product_detail_hidden %}<div data-sf-section="product_trust">{% if storefront_shop_page %}{% include "storefront/katalog/_buy_info.html" %}{% else %}{% include "storefront/_trust_strip.html" %}{% endif %}</div>{% endif %}{% if storefront_shop_page %}{% include "storefront/katalog/_combo_teaser.html" %}{% endif %}{% if storefront_layout == "speisekarte" %}{% include "storefront/speisekarte/_gericht_tisch.html" %}{% endif %}
+  {% if 'trust' not in product_detail_hidden %}<div data-sf-section="product_trust">{% if storefront_shop_page %}{% include "storefront/katalog/_buy_info.html" %}{% else %}{% include "storefront/_trust_strip.html" %}{% endif %}</div>{% endif %}{% if storefront_shop_page %}{% include "storefront/katalog/_combo_teaser.html" %}{% endif %}{% if storefront_layout == "speisekarte" %}{% include "storefront/speisekarte/_gericht_tisch.html" %}{% endif %}{% if fr_plate %}{% include "storefront/fruehstueck/_teller.html" %}{% endif %}
   {% comment %}M4-C: «отложить» на детали — под кнопкой покупки, статичной
   строкой (не абсолютным сердечком, как на карточке).{% endcomment %}
   {% if not storefront_shop_page %}{% include "storefront/_wish_heart.html" with p=product pos="mt-3 inline-flex" %}{% endif %}
@@ -261,7 +261,7 @@
 {% block detail_buybar %}
 {# M20U-4: мобильная липкая панель покупки (только когда заказ доступен и в наличии) #}
 {% comment %}W4-6b: «nur auf Anfrage» — панель «в корзину» не показываем (CTA — заявка в buy-box).{% endcomment %}
-{% if theke and not product.tk_on %}{% elif orders_enabled and product.in_stock and product.primary_action != "request" %}
+{% if theke and not product.tk_on %}{% elif fr_plate and not orders_enabled %}{% include "storefront/fruehstueck/_phone_bar.html" %}{% elif orders_enabled and product.in_stock and product.primary_action != "request" %}
   {% if product.has_variants and not product.promo_price %}{% blocktrans asvar buyprice with p=product.price_from c=product.currency|cursym %}from {{ p }} {{ c }}{% endblocktrans %}{% elif target_promo and target_promo.new_price is not None %}{% blocktrans asvar buyprice with p=target_promo.new_price c=product.currency|cursym %}{{ p }} {{ c }}{% endblocktrans %}{% else %}{% blocktrans asvar buyprice with p=product.base_price c=product.currency|cursym %}{{ p }} {{ c }}{% endblocktrans %}{% endif %}
   {% include "storefront/_detail_buybar.html" with price=buyprice anchor="#kaufen" module="catalog" sold_out=False label=tk_buy_label %}
 {% endif %}

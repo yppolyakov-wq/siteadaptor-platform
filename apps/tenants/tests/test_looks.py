@@ -22,7 +22,7 @@ def test_registry_shape_ten_looks_per_archetype():
     # 10 семейств × 15 типов = 150 Look'ов.
     # DL-13: +6; +atelier; +lager; +katalog, klassik, lookbook, marke, theke, outlet, speisekarte, lieferung (FB-34);
     # +burger, sushi, falafel (FB-34.60.8); +backplan (FB-34.30)
-    assert len(sitetemplates.LOOK_FAMILIES) == 31
+    assert len(sitetemplates.LOOK_FAMILIES) == 32
     keys = [f["key"] for f in sitetemplates.LOOK_FAMILIES]
     assert keys == [
         "klar",
@@ -68,6 +68,8 @@ def test_registry_shape_ten_looks_per_archetype():
         "backplan",
         # FB-34.40: кондитерская «Tortenvitrine» — под своим устройством.
         "vitrine",
+        # FB-34.50: кафе «Frühstückstisch» — под своим устройством.
+        "fruehstueck",
     ]
     assert len(ARCHETYPES) == 15
     for bt in ARCHETYPES:
@@ -76,7 +78,16 @@ def test_registry_shape_ten_looks_per_archetype():
             k
             for k in keys
             if k
-            not in ("speisekarte", "lieferung", "burger", "sushi", "falafel", "backplan", "vitrine")
+            not in (
+                "speisekarte",
+                "lieferung",
+                "burger",
+                "sushi",
+                "falafel",
+                "backplan",
+                "vitrine",
+                "fruehstueck",
+            )
         ]
         for lk in looks:
             assert lk["accent"].startswith("#")

@@ -810,6 +810,27 @@ LOOK_FAMILIES = [
         "highlight": "#e3edd0",
         "theme": "",
     },
+    {
+        # FB-34.50, дизайн кафе D «Frühstück»: небесный и белый, апельсиновая кнопка с тёмным текстом.
+        "key": "fruehstueck",
+        "label": _("Frühstückstisch"),
+        "description_de": _("Der Gast deckt den Tisch: Himmelblau, Weiß und Orange."),
+        "font": "bricolage",
+        "typography": {"weight_head": 700, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 32,
+            "card_shadow": False,
+            "card_bg": "",
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "layout": "fruehstueck",
+        "accent": "#ff8f2b",
+        "highlight": "#d5ebfb",
+        "theme": "",
+    },
 ]
 
 #: FB-34: дизайны с магазинной страницей товара и корзины (`templates/storefront/katalog/`):
@@ -1788,6 +1809,7 @@ COMPOSITIONS = {
     "lieferung": _("Postleitzahl → Bereiche → Beliebt → Liefergebiet"),
     "backplan": _("Brot des Tages → Woche → morgen → Laden"),
     "vitrine": _("Gäste und Tag → Torten → Kosten → Laden"),
+    "fruehstueck": _("Tisch und Morgen → Teller → für die Mitte → Café"),
 }
 
 
@@ -2885,6 +2907,44 @@ BUNDLES += [
             "hero_widget": "none",
             "section_layouts": {"products": {"preset": "cols4"}},
             "sections_on": ("hero", "products", "process", "contact"),
+            "sections_off": (
+                "archetypes",
+                "categories",
+                "team",
+                "gallery",
+                "before_after",
+                "testimonials",
+                "trust",
+                "usp_bar",
+            ),
+            "sections_order": (
+                "hero",
+                "products",
+                "promotions",
+                "process",
+                "reviews",
+                "contact",
+            ),
+        },
+    },
+]
+
+BUNDLES += [
+    {
+        # FB-34.50, дизайн кафе D: бронь стола, за которым у каждого уже своя тарелка.
+        "key": "fruehstueck",
+        "label": _("Frühstückstisch"),
+        "description_de": _("Der Gast deckt den Tisch: Himmelblau, Weiß und Orange."),
+        "recommended_for": ("cafe",),
+        "look": "fruehstueck",
+        "layout": "fruehstueck",
+        "composition": "fruehstueck",
+        "config": {
+            "hero_style": "split",
+            "nav_style": "panel",
+            "hero_widget": "none",
+            "section_layouts": {"products": {"preset": "cols4"}},
+            "sections_on": ("hero", "products", "contact"),
             "sections_off": (
                 "archetypes",
                 "categories",
