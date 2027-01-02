@@ -1,4 +1,4 @@
-"""FB-34.50–.54 · «Frühstückstisch»: стол накрывают одной формой, тарелки — пожелание, не заказ."""
+"""FB-34.46.1–.46.5 · «Frühstückstisch»: стол накрывают одной формой, тарелки — пожелание, не заказ."""
 
 import re
 from datetime import datetime, time, timedelta

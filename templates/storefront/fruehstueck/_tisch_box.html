@@ -1,4 +1,4 @@
-{% load i18n siteui attribution %}{% comment %}FB-34.52: содержимое формы стола. Первая кнопка — невидимая «обновить»: Enter в поле не бронирует.
+{% load i18n siteui attribution %}{% comment %}FB-34.46.3: содержимое формы стола. Первая кнопка — невидимая «обновить»: Enter в поле не бронирует.
 Скрытые поля несут всё, чего на этом шаге не видно.{% endcomment %}
 {% csrf_token %}{% portal_attribution_fields %}<button type="submit" formnovalidate name="setze" value="" class="sr-only" tabindex="-1" data-window-default>{% trans "Aktualisieren" %}</button>
 <input type="hidden" name="form_token" value="{{ form_token }}"><input type="hidden" name="gaeste" value="{{ fr_party }}"><input type="hidden" name="tag" value="{{ fr_day|date:'Y-m-d' }}"><input type="hidden" name="slot" value="{{ fr_time.start.isoformat }}"><input type="hidden" name="platz" value="{{ fr_seat.n }}"><input type="hidden" name="schritt" value="{% if fr_late %}ende{% endif %}">

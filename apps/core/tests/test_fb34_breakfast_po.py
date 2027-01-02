@@ -1,4 +1,4 @@
-"""FB-34 «Frühstückstisch» (34.50–34.55): строки дизайна кафе D в пяти `.po` — свой блок со своим якорем."""
+"""FB-34 «Frühstückstisch» (34.46.1–34.46.6): строки дизайна кафе D в пяти `.po` — свой блок со своим якорем."""
 
 from apps.core.tests.test_fb34_groundwork_po import check_block
 

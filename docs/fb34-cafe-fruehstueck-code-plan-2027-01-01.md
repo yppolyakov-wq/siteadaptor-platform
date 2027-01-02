@@ -1,4 +1,4 @@
-# FB-34.50–34.55 — код дизайна кафе D «Frühstück» (план, 2027-01-01)
+# FB-34.46.1–34.46.6 — код дизайна кафе D «Frühstück» (план, 2027-01-01)
 
 Макеты — `docs/design/fb34-bakery-cafe/D-fruehstueck/`, утверждены владельцем 2026-12-24. Ветка — `claude/fb34-bakery-code`, выше точки
 «Tortenvitrine». Без миграций, новых полей, новых правил брони, заказа и денег, новых экранов кабинета. Сайты без этого дизайна не меняются.
@@ -40,21 +40,21 @@
 ## 2. Срезы
 | Срез | Зависит от | Свои файлы | Общие файлы | Эталоны | Ветка |
 |---|---|---|---|---|---|
-| .50 | — | +`apps/booking/table_plates.py`, +`apps/booking/breakfast_page.py` | `apps/tenants/sitetemplates.py`, `apps/booking/availability.py`, `apps/booking/table_rules.py` | 0 | `claude/fb34-bakery-code` |
-| .51 | .50 | +`templates/storefront/fruehstueck/_start.html` | `templates/storefront/sections/_hero.html`, `static/src/app.css` | 0 | `claude/fb34-bakery-code` |
-| .52 | .50 | +`templates/storefront/fruehstueck/tisch.html` | `apps/booking/public_views.py` | 0 | `claude/fb34-bakery-code` |
-| .53 | .52 | +`templates/storefront/fruehstueck/_teller.html` | `templates/storefront/product_detail.html` | 0 | `claude/fb34-bakery-code` |
-| .54 | .52 | +`apps/booking/tests/test_fb34_breakfast_send.py` | `apps/booking/public_views.py`, `templates/emails/booking_owner.txt` | 0 | `claude/fb34-bakery-code` |
-| .55 | .54 | +`apps/tenants/demo_breakfast.py` | `apps/tenants/demo_kits.py` | 0 | `claude/fb34-bakery-code` |
+| .46.1 | — | +`apps/booking/table_plates.py`, +`apps/booking/breakfast_page.py` | `apps/tenants/sitetemplates.py`, `apps/booking/availability.py`, `apps/booking/table_rules.py` | 0 | `claude/fb34-bakery-code` |
+| .46.2 | .46.1 | +`templates/storefront/fruehstueck/_start.html` | `templates/storefront/sections/_hero.html`, `static/src/app.css` | 0 | `claude/fb34-bakery-code` |
+| .46.3 | .46.1 | +`templates/storefront/fruehstueck/tisch.html` | `apps/booking/public_views.py` | 0 | `claude/fb34-bakery-code` |
+| .46.4 | .46.3 | +`templates/storefront/fruehstueck/_teller.html` | `templates/storefront/product_detail.html` | 0 | `claude/fb34-bakery-code` |
+| .46.5 | .46.3 | +`apps/booking/tests/test_fb34_breakfast_send.py` | `apps/booking/public_views.py`, `templates/emails/booking_owner.txt` | 0 | `claude/fb34-bakery-code` |
+| .46.6 | .46.5 | +`apps/tenants/demo_breakfast.py` | `apps/tenants/demo_kits.py` | 0 | `claude/fb34-bakery-code` |
 
 | ID | Что | Замки до кода |
 |---|---|---|
-| .50 | тема, сборка, устройство; тарелки: разбор и причина снятия; времена дня с «voll» из одного чтения доски | свободное = `table_slots`; закрытый день — ни одного «voll»; одно начало — одна строка, «voll» лишь когда заняты все; «Speisekarte» и обычная страница стола прежние |
-| .51 | главная: выбор стола, шесть тарелок, середина; кусок «утра и времена» | нет `Set-Cookie` и записи в сессию; столов нет или запись выключена — прежняя главная и ни одной ссылки в 404; запросы при 3N товаров и столов; без скриптов — переход с числом гостей |
-| .52 | стол: рисунок (1–6), список (всегда; виден с 7), «Was isst …?», середина, сумма | 1, 6, 7, 12 гостей; каждое поле формы доезжает через каждую кнопку; без JS |
-| .53 | замены тарелки на месте; страница завтрака: «Tisch decken» с этой тарелкой | обязательная замена; цена с доплатой; заказы включены — корзина прежняя, стол рядом ссылкой |
-| .54 | последний шаг, отправка, отказ, подтверждение; меню, шапка, кнопка телефона; письмо и карточка владельцу | ниже |
-| .55 | демо «Café Sonntagskind» (`sonntagskind.`), 5 языков, фото, стенд 1600/390 | все замки китов сразу; меню без 404; четыре сдвинутые группы столов дают начало каждые полчаса |
+| .46.1 | тема, сборка, устройство; тарелки: разбор и причина снятия; времена дня с «voll» из одного чтения доски | свободное = `table_slots`; закрытый день — ни одного «voll»; одно начало — одна строка, «voll» лишь когда заняты все; «Speisekarte» и обычная страница стола прежние |
+| .46.2 | главная: выбор стола, шесть тарелок, середина; кусок «утра и времена» | нет `Set-Cookie` и записи в сессию; столов нет или запись выключена — прежняя главная и ни одной ссылки в 404; запросы при 3N товаров и столов; без скриптов — переход с числом гостей |
+| .46.3 | стол: рисунок (1–6), список (всегда; виден с 7), «Was isst …?», середина, сумма | 1, 6, 7, 12 гостей; каждое поле формы доезжает через каждую кнопку; без JS |
+| .46.4 | замены тарелки на месте; страница завтрака: «Tisch decken» с этой тарелкой | обязательная замена; цена с доплатой; заказы включены — корзина прежняя, стол рядом ссылкой |
+| .46.5 | последний шаг, отправка, отказ, подтверждение; меню, шапка, кнопка телефона; письмо и карточка владельцу | ниже |
+| .46.6 | демо «Café Sonntagskind» (`sonntagskind.`), 5 языков, фото, стенд 1600/390 | все замки китов сразу; меню без 404; четыре сдвинутые группы столов дают начало каждые полчаса |
 
 **Ничего не терять молча** (ревью плана, каждый пункт — замок):
 1. Тарелка сверяется с **днём брони**: `available_on(day)`, `sold_out_until`; сегодняшнее «ausverkauft» воскресенью не мешает. Сняли тарелку или
@@ -94,6 +94,6 @@
 Spitzname»; стирание данных гостя чистит `Booking.note` (`apps/crm/dsgvo.py`).
 
 ## 5. ECC-прогоны
-До кода: `sa-storefront`, `sa-deals-money`, `sa-i18n`, `sa-stand`; **ревью плана** — `django-reviewer` и `silent-failure-hunter`. После .54:
+До кода: `sa-storefront`, `sa-deals-money`, `sa-i18n`, `sa-stand`; **ревью плана** — `django-reviewer` и `silent-failure-hunter`. После .46.5:
 `django-reviewer`, `security-reviewer` (адрес, имена, примечание), `silent-failure-hunter` (повтор, обрезка, снятая тарелка), `a11y-architect`.
 Стенд — Python-Playwright, с JS и без. Ревьюеру — `docs/review-checklist.md`. Перед точкой — обход владельца.

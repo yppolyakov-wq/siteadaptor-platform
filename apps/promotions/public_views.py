@@ -460,7 +460,7 @@ def storefront_home(request):
             **backplan_page.home(request, site, products_preview),
             # FB-34.41: «Tortenvitrine» — повод, день и лента «Gäste»
             **vitrine_page.home(request, site, products_preview),
-            # FB-34.51: «Frühstückstisch» — «Wie viele?», тарелки и общее
+            # FB-34.46.2: «Frühstückstisch» — «Wie viele?», тарелки и общее
             **breakfast_page.home(request, site),
             # FB-34.22: дизайн «Theke» — день и час, строки с пакетом; чужому дизайну — пусто
             **theke_page.home(request, site, [] if products_are_samples else products_preview),
@@ -2696,7 +2696,7 @@ def product_detail(request, pk=None, pslug=None, cslug=None):
             **backplan_page.product(request, _cfg, product, related),
             # FB-34.43: «Tortenvitrine» — лента меняет размер
             **vitrine_page.product(request, _cfg, product, related),
-            # FB-34.53: «Frühstückstisch» — эта тарелка на стол
+            # FB-34.46.4: «Frühstückstisch» — эта тарелка на стол
             **breakfast_page.product(request, _cfg, product),
             # P6 «ценовой слой»: активная акция на ЭТОТ товар — баннер с промо-ценой
             # и ссылкой на акцию (чекаут по промо-цене — там, /p/<uuid>/kaufen/).

@@ -24899,7 +24899,7 @@ KITS["bakery_cakes"] = _vitrine_kit()
 
 
 def _breakfast_kit() -> DemoKit:
-    """FB-34.55: кафе «Sonntagskind» — витрина дизайна «Frühstückstisch»."""
+    """FB-34.46.6: кафе «Sonntagskind» — витрина дизайна «Frühstückstisch»."""
     from .demo_breakfast import breakfast_kit
 
     return breakfast_kit(DemoKit, _p)

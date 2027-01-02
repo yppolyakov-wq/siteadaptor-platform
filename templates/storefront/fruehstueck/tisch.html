@@ -1,5 +1,5 @@
 {% extends "storefront/booking_slots.html" %}
-{% load i18n siteui %}{% comment %}FB-34.52: стол накрывают одной формой. Без скриптов каждая кнопка — обычная отправка; скрипт меняет
+{% load i18n siteui %}{% comment %}FB-34.46.3: стол накрывают одной формой. Без скриптов каждая кнопка — обычная отправка; скрипт меняет
 область на месте и бережёт набранное во вкладке (`_tisch_script.html`).{% endcomment %}
 {% block title %}{% trans "Tisch decken" %} — {{ request.tenant.name }}{% if request.tenant.city %}, {{ request.tenant.city }}{% endif %}{% endblock %}
 {% block meta_description %}{% blocktrans with name=request.tenant.name %}Tisch bei {{ name }} online reservieren: Tag und Uhrzeit wählen, ohne Konto.{% endblocktrans %}{% endblock %}

@@ -1,4 +1,4 @@
-{% comment %}FB-34.51: утра и времена — отдельным запросом; смена числа или дня спрашивает снова. Сбой — фраза,
+{% comment %}FB-34.46.2: утра и времена — отдельным запросом; смена числа или дня спрашивает снова. Сбой — фраза,
 форма работает сама: день и час выберут на странице стола.{% endcomment %}<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
 document.querySelectorAll("[data-fr-pick]").forEach(function (form) {
   var when = form.querySelector("[data-fr-when]"), sum = form.querySelector("[data-fr-sum]"), say = form.querySelector("[data-fr-say]"), last = 0, mine = false; // mine: время выбрал гость, а не мы

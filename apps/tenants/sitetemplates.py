@@ -811,7 +811,7 @@ LOOK_FAMILIES = [
         "theme": "",
     },
     {
-        # FB-34.50, дизайн кафе D «Frühstück»: небесный и белый, апельсиновая кнопка с тёмным текстом.
+        # FB-34.46.1, дизайн кафе D «Frühstück»: небесный и белый, апельсиновая кнопка с тёмным текстом.
         "key": "fruehstueck",
         "label": _("Frühstückstisch"),
         "description_de": _("Der Gast deckt den Tisch: Himmelblau, Weiß und Orange."),
@@ -2931,7 +2931,7 @@ BUNDLES += [
 
 BUNDLES += [
     {
-        # FB-34.50, дизайн кафе D: бронь стола, за которым у каждого уже своя тарелка.
+        # FB-34.46.1, дизайн кафе D: бронь стола, за которым у каждого уже своя тарелка.
         "key": "fruehstueck",
         "label": _("Frühstückstisch"),
         "description_de": _("Der Gast deckt den Tisch: Himmelblau, Weiß und Orange."),

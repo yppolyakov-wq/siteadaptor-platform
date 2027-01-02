@@ -4205,7 +4205,7 @@ html:not(.dark) :is([data-sf-look="burger"], [data-sf-look="sushi"], [data-sf-lo
   .vt-chips input:checked:focus-visible + label, .vt-mark input:checked:focus-visible + label b { outline: 3px solid CanvasText; outline-offset: 3px; } }
 
 /* ───────────────────────────────────────────────────────────────────────────
-   FB-34.50: устройство «Frühstückstisch» (templates/storefront/fruehstueck/): гость накрывает стол.
+   FB-34.46.1: устройство «Frühstückstisch» (templates/storefront/fruehstueck/): гость накрывает стол.
    Заголовки, кнопки, ссылки — классы `tk-*` со своими цветами; остальное — `fr-*`.
    ─────────────────────────────────────────────────────────────────────────── */
 [data-sf-layout="fruehstueck"] {

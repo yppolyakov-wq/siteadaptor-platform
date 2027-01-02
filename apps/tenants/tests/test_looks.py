@@ -68,7 +68,7 @@ def test_registry_shape_ten_looks_per_archetype():
         "backplan",
         # FB-34.40: кондитерская «Tortenvitrine» — под своим устройством.
         "vitrine",
-        # FB-34.50: кафе «Frühstückstisch» — под своим устройством.
+        # FB-34.46.1: кафе «Frühstückstisch» — под своим устройством.
         "fruehstueck",
     ]
     assert len(ARCHETYPES) == 15

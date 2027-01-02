@@ -1,4 +1,4 @@
-{% load i18n siteui %}{% comment %}FB-34.51: первый экран — сколько тарелок, какое утро, во сколько. Обычная форма GET на страницу
+{% load i18n siteui %}{% comment %}FB-34.46.2: первый экран — сколько тарелок, какое утро, во сколько. Обычная форма GET на страницу
 стола: без скриптов уходит число гостей, день и час выбирают там. Утра досылает `_zeiten.html` мимо кэша главной.{% endcomment %}<section class="fr-start" data-hero-split>
   <div class="fr-lead"><h1 class="tk-h1"{% if not lead.from_banner %} data-edit="hero_title"{% endif %}>{% if lead.title %}{{ lead.title }}{% else %}{% trans "Für wie viele decken wir?" %}{% endif %}</h1>
   <p class="tk-lead whitespace-pre-line"{% if not lead.from_banner and "hero" not in sample_wrapped %} data-edit="hero_text"{% endif %}>{% if lead.text %}{{ lead.text }}{% else %}{% trans "Tisch und Frühstück zusammen aussuchen. Bestellt und bezahlt wird im Café." %}{% endif %}</p></div>

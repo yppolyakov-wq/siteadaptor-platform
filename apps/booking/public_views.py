@@ -1537,7 +1537,7 @@ def tisch_slots(request):
     гостей, видит объединённые свободные времена; стол подбирается при брони."""
     from . import breakfast_page
 
-    # FB-34.52: «Frühstückstisch» — стол накрывают одной формой; во встроенном окне — общая страница
+    # FB-34.46.3: «Frühstückstisch» — стол накрывают одной формой; во встроенном окне — общая страница
     # Дизайн сменили, пока гость накрывал, — его форма и его тарелки остаются на своей странице
     laid = not _is_embed(request) and (
         breakfast_page.is_on(request) or breakfast_page.has_form(request)
@@ -1763,7 +1763,7 @@ def tisch_heute(request):
         return HttpResponse(status=429)
     from . import breakfast_page
 
-    if breakfast_page.is_on(request):  # FB-34.51: ближайшие утра вместо сегодняшнего вечера
+    if breakfast_page.is_on(request):  # FB-34.46.2: ближайшие утра вместо сегодняшнего вечера
         short = request.GET.get("kurz") == "1"
         part = breakfast_page.next_mornings if short else breakfast_page.times
         name = "_morgen.html" if short else "_zeiten.html"
@@ -1907,7 +1907,7 @@ def _laid_code(request) -> str:
 
 
 def _already_booked(request, embed):
-    """FB-34.54: эта форма уже стала бронью («Назад», правка, отправка) — второй стол не берём, а
+    """FB-34.46.5: эта форма уже стала бронью («Назад», правка, отправка) — второй стол не берём, а
     говорим, дошла ли правка. Бронь с тех пор отменили — форму принимаем снова."""
     code = _laid_code(request)
     seen = (cache.get(_laid_key(request)) or ("", ""))[1]
@@ -2010,7 +2010,7 @@ def _termin_book_core(request, candidates, *, back, cancel_url, embed, note=None
     """Общее ядро онлайн-брони ресурса. candidates — ресурсы в порядке подбора: один
     (гость выбрал стол/курс) или годные столы автоподбора (KA-12 GA-4). Бронь
     пробуется по очереди: стол, занятый между показом и POST, уступает следующему.
-    `note` — готовое примечание (FB-34.54: тарелки), `cancel_url` — адрес или функция от брони."""
+    `note` — готовое примечание (FB-34.46.5: тарелки), `cancel_url` — адрес или функция от брони."""
     if request.POST.get("website"):  # honeypot
         return back()
     if any("\x00" in value for value in request.POST.values()):
@@ -2316,7 +2316,7 @@ def termin_confirmation(request, code):
             "group_bookings": group,
             "group_total_eur": group_total_eur,
             "telegram_link": deep_link_for_page(request, booking.customer),
-            # FB-34.54: список тарелок ушёл владельцу; сами тарелки и имена здесь не показываем
+            # FB-34.46.5: список тарелок ушёл владельцу; сами тарелки и имена здесь не показываем
             "fr_told": table_plates.told(booking.note),
             # черновик стола во вкладке больше не нужен — с тарелками или без
             "fr_done": booking.resource.type == Resource.TYPE_TABLE
