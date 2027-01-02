@@ -140,7 +140,7 @@ def _book(request, art: str, v: dict, *, lots_on: bool) -> tuple[bool, str]:
         from .views import _adjust_note
 
         note = _adjust_note(request)  # тот же формат «Grund: Text», что у прежней формы
-        mv = services.apply_manual_movement(
+        mv = services.correct_stock(
             product=product,
             variant=variant,
             kind=StockMovement.KIND_ADJUSTMENT,
@@ -150,7 +150,7 @@ def _book(request, art: str, v: dict, *, lots_on: bool) -> tuple[bool, str]:
         )
         return True, (_("Korrektur gebucht.") if mv else _("Keine Änderung."))
     if art == "stocktake":
-        mv = services.apply_manual_movement(
+        mv = services.correct_stock(
             product=product,
             variant=variant,
             kind=StockMovement.KIND_STOCKTAKE,

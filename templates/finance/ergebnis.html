@@ -36,7 +36,7 @@
 <div class="mt-4 grid sm:grid-cols-2 gap-4">
   <div class="rounded-xl border border-gray-200 p-5">
     <p class="text-xs ui-muted">{% trans "Wareneinsatz (EK der verkauften Ware)" %}</p>
-    <p class="text-xl font-semibold">−{{ cogs|floatformat:2 }} €</p>
+    <p class="text-xl font-semibold">{% if cogs > 0 %}−{% else %}+{% endif %}{{ cogs_abs|floatformat:2 }} €</p>
     {% if cogs_partial %}<p class="mt-1 text-xs text-amber-600">{% trans "Teilweise ohne EK-Preis — ältere Verkäufe oder Artikel ohne Einkaufspreis." %}</p>{% endif %}
   </div>
   <div class="rounded-xl border border-gray-200 p-5">
