@@ -232,13 +232,11 @@ def _tri(raw) -> bool | None:
 
 def money_cents(raw) -> int:
     """Цена в центах; ValueError — с текстом для владельца."""
-    from apps.core.money import parse_money
-
     try:
-        amount = parse_money(raw)
+        amount = parse_amount(raw)  # «1.500» — тысяча или полтора: переспросить
     except ValueError:
         amount = None
-    if amount is None or amount != amount.quantize(Decimal("0.01")):
+    if amount is None:
         raise ValueError(_("Bitte einen gültigen Preis angeben (z. B. 89,00)."))
     cents = int(amount * 100)
     if not 0 < cents <= MAX_PRICE_CENTS:

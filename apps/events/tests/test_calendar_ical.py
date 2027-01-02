@@ -6,7 +6,8 @@ from datetime import timedelta
 import pytest
 from django.utils import timezone
 
-from apps.events import ical, public_views
+from apps.core import ical
+from apps.events import public_views
 from apps.events.models import Event
 from apps.tenants.tests.factories import TenantFactory
 

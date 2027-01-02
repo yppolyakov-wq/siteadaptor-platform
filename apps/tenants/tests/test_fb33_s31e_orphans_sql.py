@@ -78,6 +78,8 @@ def _make(model):
             values[f.name] = datetime.date(2026, 1, 1)
         elif isinstance(f, models.UUIDField):
             values[f.name] = uuid.uuid4()
+        elif getattr(f, "choices", None):  # FB-34.50.31: значение вне списка база может не принять
+            values[f.name] = f.choices[-1][0]
         elif isinstance(f, models.CharField | models.TextField):
             values[f.name] = uuid.uuid4().hex[: f.max_length or 32]
         elif isinstance(f, models.IntegerField | models.DecimalField):

@@ -265,7 +265,17 @@ def _no_slots(t) -> list[Finding]:
         return [Finding(PROBLEM, _("Noch keine aktive Leistung."), "booking:services")]
     out = []
     for svc in services:
-        if not availability.service_pool(svc):
+        pool = availability.service_pool(svc)
+        if not pool and availability.providers(svc):
+            out.append(
+                Finding(
+                    PROBLEM,
+                    _("„%(name)s“: niemand, der sie anbietet, ist online buchbar.")
+                    % {"name": svc.name},
+                    "booking:resources",
+                )
+            )
+        elif not pool:
             out.append(
                 Finding(
                     PROBLEM,

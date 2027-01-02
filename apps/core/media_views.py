@@ -62,6 +62,9 @@ PUBLIC_PREFIXES = frozenset(
         "extras",
         "logo",
         "gallery",
+        # FB-34.50.31: снимок попадает сюда только с отметкой о согласии; скрытый остаётся по
+        # прямому адресу, отозвали согласие — запись удаляют вместе с файлом
+        "works",
         "cover",
         CBLOCK_FOLDER,
         # Фото к заявке (/anfrage/): имя — uuid (jobs.services.save_job_photos),

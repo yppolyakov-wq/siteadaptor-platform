@@ -14,6 +14,8 @@
 
 from __future__ import annotations
 
+from functools import partial
+
 from django.utils.translation import gettext as _
 
 from apps.core import detail_parts
@@ -133,3 +135,18 @@ def decorate(selected, host: str, config: dict) -> None:
     note = no_input(host, ref)
     if note:
         selected["noinput"] = note
+
+
+def any_priced(items) -> bool:
+    """FB-34.70.0: есть ли среди предлагаемого (допуслуги, виды билета, номера) платное.
+
+    Кнопка говорит об оплате и тогда, когда обязанность платить зависит от выбора гостя
+    (EuGH C-400/22): без скриптов подпись после отметки уже не сменить. Раскупленное и закрытое
+    (`sold_out`, `available=False`) выбрать нельзя — не считается."""
+    for item in items or ():
+        get = item.get if isinstance(item, dict) else partial(getattr, item)
+        if get("sold_out", False) or not get("available", True):
+            continue
+        if get("price_cents", 0):
+            return True
+    return False

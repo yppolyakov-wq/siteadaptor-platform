@@ -1,0 +1,52 @@
+{% comment %}FB-34.50.6: доска приходит после страницы; выбор времени, услуги и дня меняет её на месте.
+Сбой: остаётся ссылка, а при выборе — обычный переход по ней.{% endcomment %}<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
+(function () {
+  if (!window.fetch || !window.DOMParser) return;
+  var last = 0, waiting = false;
+  function box() { return document.querySelector("[data-heute]"); }
+  function load(search) {
+    var turn = ++last, stop = window.AbortController ? new AbortController() : null;
+    var timer = stop && setTimeout(function () { stop.abort(); }, 8000);
+    box().setAttribute("aria-busy", "true");
+    return fetch("{% url 'storefront-heute-frei' %}" + search, { credentials: "same-origin", signal: stop ? stop.signal : undefined }).then(function (r) {
+      if (!r.ok || r.redirected) throw new Error(r.status);
+      return r.text();
+    }).then(function (html) {
+      if (turn !== last) return false; // гость уже нажал другое
+      var got = new DOMParser().parseFromString(html, "text/html").querySelector("[data-heute]");
+      if (!got) throw new Error("empty");
+      waiting = box().contains(document.activeElement);
+      box().innerHTML = got.innerHTML;
+      box().removeAttribute("data-heute-leer");
+      return true;
+    }).finally(function () { clearTimeout(timer); if (turn === last) box().removeAttribute("aria-busy"); });
+  }
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest("a[data-sh-go]");
+    if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    var url = a.pathname + a.search, id = a.id, kind = id.slice(0, 5), go = load(a.search), turn = last;
+    go.then(function (done) {
+      if (!done) return;
+      history.replaceState(null, "", url);
+      // время — к вопросу «что будем делать», услуга — остаёмся на ней, день — к началу доски
+      var at = document.getElementById(kind === "sh-t-" ? "sh-wahl" : kind === "sh-s-" ? id : "sh-tag") || document.getElementById("sh-tag") || document.getElementById("sh-leer");
+      if (!at) return;
+      at.focus({ preventScroll: true });
+      if (at.id !== id) { at.scrollIntoView({ block: "start" }); return; }
+      // выбранная услуга под фокусом та же: словами говорим, что теперь ведёт кнопка
+      var button = document.querySelector(".sh-pick-head .sh-button"), live = document.querySelector("[data-heute-live]");
+      if (button && live) { live.textContent = ""; setTimeout(function () { live.textContent = button.textContent.replace(/\s+/g, " ").trim(); }, 60); }
+    }).catch(function () { if (turn === last) location.href = url; });
+  });
+  function init() {
+    if (!box() || !box().hasAttribute("data-heute-leer")) return;
+    load(location.search).then(function (done) {
+      // человек стоял на ссылке, которую доска заменила
+      var at = document.getElementById("sh-tag") || document.getElementById("sh-leer");
+      if (done && waiting && at) at.focus({ preventScroll: true });
+    }).catch(function () {});
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+})();
+</script>

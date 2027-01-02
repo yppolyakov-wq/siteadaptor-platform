@@ -46,6 +46,12 @@ entity_choices, suppliers, stock_products.{% endcomment %}
         {% if xv_errors.price %}<p id="extra-price-err" class="mt-1 text-xs text-red-700"><span aria-hidden="true">⚠ </span>{{ xv_errors.price }}</p>{% endif %}
       </div>
       <div>
+        <label for="extra-minutes" class="block text-sm font-medium mb-1">{% trans "Zusätzliche Minuten" %}</label>
+        <input id="extra-minutes" name="minutes" type="text" inputmode="numeric" autocomplete="off" value="{{ xv.minutes }}" placeholder="0"{% if xv_errors.minutes %} aria-invalid="true"{% endif %} aria-describedby="extra-minutes-hint{% if xv_errors.minutes %} extra-minutes-err{% endif %}" class="ui-input">
+        <p id="extra-minutes-hint" class="mt-1 text-xs text-gray-600">{% trans "Nur bei Leistungen mit Termin: So viel länger dauert er." %}</p>
+        {% if xv_errors.minutes %}<p id="extra-minutes-err" class="mt-1 text-xs text-red-700"><span aria-hidden="true">⚠ </span>{{ xv_errors.minutes }}</p>{% endif %}
+      </div>
+      <div>
         <label for="extra-scope" class="block text-sm font-medium mb-1">{% trans "Applies to" %}</label>
         <select id="extra-scope" name="scope" class="ui-input">
           {% for value, label in scopes %}<option value="{{ value }}"{% if value == xv.scope %} selected{% endif %}>{{ label }}</option>{% endfor %}

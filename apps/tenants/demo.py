@@ -548,8 +548,10 @@ def clear_demo(tenant) -> bool:
             Category.all_objects.filter(pk=demo["category"]).hard_delete()
 
     if demo.get("services"):
-        from apps.booking.models import Service
+        from apps.booking.models import Service, Work
 
+        # FB-34.50.13: примеры работ — только снимки демо, работы владельца остаются
+        Work.objects.filter(service__in=demo["services"], photo__id__startswith="demo-").delete()
         Service.objects.filter(pk__in=demo["services"]).delete()
 
     stay_ids = list(demo.get("stay_units") or [])

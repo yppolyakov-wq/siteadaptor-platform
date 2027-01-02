@@ -96,10 +96,12 @@ def _find(rows, value):
     return same[0] if len(same) == 1 else None  # людей переставили — имя ещё однозначно
 
 
-def members(team, tenant) -> list:
+def members(team, tenant, *, with_free=True, bookable_only=False) -> list:
     """Люди команды для показа: у связанных добавлен `booking` — услуги и «frei ab».
 
-    Связей нет — возвращается сам `team`, без запросов."""
+    Связей нет — возвращается сам `team`, без запросов. `with_free=False` — без времени:
+    страница уходит в кэш, время придёт отдельно (FB-34.50.3). `bookable_only` — без услуг «на заявку»: времени у них
+    на сайте нет."""
     rows = team if isinstance(team, list) else []
     wanted = _uuids({m.get("resource") for m in rows if isinstance(m, dict) and m.get("resource")})
     if not wanted or not booking_active(tenant):
@@ -117,7 +119,12 @@ def members(team, tenant) -> list:
             Prefetch("resources", queryset=Resource.objects.only("pk"))
         )
     )
-    free = _free(tenant)
+    if bookable_only:
+        from apps.core.archetypes import primary_service_action
+
+        services = [s for s in services if primary_service_action(s, tenant) != "request"]
+    allowed = {s.pk for s in services} if bookable_only else None
+    free = _free(tenant, allowed) if with_free else {}
     by_pk = {s.pk: s for s in services}
     out = []
     for m in rows:
@@ -128,7 +135,7 @@ def members(team, tenant) -> list:
 
 
 def _booking(master, services, by_pk, free):
-    # навыков у услуги нет — её оказывает любой мастер (как `availability._skill_pool`)
+    # навыков у услуги нет — её оказывает любой мастер (как `availability.providers`)
     offered = [
         s for s in services if not (ids := {r.pk for r in s.resources.all()}) or master.pk in ids
     ]
@@ -137,6 +144,7 @@ def _booking(master, services, by_pk, free):
     start, service_pk = free.get(master.pk, (None, None))
     return {
         "resource": master,
+        "offered": {s.pk for s in offered},
         "services": offered[:SHOWN_SERVICES],
         "more": max(0, len(offered) - SHOWN_SERVICES),
         "free": start,
@@ -144,11 +152,14 @@ def _booking(master, services, by_pk, free):
     }
 
 
-def _free(tenant) -> dict:
+def _free(tenant, allowed=None) -> dict:
     from . import availability, next_free
 
     try:
-        return availability.earliest_by_resource(next_free.current(tenant))
+        found = next_free.current(tenant)
+        if allowed is not None:
+            found = {key: start for key, start in found.items() if key[0] in allowed}
+        return availability.earliest_by_resource(found)
     except Exception:  # noqa: BLE001 — «frei ab» украшает команду, а не держит страницу
         logger.exception("team_link: next free time failed")
         return {}

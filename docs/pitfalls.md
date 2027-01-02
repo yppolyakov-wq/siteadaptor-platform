@@ -28,6 +28,7 @@
 
 ## 1. Деньги и Stripe
 
+- **Два класса `OutOfStock` (FB-34.90.0, 2027-01-02).** Лимит акции — `promotions/services.py`, склад — `orders/services.py`: вокруг `create_order`, `book_stay`, `set_item_qty` ловить оба; `PromoNotEligible` — раньше акции (её подкласс, причина другая).
 - **stripe ≥ 15: `StripeObject` — не dict (25a-stripe-get, 2026-12-14).** `.get/.items` ему возвращает только shim dj-stripe (`djstripe/_stripe_compat.py`, в `AppConfig.ready`), а `isinstance(x, dict)` ложно ВСЕГДА — адрес плательщика из `customer_details` у настоящего события терялся молча. Тесты с dict через подмену `construct_event` этого не видят. Вебхук: `construct_event` — только проверка подписи, событие — `json.loads` проверенного тела (сторож `apps/billing/tests/test_25a_stripe_event_dict.py`); ответы `retrieve/create` — читать через `[...]`/`in`, не `isinstance(..., dict)`. Подмена `construct_event` в тестах больше ничего не отдаёт в код: тело запроса — само событие (`json.dumps(event)`).
 - **Письмо из вебхука вне `schema_context` молча не уходит (FB-33 ст.13 D3).** `Notification` — TENANT; в тестах TENANT-приложения в public, поэтому тест зелёный. Замок — шпион `connection.schema_name` в момент `notify`.
 - **Второй платёж к оплаченной сделке — строкой и назад одним intent (FB-33 ст.13 D4).** `refund_payment` вернул бы и главный (номер с «nicht erstatten»); легаси-повтор главного intent без строки — не «новый»; `refund_intent` без строки не зовёт `mark_refunded` (тот метит главную).
@@ -882,6 +883,7 @@
   подложка получают один системный цвет, точки пропадают (1:1), различие остаётся только шириной. Метки состояния без
   текста — `forced-color-adjust: none` + `CanvasText`/`Highlight`; проверять стендом `standlib.open_page(…, forced_colors="active")`
   (`scripts/fb33_s22_a11y_stand.py`), а не по CSS. Замок `test_22s_slider_dots_visible_in_forced_colors`.
+- `{% firstof a b as x %}` превращает число в строку по местному формату («76,0»), и `x|floatformat` на немецком печатает пустоту без ошибки — для чисел `{% with x=a|default:b %}`. (FB-34.50.4)
 - «Назад» без bfcache запрашивает страницу заново: одноразовый ключ в скрытом поле будет новым, а поля с `autocomplete="off"` — пустыми. Ключ хранить в `history.state` (34f, быстрая акция). Playwright bfcache
   выключает — этот путь стенд видит, тесты вьюх нет · посл. 2026-12-26.
 
@@ -966,6 +968,8 @@
 - **Атрибут `hidden` не прячет элемент с классом `flex`/`grid`/`block`** — правило Tailwind
   preflight `[hidden]` слабее класса отображения. Прятать такие элементы классом `hidden`
   (переключать `hidden`↔`flex`), а не атрибутом. (KA-12 E2.1, стенд Playwright)
+- **Часы мастера в тесте на все семь дней включают сегодня** (`range(1, 8)`): утром тест зелёный, после
+  открытия красный (FB-34.50.40, CI 26.12). Нужен точный час — часы только на будущие дни (`range(1, 7)`).
 - **Тесты дат на стыке суток/перевода часов.** «`localdate() + N дней`» ≠
   «`localdate(now + N суток)`» в ночь перевода часов (25.10: сутки = 23 ч) и после
   22:00 UTC. Ожидание считать тем же путём, что код. (`test_city_freshness`, CI 3220)

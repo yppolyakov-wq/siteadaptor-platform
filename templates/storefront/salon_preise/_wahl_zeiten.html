@@ -1,0 +1,3 @@
+{% load i18n %}{% comment %}FB-34.50.7: один список на страницу записи «Preisliste» и на фразу «Heute frei».{% endcomment %}
+<div class="sp-parts">{% for p in parts %}<div class="sp-daypart"><h3 id="sp-{{ p.key }}">{{ p.name }}</h3>{% if p.times %}<ul role="list" class="sp-times" aria-labelledby="sp-{{ p.key }}">{% for t in p.times %}<li><a href="{{ t.href }}" id="sp-t-{{ t.start|date:'Hi' }}" data-sp-go rel="nofollow"{% if t.selected %} aria-current="true"{% endif %}>{{ t.start|date:"H:i" }}</a></li>{% endfor %}</ul>{% else %}<p class="sp-muted">{% trans "Nichts frei." %}</p>{% endif %}</div>{% endfor %}</div>
+

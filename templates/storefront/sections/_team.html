@@ -1,5 +1,7 @@
 {% load i18n siteui %}{# Секция «Команда» (P4): имя/роль/фото из site_config. #}
-{% if site.team %}{% team_members site.team as team %}
+{% if not as_page and not section_row.style %}{% salon_people site.team as people %}{% endif %}
+{% if people %}{% include "storefront/salon_preise/_team.html" %}
+{% elif site.team %}{% team_members site.team as team %}
 <section data-reveal class="mb-10">
   {% comment %}ST-8: на странице /team/ (as_page=True) шапка секции не нужна —
   заголовок уже стоит выше, а ссылка вела бы на эту же страницу.{% endcomment %}

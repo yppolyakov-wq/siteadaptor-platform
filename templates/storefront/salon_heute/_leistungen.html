@@ -1,0 +1,10 @@
+{% load i18n siteui %}{% comment %}FB-34.50.6: услуги под доской — что это, сколько минут и сколько стоит.{% endcomment %}
+{% section_title site "services" as st %}{% section_intro site "services" as si %}{% if st or si %}<div class="sh-lead">{% if st %}<h2 class="sp-h2" data-edit="section_titles.services">{{ st }}</h2>{% endif %}{% if si %}<p class="sp-lead whitespace-pre-line" data-edit="section_intros.services">{{ si }}</p>{% endif %}</div>{% endif %}
+{% for f in features %}<section data-reveal class="sp-feature sh-feature{% if not f.photo %} sp-feature-plain{% endif %}" aria-labelledby="sh-l-{{ forloop.counter }}">
+  {% if f.photo %}<img src="{{ f.photo }}" alt="" width="480" height="480" loading="lazy" class="sh-round">{% endif %}
+  <div class="min-w-0"><h2 class="sp-h2" id="sh-l-{{ forloop.counter }}"{% if f.lang %} lang="{{ f.lang }}"{% endif %}>{{ f.name }}</h2>
+    <p class="sh-facts">{% blocktrans count n=f.minutes %}{{ n }} Minute{% plural %}{{ n }} Minuten{% endblocktrans %}{% if f.price %}, {% if f.from %}{% trans "from" %} {% endif %}{{ f.price|floatformat:"-2" }} €{% if f.per_person %} {% trans "pro Person" %}{% endif %}{% endif %}</p>
+    {% if f.text %}<p class="sp-lead"{% if f.text_lang %} lang="{{ f.text_lang }}"{% endif %}>{{ f.text }}</p>{% endif %}
+    <a href="{% url 'storefront-service-slots' f.service.pk %}" class="sh-soft">{% trans "Zeit wählen" %}<span class="sr-only">: <span{% if f.lang %} lang="{{ f.lang }}"{% endif %}>{{ f.name }}</span></span></a></div>
+</section>{% endfor %}
+{% if features %}<p class="sh-all"><a href="{% url 'storefront-termin' %}" class="sh-soft">{% trans "Alle Leistungen" %}</a></p>{% endif %}

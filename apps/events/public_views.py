@@ -240,7 +240,7 @@ def veranstaltung_calendar(request):
 
 
 def _ical_response(events, request, filename):
-    from . import ical
+    from apps.core import ical
 
     body = ical.render(
         events,

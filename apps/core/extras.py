@@ -50,6 +50,12 @@ def snapshot(ids, scope, *, nights=1, entity_kind="", entity_id=""):
                     # DC-8: ставка НДС допа в снимке (завтрак 19 % рядом с
                     # проживанием 7 % — Aufteilungsgebot). None = ставка сделки.
                     "vat_rate": str(extra.vat_rate) if extra.vat_rate is not None else None,
+                    # FB-34.50.33: время — только у записи на услугу
+                    **(
+                        {"minutes": extra.minutes}
+                        if extra.minutes and scope == "booking" and entity_kind == "service"
+                        else {}
+                    ),
                 }
             )
     return out
@@ -71,6 +77,11 @@ def retotal(snap, *, nights):
             e = {**e, "price_cents": e["unit_cents"] * mult}
         out.append(e)
     return out
+
+
+def total_minutes(snap) -> int:
+    """На сколько минут доплаты снимка удлиняют запись (у старых снимков — 0)."""
+    return sum(int(e.get("minutes") or 0) for e in (snap or []) if isinstance(e, dict))
 
 
 def total_cents(snap) -> int:

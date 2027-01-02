@@ -11,7 +11,7 @@
         {% comment %}A5: миниатюра фото доп-услуги (если задано).{% endcomment %}
         {% if e.image_url %}<img src="{{ e.image_url }}" alt="{{ e.label_localized }}" class="w-8 h-8 rounded object-cover">{% endif %}
         {{ e.label_localized }}</span>
-      <span class="text-gray-600 whitespace-nowrap">+ {{ e.price_eur|floatformat:2 }} €{% if e.per_night %} / {% trans "night" %}{% endif %}</span>
+      <span class="text-gray-600 whitespace-nowrap">{% if with_minutes and e.minutes %}+ {{ e.minutes }} {% trans "Min." %}, {% endif %}+ {{ e.price_eur|floatformat:2 }} €{% if e.per_night %} / {% trans "night" %}{% endif %}</span>
     </label>
   {% endfor %}
 </fieldset>

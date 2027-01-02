@@ -767,6 +767,165 @@ LOOK_FAMILIES = [
         "highlight": "#a9dfe4",
         "theme": "",
     },
+    # FB-34.50 (владелец, 2026-12-25): салон «Preisliste» — белый лист цен, васильковый, абрикос.
+    {
+        "key": "salon_preise",
+        "label": _("Preisliste"),
+        "description_de": _("Weiß und Kornblau, Gewähltes in Aprikose, kräftige runde Schrift."),
+        "font": "manrope",
+        "typography": {"weight_head": 800, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 16,
+            "card_shadow": False,
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "layout": "salon_preise",
+        "accent": "#3450c6",
+        "highlight": "#ffd6ad",
+        "theme": "",
+    },
+    # FB-34.50 (владелец, 2026-12-25): салон «Heute frei» — белый, солнечно-жёлтый, томатный.
+    {
+        "key": "salon_heute",
+        "label": _("Heute frei"),
+        "description_de": _("Weiß, Sonnengelb und Tomatenrot, runde freundliche Schrift."),
+        "font": "organic",
+        "typography": {"weight_head": 800, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 28,
+            "card_shadow": False,
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "layout": "salon_heute",
+        "accent": "#c23414",
+        "highlight": "#ffd63b",
+        "theme": "",
+    },
+    # FB-34.50 (владелец, 2026-12-25): салон «Team» — белый, мята, у каждого человека свой цвет.
+    {
+        "key": "salon_team",
+        "label": _("Team im Mittelpunkt"),
+        "description_de": _("Weiß und Tannengrün, jede Person in ihrer eigenen Pastellfarbe."),
+        "font": "bricolage",
+        "typography": {"weight_head": 700, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 28,
+            "card_shadow": False,
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "layout": "salon_team",
+        "accent": "#14584a",
+        "highlight": "#d3eadf",
+        "theme": "",
+    },
+    # FB-34.50 (владелец, 2026-12-25): салон «Auszeit» — белый и аква, подарок — персиковый.
+    {
+        "key": "salon_auszeit",
+        "label": _("Auszeit"),
+        "description_de": _("Weiß und Aqua mit weichen Formen, Geschenke in Pfirsich."),
+        "font": "quicksand",
+        "typography": {"weight_head": 700, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 40,
+            "card_shadow": False,
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "layout": "salon_auszeit",
+        "accent": "#0a5670",
+        "highlight": "#ade3e8",
+        "theme": "",
+    },
+    # FB-34.50.12: тема «Massage» на том же устройстве — другие цвета и шрифт, разметка та же.
+    {
+        "key": "salon_massage",
+        "label": _("Massage"),
+        "description_de": _("Flieder und Violett, Geschenke in Lindgrün, kräftige Überschriften."),
+        "font": "bricolage",
+        "typography": {"weight_head": 700, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 40,
+            "card_shadow": False,
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "layout": "salon_auszeit",
+        "accent": "#4d3490",
+        "highlight": "#d9cff6",
+        "theme": "",
+    },
+    # FB-34.50.13 (владелец, 2026-12-25): салон «Arbeiten» — белый и бледно-сиреневый, кнопки ягодные.
+    {
+        "key": "salon_arbeiten",
+        "label": _("Arbeiten"),
+        "description_de": _("Große Bilder mit weichen Kanten, Beere auf Weiß und blassem Flieder."),
+        "font": "schibsted",
+        "typography": {"weight_head": 700, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 34,
+            "card_shadow": False,
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "layout": "salon_arbeiten",
+        "accent": "#9c1a52",
+        "highlight": "#fbd9e4",
+        "theme": "",
+    },
+    # FB-34.50.14: темы на устройстве «Arbeiten» — свои только цвета и шрифт.
+    {
+        "key": "salon_braut",
+        "label": _("Brautfrisuren"),
+        "description_de": _("Weiß und zarter Salbei, Knöpfe in Koralle."),
+        "font": "space",
+        "typography": {"weight_head": 700, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 34,
+            "card_shadow": False,
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "layout": "salon_arbeiten",
+        "accent": "#ad3520",
+        "highlight": "#dbe4c8",
+        "theme": "",
+    },
+    {
+        "key": "salon_naegel",
+        "label": _("Nägel"),
+        "description_de": _("Weiß und helles Blau, Knöpfe in Kirsche."),
+        "font": "archivo",
+        "typography": {"weight_head": 700, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 34,
+            "card_shadow": False,
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "layout": "salon_arbeiten",
+        "accent": "#a3142e",
+        "highlight": "#d3e5f5",
+        "theme": "",
+    },
     # FB-34, дизайн G (владелец, 2026-12-23): «Hofladen» — овощи, фрукты, своё производство: белый,
     # салатовый, сливочный и персиковый, томатные кнопки, количество прямо на карточке.
     {
@@ -1418,6 +1577,10 @@ def layout_keys() -> frozenset:
     return frozenset(b["layout"] for b in BUNDLES if b.get("layout"))
 
 
+#: Устройства салона: страницы услуги, записи и подтверждения у них общие, отличается вид.
+SALON_LAYOUTS = ("salon_preise", "salon_heute", "salon_team", "salon_auszeit", "salon_arbeiten")
+
+
 def layout_of(config) -> str:
     """Устройство страниц сайта ("" — прежние страницы)."""
     design = (config or {}).get("design")
@@ -1818,6 +1981,11 @@ COMPOSITIONS = {
     "outlet": _("Fund der Woche → nach Preis → Neues → letzte Stücke"),
     "speisekarte": _("Gericht des Tages → Karte → Tisch → Anfahrt"),
     "lieferung": _("Postleitzahl → Bereiche → Beliebt → Liefergebiet"),
+    "salon_preise": _("Preise → Termin → Team → Anfahrt"),
+    "salon_heute": _("Freie Zeiten → Leistung → Team → Anfahrt"),
+    "salon_team": _("Team → Leistung → Termin → Anfahrt"),
+    "salon_auszeit": _("Zeit → Behandlung → Team → Anfahrt"),
+    "salon_arbeiten": _("Arbeiten → Art → Salon → Anfahrt"),
     "hofladen": _("Frisch vom Feld → Selbst gemacht → Hofladen"),
     "berater": _("Erste Frage → Nach Geschmack → So gelingt es → Kontakt"),
     "werk_foto": _("Foto → Fragen → Preise → Wer kommt"),
@@ -2853,6 +3021,210 @@ BUNDLES = [
         },
     },
     {
+        # FB-34.50, дизайн A «Preisliste» салона: сначала цена, потом время.
+        "key": "salon_preise",
+        "label": _("Preisliste"),
+        "description_de": _(
+            "Die Preisliste ist die Startseite: Leistung antippen, Preis und Dauer sehen, Termin buchen."
+        ),
+        "recommended_for": ("friseur",),
+        "look": "salon_preise",
+        "layout": "salon_preise",
+        "composition": "salon_preise",
+        "config": {
+            "hero_style": "split",
+            "nav_style": "panel",
+            "nav_cta": True,
+            "hero_widget": "none",
+            # прайс строками — и на странице услуг (FB-34.50.2)
+            "service_index_layout": {"preset": "preisliste"},
+            "sections_on": ("hero", "services", "team", "about", "contact"),
+            "sections_off": (
+                "archetypes",
+                "finder",
+                "stay_search",
+                "stay_rooms",
+                "events",
+                "tours",
+                "usp_bar",
+                "categories",
+                "products",
+                "promotions",
+                "before_after",
+                "gallery",
+                "process",
+                "testimonials",
+                "reviews",
+                "trust",
+            ),
+            # заявка, блог, вопросы и призыв — как решил владелец, но до контактов
+            "sections_order": (
+                "hero",
+                "services",
+                "team",
+                "about",
+                "anfrage",
+                "blog",
+                "faq",
+                "cta",
+                "contact",
+            ),
+        },
+    },
+    {
+        # FB-34.50, дизайн D «Heute frei» салона: сначала время, потом услуга.
+        "key": "salon_heute",
+        "label": _("Heute frei"),
+        "description_de": _(
+            "Die freien Zeiten sind die Startseite: Zeit antippen, Leistung wählen, Termin buchen."
+        ),
+        "recommended_for": ("friseur",),
+        "look": "salon_heute",
+        "layout": "salon_heute",
+        "composition": "salon_heute",
+        "config": {
+            "hero_style": "split",
+            "nav_style": "panel",
+            "nav_cta": True,
+            "hero_widget": "none",
+            # прайс строками — и на странице услуг (FB-34.50.2)
+            "service_index_layout": {"preset": "preisliste"},
+            "sections_on": ("hero", "services", "team", "about", "contact"),
+            "sections_off": (
+                "archetypes",
+                "finder",
+                "stay_search",
+                "stay_rooms",
+                "events",
+                "tours",
+                "usp_bar",
+                "categories",
+                "products",
+                "promotions",
+                "before_after",
+                "gallery",
+                "process",
+                "testimonials",
+                "reviews",
+                "trust",
+            ),
+            # заявка, блог, вопросы и призыв — как решил владелец, но до контактов
+            "sections_order": (
+                "hero",
+                "services",
+                "team",
+                "about",
+                "anfrage",
+                "blog",
+                "faq",
+                "cta",
+                "contact",
+            ),
+        },
+    },
+    {
+        # FB-34.50, дизайн B «Team» салона: сначала человек. Люди стоят на первом экране —
+        # второй раз блоком «Team» их не повторяем.
+        "key": "salon_team",
+        "label": _("Team im Mittelpunkt"),
+        "description_de": _(
+            "Das Team ist die Startseite: Person wählen, freie Zeit sehen, Termin buchen."
+        ),
+        "recommended_for": ("friseur",),
+        "look": "salon_team",
+        "layout": "salon_team",
+        "composition": "salon_team",
+        "config": {
+            "hero_style": "split",
+            "nav_style": "panel",
+            "nav_cta": True,
+            "hero_widget": "none",
+            # прайс строками — и на странице услуг (FB-34.50.2)
+            "service_index_layout": {"preset": "preisliste"},
+            "sections_on": ("hero", "services", "about", "contact"),
+            "sections_off": (
+                "team",
+                "archetypes",
+                "finder",
+                "stay_search",
+                "stay_rooms",
+                "events",
+                "tours",
+                "usp_bar",
+                "categories",
+                "products",
+                "promotions",
+                "before_after",
+                "gallery",
+                "process",
+                "testimonials",
+                "reviews",
+                "trust",
+            ),
+            # заявка, блог, вопросы и призыв — как решил владелец, но до контактов
+            "sections_order": (
+                "hero",
+                "services",
+                "team",
+                "about",
+                "anfrage",
+                "blog",
+                "faq",
+                "cta",
+                "contact",
+            ),
+        },
+    },
+    {
+        # FB-34.50, дизайн E «Auszeit» салона: сначала время, потом процедура.
+        "key": "salon_auszeit",
+        "label": _("Auszeit"),
+        "description_de": _("Der Gast sagt, wie viel Zeit er hat, und sieht, was hineinpasst."),
+        "recommended_for": ("friseur",),
+        "look": "salon_auszeit",
+        "layout": "salon_auszeit",
+        "composition": "salon_auszeit",
+        "config": {
+            "hero_style": "split",
+            "nav_style": "panel",
+            "nav_cta": True,
+            "hero_widget": "none",
+            # прайс строками — и на странице услуг (FB-34.50.2)
+            "service_index_layout": {"preset": "preisliste"},
+            "sections_on": ("hero", "services", "about", "team", "contact"),
+            "sections_off": (
+                "archetypes",
+                "finder",
+                "stay_search",
+                "stay_rooms",
+                "events",
+                "tours",
+                "usp_bar",
+                "categories",
+                "products",
+                "promotions",
+                "before_after",
+                "gallery",
+                "process",
+                "testimonials",
+                "reviews",
+                "trust",
+            ),
+            # заявка, блог, вопросы и призыв — как решил владелец, но до контактов
+            "sections_order": (
+                "hero",
+                "services",
+                "about",
+                "team",
+                "anfrage",
+                "blog",
+                "faq",
+                "cta",
+                "contact",
+            ),
+        },
+    },
+    {
         # FB-34, дизайн G «Hofladen» (владелец, 2026-12-23): вес и количество на карточке, своё — крупно.
         "key": "hofladen",
         "label": _("Hofladen"),
@@ -2932,6 +3304,25 @@ def _delivery_theme(key: str) -> dict:
 
 BUNDLES += [_delivery_theme(key) for key in ("burger", "sushi", "falafel")]
 
+
+def _works_bundle() -> dict:
+    """FB-34.50.13: дизайн C «Arbeiten» салона — оси «Auszeit», первым блоком стоят работы."""
+    base = next(b for b in BUNDLES if b["key"] == "salon_auszeit")
+    key = "salon_arbeiten"
+    return {
+        **base,
+        "key": key,
+        "label": _("Arbeiten"),
+        "description_de": _("Der Gast zeigt auf ein Bild und sieht Leistung, Dauer und Preis."),
+        "look": key,
+        "layout": key,
+        "composition": key,
+        "config": copy.deepcopy(base["config"]),
+    }
+
+
+BUNDLES.append(_works_bundle())
+
 BUNDLES += [
     {
         "key": "werk_foto",
@@ -2995,6 +3386,7 @@ def apply_preview_bundle(cfg, key):
     # переписались бы переводы тенанта/сессии
     if isinstance(cfg.get("i18n"), dict):
         cfg["i18n"] = copy.deepcopy(cfg["i18n"])
+    _drop_layout_axis(cfg, cfg)
     _apply_bundle_axes(cfg, bundle["config"])
     cfg["design"] = design_of(bundle, look=(cfg.get("design") or {}).get("look", ""))
     # FB-33 M2c-3/M2c-4: превью = применение — плитки сборки блоком под баннером
@@ -3062,6 +3454,7 @@ _BUNDLE_SKIN_AXES = frozenset(
     {
         "hero_style",
         "catalog_layout",
+        "service_index_layout",
         "media_shape",
         "card_style",
         "promo_card",
@@ -3113,6 +3506,7 @@ def _bundle_config(raw, tenant, bundle: dict, *, rebuild_home: bool) -> tuple[di
             else:
                 top.pop("style", None)
             config["menus"] = {**menus, "top": top}
+    _drop_layout_axis(config, was)
     _apply_bundle_axes(config, over)
     # DL-8a: запомнить выбранную сборку (бейдж «Aktiv» страницы Design).
     config["design"] = design_of(bundle)
@@ -3121,6 +3515,17 @@ def _bundle_config(raw, tenant, bundle: dict, *, rebuild_home: bool) -> tuple[di
         # без оси — автоблоки прежней сборки снимаются
         config = _bundle_tiles(config, bundle["config"])
     return siteconfig.normalize(config), accent
+
+
+def _drop_layout_axis(config: dict, was: dict) -> None:
+    """Вид списка услуг, который принёс прежний дизайн с устройством, уходит вместе с ним: у
+    остальных сборок этой оси нет, и сайт иначе остался бы с прайсом вместо карточек."""
+    key = layout_of(was)
+    brought = next((b["config"] for b in BUNDLES if key and b.get("layout") == key), {})
+    axis = brought.get("service_index_layout")
+    now = config.get("service_index_layout")
+    if axis and isinstance(now, dict) and now.get("preset") == axis["preset"]:
+        config.pop("service_index_layout")
 
 
 def _apply_bundle_axes(config: dict, over: dict) -> None:
@@ -3133,6 +3538,8 @@ def _apply_bundle_axes(config: dict, over: dict) -> None:
         config["nav"] = nav
     if over.get("catalog_layout"):
         config["catalog_layout"] = dict(over["catalog_layout"])
+    if over.get("service_index_layout"):
+        config["service_index_layout"] = dict(over["service_index_layout"])
     # DL-10b: форма кадра (круглые/широкие фото) — часть композиции шаблона.
     if over.get("media_shape"):
         sd = dict(config.get("site_defaults") or {})

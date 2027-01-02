@@ -1,0 +1,1 @@
+{% load siteui %}{% if p.role %}<p class="st-role"{% item_lang "team" p.pos "role" %}>{{ p.role }}</p>{% elif p.title %}<p class="st-role"{% if p.title_lang %} lang="{{ p.title_lang }}"{% endif %}>{{ p.title }}</p>{% endif %}

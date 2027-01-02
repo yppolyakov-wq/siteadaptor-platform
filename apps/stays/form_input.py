@@ -16,11 +16,44 @@ def _int(raw, default, lo, hi) -> int:
         return default
 
 
-def _eur_to_cents(raw) -> int:
-    """«80» / «79,50» / «1.234,50» → центы (кривой ввод → 0). UX-D D6.0b: общий разбор."""
-    from apps.core.money import lenient_cents
+def amount_cents(raw) -> int | None:
+    """«80» / «79,50» / «1.234,50» → центы; пусто → 0; непонятная сумма → None: вызывающий
+    отказывает и оставляет прежнее (FB-34.90.0: опечатка делала номер бесплатным)."""
+    from apps.core.money import parse_amount, to_cents
 
-    return lenient_cents(raw)
+    try:
+        value = parse_amount(raw)
+    except ValueError:
+        return None
+    return 0 if value is None else to_cents(value)
+
+
+def amounts(post, names) -> tuple[dict, list]:
+    """Суммы формы: ({поле: центы}, [поля с непонятной суммой])."""
+    cents = {name: amount_cents(post.get(name)) for name in names}
+    return cents, [name for name in names if cents[name] is None]
+
+
+_REFUSED = "stay_amounts"
+
+
+def keep_refused(request, form: str, names, bad) -> None:
+    """Отказ по сумме: набранное (`names`) ждёт показа той же формы — один раз."""
+    request.session[_REFUSED] = {
+        "form": form,
+        "typed": {name: (request.POST.get(name) or "")[:120] for name in names},
+        "bad": list(bad),
+    }
+
+
+def refused(request, form: str) -> dict:
+    """{"typed": {поле: набранное}, "bad": [поля]} для формы после отказа, иначе {}."""
+    session = getattr(request, "session", None)
+    kept = session.get(_REFUSED) if session is not None else None
+    if not isinstance(kept, dict) or kept.get("form") != form:
+        return {}
+    del session[_REFUSED]
+    return kept
 
 
 _HOUR_RE = re.compile(r"[0-9]{1,2}")

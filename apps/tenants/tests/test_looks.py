@@ -21,8 +21,10 @@ def test_registry_shape_ten_looks_per_archetype():
     # DS-1: +Fein/Natur; DL-2 (2026-09-01): +5 «акционных» семейств —
     # 10 семейств × 15 типов = 150 Look'ов.
     # DL-13: +6; +atelier; +lager; +katalog, klassik, lookbook, marke, theke, outlet, speisekarte, lieferung (FB-34);
-    # +burger, sushi, falafel (FB-34.60.8); +hofladen, berater, werk_foto (FB-34)
-    assert len(sitetemplates.LOOK_FAMILIES) == 32
+    # +burger, sushi, falafel (FB-34.60.8); +salon_preise, salon_heute, salon_team, salon_auszeit, salon_massage,
+    # salon_arbeiten, salon_braut, salon_naegel (FB-34.50)
+    # +hofladen, berater, werk_foto (FB-34)
+    assert len(sitetemplates.LOOK_FAMILIES) == 40
     keys = [f["key"] for f in sitetemplates.LOOK_FAMILIES]
     assert keys == [
         "klar",
@@ -64,6 +66,18 @@ def test_registry_shape_ten_looks_per_archetype():
         "burger",
         "sushi",
         "falafel",
+        # FB-34.50: темы устройств салона — тоже только под своими.
+        "salon_preise",
+        "salon_heute",
+        "salon_team",
+        "salon_auszeit",
+        # FB-34.50.12: тема «Massage» — на устройстве «Auszeit».
+        "salon_massage",
+        # FB-34.50.13: тема устройства «Arbeiten».
+        "salon_arbeiten",
+        # FB-34.50.14: темы на устройстве «Arbeiten».
+        "salon_braut",
+        "salon_naegel",
         # FB-34: фермерская лавка.
         "hofladen",
         # FB-34: кофе, чай — с вопросами.
@@ -78,6 +92,7 @@ def test_registry_shape_ten_looks_per_archetype():
             k
             for k in keys
             if k not in ("speisekarte", "lieferung", "burger", "sushi", "falafel", "werk_foto")
+            and not k.startswith("salon_")
         ]
         for lk in looks:
             assert lk["accent"].startswith("#")

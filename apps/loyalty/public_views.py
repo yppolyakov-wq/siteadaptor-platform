@@ -15,6 +15,8 @@ from django.utils.translation import gettext as _
 from apps.billing import connect
 from apps.core import ratelimit
 
+#: Границы и начальное значение поля суммы (шаблон `gift_voucher.html`).
+GIFT_MIN_EUR, GIFT_MAX_EUR, GIFT_DEFAULT_EUR = 10, 2000, 100
 GIFT_PRESETS_CENTS = (5000, 10000, 15000, 20000)  # 50/100/150/200 €
 RL_LIMIT = 5  # попыток покупки на IP
 RL_WINDOW = 600  # за 10 минут
@@ -32,12 +34,23 @@ def _require_gift_active(request):
         raise Http404
 
 
+def _asked_euros(raw) -> int:
+    """Целые евро из адреса в границах поля; остальное — прежние 100."""
+    raw = str(raw or "")
+    asked = int(raw) if raw.isascii() and raw.isdigit() and len(raw) <= 4 else 0
+    return asked if GIFT_MIN_EUR <= asked <= GIFT_MAX_EUR else GIFT_DEFAULT_EUR
+
+
 def gutschein_index(request):
     _require_gift_active(request)
     return render(
         request,
         "storefront/gift_voucher.html",
-        {"presets_eur": [c // 100 for c in GIFT_PRESETS_CENTS]},
+        {
+            "presets_eur": [c // 100 for c in GIFT_PRESETS_CENTS],
+            # FB-34.50.11: сумма со страницы процедуры — подсказка в поле, её проверяет покупка
+            "amount_eur": _asked_euros(request.GET.get("betrag")),
+        },
     )
 
 

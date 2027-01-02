@@ -1,0 +1,20 @@
+{% extends "storefront/salon_preise/preise.html" %}
+{% load i18n %}
+{% comment %}FB-34.50.7: услуги «Heute frei» — по длительности, у каждой цена и времена ближайшего дня. Шапка, отбор
+из адреса, абонементы и свои блоки — от прайса «Preisliste».{% endcomment %}
+{% block services_h1 %}{% if minuten.today %}{% trans "Was machen wir heute?" %}{% else %}{% trans "Was darf es sein?" context "salon" %}{% endif %}{% endblock %}
+{% block services_intro %}{% trans "Nach Minuten sortiert." %}{% if minuten.today %} {% trans "Darunter steht, wann es heute noch geht." %}{% elif minuten.day %} {% blocktrans with d=minuten.day|date:"D j.n." %}Darunter stehen freie Zeiten für {{ d }}{% endblocktrans %}{% endif %}{% endblock %}
+{% block listing_grid %}
+<div class="sp-box" data-sf-section="services">{% for g in minuten.groups %}
+  <section class="sh-group" aria-labelledby="sh-g-{{ forloop.counter }}">
+    <h2 class="sh-minutes" id="sh-g-{{ forloop.counter }}">{% if g.minutes %}{% blocktrans count n=g.minutes trimmed %}<strong>{{ n }}</strong> Minute{% plural %}<strong>{{ n }}</strong> Minuten{% endblocktrans %}{% else %}{% trans "Auf Anfrage" %}{% endif %}</h2>
+    <ul role="list" class="sh-cards">{% for r in g.rows %}<li class="sh-card">
+      <div class="sh-card-text"><div class="sh-card-head"><h3><a href="{% url 'storefront-service-detail' r.service.pk %}{{ r.query }}"{% if r.name_lang %} lang="{{ r.name_lang }}"{% endif %}>{{ r.name }}</a></h3>{% if r.cents %}<p class="sh-card-price">{% if r.from %}<small>{% trans "from" %}</small> {% endif %}{{ r.price|floatformat:"-2" }} €{% if r.service.pricing_mode == "per_person" %} <small>{% trans "pro Person" %}</small>{% endif %}{% if r.season %} <small{% if r.season_lang %} lang="{{ r.season_lang }}"{% endif %}>{{ r.season }}</small>{% endif %}</p>{% endif %}</div>
+      {% if r.service.badge_label or r.service.is_video %}<p>{% if r.service.badge_label %}<span class="sp-badge">{{ r.service.badge_label }}</span> {% endif %}{% if r.service.is_video %}<span class="sp-badge">{% trans "Video-Beratung" %}</span>{% endif %}</p>{% endif %}
+      {% if r.span %}<p>{{ r.span.0 }}–{{ r.span.1 }} {% trans "Min." %}</p>{% endif %}
+      {% if r.text %}<p{% if r.text_lang %} lang="{{ r.text_lang }}"{% endif %}>{{ r.text }}</p>{% endif %}
+      {% url 'storefront-service-slots' r.service.pk as slots %}{% if r.request %}<a href="{% url 'storefront-anfrage' %}?betreff={{ r.name|urlencode }}"{% if embed %} target="_top" rel="noopener"{% endif %} class="sp-remove">{% trans "Request a quote" %}<span class="sr-only">: {{ r.name }}</span></a>
+      {% else %}{% if r.other_day %}<p class="sh-card-day" id="sh-c-{{ r.service.pk }}">{{ r.other_day|date:"D j.n." }}</p>{% endif %}<ul role="list" class="sh-card-times"{% if r.other_day %} aria-labelledby="sh-c-{{ r.service.pk }}"{% endif %}>{% for t in r.times %}<li><a href="{{ slots }}{{ t.query }}" class="sh-chip" rel="nofollow">{{ t.start|date:"H:i" }}<span class="sr-only">, {{ r.name }}</span></a></li>{% endfor %}<li><a href="{{ slots }}{{ r.query }}" class="sp-remove">{% if r.more > 0 %}{% blocktrans count n=r.more %}{{ n }} weitere Zeit{% plural %}{{ n }} weitere Zeiten{% endblocktrans %}{% else %}{% trans "Zeit wählen" %}{% endif %}<span class="sr-only">: {{ r.name }}</span></a></li></ul>{% endif %}</div>
+      {% if g.rows|length == 1 and r.service.image_url %}<img src="{{ r.service.image_url }}" alt="" width="220" height="220" loading="lazy">{% endif %}</li>{% endfor %}</ul>
+  </section>{% endfor %}</div>
+{% endblock %}

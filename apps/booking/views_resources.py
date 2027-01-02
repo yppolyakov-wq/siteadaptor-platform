@@ -298,7 +298,17 @@ ACTION_TAB = {
 def dispatch(request, action: str):
     """Выполнить действие; ответ — только если обработчик сам решил, куда вести."""
     handler = HANDLERS.get(action)
-    return handler(request) if handler else None
+    response = handler(request) if handler else None
+    _refresh_site(request)
+    return response
+
+
+def _refresh_site(request):
+    """Мастера выключили, переименовали или сняли с онлайн-записи — главная из кэша обновляется
+    сразу (FB-34.50.8: человек на ней со ссылкой на свою страницу)."""
+    from . import views
+
+    transaction.on_commit(lambda: views._bump_storefront(request))
 
 
 # --- UX-D D3.1: страница ресурса ----------------------------------------------------
@@ -436,6 +446,7 @@ def _update(request, resource):
             team_link.link(tenant, resource, member)
         except team_link.TeamChanged:  # команду изменили в ту же секунду
             raise _Invalid("profil", team_link.changed_note()) from None
+    _refresh_site(request)
     messages.success(request, _("Saved."))
 
 

@@ -1,0 +1,34 @@
+{% load i18n %}{% comment %}FB-34.50.6: доска свободного времени — кусок страницы, приходит и сразу, и запросом.{% endcomment %}
+{% with b=heute.board %}{% if b %}
+<div class="sh-day"><h2 id="sh-tag" tabindex="-1">{% include "storefront/salon_heute/_tag.html" with d=b.day %}</h2>{% if b.next_day %}<p>{% trans "Das ist der nächste freie Tag." %}</p>{% endif %}</div>
+{% if b.lost %}<p class="sp-alert" role="alert">{% trans "Diese Uhrzeit ist nicht mehr frei" %}. {% trans "Bitte wählen Sie eine andere Uhrzeit." %}</p>{% endif %}
+<div class="sh-parts" role="group" aria-labelledby="sh-tag">
+  {% for p in b.parts %}<div class="sh-part"><h3 class="sh-part-name" id="sh-{{ p.key }}">{{ p.name }}</h3>
+    <ul role="list" class="sh-times" aria-labelledby="sh-{{ p.key }}">{% for t in p.times %}<li class="sh-slot" style="--w:{{ t.width }}"><a href="{{ t.href }}#sh-wahl" id="sh-t-{{ t.start|date:'Hi' }}" class="sh-time" data-sh-go rel="nofollow"{% if t.selected %} aria-current="true"{% endif %}>
+      <span class="sh-clock">{{ t.start|date:"H:i" }}</span>
+      <span class="sh-says">{% if t.selected %}{% trans "Ihre Zeit" %}{% elif t.says.all %}{% trans "alles möglich" %}{% elif t.says.upto %}{% trans "auch" %} <span{% if t.says.upto.lang %} lang="{{ t.says.upto.lang }}"{% endif %}>{{ t.says.upto.name }}</span>{% else %}{% for o in t.says.names %}<span{% if o.lang %} lang="{{ o.lang }}"{% endif %}>{{ o.name }}</span>{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}{% if t.master %}<span class="sh-master">, {% blocktrans with name=t.master context "Mitarbeiter" %}bei {{ name }}{% endblocktrans %}</span>{% endif %}</span>
+      {% if t.selected %}<svg class="sh-check" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>{% endif %}</a></li>{% endfor %}</ul></div>{% endfor %}
+</div>
+{% if b.more %}<p class="sh-more"><a href="{% url 'storefront-termin' %}" class="sp-remove">{% trans "Weitere Zeiten stehen bei jeder Leistung" %}</a></p>{% endif %}
+{% if b.pick %}{% with w=b.pick %}
+<section class="sh-pick" aria-labelledby="sh-wahl">
+  <div class="sh-pick-head"><h2 class="sp-h3" id="sh-wahl" tabindex="-1">{% with t=w.start|date:"H:i" name=w.master %}{% if name %}{% blocktrans %}Um {{ t }} Uhr bei {{ name }}. Was darf es sein?{% endblocktrans %}{% else %}{% blocktrans %}Um {{ t }} Uhr. Was darf es sein?{% endblocktrans %}{% endif %}{% endwith %}</h2>
+    {% if w.service %}{% with s=w.service %}<a href="{% url 'storefront-service-slots' s.service.pk %}{{ s.book }}" class="sh-button" rel="nofollow"><span>{% trans "Weiter" %}: <span{% if s.lang %} lang="{{ s.lang }}"{% endif %}>{{ s.name }}</span>{% if s.price %}, {{ s.price|floatformat:"-2" }} €{% if s.per_person %} {% trans "pro Person" %}{% endif %}{% endif %}</span></a>{% endwith %}{% endif %}</div>
+  <ul role="list" class="sh-services">{% for s in w.services %}<li><a href="{{ s.href }}#sh-wahl" id="sh-s-{{ s.service.pk }}" class="sh-service" data-sh-go rel="nofollow"{% if s.selected %} aria-current="true"{% endif %}><span class="sh-service-name"{% if s.lang %} lang="{{ s.lang }}"{% endif %}>{{ s.name }}</span><span>{{ s.minutes }} {% trans "Min." %}{% if s.price %} · {% if s.old_price %}<s><span class="sr-only">{% trans "Statt" %} </span>{{ s.old_price|floatformat:"-2" }} €</s> {% endif %}{{ s.price|floatformat:"-2" }} €{% if s.per_person %} {% trans "pro Person" %}{% endif %}{% endif %}{% if s.season %}, <span{% if s.season_lang %} lang="{{ s.season_lang }}"{% endif %}>{{ s.season }}</span>{% endif %}</span></a></li>{% endfor %}</ul>
+</section>
+{% endwith %}{% endif %}
+{% if b.others %}
+<section class="sh-other" aria-labelledby="sh-andere">
+  <div><h2 class="sp-h2" id="sh-andere">{% if b.today %}{% trans "Heute klappt es nicht?" %}{% else %}{% trans "Lieber an einem anderen Tag?" %}{% endif %}</h2>
+    <p class="sp-lead">{% trans "Hier sehen Sie, ab wann wir an anderen Tagen Platz haben." %}</p>
+    <a href="{% url 'storefront-termin' %}" class="sh-soft">{% trans "Alle Leistungen" %}</a></div>
+  <ul role="list" class="sh-days">{% for d in b.others %}<li><a href="{{ d.href }}#sh-tag" id="sh-d-{{ d.day|date:'Y-m-d' }}" class="sh-dayround" data-sh-go rel="nofollow"><span>{{ d.day|date:"D j.n." }}</span><strong>{{ d.start|date:"H:i" }}</strong><span>{% trans "als Erstes frei" %}</span></a></li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% else %}
+<div class="sh-none">{% if heute.closed %}<div id="sh-leer" tabindex="-1">{% include "storefront/_sell_closed.html" %}</div>
+  {% elif heute.busy %}<p class="sp-h3" id="sh-leer" tabindex="-1">{% trans "Gerade fragen sehr viele nach Zeiten. Bitte laden Sie die Seite in einer Minute neu." %}</p>
+  {% else %}<p class="sp-h3" id="sh-leer" tabindex="-1">{% trans "Online ist gerade nichts frei." %}</p>{% endif %}
+  {% with tel=request.tenant.public_phone %}{% if tel %}<p class="sp-lead">{% if not heute.closed %}{% trans "Rufen Sie uns an, wir finden eine Zeit." %} {% endif %}<a href="tel:{{ tel }}" class="sp-remove">{{ tel }}</a></p>{% endif %}{% endwith %}
+  <a href="{% url 'storefront-termin' %}" class="sh-soft">{% trans "Alle Leistungen" %}</a></div>
+{% endif %}{% endwith %}

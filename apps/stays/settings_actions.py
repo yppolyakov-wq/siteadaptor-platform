@@ -21,7 +21,15 @@ from django.utils.translation import gettext as _
 from apps.core.i18n_input import apply_i18n_overlay
 from apps.core.richtext import clean_input
 
-from .form_input import _eur_to_cents, _int, _parse_hour, _rateplan_pk, _rateplan_scope
+from .form_input import (
+    _int,
+    _parse_hour,
+    _rateplan_pk,
+    _rateplan_scope,
+    amount_cents,
+    amounts,
+    keep_refused,
+)
 from .models import RatePlan, StaySettings
 
 
@@ -29,14 +37,17 @@ def rateplan(request) -> None:
     """H1: тариф; Z-4 — для всех или выбранных категорий"""
     name = request.POST.get("name", "").strip()
     scope = _rateplan_scope(request.POST)
+    surcharge = amount_cents(request.POST.get("surcharge_eur"))
     if name and scope is not None and not scope[0] and not scope[1]:
         messages.error(request, _("Bitte mindestens eine Kategorie wählen."))
+    elif name and surcharge is None:
+        messages.error(request, _("Bitte einen Betrag wie 25,00 angeben."))
     elif name:
         rp = RatePlan.objects.create(
             name=name[:120],
             description=request.POST.get("description", "").strip()[:300],
             percent_adjust=_int(request.POST.get("percent_adjust", "0"), 0, -90, 200),
-            surcharge_cents=_eur_to_cents(request.POST.get("surcharge_eur")),
+            surcharge_cents=surcharge,
             meal_plan=request.POST.get("meal_plan", RatePlan.MEAL_NONE),
             cancellation=request.POST.get("cancellation", RatePlan.CANCEL_FLEXIBLE),
             free_cancel_days=_int(request.POST.get("free_cancel_days", "0"), 0, 0, 365),
@@ -94,14 +105,23 @@ def card_amenities(request) -> None:
 def kurtaxe(request) -> None:
     """H9 Kurtaxe (цена → preise.edit). UX-D D6.8: Hausordnung — своё действие
     ``house_rules`` со своим правом; здесь её поля не трогаем (W0)."""
+    children = bool(request.POST.get("kurtaxe_children_present"))
+    names = ["kurtaxe_eur"] + (["kurtaxe_child_eur"] if children else [])
+    cents, bad = amounts(request.POST, names)
+    if bad:
+        # детские поля показываем набранными, только если форма их прислала
+        shown = [*names, "kurtaxe_label"] + (["kurtaxe_children_free"] if children else [])
+        keep_refused(request, "kurtaxe", shown, bad)
+        messages.error(request, _("Bitte einen Betrag wie 25,00 angeben."))
+        return
     settings_obj = StaySettings.load()
-    settings_obj.kurtaxe_cents = _eur_to_cents(request.POST.get("kurtaxe_eur"))
+    settings_obj.kurtaxe_cents = cents["kurtaxe_eur"]
     settings_obj.kurtaxe_label = request.POST.get("kurtaxe_label", "").strip()[:80] or "Kurtaxe"
     fields = ["kurtaxe_cents", "kurtaxe_label", "updated_at"]
     # KA-12 Z-6: Kurtaxe детей — presence-guard (снятый чекбокс не приходит).
-    if request.POST.get("kurtaxe_children_present"):
+    if children:
         settings_obj.kurtaxe_children_free = bool(request.POST.get("kurtaxe_children_free"))
-        settings_obj.kurtaxe_child_cents = _eur_to_cents(request.POST.get("kurtaxe_child_eur"))
+        settings_obj.kurtaxe_child_cents = cents["kurtaxe_child_eur"]
         fields += ["kurtaxe_children_free", "kurtaxe_child_cents"]
     settings_obj.save(update_fields=fields)
     messages.success(request, _("Settings saved."))
@@ -317,8 +337,8 @@ def handle(request, action: str) -> bool:
 
 # --- UX-D D4.1: тариф — строгий разбор формы (новый экран «Tarife») ----------------
 #
-# Старое действие ``rateplan`` списка номеров (выше) остаётся прежним: кривой ввод
-# там молча превращался в 0 / неизвестный код. Экран «Tarife» разбирает форму
+# Старое действие ``rateplan`` списка номеров (выше) остаётся прежним: кривой
+# процент или срок там молча 0, сумма — отказ (FB-34.90.0). Экран «Tarife» разбирает форму
 # строго: ошибка у поля, введённое сохраняется, тариф не меняется.
 
 RATE_PLAN_TEXT_FIELDS = ("name", "description")
@@ -344,8 +364,6 @@ def parse_rate_plan(post) -> tuple[dict, dict]:
 
     Охват (`rate_scope`) не входит: его разбирает ``_rateplan_scope`` (None —
     поля нет, не трогать)."""
-    from apps.core.money import parse_money
-
     errors: dict[str, str] = {}
     values: dict = {}
     name = (post.get("name") or "").strip()
@@ -368,14 +386,8 @@ def parse_rate_plan(post) -> tuple[dict, dict]:
             }
         else:
             values[field] = value
-    try:
-        surcharge = parse_money(post.get("surcharge_eur") or "")
-    except ValueError:
-        surcharge = -1
-    if surcharge is None:
-        surcharge = 0
-    cents = int(round(surcharge * 100)) if surcharge >= 0 else -1
-    if not 0 <= cents <= MAX_SURCHARGE_CENTS:
+    cents = amount_cents(post.get("surcharge_eur"))
+    if cents is None or cents > MAX_SURCHARGE_CENTS:
         errors["surcharge_eur"] = _("Bitte einen Betrag wie 25,00 angeben.")
     else:
         values["surcharge_cents"] = cents

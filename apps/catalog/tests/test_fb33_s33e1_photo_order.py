@@ -351,6 +351,7 @@ OWNER = "apps/catalog/images.py"  # сами помощники
 #: Прямое удаление, где строки со ссылкой нет или она уже записана (план стопки 33, таблица волны C).
 DIRECT_OK = Counter(
     {
+        ("apps/booking/works.py", "delete"): 1,  # запись удалена раньше файла
         ("apps/core/banner_views.py", "_drop_refused_upload"): 1,  # компенсация
         ("apps/core/banners.py", "_drop_file"): 1,  # после коммита удаления баннера (33f)
         ("apps/core/media_registry.py", "delete_unused"): 1,  # «Medien»: ссылок нет — спросит точка

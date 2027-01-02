@@ -1,0 +1,1 @@
+{% if p.photo %}<img src="{{ p.photo }}" alt="" width="{{ size }}" height="{{ size }}"{% if not eager %} loading="lazy"{% endif %} class="st-photo">{% else %}<span class="st-letter" aria-hidden="true">{{ p.name|slice:":1"|upper }}</span>{% endif %}

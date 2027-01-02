@@ -1,0 +1,4 @@
+{% comment %}FB-34.50.13: работа — снимок и подпись; нажимается вся карточка. `form` — кромка снимка.{% endcomment %}<article class="sw-work">
+  <img src="{{ c.photo }}" alt="" width="960" height="720"{% if eager %} fetchpriority="high"{% else %} loading="lazy"{% endif %} class="sw-pic sw-{{ form|default:"soft" }}">
+  <div class="sw-cap"><h3><a href="{% url 'storefront-arbeit' c.pk %}{{ c.query }}"{% if c.title_lang %} lang="{{ c.title_lang }}"{% endif %}>{{ c.title }}</a></h3>{% include "storefront/salon_arbeiten/_angaben.html" %}<div{% if spaeter %} data-frei="w-{{ c.pk }}"{% endif %}>{% include "storefront/salon_arbeiten/_frei.html" %}</div></div>
+</article>

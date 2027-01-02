@@ -54,7 +54,9 @@ def _enqueue(task, prefix: str, ident, **kwargs) -> None:
             countdown=SYNC_BUCKET,
         )
 
-    transaction.on_commit(send)
+    # robust: сделка уже записана — лежащий брокер не должен превратить её в страницу ошибки
+    # (гость повторил бы форму); сбой уходит в журнал
+    transaction.on_commit(send, robust=True)
 
 
 def touch_products(product_ids) -> None:

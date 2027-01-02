@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import booking_new_views, views, views_resources
+from . import booking_new_views, views, views_resources, views_works
 
 app_name = "booking"
 
@@ -24,6 +24,11 @@ urlpatterns = [
     # Фидбэк 2026-07-30: у каждой услуги своя страница (паттерн stays:unit-edit) —
     # «Bearbeiten» из хаба «Angebote» больше не высаживает в общий список.
     path("leistungen/<uuid:pk>/", views.services_view, name="service-edit"),
+    # FB-34.50.31: «Arbeiten» — фото результата с услугой, мастером и согласием
+    path("arbeiten/", views_works.work_list, name="works"),
+    path("arbeiten/neu/", views_works.work_new, name="work-new"),
+    path("arbeiten/<uuid:pk>/", views_works.work_edit, name="work-edit"),
+    path("arbeiten/<uuid:pk>/loeschen/", views_works.work_delete, name="work-delete"),
     path("karten/", views.passes_view, name="passes"),
     path("nichterscheinen/", views.no_show_rule_save, name="no-show-rule"),
     path("regeln/", views.booking_rules_view, name="booking-rules"),

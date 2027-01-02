@@ -38,21 +38,21 @@ Hausordnung — своя форма и своё право (hausordnung.edit); �
     <input type="hidden" name="action" value="kurtaxe">
     <div>
       <label class="block"><span class="block text-xs font-medium text-gray-500 mb-1">{% trans "Amount / adult / night (€)" %}</span>
-      <input name="kurtaxe_eur" type="text" value="{{ stay_settings.kurtaxe_eur|stringformat:'.2f' }}" class="w-32 rounded-lg border border-gray-300 px-3 py-2 text-sm"></label>
+      <input name="kurtaxe_eur" type="text" value="{% if kt.bad %}{{ kt.typed.kurtaxe_eur }}{% else %}{{ stay_settings.kurtaxe_eur|stringformat:'.2f' }}{% endif %}"{% if "kurtaxe_eur" in kt.bad %} aria-invalid="true" aria-describedby="kurtaxe-err"{% endif %} class="w-32 rounded-lg border border-gray-300 px-3 py-2 text-sm"></label>{% if "kurtaxe_eur" in kt.bad %}<p id="kurtaxe-err" class="mt-1 text-xs text-red-700"><span aria-hidden="true">⚠ </span>{% trans "Bitte einen Betrag wie 25,00 angeben." %}</p>{% endif %}
     </div>
     <div>
       <label class="block"><span class="block text-xs font-medium text-gray-500 mb-1">{% trans "Label" %}</span>
-      <input name="kurtaxe_label" type="text" value="{{ stay_settings.kurtaxe_label }}" class="rounded-lg border border-gray-300 px-3 py-2 text-sm"></label>
+      <input name="kurtaxe_label" type="text" value="{% if kt.bad %}{{ kt.typed.kurtaxe_label }}{% else %}{{ stay_settings.kurtaxe_label }}{% endif %}" class="rounded-lg border border-gray-300 px-3 py-2 text-sm"></label>
     </div>
     {% comment %}KA-12 Z-6: Kurtaxe детей. Сентинел — снятый чекбокс браузер не шлёт.{% endcomment %}
     <input type="hidden" name="kurtaxe_children_present" value="1">
     <label class="flex items-center gap-2 text-sm self-center">
-      <input type="checkbox" name="kurtaxe_children_free" value="1" {% if stay_settings.kurtaxe_children_free %}checked{% endif %} class="rounded border-gray-300">
+      <input type="checkbox" name="kurtaxe_children_free" value="1" {% if "kurtaxe_children_free" in kt.typed %}{% if kt.typed.kurtaxe_children_free %}checked{% endif %}{% elif stay_settings.kurtaxe_children_free %}checked{% endif %} class="rounded border-gray-300">
       {% trans "Kinder frei" %}
     </label>
     <div>
       <label class="block"><span class="block text-xs font-medium text-gray-500 mb-1">{% trans "Betrag / Kind / Nacht (€)" %}</span>
-      <input name="kurtaxe_child_eur" type="text" inputmode="decimal" value="{{ stay_settings.kurtaxe_child_eur|stringformat:'.2f' }}" class="w-32 rounded-lg border border-gray-300 px-3 py-2 text-sm"></label>
+      <input name="kurtaxe_child_eur" type="text" inputmode="decimal" value="{% if "kurtaxe_child_eur" in kt.typed %}{{ kt.typed.kurtaxe_child_eur }}{% else %}{{ stay_settings.kurtaxe_child_eur|stringformat:'.2f' }}{% endif %}"{% if "kurtaxe_child_eur" in kt.bad %} aria-invalid="true" aria-describedby="kurtaxe-child-err"{% endif %} class="w-32 rounded-lg border border-gray-300 px-3 py-2 text-sm"></label>{% if "kurtaxe_child_eur" in kt.bad %}<p id="kurtaxe-child-err" class="mt-1 text-xs text-red-700"><span aria-hidden="true">⚠ </span>{% trans "Bitte einen Betrag wie 25,00 angeben." %}</p>{% endif %}
     </div>
     <button class="ui-btn ui-btn-primary">{% trans "Save" %}</button>
   </form>

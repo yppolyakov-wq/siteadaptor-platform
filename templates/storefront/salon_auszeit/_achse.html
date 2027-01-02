@@ -1,0 +1,16 @@
+{% load i18n %}{% comment %}FB-34.50.11: свободные часы на оси дня. На телефоне — те же времена строкой под днём.{% endcomment %}
+<section class="sp-step" aria-labelledby="sp-tag">
+  <h2 class="sp-h3" id="sp-tag">{% trans "Freie Stunden" %}</h2>
+  {% if not w.slot %}<p class="sp-alert">{% trans "Diese Uhrzeit ist nicht mehr frei" %}. {% trans "Bitte wählen Sie eine andere Uhrzeit." %}</p>{% endif %}
+  <div class="sa-axis{% if achse.cols <= 10 %} sa-scale{% endif %}" style="--n: {{ achse.cols }}">
+    <div class="sa-hours" aria-hidden="true">{% for h in achse.hours %}<span>{{ h }}{% if forloop.first %} {% trans "Uhr" %}{% endif %}</span>{% endfor %}</div>
+    <ul role="list">{% for d in achse.days %}<li class="sa-day"><p id="sa-d-{{ d.day|date:'Y-m-d' }}"><strong>{{ d.day|date:"l" }}</strong> <span>{{ d.day|date:"j. E" }}</span></p>
+      {% if d.cells %}<ul role="list" class="sa-line" aria-labelledby="sa-d-{{ d.day|date:'Y-m-d' }}">{% for t in d.cells %}<li style="--c: {{ t.col }}"><a href="{{ t.href }}" data-sp-go rel="nofollow" id="sa-t-{{ t.start|date:'YmdHi' }}"{% if t.selected %} aria-current="true"{% endif %}>{{ t.start|date:"H:i" }}<span class="sr-only">, {{ d.day|date:"l, j. E" }}</span></a></li>{% endfor %}</ul>
+      {% else %}<p class="sa-line sa-line-off">{% if d.state == "full" %}{% trans "voll" %}{% elif d.state == "early" %}{% trans "zu früh" %}{% else %}{% trans "zu kurz" %}{% endif %}</p>{% endif %}</li>{% endfor %}</ul>
+  </div>
+  <p class="sp-more sp-days">{% if w.back %}<a href="{{ w.back }}" id="sp-back" data-sp-go rel="nofollow">{% trans "Zum nächsten freien Tag" %}</a>{% endif %}{% if w.later %}<a href="{{ w.later }}" id="sp-later" data-sp-go rel="nofollow">{% trans "Spätere Tage" %}</a>{% endif %}</p>
+</section>
+{% if achse.all_times %}<section class="sp-step" aria-labelledby="sp-zeit">
+  <h2 class="sp-h3" id="sp-zeit">{% blocktrans with d=w.day|date:"l, j. E" %}Alle Zeiten am {{ d }}{% endblocktrans %}</h2>
+  {% include "storefront/salon_preise/_wahl_zeiten.html" %}
+</section>{% endif %}

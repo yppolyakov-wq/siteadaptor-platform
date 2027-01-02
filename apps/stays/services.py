@@ -7,6 +7,7 @@
 email (как promotions/orders/booking).
 """
 
+import logging
 import secrets
 import string
 
@@ -22,6 +23,8 @@ from .models import RatePlan, StayBooking, StaySettings, StayUnit
 from .rate_plans import RatePlanInvalid  # noqa: F401 — реэкспорт для вызывающих (Z-4)
 
 _ALPHABET = string.ascii_uppercase + string.digits
+
+logger = logging.getLogger(__name__)
 
 
 class StayUnavailable(Exception):
@@ -731,6 +734,18 @@ def move_stay(booking, *, arrival, departure, unit=None, reprice=True):
     return booking
 
 
+def _book_imported(unit, **kwargs):
+    """Бронь канала уже продана там: если нашу акцию забрали между чтением цены и списанием
+    лимита, цена читается второй раз — без ушедшей акции."""
+    from apps.promotions.services import OutOfStock as PromoSoldOut
+
+    try:
+        return book_stay(unit, **kwargs)
+    except PromoSoldOut:
+        logger.warning("external booking: promotion gone, retrying (unit %s)", unit.pk)
+        return book_stay(unit, **kwargs)
+
+
 def _import_over_ical_block(unit, kwargs):
     """Снять iCal-блоки, накрывающие [заезд, последняя ночь], и повторить бронь
     в точке сохранения: неудача откатывает удаление блоков."""
@@ -749,7 +764,7 @@ def _import_over_ical_block(unit, kwargs):
         raise StayUnavailable()
     with transaction.atomic():
         covering.delete()
-        return book_stay(unit, **kwargs)
+        return _book_imported(unit, **kwargs)
 
 
 @transaction.atomic
@@ -778,15 +793,17 @@ def import_external_booking(
         "source_channel": kind,
         "auto_confirm": True,
     }
+    from apps.promotions.services import OutOfStock as PromoSoldOut
+
     try:
         try:
-            booking = book_stay(unit, **kwargs)
+            booking = _book_imported(unit, **kwargs)
         except StayUnavailable:
             # KA-H6: часто «занято» — это iCal-блок ТОГО ЖЕ канала на эти даты. Снимаем
             # блоки iCal, целиком накрывающие бронь, и пробуем ещё раз; не вышло —
             # откат (блоки вернутся) и прежний путь «Import-Konflikt».
             booking = _import_over_ical_block(unit, kwargs)
-    except (StayUnavailable, MinStay, MaxGuests, ValueError):
+    except (StayUnavailable, MinStay, MaxGuests, PromoSoldOut, ValueError):
         import datetime
 
         from .models import UnitBlock
