@@ -831,6 +831,27 @@ LOOK_FAMILIES = [
         "highlight": "#d5ebfb",
         "theme": "",
     },
+    {
+        # FB-34.47.1, дизайн кафе E «Wohnzimmer»: лён и белый, оливковые кнопки, выбранное — светлая олива.
+        "key": "wohnzimmer",
+        "label": _("Wohnzimmer"),
+        "description_de": _("Der Gast sucht sich eine Ecke aus: Leinen, Weiß und Olive."),
+        "font": "cormorant",
+        "typography": {"weight_head": 600, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 44,
+            "card_shadow": False,
+            "card_bg": "",
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "layout": "wohnzimmer",
+        "accent": "#56662a",
+        "highlight": "#dce4bb",
+        "theme": "",
+    },
 ]
 
 #: FB-34: дизайны с магазинной страницей товара и корзины (`templates/storefront/katalog/`):
@@ -1810,6 +1831,7 @@ COMPOSITIONS = {
     "backplan": _("Brot des Tages → Woche → morgen → Laden"),
     "vitrine": _("Gäste und Tag → Torten → Kosten → Laden"),
     "fruehstueck": _("Tisch und Morgen → Teller → für die Mitte → Café"),
+    "wohnzimmer": _("Ecke aussuchen → heute frei → Karte → Abende → Haus"),
 }
 
 
@@ -2959,6 +2981,47 @@ BUNDLES += [
                 "hero",
                 "products",
                 "promotions",
+                "process",
+                "reviews",
+                "contact",
+            ),
+        },
+    },
+]
+
+BUNDLES += [
+    {
+        # FB-34.47.1, дизайн кафе E: гость выбирает место, а не товар.
+        "key": "wohnzimmer",
+        "label": _("Wohnzimmer"),
+        "description_de": _("Der Gast sucht sich eine Ecke aus: Leinen, Weiß und Olive."),
+        "recommended_for": ("cafe",),
+        "look": "wohnzimmer",
+        "layout": "wohnzimmer",
+        "composition": "wohnzimmer",
+        "config": {
+            "hero_style": "split",
+            "nav_style": "panel",
+            "hero_widget": "none",
+            "section_layouts": {"products": {"preset": "cols4"}},
+            # карта — одним листом, как печатная: та же настройка, что у «Speisekarte»
+            "catalog_layout": {"preset": "preisliste"},
+            "sections_on": ("hero", "products", "about", "contact"),
+            "sections_off": (
+                "archetypes",
+                "categories",
+                "team",
+                "gallery",
+                "before_after",
+                "testimonials",
+                "trust",
+                "usp_bar",
+            ),
+            "sections_order": (
+                "hero",
+                "products",
+                "promotions",
+                "about",
                 "process",
                 "reviews",
                 "contact",

@@ -105,7 +105,7 @@ def test_every_archetype_sees_exactly_one_fokus():
         own = {
             "bakery": ["theke", "backplan", "vitrine"],
             "restaurant": restaurant,
-            "cafe": ["fruehstueck"],
+            "cafe": ["fruehstueck", "wohnzimmer"],
         }.get(bt, [])  # FB-34
         assert [k for k in keys if k in own] == own, (bt, keys)
         assert len(keys) == 1 + len(own) + len(DEAL_BUNDLES), (bt, keys)

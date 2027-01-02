@@ -340,9 +340,46 @@ class _Invalid(Exception):
         self.message = message
 
 
+#: FB-34.47.2: предел описания уголка вместе с разметкой — защита от вставленной книги
+BIO_MAX = 10000
+#: что у какого ресурса переводится на его странице
+I18N_FIELDS = {Resource.TYPE_STAFF: ("name", "title", "bio"), Resource.TYPE_TABLE: ("name", "bio")}
+
+
+def _corner_text(post, tenant) -> dict:
+    """FB-34.47.2: описание стола и переводы, очищенные; слишком длинное — отказ, а не обрезка."""
+    from apps.core.i18n_input import extra_locales
+
+    names = ["bio", *(f"bio_{loc}" for loc in extra_locales(tenant))]
+    out = {name: clean_input(post[name].strip()) for name in names if name in post}
+    if any(len(text) > BIO_MAX for text in out.values()):
+        raise _Invalid(
+            "tisch",
+            _("Bitte kürzen Sie die Beschreibung: höchstens %(n)s Zeichen.") % {"n": BIO_MAX},
+        )
+    return out
+
+
+def _corner_photo(request):
+    """Новое фото стола: FileRef, {} — убрать, None — не трогать. Негодный файл остальную форму не
+    отменяет: фразу владельцу кладём в `request.corner_photo_problem`."""
+    from . import views
+
+    request.corner_photo_problem = ""
+    if request.FILES.get("photo"):
+        new = views._uploaded_image_ref(request, "photo", "tables")
+        if not new:
+            request.corner_photo_problem = _(
+                "Das Foto wurde nicht gespeichert: Bitte ein Bild (JPG, PNG, WebP) hochladen."
+            )
+        return new
+    return {} if request.POST.get("remove_photo") else None
+
+
 def _update(request, resource):
     """Сохранить единую форму страницы ресурса: всё или ничего (под блокировкой строки)."""
     from apps.booking import occupancy, team_link
+    from apps.catalog.images import delete_after_commit
     from apps.core import permissions
 
     from . import views
@@ -425,9 +462,26 @@ def _update(request, resource):
             elif post.get("remove_photo"):
                 resource.photo = {}
                 fields.append("photo")
-        i18n_fields = (
-            ("name", "title", "bio") if resource.type == Resource.TYPE_STAFF else ("name",)
-        )
+        # FB-34.47.2: свой признак — открытая до выкатки вкладка описание и фото не сотрёт
+        corner = bool(post.get("ecke_present")) and resource.type == Resource.TYPE_TABLE
+        if corner:
+            texts = _corner_text(post, tenant)
+            post = post.copy()
+            for name, text in texts.items():
+                post[name] = text
+            if "bio" in texts:
+                resource.bio = texts["bio"]
+                fields.append("bio")
+            new_photo = _corner_photo(request)
+            if new_photo is not None:
+                delete_after_commit(
+                    resource.photo or {}
+                )  # старый файл уходит, когда строка записана
+                resource.photo = new_photo
+                fields.append("photo")
+        i18n_fields = I18N_FIELDS.get(resource.type, ("name",))
+        if resource.type == Resource.TYPE_TABLE and not corner:
+            i18n_fields = ("name",)
         fields += apply_i18n_overlay(resource, post, tenant, i18n_fields)
         resource.save(update_fields=list(dict.fromkeys(fields)))
     if relink:
@@ -435,7 +489,11 @@ def _update(request, resource):
             team_link.link(tenant, resource, member)
         except team_link.TeamChanged:  # команду изменили в ту же секунду
             raise _Invalid("profil", team_link.changed_note()) from None
+    if resource.type == Resource.TYPE_TABLE:
+        views._bump_storefront(request)  # уголки стоят на главной
     messages.success(request, _("Saved."))
+    if getattr(request, "corner_photo_problem", ""):
+        messages.error(request, request.corner_photo_problem)
 
 
 @login_required
@@ -505,7 +563,7 @@ def resource_edit(request, pk):
             "i18n_inputs": i18n_inputs_for(
                 resource,
                 tenant,
-                ("name", "title", "bio") if resource.type == Resource.TYPE_STAFF else ("name",),
+                I18N_FIELDS.get(resource.type, ("name",)),
             ),
             "can_edit_prices": permissions.has_perm(request.user, "preise.edit"),
             "team_choices": team_link.choices(tenant, resource)
