@@ -78,8 +78,8 @@ def steps(request) -> dict:
     if memo is None:
         memo = {}
         if getattr(request, "session", None) is not None and request.session.get("cart"):
-            from apps.catalog import theke_page
+            from apps.catalog import bakery_day
 
-            memo = bag.steps(theke_page._cart(request)["rows"])
+            memo = bag.steps(bakery_day.cart(request)["rows"])
         request._hl_steps = memo
     return memo

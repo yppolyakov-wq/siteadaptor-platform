@@ -30120,6 +30120,9 @@ msgstr "Delete this booking?"
 msgid "Dieser Frühbucherpreis ist abgelaufen."
 msgstr "This early-bird price has expired."
 
+msgid "Die Karten haben sich geändert. Bitte wählen Sie neu."
+msgstr "The tickets have changed. Please choose again."
+
 msgid "Eine bezahlte Buchung braucht einen Betrag."
 msgstr "A paid booking needs an amount."
 
@@ -42195,6 +42198,1029 @@ msgstr "See you soon!"
 #, python-format
 msgid "„%(item)s“ ist heute ausverkauft."
 msgstr "“%(item)s” is sold out today."
+
+#. FB-34 «Backplan» — граница строк (в интерфейс не выводится)
+msgid "fb33-stack-anchor-fb34b"
+msgstr "fb33-stack-anchor-fb34b"
+
+#: apps/tenants/sitetemplates.py
+msgid "Backplan"
+msgstr "Baking plan"
+
+#: apps/tenants/sitetemplates.py
+msgid "Brot und Tag auf einen Blick: Mehlweiß, Mohnrot und Roggengrün."
+msgstr "Bread and day at a glance: flour white, poppy red and rye green."
+
+#: apps/tenants/sitetemplates.py
+msgid "Brot des Tages → Woche → morgen → Laden"
+msgstr "Bread of the day → week → tomorrow → shop"
+
+#: templates/storefront/backplan/_day.html
+msgid "zu"
+msgstr "closed"
+
+#: apps/catalog/backplan_page.py
+msgid "und"
+msgstr "and"
+
+#: templates/storefront/backplan/_week.html
+msgid "Brot"
+msgstr "Bread"
+
+#: templates/storefront/backplan/_start.html
+msgid "Wann gibt es was?"
+msgstr "What is baked when?"
+
+#: templates/storefront/backplan/_start.html
+#, python-format
+msgid "%(day)s gibt es %(bread)s"
+msgstr "%(day)s is the day for %(bread)s"
+
+#: templates/storefront/backplan/_start.html
+msgid "Jedes Brot hat seine Tage. Suchen Sie Ihres, wir legen es zurück."
+msgstr "Every bread has its days. Find yours and we will put it aside."
+
+#: templates/storefront/backplan/_start.html
+msgid "Jedes Brot hat seine Tage."
+msgstr "Every bread has its days."
+
+#: templates/storefront/backplan/_start.html
+#, python-format
+msgid "Gebacken: %(days)s"
+msgstr "Baked on: %(days)s"
+
+#: templates/storefront/backplan/_act.html
+msgid "Für heute zurücklegen"
+msgstr "Put aside for today"
+
+#: templates/storefront/backplan/_act.html
+#, python-format
+msgid "Für %(day)s zurücklegen"
+msgstr "Put aside for %(day)s"
+
+#: templates/storefront/backplan/_act.html
+msgid "Brot ansehen"
+msgstr "View bread"
+
+#: templates/storefront/backplan/_act.html
+msgid "Zurzeit nicht zum Zurücklegen"
+msgstr "Cannot be put aside right now"
+
+#: templates/storefront/backplan/_home_list.html
+msgid "Morgen aus dem Ofen"
+msgstr "Fresh from the oven tomorrow"
+
+#: templates/storefront/backplan/_home_list.html
+#, python-format
+msgid "%(day)s aus dem Ofen"
+msgstr "Fresh from the oven on %(day)s"
+
+#: templates/storefront/backplan/_home_list.html
+msgid "Zum ganzen Backplan"
+msgstr "See the full baking plan"
+
+#: templates/storefront/backplan/_phone_bar.html
+#, python-format
+msgid "Für %(day)s: ansehen"
+msgstr "For %(day)s: view"
+
+#: templates/storefront/backplan/_phone_bar.html
+msgid "Zurückgelegtes ansehen"
+msgstr "View what is put aside"
+
+#: templates/storefront/backplan/listing.html
+msgid "Brotsorten"
+msgstr "Types of bread"
+
+#: templates/storefront/backplan/listing.html
+#, python-format
+msgid "Woche ab %(day)s"
+msgstr "Week from %(day)s"
+
+#: templates/storefront/backplan/listing.html
+msgid "Der Plan gilt jede Woche."
+msgstr "The plan applies every week."
+
+#: templates/storefront/backplan/listing.html
+msgid "Immer da, ohne Plan"
+msgstr "Always here, no plan needed"
+
+#: templates/storefront/backplan/_days.html
+msgid "nicht mehr möglich"
+msgstr "no longer possible"
+
+#: templates/storefront/backplan/_related.html
+#, python-format
+msgid "%(day)s liegt daneben"
+msgstr "Also there on %(day)s"
+
+#: templates/storefront/backplan/_cart_title.html
+msgid "An keinem Tag gibt es alles"
+msgstr "There is no day with everything"
+
+#: templates/storefront/backplan/_cart_title.html
+#, python-format
+msgid "%(day)s gibt es alles"
+msgstr "%(day)s has everything"
+
+#: templates/storefront/backplan/_cart_week.html
+msgid "Diese Brote backen wir nicht am selben Tag. Nehmen Sie bitte eines heraus oder bestellen Sie zweimal."
+msgstr "We do not bake these breads on the same day. Please remove one or place two orders."
+
+#: templates/storefront/backplan/_menu_rows.html
+msgid "Wann gibt es …?"
+msgstr "When is there …?"
+
+#: templates/storefront/backplan/_cart_title.html
+msgid "Keine Abholzeit frei"
+msgstr "No pickup time free"
+
+#: templates/storefront/backplan/_cart_week.html
+#, python-format
+msgid "%(day)s: Das geht nicht. Bitte wählen Sie einen anderen Tag."
+msgstr "%(day)s: not possible. Please choose another day."
+
+#: templates/storefront/backplan/_cart_week.html
+msgid "Für diese Auswahl ist gerade keine Abholzeit frei. Versuchen Sie es bitte später noch einmal oder rufen Sie uns an."
+msgstr "No pickup time is free for this selection right now. Please try again later or call us."
+
+#: apps/orders/public_views.py
+msgid "Für diesen Tag können wir es nicht mehr zurücklegen. Bitte neu wählen."
+msgstr "We can no longer put it aside for this day. Please choose again."
+
+#: templates/storefront/backplan/_cart_title.html
+msgid "Nicht alles ist noch da"
+msgstr "Not everything is left"
+
+#: templates/storefront/backplan/_cart_week.html
+#, python-format
+msgid "Davon ist nicht mehr genug da: %(names)s. Bitte nehmen Sie es heraus oder verringern Sie die Menge."
+msgstr "Not enough left of: %(names)s. Please remove it or reduce the quantity."
+
+#. FB-34 «Tortenvitrine» — граница строк (в интерфейс не выводится)
+msgid "fb33-stack-anchor-fb34c"
+msgstr "fb33-stack-anchor-fb34c"
+
+#: templates/storefront/vitrine/listing.html
+msgid "Torten"
+msgstr "Cakes"
+
+#: apps/tenants/sitetemplates.py
+msgid "Tortenvitrine"
+msgstr "Cake window"
+
+#: apps/tenants/sitetemplates.py
+msgid "Erst die Gäste, dann die Torte: Pistazie, Rosé und Himbeerrot."
+msgstr "First the guests, then the cake: pistachio, rosé and raspberry red."
+
+#: apps/tenants/sitetemplates.py
+msgid "Gäste und Tag → Torten → Kosten → Laden"
+msgstr "Guests and day → cakes → tasting → shop"
+
+#: apps/catalog/vitrine_page.py
+msgid "Diese Torte bestellen"
+msgstr "Order this cake"
+
+#: templates/storefront/vitrine/_start.html
+#, python-format
+msgid "%(n)s Gäste, eine Torte"
+msgstr "%(n)s guests, one cake"
+
+#: templates/storefront/vitrine/_start.html
+msgid "Ihre Gäste, eine Torte"
+msgstr "Your guests, one cake"
+
+#: templates/storefront/vitrine/_start.html
+msgid "Sagen Sie uns, wie viele kommen. Größe und Preis stehen sofort fest."
+msgstr "Tell us how many are coming. You see size and price straight away."
+
+#: templates/storefront/vitrine/_home_list.html
+msgid "Alle ansehen"
+msgstr "See all"
+
+#: templates/storefront/vitrine/listing.html
+msgid "Anlass"
+msgstr "Occasion"
+
+#: templates/storefront/vitrine/listing.html
+msgid "Außerdem bei uns"
+msgstr "Also in our shop"
+
+#: templates/storefront/vitrine/_idea.html
+msgid "Beschreiben Sie uns Ihre Torte"
+msgstr "Describe your cake to us"
+
+#: templates/storefront/vitrine/_cart_notes.html
+msgid "Das gibt es nicht am selben Tag. Nehmen Sie bitte eines heraus oder bestellen Sie zweimal."
+msgstr "These are not available on the same day. Please take one out or order twice."
+
+#: templates/storefront/vitrine/_start.html
+msgid "Einfach so"
+msgstr "Just because"
+
+#: templates/storefront/vitrine/_idea.html
+msgid "Foto oder Skizze anhängen"
+msgstr "Attach a photo or sketch"
+
+#: templates/storefront/vitrine/listing.html
+#, python-format
+msgid "Für %(day)s"
+msgstr "For %(day)s"
+
+#: templates/storefront/vitrine/listing.html
+#, python-format
+msgid "Für %(n)s Gäste"
+msgstr "For %(n)s guests"
+
+#: templates/storefront/vitrine/listing.html
+#, python-format
+msgid "Für %(n)s, am %(day)s"
+msgstr "For %(n)s, on %(day)s"
+
+#: templates/storefront/vitrine/_say_head.html
+msgid "Ihre Auswahl"
+msgstr "Your choice"
+
+#: templates/storefront/vitrine/_say_bar.html
+msgid "Ihre Auswahl ansehen"
+msgstr "See your choice"
+
+#: templates/storefront/vitrine/_idea.html
+msgid "Ihre eigene Idee"
+msgstr "Your own idea"
+
+#: templates/storefront/vitrine/_form.html
+msgid "Im Preis enthalten."
+msgstr "Included in the price."
+
+#: templates/storefront/vitrine/_home_list.html
+msgid "In der Vitrine"
+msgstr "In the window"
+
+#: templates/storefront/vitrine/_start.html
+msgid "Noch offen"
+msgstr "Not decided yet"
+
+#: templates/storefront/vitrine/listing.html
+msgid "Tag oder Gäste ändern"
+msgstr "Change day or guests"
+
+#: templates/storefront/vitrine/listing.html
+msgid "Tag und Gäste wählen"
+msgstr "Choose day and guests"
+
+#: templates/storefront/vitrine/_start.html
+msgid "Torten ansehen"
+msgstr "See cakes"
+
+#: templates/storefront/vitrine/_start.html
+#, python-format
+msgid "Torten für %(n)s ansehen"
+msgstr "See cakes for %(n)s"
+
+#: templates/storefront/cart.html
+msgid "Wann ist das Fest?"
+msgstr "When is the party?"
+
+#: templates/storefront/vitrine/_start.html
+msgid "Wann?"
+msgstr "When?"
+
+#: templates/storefront/vitrine/_form.html
+msgid "Was soll daraufstehen?"
+msgstr "What should it say?"
+
+#: templates/storefront/vitrine/_start.html
+msgid "Was wird gefeiert?"
+msgstr "What are you celebrating?"
+
+#: templates/storefront/vitrine/listing.html
+msgid "Welche Torte?"
+msgstr "Which cake?"
+
+#: templates/storefront/vitrine/_form.html
+msgid "Zurzeit nicht zu bestellen"
+msgstr "Cannot be ordered at the moment"
+
+#: templates/storefront/vitrine/_card.html
+#, python-format
+msgid "frühestens am %(day)s"
+msgstr "%(day)s at the earliest"
+
+#: templates/storefront/vitrine/_price.html
+#, python-format
+msgid "für %(n)s Gäste"
+msgstr "for %(n)s guests"
+
+#: templates/storefront/vitrine/_price.html
+#, python-format
+msgid "reicht für %(n)s Gäste"
+msgstr "serves %(n)s guests"
+
+#: templates/storefront/vitrine/listing.html
+#, python-format
+msgid "Mindestens einen Tag vorher bestellen"
+msgid_plural "Mindestens %(n)s Tage vorher bestellen"
+msgstr[0] "Order at least one day ahead"
+msgstr[1] "Order at least %(n)s days ahead"
+
+#: templates/storefront/vitrine/_form.html
+#, python-format
+msgid "Der größte verfügbare reicht für %(n)s Gäste. Für mehr nehmen Sie mehrere."
+msgstr "The largest one available serves %(n)s guests. For more, take several."
+
+#: templates/storefront/vitrine/_form.html
+#, python-format
+msgid "Für %(n)s Gäste gibt es gerade keine eigene Größe. Unser Vorschlag: %(m)s Gäste."
+msgstr "There is no size for %(n)s guests at the moment. Our suggestion: %(m)s guests."
+
+#: templates/storefront/vitrine/_days.html
+#, python-format
+msgid "Am %(day)s geht es nicht. Unser Vorschlag: %(next)s."
+msgstr "%(day)s is not possible. Our suggestion: %(next)s."
+
+#: templates/storefront/vitrine/_days.html
+msgid "Der Tag gilt dann für Ihre ganze Auswahl."
+msgstr "The day then applies to everything you have chosen."
+
+#: templates/storefront/vitrine/listing.html
+#, python-format
+msgid "%(n)s bis %(m)s Tage vorher bestellen"
+msgstr "Order %(n)s to %(m)s days ahead"
+
+#. FB-34 «Frühstück» — граница строк (в интерфейс не выводится)
+msgid "fb33-stack-anchor-fb34d"
+msgstr "fb33-stack-anchor-fb34d"
+
+#: templates/storefront/fruehstueck/_allergens.html
+msgid "Allergene: bitte im Café erfragen"
+msgstr "Allergens: please ask in the café"
+
+#: templates/storefront/fruehstueck/_allergens.html
+#, python-format
+msgid "enthält %(list)s"
+msgstr "contains %(list)s"
+
+#: templates/storefront/fruehstueck/_anders.html
+msgid "So oder lieber anders?"
+msgstr "Like this or a bit different?"
+
+#: templates/storefront/fruehstueck/_anders.html
+msgid "Allergene der Extras: bitte im Café erfragen."
+msgstr "Allergens of the options: please ask in the café."
+
+#: templates/storefront/fruehstueck/_anders.html
+msgid "So übernehmen"
+msgstr "Keep it like this"
+
+#: templates/storefront/fruehstueck/_ende.html
+msgid "Handy, falls es später wird"
+msgstr "Mobile number, in case you run late"
+
+#: templates/storefront/fruehstueck/_ende.html
+msgid "E-Mail für die Bestätigung"
+msgstr "Email for the confirmation"
+
+#: templates/storefront/fruehstueck/_ende.html
+msgid "Noch etwas?"
+msgstr "Anything else?"
+
+#: templates/storefront/fruehstueck/_ende.html
+msgid "Anzahlung für den Tisch"
+msgstr "Deposit for the table"
+
+#: templates/storefront/fruehstueck/_ende.html
+msgid "Bezahlt wird im Café"
+msgstr "You pay in the café"
+
+#: templates/storefront/fruehstueck/_ende.html
+msgid "Ihre Auswahl ist ein Wunsch: Das Café sieht sie vorher, bestellt und bezahlt wird vor Ort."
+msgstr "Your choice is a wish: the café sees it beforehand, you order and pay on site."
+
+#: templates/storefront/fruehstueck/_ende.html
+msgid "Etwas ändern oder absagen? Rufen Sie uns bitte an:"
+msgstr "Want to change or cancel? Please call us:"
+
+#: templates/storefront/fruehstueck/_gebucht.html
+msgid "Ihre Auswahl haben wir dem Café mitgegeben. Bestellt und bezahlt wird vor Ort."
+msgstr "We have passed your choice on to the café. You order and pay on site."
+
+#: templates/storefront/fruehstueck/_home_list.html
+msgid "Jeder bekommt seinen Teller"
+msgstr "A plate for everyone"
+
+#: templates/storefront/fruehstueck/_home_list.html
+msgid "In die Mitte kommt, was alle mögen"
+msgstr "What everyone likes goes in the middle"
+
+#: templates/storefront/fruehstueck/_home_list.html
+msgid "Das stellen wir zum Teilen hin. Nachlegen geht vor Ort immer."
+msgstr "We put this out to share. You can always get more on site."
+
+#: templates/storefront/fruehstueck/_home_list.html
+msgid "Alle Preise inkl. MwSt."
+msgstr "All prices incl. VAT"
+
+#: templates/storefront/fruehstueck/_menue.html
+msgid "Nächste freie Morgen"
+msgstr "Next free mornings"
+
+#: templates/storefront/fruehstueck/_menue.html
+msgid "Tisch decken"
+msgstr "Set the table"
+
+#: templates/storefront/fruehstueck/_morgen.html
+msgid "In den nächsten Wochen ist online kein Tisch mehr frei. Rufen Sie uns bitte an."
+msgstr "There is no table left online in the coming weeks. Please call us."
+
+#: templates/storefront/fruehstueck/_morgen.html
+#, python-format
+msgid "%(t)s Uhr"
+msgstr "%(t)s"
+
+#: templates/storefront/fruehstueck/_start.html
+msgid "Für wie viele decken wir?"
+msgstr "How many are we setting for?"
+
+#: templates/storefront/fruehstueck/_start.html
+msgid "Tisch und Frühstück zusammen aussuchen. Bestellt und bezahlt wird im Café."
+msgstr "Choose table and breakfast together. You order and pay in the café."
+
+#: templates/storefront/fruehstueck/_summe.html
+msgid "Wer bekommt was?"
+msgstr "Who gets what?"
+
+#: templates/storefront/fruehstueck/_summe.html
+msgid "Name oder Spitzname, wenn Sie mögen. Nur das Café sieht ihn."
+msgstr "Name or nickname, if you like. Only the café sees it."
+
+#: templates/storefront/fruehstueck/_summe.html
+msgid "bestellt im Café"
+msgstr "orders in the café"
+
+#: templates/storefront/fruehstueck/_summe.html
+msgid "für die Mitte"
+msgstr "for the middle"
+
+#: templates/storefront/fruehstueck/_summe.html
+msgid "zusammen etwa"
+msgstr "about, in total"
+
+#: templates/storefront/fruehstueck/_summe.html
+msgid "Teller ändern"
+msgstr "Change plates"
+
+#: templates/storefront/fruehstueck/_summe.html
+#, python-format
+msgid "Teller %(n)s"
+msgstr "Plate %(n)s"
+
+#: templates/storefront/fruehstueck/_teller.html
+msgid "Auf meinen Tisch"
+msgstr "Put it on my table"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Der Tisch ist gedeckt"
+msgstr "The table is set"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Fast gedeckt"
+msgstr "Almost set"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Tag, Zeit oder Personen ändern"
+msgstr "Change day, time or people"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Wie viele?"
+msgstr "How many?"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Welcher Morgen?"
+msgstr "Which morning?"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Anderer Tag"
+msgstr "Another day"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Ab wann?"
+msgstr "From what time?"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Ihr Tisch"
+msgstr "Your table"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "wählt gerade"
+msgstr "choosing now"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "In der Mitte"
+msgstr "In the middle"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Teller abräumen"
+msgstr "Clear this plate"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Und in die Mitte?"
+msgstr "And in the middle?"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Wer noch nichts hat, bestellt im Café."
+msgstr "Anyone without a plate orders in the café."
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Weiter zur Reservierung"
+msgstr "Continue to the reservation"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "%(name)s ist versorgt"
+msgstr "%(name)s is all set"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "Teller %(n)s ist gedeckt"
+msgstr "Plate %(n)s is set"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "%(name)s hat noch nichts"
+msgstr "%(name)s has nothing yet"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "Teller %(n)s ist noch leer"
+msgstr "Plate %(n)s is still empty"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "Ihr Tisch gehört Ihnen bis %(t)s Uhr."
+msgstr "The table is yours until %(t)s."
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "Teller %(n)s (%(what)s) ist bei %(party)s Personen nicht dabei."
+msgstr "Plate %(n)s (%(what)s) is not included for %(party)s people."
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "Was isst %(name)s?"
+msgstr "What will %(name)s have?"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "Was kommt auf Teller %(n)s?"
+msgstr "What goes on plate %(n)s?"
+
+#: templates/storefront/fruehstueck/_wahl.html
+#, python-format
+msgid "%(n)s Personen oder mehr"
+msgstr "%(n)s people or more"
+
+#: templates/storefront/fruehstueck/_zeile.html
+#, python-format
+msgid "%(what)s in die Mitte"
+msgstr "%(what)s in the middle"
+
+#: templates/storefront/fruehstueck/_zeile.html
+#, python-format
+msgid "%(what)s auf Teller %(n)s"
+msgstr "%(what)s on plate %(n)s"
+
+#: templates/storefront/fruehstueck/tisch.html
+msgid "Das hat nicht geklappt. Ihr Tisch ist noch da, bitte versuchen Sie es noch einmal."
+msgstr "That did not work. Your table is still here, please try again."
+
+#: apps/booking/breakfast_page.py
+msgid "Ein Preis hat sich gerade geändert. Bitte sehen Sie noch einmal über den Tisch."
+msgstr "A price has just changed. Please look over the table once more."
+
+#: apps/booking/breakfast_page.py
+msgid "Ihre Nachricht ist zu lang. Bitte kürzen Sie sie etwas."
+msgstr "Your message is too long. Please shorten it a little."
+
+#: apps/booking/breakfast_page.py
+msgid "Diesen Tag gibt es nicht mehr. Bitte wählen Sie einen anderen."
+msgstr "That day is no longer available. Please choose another."
+
+#: apps/booking/breakfast_page.py
+#, python-format
+msgid "Für mehr als %(n)s Personen decken wir gern auf Anfrage — bitte rufen Sie uns an."
+msgstr "For more than %(n)s people please call us, we will gladly set a table."
+
+#: apps/booking/breakfast_page.py
+msgid "So weit im Voraus nehmen wir noch keine Reservierung an."
+msgstr "We do not take reservations that far ahead yet."
+
+#: apps/booking/breakfast_page.py
+#, python-format
+msgid "Um %(t)s Uhr ist kein Tisch mehr frei. Bitte wählen Sie eine andere Zeit."
+msgstr "No table left at %(t)s. Please choose another time."
+
+#: apps/booking/breakfast_page.py
+#, python-format
+msgid "Teller %(n)s: „%(what)s“ — %(why)s."
+msgstr "Plate %(n)s: “%(what)s” — %(why)s."
+
+#: apps/booking/breakfast_page.py
+#, python-format
+msgid "Teller %(n)s: das Gericht — %(why)s."
+msgstr "Plate %(n)s: the dish — %(why)s."
+
+#: apps/booking/breakfast_page.py
+#, python-format
+msgid "Für die Mitte: „%(what)s“ — %(why)s."
+msgstr "For the middle: “%(what)s” — %(why)s."
+
+#: apps/booking/table_plates.py
+msgid "an diesem Tag nicht auf der Karte"
+msgstr "not on the menu that day"
+
+#: apps/booking/table_plates.py
+msgid "ausverkauft"
+msgstr "sold out"
+
+#: apps/booking/table_plates.py
+msgid "gibt es nicht mehr"
+msgstr "no longer available"
+
+#: apps/booking/table_plates.py
+msgid "eine Auswahl gibt es nicht mehr"
+msgstr "one option is no longer available"
+
+#: apps/booking/public_views.py
+msgid "Einen Moment bitte: Warten Sie eine Minute und laden Sie die Seite neu."
+msgstr "One moment please: wait a minute and reload the page."
+
+#: apps/booking/public_views.py
+msgid "Ihre Reservierung ist schon abgeschickt, die Änderung ist nicht angekommen. Bitte rufen Sie uns an."
+msgstr "Your reservation has already been sent, but the change did not reach us. Please call us."
+
+#: apps/booking/public_views.py
+msgid "Die Anzahlung für diese Zeit hat sich geändert. Bitte prüfen Sie sie noch einmal."
+msgstr "The deposit for this time has changed. Please check it again."
+
+#: apps/tenants/sitetemplates.py
+msgid "Frühstückstisch"
+msgstr "Breakfast table"
+
+#: apps/tenants/sitetemplates.py
+msgid "Der Gast deckt den Tisch: Himmelblau, Weiß und Orange."
+msgstr "The guest sets the table: sky blue, white and orange."
+
+#: apps/tenants/sitetemplates.py
+msgid "Tisch und Morgen → Teller → für die Mitte → Café"
+msgstr "Table and morning → plates → for the middle → café"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "%(n)s Teller"
+msgid_plural "%(n)s Teller"
+msgstr[0] "%(n)s plate"
+msgstr[1] "%(n)s plates"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "%(n)s für die Mitte"
+msgid_plural "%(n)s für die Mitte"
+msgstr[0] "%(n)s for the middle"
+msgstr[1] "%(n)s for the middle"
+
+#: templates/storefront/fruehstueck/_anders.html
+#, python-format
+msgid "bis zu %(n)s"
+msgstr "up to %(n)s"
+
+#: templates/storefront/fruehstueck/tisch.html
+msgid "Ihr angefangener Tisch ist gerade nicht geladen worden."
+msgstr "The table you started could not be loaded just now."
+
+#: templates/storefront/fruehstueck/tisch.html
+msgid "Noch einmal laden"
+msgstr "Load again"
+
+#: apps/booking/breakfast_page.py
+msgid "Sie haben einen anderen Tag eingetragen. Bitte prüfen Sie Tag und Uhrzeit."
+msgstr "You entered a different day. Please check the day and time."
+
+#: apps/booking/breakfast_page.py
+msgid "Dieses Gericht gibt es nicht mehr. Bitte wählen Sie ein anderes."
+msgstr "This dish is no longer available. Please choose another one."
+
+#: apps/booking/breakfast_page.py
+msgid "Wie viele kommen genau? Bitte wählen Sie die Zahl."
+msgstr "How many are coming exactly? Please choose the number."
+
+#: apps/booking/breakfast_page.py
+msgid "Bitte tragen Sie erst einen Tag ein."
+msgstr "Please enter a day first."
+
+#: apps/booking/breakfast_page.py
+msgid "Alle Teller sind schon gedeckt. Wählen Sie den Teller, den Sie tauschen möchten."
+msgstr "All plates are already set. Choose the plate you want to swap."
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Diese Reservierung haben Sie schon abgeschickt."
+msgstr "You have already sent this reservation."
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Zur Reservierung"
+msgstr "Go to the reservation"
+
+#: templates/storefront/fruehstueck/tisch.html
+msgid "Der Tisch wird noch aktualisiert. Bitte tippen Sie gleich noch einmal."
+msgstr "The table is still updating. Please tap again in a moment."
+
+#: templates/storefront/fruehstueck/tisch.html
+msgid "Neu anfangen"
+msgstr "Start over"
+
+#: apps/booking/breakfast_page.py
+msgid "So viele Sonderwünsche passen nicht in eine Nachricht. Bitte rufen Sie uns an."
+msgstr "That many special requests do not fit into one message. Please call us."
+
+#. FB-34 «Wohnzimmer» — граница строк (в интерфейс не выводится)
+msgid "fb33-stack-anchor-fb34e"
+msgstr "fb33-stack-anchor-fb34e"
+
+#: apps/tenants/sitetemplates.py
+msgid "Wohnzimmer"
+msgstr "Living room"
+
+#: apps/tenants/sitetemplates.py
+msgid "Der Gast sucht sich eine Ecke aus: Leinen, Weiß und Olive."
+msgstr "Guests choose their corner: linen, white and olive."
+
+#: apps/tenants/sitetemplates.py
+msgid "Ecke aussuchen → heute frei → Karte → Abende → Haus"
+msgstr "Choose a corner → free today → menu → evenings → the house"
+
+#: templates/booking/resource_page.html
+msgid "Wofür sich der Platz eignet und wofür nicht. Beschreibung und Foto zeigt das Design „Wohnzimmer“."
+msgstr "What the spot is good for and what not. The “Living room” design shows the description and photo."
+
+#: apps/booking/views_resources.py
+#, python-format
+msgid "Bitte kürzen Sie die Beschreibung: höchstens %(n)s Zeichen."
+msgstr "Please shorten the description: at most %(n)s characters."
+
+#: apps/booking/views_resources.py
+msgid "Das Foto wurde nicht gespeichert: Bitte ein Bild (JPG, PNG, WebP) hochladen."
+msgstr "The photo was not saved: please upload an image (JPG, PNG, WebP)."
+
+#: templates/storefront/wohnzimmer/_abend_gross.html
+msgid "dieser Termin"
+msgstr "this date"
+
+#: templates/storefront/wohnzimmer/_abend_gross.html
+msgid "Zum Abend"
+msgstr "See this evening"
+
+#: templates/storefront/wohnzimmer/_abend_gross.html
+msgid "Alle Abende"
+msgstr "All evenings"
+
+#: templates/storefront/wohnzimmer/_ecken.html
+msgid "Alle Ecken"
+msgstr "All corners"
+
+#: templates/storefront/wohnzimmer/_ecken.html
+msgid "Zurzeit nicht online buchbar."
+msgstr "Currently not bookable online."
+
+#: templates/storefront/wohnzimmer/_ecken.html
+msgid "In den nächsten Wochen online nicht frei."
+msgstr "Not available online in the coming weeks."
+
+#: templates/storefront/wohnzimmer/_ecken.html
+msgid "Diese Ecke reservieren"
+msgstr "Reserve this corner"
+
+#: templates/storefront/wohnzimmer/_ecken.html
+#, python-format
+msgid "%(a)s bis %(b)s Personen"
+msgstr "%(a)s to %(b)s people"
+
+#: templates/storefront/wohnzimmer/_ecken.html
+#, python-format
+msgid "%(n)s Platz"
+msgid_plural "%(n)s Plätze"
+msgstr[0] "%(n)s seat"
+msgstr[1] "%(n)s seats"
+
+#: templates/storefront/wohnzimmer/_eintritt.html
+msgid "Eintritt frei"
+msgstr "Free entry"
+
+#: templates/storefront/wohnzimmer/_heute.html
+msgid "Für heute ist online nichts mehr frei."
+msgstr "Nothing is left online for today."
+
+#: templates/storefront/wohnzimmer/_heute.html
+#, python-format
+msgid "Heute, %(day)s"
+msgstr "Today, %(day)s"
+
+#: templates/storefront/wohnzimmer/_heute.html
+#, python-format
+msgid "Betriebsferien bis %(d)s."
+msgstr "Closed for holidays until %(d)s."
+
+#: templates/storefront/wohnzimmer/_heute.html
+#, python-format
+msgid "Offen bis %(t)s Uhr."
+msgstr "Open until %(t)s."
+
+#: templates/storefront/wohnzimmer/_heute.html
+#, python-format
+msgid "Gerade geschlossen, wieder offen: %(d)s, %(t)s Uhr."
+msgstr "Closed right now, open again: %(d)s, %(t)s."
+
+#: templates/storefront/wohnzimmer/_heute_platz.html
+msgid "Die freien Zeiten konnten nicht geladen werden."
+msgstr "The free times could not be loaded."
+
+#: templates/storefront/wohnzimmer/_heute_platz.html
+msgid "Ecke reservieren"
+msgstr "Reserve a corner"
+
+#: templates/storefront/wohnzimmer/_home_list.html
+msgid "Was haben Sie vor?"
+msgstr "What are you planning?"
+
+#: templates/storefront/wohnzimmer/_home_list.html
+msgid "Aus der Karte"
+msgstr "From the menu"
+
+#: templates/storefront/wohnzimmer/_menue.html
+msgid "Wo ist was?"
+msgstr "What is where?"
+
+#: templates/storefront/wohnzimmer/_menue.html
+msgid "Alle Ecken ansehen"
+msgstr "See all corners"
+
+#: templates/storefront/wohnzimmer/_start.html
+msgid "Wo möchten Sie sitzen?"
+msgstr "Where would you like to sit?"
+
+#: templates/storefront/wohnzimmer/_start.html
+msgid "Suchen Sie sich eine Ecke aus. Das Reservieren geht ohne Konto."
+msgstr "Pick a corner. You can reserve without an account."
+
+#: templates/storefront/wohnzimmer/_uebersicht.html
+msgid "Nach Bereichen geordnet, keine maßstäbliche Zeichnung."
+msgstr "Sorted by area, not drawn to scale."
+
+#: templates/storefront/wohnzimmer/_wahl.html
+msgid "kein Tag frei"
+msgstr "no day free"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+msgid "Welche Ecke?"
+msgstr "Which corner?"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+msgid "bitte wählen"
+msgstr "please choose"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+msgid "egal, wo Platz ist"
+msgstr "anywhere with space"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+msgid "Zeiten zeigen"
+msgstr "Show times"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+msgid "Das würde passen:"
+msgstr "These would fit:"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+#, python-format
+msgid "Um wie viel Uhr am %(day)s?"
+msgstr "What time on %(day)s?"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+#, python-format
+msgid "Anzahlung %(p)s €"
+msgstr "Deposit €%(p)s"
+
+#: templates/storefront/wohnzimmer/abende.html
+msgid "Und danach"
+msgstr "And after that"
+
+#: templates/storefront/wohnzimmer/abende.html
+msgid "Eine Ecke nur für Sie"
+msgstr "A corner just for you"
+
+#: templates/storefront/wohnzimmer/abende.html
+msgid "Tag, Uhrzeit und Platz aussuchen. Das Reservieren geht ohne Konto."
+msgstr "Choose the day, time and seat. You can reserve without an account."
+
+#: templates/storefront/wohnzimmer/karte.html
+msgid "Noch keinen Platz im Kopf?"
+msgstr "No seat in mind yet?"
+
+#: templates/storefront/wohnzimmer/karte.html
+msgid "Ecke aussuchen"
+msgstr "Choose a corner"
+
+#: templates/storefront/wohnzimmer/tisch.html
+msgid "Jede Ecke ist ein bisschen anders"
+msgstr "Every corner is a little different"
+
+#: templates/storefront/wohnzimmer/tisch.html
+msgid "Suchen Sie sich aus, wo Sie sitzen möchten. Das Reservieren geht ohne Konto."
+msgstr "Choose where you would like to sit. You can reserve without an account."
+
+#: templates/storefront/wohnzimmer/tisch.html
+msgid "Die Zeiten konnten nicht geladen werden. Bitte versuchen Sie es noch einmal."
+msgstr "The times could not be loaded. Please try again."
+
+#: templates/storefront/wohnzimmer/tisch.html
+#, python-format
+msgid "Alle Plätze bei %(name)s: Ecke ansehen, Tag und Uhrzeit wählen, ohne Konto reservieren."
+msgstr "All seats at %(name)s: see the corners, choose day and time, reserve without an account."
+
+#: apps/booking/corner_page.py
+#, python-format
+msgid "Wir sind %(gaeste)s, kommen am %(tag)s und sitzen gern hier: %(ecke)s."
+msgstr "We are %(gaeste)s, coming on %(tag)s, and would like to sit here: %(ecke)s."
+
+#: apps/booking/corner_page.py
+#, python-format
+msgid "„%(name)s“ hat %(n)s Plätze, Sie sind %(party)s."
+msgstr "“%(name)s” has %(n)s seats, there are %(party)s of you."
+
+#: apps/booking/corner_page.py
+#, python-format
+msgid "„%(name)s“ reservieren wir online ab %(n)s Personen."
+msgstr "“%(name)s” can be reserved online for %(n)s people or more."
+
+#: apps/booking/corner_page.py
+msgid "Diese Ecke ist nicht mehr online buchbar. Bitte wählen Sie eine andere."
+msgstr "This corner can no longer be booked online. Please choose another one."
+
+#: apps/booking/corner_page.py
+msgid "In den nächsten Wochen ist hier online nichts mehr frei. Rufen Sie uns bitte an."
+msgstr "Nothing is free here online in the coming weeks. Please call us."
+
+#: apps/booking/corner_page.py
+msgid "Ihre Auswahl hat sich geändert. Bitte prüfen Sie die Zeiten noch einmal."
+msgstr "Your choice has changed. Please check the times again."
+
+#: apps/booking/corner_page.py
+#, python-format
+msgid "Online reservieren wir bis %(n)s Personen. Für mehr rufen Sie uns bitte an."
+msgstr "Online we take reservations for up to %(n)s people. For more, please call us."
+
+#: apps/booking/corner_page.py
+msgid "An diesem Tag ist hier nichts mehr frei. Bitte wählen Sie einen anderen."
+msgstr "Nothing is free here on this day. Please choose another one."
+
+#: apps/booking/corner_page.py
+#, python-format
+msgid "Um %(t)s Uhr ist hier nichts mehr frei. Bitte wählen Sie eine andere Zeit."
+msgstr "Nothing is free here at %(t)s. Please choose another time."
+
+#: apps/booking/corner_page.py
+msgid "Drinnen"
+msgstr "Inside"
+
+#: apps/booking/corner_page.py
+msgid "Draußen"
+msgstr "Outside"
+
+#: apps/booking/corner_page.py
+msgid "Terrasse"
+msgstr "Terrace"
+
+#: apps/booking/corner_page.py
+msgid "Garten"
+msgstr "Garden"
+
+#: templates/storefront/wohnzimmer/_heute.html
+msgid "Zurzeit geschlossen."
+msgstr "Closed at the moment."
+
+#: templates/storefront/wohnzimmer/_heute.html
+#, python-format
+msgid "So viele Ecken sind für %(n)s Person noch frei:"
+msgid_plural "So viele Ecken sind für %(n)s Personen noch frei:"
+msgstr[0] "Corners still free for %(n)s person:"
+msgstr[1] "Corners still free for %(n)s people:"
+
+#: apps/booking/corner_page.py
+msgid "Noch nicht reserviert. Bitte prüfen Sie Ihre Angaben und tippen Sie auf „Ecke reservieren“."
+msgstr "Not reserved yet. Please check your details and tap “Reserve a corner”."
+
+#: apps/booking/corner_page.py
+msgid "An diesem Tag ist hier keine Reservierung möglich. Bitte wählen Sie einen anderen."
+msgstr "No reservations are possible here on this day. Please choose another one."
 
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"

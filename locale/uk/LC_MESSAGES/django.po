@@ -30378,6 +30378,9 @@ msgstr "Видалити це бронювання?"
 msgid "Dieser Frühbucherpreis ist abgelaufen."
 msgstr "Термін цієї ранньої ціни минув."
 
+msgid "Die Karten haben sich geändert. Bitte wählen Sie neu."
+msgstr "Квитки змінилися. Виберіть, будь ласка, ще раз."
+
 msgid "Eine bezahlte Buchung braucht einen Betrag."
 msgstr "Оплачене бронювання повинно мати суму."
 
@@ -42612,6 +42615,1039 @@ msgstr "До зустрічі!"
 #, python-format
 msgid "„%(item)s“ ist heute ausverkauft."
 msgstr "«%(item)s» сьогодні розпродано."
+
+#. FB-34 «Backplan» — граница строк (в интерфейс не выводится)
+msgid "fb33-stack-anchor-fb34b"
+msgstr "fb33-stack-anchor-fb34b"
+
+#: apps/tenants/sitetemplates.py
+msgid "Backplan"
+msgstr "План випічки"
+
+#: apps/tenants/sitetemplates.py
+msgid "Brot und Tag auf einen Blick: Mehlweiß, Mohnrot und Roggengrün."
+msgstr "Хліб і день одним поглядом: борошняний білий, маковий червоний і житній зелений."
+
+#: apps/tenants/sitetemplates.py
+msgid "Brot des Tages → Woche → morgen → Laden"
+msgstr "Хліб дня → тиждень → завтра → магазин"
+
+#: templates/storefront/backplan/_day.html
+msgid "zu"
+msgstr "зачин."
+
+#: apps/catalog/backplan_page.py
+msgid "und"
+msgstr "і"
+
+#: templates/storefront/backplan/_week.html
+msgid "Brot"
+msgstr "Хліб"
+
+#: templates/storefront/backplan/_start.html
+msgid "Wann gibt es was?"
+msgstr "Коли що печуть?"
+
+#: templates/storefront/backplan/_start.html
+#, python-format
+msgid "%(day)s gibt es %(bread)s"
+msgstr "%(day)s: %(bread)s"
+
+#: templates/storefront/backplan/_start.html
+msgid "Jedes Brot hat seine Tage. Suchen Sie Ihres, wir legen es zurück."
+msgstr "У кожного хліба свої дні. Знайдіть свій, ми його відкладемо."
+
+#: templates/storefront/backplan/_start.html
+msgid "Jedes Brot hat seine Tage."
+msgstr "У кожного хліба свої дні."
+
+#: templates/storefront/backplan/_start.html
+#, python-format
+msgid "Gebacken: %(days)s"
+msgstr "Печуть: %(days)s"
+
+#: templates/storefront/backplan/_act.html
+msgid "Für heute zurücklegen"
+msgstr "Відкласти на сьогодні"
+
+#: templates/storefront/backplan/_act.html
+#, python-format
+msgid "Für %(day)s zurücklegen"
+msgstr "Відкласти: %(day)s"
+
+#: templates/storefront/backplan/_act.html
+msgid "Brot ansehen"
+msgstr "Переглянути хліб"
+
+#: templates/storefront/backplan/_act.html
+msgid "Zurzeit nicht zum Zurücklegen"
+msgstr "Зараз відкласти не можна"
+
+#: templates/storefront/backplan/_home_list.html
+msgid "Morgen aus dem Ofen"
+msgstr "Завтра з печі"
+
+#: templates/storefront/backplan/_home_list.html
+#, python-format
+msgid "%(day)s aus dem Ofen"
+msgstr "%(day)s: з печі"
+
+#: templates/storefront/backplan/_home_list.html
+msgid "Zum ganzen Backplan"
+msgstr "Весь план випічки"
+
+#: templates/storefront/backplan/_phone_bar.html
+#, python-format
+msgid "Für %(day)s: ansehen"
+msgstr "%(day)s: переглянути"
+
+#: templates/storefront/backplan/_phone_bar.html
+msgid "Zurückgelegtes ansehen"
+msgstr "Переглянути відкладене"
+
+#: templates/storefront/backplan/listing.html
+msgid "Brotsorten"
+msgstr "Види хліба"
+
+#: templates/storefront/backplan/listing.html
+#, python-format
+msgid "Woche ab %(day)s"
+msgstr "Тиждень: %(day)s і далі"
+
+#: templates/storefront/backplan/listing.html
+msgid "Der Plan gilt jede Woche."
+msgstr "План діє щотижня."
+
+#: templates/storefront/backplan/listing.html
+msgid "Immer da, ohne Plan"
+msgstr "Є завжди, без плану"
+
+#: templates/storefront/backplan/_days.html
+msgid "nicht mehr möglich"
+msgstr "вже не можна"
+
+#: templates/storefront/backplan/_related.html
+#, python-format
+msgid "%(day)s liegt daneben"
+msgstr "%(day)s: лежить поруч"
+
+#: templates/storefront/backplan/_cart_title.html
+msgid "An keinem Tag gibt es alles"
+msgstr "Немає дня, коли є все"
+
+#: templates/storefront/backplan/_cart_title.html
+#, python-format
+msgid "%(day)s gibt es alles"
+msgstr "%(day)s: є все"
+
+#: templates/storefront/backplan/_cart_week.html
+msgid "Diese Brote backen wir nicht am selben Tag. Nehmen Sie bitte eines heraus oder bestellen Sie zweimal."
+msgstr "Ці хліби ми печемо в різні дні. Приберіть один або зробіть два замовлення."
+
+#: templates/storefront/backplan/_menu_rows.html
+msgid "Wann gibt es …?"
+msgstr "Коли печуть …?"
+
+#: templates/storefront/backplan/_cart_title.html
+msgid "Keine Abholzeit frei"
+msgstr "Немає вільного часу"
+
+#: templates/storefront/backplan/_cart_week.html
+#, python-format
+msgid "%(day)s: Das geht nicht. Bitte wählen Sie einen anderen Tag."
+msgstr "%(day)s: не вийде. Виберіть, будь ласка, інший день."
+
+#: templates/storefront/backplan/_cart_week.html
+msgid "Für diese Auswahl ist gerade keine Abholzeit frei. Versuchen Sie es bitte später noch einmal oder rufen Sie uns an."
+msgstr "Для цього набору зараз немає вільного часу. Спробуйте пізніше або зателефонуйте нам."
+
+#: apps/orders/public_views.py
+msgid "Für diesen Tag können wir es nicht mehr zurücklegen. Bitte neu wählen."
+msgstr "На цей день уже не відкласти. Виберіть знову."
+
+#: templates/storefront/backplan/_cart_title.html
+msgid "Nicht alles ist noch da"
+msgstr "Не все ще є"
+
+#: templates/storefront/backplan/_cart_week.html
+#, python-format
+msgid "Davon ist nicht mehr genug da: %(names)s. Bitte nehmen Sie es heraus oder verringern Sie die Menge."
+msgstr "Не вистачає: %(names)s. Приберіть або зменшіть кількість."
+
+#. FB-34 «Tortenvitrine» — граница строк (в интерфейс не выводится)
+msgid "fb33-stack-anchor-fb34c"
+msgstr "fb33-stack-anchor-fb34c"
+
+#: templates/storefront/vitrine/listing.html
+msgid "Torten"
+msgstr "Торти"
+
+#: apps/tenants/sitetemplates.py
+msgid "Tortenvitrine"
+msgstr "Вітрина тортів"
+
+#: apps/tenants/sitetemplates.py
+msgid "Erst die Gäste, dann die Torte: Pistazie, Rosé und Himbeerrot."
+msgstr "Спочатку гості, потім торт: фісташковий, рожевий і малиновий."
+
+#: apps/tenants/sitetemplates.py
+msgid "Gäste und Tag → Torten → Kosten → Laden"
+msgstr "Гості й день → торти → дегустація → крамниця"
+
+#: apps/catalog/vitrine_page.py
+msgid "Diese Torte bestellen"
+msgstr "Замовити цей торт"
+
+#: templates/storefront/vitrine/_start.html
+#, python-format
+msgid "%(n)s Gäste, eine Torte"
+msgstr "Гостей — %(n)s, торт — один"
+
+#: templates/storefront/vitrine/_start.html
+msgid "Ihre Gäste, eine Torte"
+msgstr "Ваші гості та один торт"
+
+#: templates/storefront/vitrine/_start.html
+msgid "Sagen Sie uns, wie viele kommen. Größe und Preis stehen sofort fest."
+msgstr "Скажіть, скільки прийде гостей. Розмір і ціну видно одразу."
+
+#: templates/storefront/vitrine/_home_list.html
+msgid "Alle ansehen"
+msgstr "Дивитися всі"
+
+#: templates/storefront/vitrine/listing.html
+msgid "Anlass"
+msgstr "Привід"
+
+#: templates/storefront/vitrine/listing.html
+msgid "Außerdem bei uns"
+msgstr "Ще в нас є"
+
+#: templates/storefront/vitrine/_idea.html
+msgid "Beschreiben Sie uns Ihre Torte"
+msgstr "Опишіть нам свій торт"
+
+#: templates/storefront/vitrine/_cart_notes.html
+msgid "Das gibt es nicht am selben Tag. Nehmen Sie bitte eines heraus oder bestellen Sie zweimal."
+msgstr "В один день цього не буває. Приберіть, будь ласка, щось одне або зробіть два замовлення."
+
+#: templates/storefront/vitrine/_start.html
+msgid "Einfach so"
+msgstr "Просто так"
+
+#: templates/storefront/vitrine/_idea.html
+msgid "Foto oder Skizze anhängen"
+msgstr "Додайте фото або ескіз"
+
+#: templates/storefront/vitrine/listing.html
+#, python-format
+msgid "Für %(day)s"
+msgstr "На %(day)s"
+
+#: templates/storefront/vitrine/listing.html
+#, python-format
+msgid "Für %(n)s Gäste"
+msgstr "На %(n)s гостей"
+
+#: templates/storefront/vitrine/listing.html
+#, python-format
+msgid "Für %(n)s, am %(day)s"
+msgstr "На %(n)s гостей, %(day)s"
+
+#: templates/storefront/vitrine/_say_head.html
+msgid "Ihre Auswahl"
+msgstr "Ваш вибір"
+
+#: templates/storefront/vitrine/_say_bar.html
+msgid "Ihre Auswahl ansehen"
+msgstr "Переглянути ваш вибір"
+
+#: templates/storefront/vitrine/_idea.html
+msgid "Ihre eigene Idee"
+msgstr "Ваша ідея"
+
+#: templates/storefront/vitrine/_form.html
+msgid "Im Preis enthalten."
+msgstr "Входить у ціну."
+
+#: templates/storefront/vitrine/_home_list.html
+msgid "In der Vitrine"
+msgstr "На вітрині"
+
+#: templates/storefront/vitrine/_start.html
+msgid "Noch offen"
+msgstr "Ще не вирішено"
+
+#: templates/storefront/vitrine/listing.html
+msgid "Tag oder Gäste ändern"
+msgstr "Змінити день або кількість гостей"
+
+#: templates/storefront/vitrine/listing.html
+msgid "Tag und Gäste wählen"
+msgstr "Вибрати день і кількість гостей"
+
+#: templates/storefront/vitrine/_start.html
+msgid "Torten ansehen"
+msgstr "Переглянути торти"
+
+#: templates/storefront/vitrine/_start.html
+#, python-format
+msgid "Torten für %(n)s ansehen"
+msgstr "Торти на %(n)s гостей"
+
+#: templates/storefront/cart.html
+msgid "Wann ist das Fest?"
+msgstr "Коли свято?"
+
+#: templates/storefront/vitrine/_start.html
+msgid "Wann?"
+msgstr "Коли?"
+
+#: templates/storefront/vitrine/_form.html
+msgid "Was soll daraufstehen?"
+msgstr "Що написати на торті?"
+
+#: templates/storefront/vitrine/_start.html
+msgid "Was wird gefeiert?"
+msgstr "Що святкуємо?"
+
+#: templates/storefront/vitrine/listing.html
+msgid "Welche Torte?"
+msgstr "Який торт?"
+
+#: templates/storefront/vitrine/_form.html
+msgid "Zurzeit nicht zu bestellen"
+msgstr "Зараз замовити не можна"
+
+#: templates/storefront/vitrine/_card.html
+#, python-format
+msgid "frühestens am %(day)s"
+msgstr "не раніше %(day)s"
+
+#: templates/storefront/vitrine/_price.html
+#, python-format
+msgid "für %(n)s Gäste"
+msgstr "на %(n)s гостей"
+
+#: templates/storefront/vitrine/_price.html
+#, python-format
+msgid "reicht für %(n)s Gäste"
+msgstr "вистачить на %(n)s гостей"
+
+#: templates/storefront/vitrine/listing.html
+#, python-format
+msgid "Mindestens einen Tag vorher bestellen"
+msgid_plural "Mindestens %(n)s Tage vorher bestellen"
+msgstr[0] "Замовляйте щонайменше за %(n)s день"
+msgstr[1] "Замовляйте щонайменше за %(n)s дні"
+msgstr[2] "Замовляйте щонайменше за %(n)s днів"
+msgstr[3] "Замовляйте щонайменше за %(n)s днів"
+
+#: templates/storefront/vitrine/_form.html
+#, python-format
+msgid "Der größte verfügbare reicht für %(n)s Gäste. Für mehr nehmen Sie mehrere."
+msgstr "Найбільшого з доступних вистачить на %(n)s гостей. Якщо буде більше — візьміть кілька."
+
+#: templates/storefront/vitrine/_form.html
+#, python-format
+msgid "Für %(n)s Gäste gibt es gerade keine eigene Größe. Unser Vorschlag: %(m)s Gäste."
+msgstr "Розміру на %(n)s гостей зараз немає. Пропонуємо на %(m)s гостей."
+
+#: templates/storefront/vitrine/_days.html
+#, python-format
+msgid "Am %(day)s geht es nicht. Unser Vorschlag: %(next)s."
+msgstr "%(day)s не вийде. Пропонуємо: %(next)s."
+
+#: templates/storefront/vitrine/_days.html
+msgid "Der Tag gilt dann für Ihre ganze Auswahl."
+msgstr "Тоді цей день буде для всього, що ви вибрали."
+
+#: templates/storefront/vitrine/listing.html
+#, python-format
+msgid "%(n)s bis %(m)s Tage vorher bestellen"
+msgstr "Замовляйте за %(n)s–%(m)s днів"
+
+#. FB-34 «Frühstück» — граница строк (в интерфейс не выводится)
+msgid "fb33-stack-anchor-fb34d"
+msgstr "fb33-stack-anchor-fb34d"
+
+#: templates/storefront/fruehstueck/_allergens.html
+msgid "Allergene: bitte im Café erfragen"
+msgstr "Алергени: запитайте в кафе"
+
+#: templates/storefront/fruehstueck/_allergens.html
+#, python-format
+msgid "enthält %(list)s"
+msgstr "містить: %(list)s"
+
+#: templates/storefront/fruehstueck/_anders.html
+msgid "So oder lieber anders?"
+msgstr "Так чи інакше?"
+
+#: templates/storefront/fruehstueck/_anders.html
+msgid "Allergene der Extras: bitte im Café erfragen."
+msgstr "Алергени в додатках: запитайте в кафе."
+
+#: templates/storefront/fruehstueck/_anders.html
+msgid "So übernehmen"
+msgstr "Залишити так"
+
+#: templates/storefront/fruehstueck/_ende.html
+msgid "Handy, falls es später wird"
+msgstr "Мобільний, якщо затримаєтеся"
+
+#: templates/storefront/fruehstueck/_ende.html
+msgid "E-Mail für die Bestätigung"
+msgstr "E-mail для підтвердження"
+
+#: templates/storefront/fruehstueck/_ende.html
+msgid "Noch etwas?"
+msgstr "Ще щось?"
+
+#: templates/storefront/fruehstueck/_ende.html
+msgid "Anzahlung für den Tisch"
+msgstr "Передоплата за стіл"
+
+#: templates/storefront/fruehstueck/_ende.html
+msgid "Bezahlt wird im Café"
+msgstr "Оплата в кафе"
+
+#: templates/storefront/fruehstueck/_ende.html
+msgid "Ihre Auswahl ist ein Wunsch: Das Café sieht sie vorher, bestellt und bezahlt wird vor Ort."
+msgstr "Ваш вибір — побажання: кафе побачить його заздалегідь, замовлення й оплата на місці."
+
+#: templates/storefront/fruehstueck/_ende.html
+msgid "Etwas ändern oder absagen? Rufen Sie uns bitte an:"
+msgstr "Змінити чи скасувати? Зателефонуйте нам:"
+
+#: templates/storefront/fruehstueck/_gebucht.html
+msgid "Ihre Auswahl haben wir dem Café mitgegeben. Bestellt und bezahlt wird vor Ort."
+msgstr "Ваш вибір ми передали кафе. Замовлення й оплата на місці."
+
+#: templates/storefront/fruehstueck/_home_list.html
+msgid "Jeder bekommt seinen Teller"
+msgstr "Кожному — своя тарілка"
+
+#: templates/storefront/fruehstueck/_home_list.html
+msgid "In die Mitte kommt, was alle mögen"
+msgstr "У середину — те, що люблять усі"
+
+#: templates/storefront/fruehstueck/_home_list.html
+msgid "Das stellen wir zum Teilen hin. Nachlegen geht vor Ort immer."
+msgstr "Це ми ставимо на всіх. Додати на місці можна завжди."
+
+#: templates/storefront/fruehstueck/_home_list.html
+msgid "Alle Preise inkl. MwSt."
+msgstr "Усі ціни з ПДВ"
+
+#: templates/storefront/fruehstueck/_menue.html
+msgid "Nächste freie Morgen"
+msgstr "Найближчі вільні ранки"
+
+#: templates/storefront/fruehstueck/_menue.html
+msgid "Tisch decken"
+msgstr "Накрити стіл"
+
+#: templates/storefront/fruehstueck/_morgen.html
+msgid "In den nächsten Wochen ist online kein Tisch mehr frei. Rufen Sie uns bitte an."
+msgstr "Найближчими тижнями онлайн вільних столів немає. Зателефонуйте нам."
+
+#: templates/storefront/fruehstueck/_morgen.html
+#, python-format
+msgid "%(t)s Uhr"
+msgstr "%(t)s"
+
+#: templates/storefront/fruehstueck/_start.html
+msgid "Für wie viele decken wir?"
+msgstr "На скількох накриваємо?"
+
+#: templates/storefront/fruehstueck/_start.html
+msgid "Tisch und Frühstück zusammen aussuchen. Bestellt und bezahlt wird im Café."
+msgstr "Виберіть стіл і сніданок разом. Замовлення й оплата — в кафе."
+
+#: templates/storefront/fruehstueck/_summe.html
+msgid "Wer bekommt was?"
+msgstr "Кому що?"
+
+#: templates/storefront/fruehstueck/_summe.html
+msgid "Name oder Spitzname, wenn Sie mögen. Nur das Café sieht ihn."
+msgstr "Ім'я або прізвисько, якщо хочете. Його бачить лише кафе."
+
+#: templates/storefront/fruehstueck/_summe.html
+msgid "bestellt im Café"
+msgstr "замовить у кафе"
+
+#: templates/storefront/fruehstueck/_summe.html
+msgid "für die Mitte"
+msgstr "у середину"
+
+#: templates/storefront/fruehstueck/_summe.html
+msgid "zusammen etwa"
+msgstr "разом близько"
+
+#: templates/storefront/fruehstueck/_summe.html
+msgid "Teller ändern"
+msgstr "Змінити тарілки"
+
+#: templates/storefront/fruehstueck/_summe.html
+#, python-format
+msgid "Teller %(n)s"
+msgstr "Тарілка %(n)s"
+
+#: templates/storefront/fruehstueck/_teller.html
+msgid "Auf meinen Tisch"
+msgstr "На мій стіл"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Der Tisch ist gedeckt"
+msgstr "Стіл накрито"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Fast gedeckt"
+msgstr "Майже накрито"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Tag, Zeit oder Personen ändern"
+msgstr "Змінити день, час або кількість гостей"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Wie viele?"
+msgstr "Скільки вас?"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Welcher Morgen?"
+msgstr "Який ранок?"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Anderer Tag"
+msgstr "Інший день"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Ab wann?"
+msgstr "З котрої години?"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Ihr Tisch"
+msgstr "Ваш стіл"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "wählt gerade"
+msgstr "зараз вибирає"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "In der Mitte"
+msgstr "Посередині"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Teller abräumen"
+msgstr "Прибрати тарілку"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Und in die Mitte?"
+msgstr "А в середину?"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Wer noch nichts hat, bestellt im Café."
+msgstr "Хто ще не вибрав, замовить у кафе."
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Weiter zur Reservierung"
+msgstr "Далі до бронювання"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "%(name)s ist versorgt"
+msgstr "%(name)s: тарілка готова"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "Teller %(n)s ist gedeckt"
+msgstr "Тарілка %(n)s готова"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "%(name)s hat noch nichts"
+msgstr "%(name)s: поки порожньо"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "Teller %(n)s ist noch leer"
+msgstr "Тарілка %(n)s ще порожня"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "Ihr Tisch gehört Ihnen bis %(t)s Uhr."
+msgstr "Стіл ваш до %(t)s."
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "Teller %(n)s (%(what)s) ist bei %(party)s Personen nicht dabei."
+msgstr "Тарілка %(n)s (%(what)s) не входить: гостей %(party)s."
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "Was isst %(name)s?"
+msgstr "%(name)s: що на сніданок?"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "Was kommt auf Teller %(n)s?"
+msgstr "Що покласти на тарілку %(n)s?"
+
+#: templates/storefront/fruehstueck/_wahl.html
+#, python-format
+msgid "%(n)s Personen oder mehr"
+msgstr "%(n)s осіб або більше"
+
+#: templates/storefront/fruehstueck/_zeile.html
+#, python-format
+msgid "%(what)s in die Mitte"
+msgstr "%(what)s — у середину"
+
+#: templates/storefront/fruehstueck/_zeile.html
+#, python-format
+msgid "%(what)s auf Teller %(n)s"
+msgstr "%(what)s — на тарілку %(n)s"
+
+#: templates/storefront/fruehstueck/tisch.html
+msgid "Das hat nicht geklappt. Ihr Tisch ist noch da, bitte versuchen Sie es noch einmal."
+msgstr "Не вийшло. Ваш стіл на місці, спробуйте ще раз."
+
+#: apps/booking/breakfast_page.py
+msgid "Ein Preis hat sich gerade geändert. Bitte sehen Sie noch einmal über den Tisch."
+msgstr "Одна з цін щойно змінилася. Погляньте на стіл ще раз."
+
+#: apps/booking/breakfast_page.py
+msgid "Ihre Nachricht ist zu lang. Bitte kürzen Sie sie etwas."
+msgstr "Повідомлення задовге. Скоротіть його трохи."
+
+#: apps/booking/breakfast_page.py
+msgid "Diesen Tag gibt es nicht mehr. Bitte wählen Sie einen anderen."
+msgstr "Цей день уже недоступний. Виберіть інший."
+
+#: apps/booking/breakfast_page.py
+#, python-format
+msgid "Für mehr als %(n)s Personen decken wir gern auf Anfrage — bitte rufen Sie uns an."
+msgstr "Якщо вас більше %(n)s, зателефонуйте нам — залюбки накриємо."
+
+#: apps/booking/breakfast_page.py
+msgid "So weit im Voraus nehmen wir noch keine Reservierung an."
+msgstr "Так далеко наперед ми поки не бронюємо."
+
+#: apps/booking/breakfast_page.py
+#, python-format
+msgid "Um %(t)s Uhr ist kein Tisch mehr frei. Bitte wählen Sie eine andere Zeit."
+msgstr "На %(t)s вільного столу немає. Виберіть інший час."
+
+#: apps/booking/breakfast_page.py
+#, python-format
+msgid "Teller %(n)s: „%(what)s“ — %(why)s."
+msgstr "Тарілка %(n)s: «%(what)s» — %(why)s."
+
+#: apps/booking/breakfast_page.py
+#, python-format
+msgid "Teller %(n)s: das Gericht — %(why)s."
+msgstr "Тарілка %(n)s: страва — %(why)s."
+
+#: apps/booking/breakfast_page.py
+#, python-format
+msgid "Für die Mitte: „%(what)s“ — %(why)s."
+msgstr "У середину: «%(what)s» — %(why)s."
+
+#: apps/booking/table_plates.py
+msgid "an diesem Tag nicht auf der Karte"
+msgstr "цього дня немає в меню"
+
+#: apps/booking/table_plates.py
+msgid "ausverkauft"
+msgstr "розпродано"
+
+#: apps/booking/table_plates.py
+msgid "gibt es nicht mehr"
+msgstr "більше немає"
+
+#: apps/booking/table_plates.py
+msgid "eine Auswahl gibt es nicht mehr"
+msgstr "одного з варіантів більше немає"
+
+#: apps/booking/public_views.py
+msgid "Einen Moment bitte: Warten Sie eine Minute und laden Sie die Seite neu."
+msgstr "Хвилинку: зачекайте трохи й оновіть сторінку."
+
+#: apps/booking/public_views.py
+msgid "Ihre Reservierung ist schon abgeschickt, die Änderung ist nicht angekommen. Bitte rufen Sie uns an."
+msgstr "Ваше бронювання вже надіслано, але зміна не дійшла. Зателефонуйте нам."
+
+#: apps/booking/public_views.py
+msgid "Die Anzahlung für diese Zeit hat sich geändert. Bitte prüfen Sie sie noch einmal."
+msgstr "Передоплата за цей час змінилася. Перевірте її ще раз."
+
+#: apps/tenants/sitetemplates.py
+msgid "Frühstückstisch"
+msgstr "Стіл до сніданку"
+
+#: apps/tenants/sitetemplates.py
+msgid "Der Gast deckt den Tisch: Himmelblau, Weiß und Orange."
+msgstr "Гість накриває стіл: небесний, білий і помаранчевий."
+
+#: apps/tenants/sitetemplates.py
+msgid "Tisch und Morgen → Teller → für die Mitte → Café"
+msgstr "Стіл і ранок → тарілки → у середину → кафе"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "%(n)s Teller"
+msgid_plural "%(n)s Teller"
+msgstr[0] "%(n)s тарілка"
+msgstr[1] "%(n)s тарілки"
+msgstr[2] "%(n)s тарілок"
+msgstr[3] "%(n)s тарілки"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "%(n)s für die Mitte"
+msgid_plural "%(n)s für die Mitte"
+msgstr[0] "%(n)s у середину"
+msgstr[1] "%(n)s у середину"
+msgstr[2] "%(n)s у середину"
+msgstr[3] "%(n)s у середину"
+
+#: templates/storefront/fruehstueck/_anders.html
+#, python-format
+msgid "bis zu %(n)s"
+msgstr "не більше %(n)s"
+
+#: templates/storefront/fruehstueck/tisch.html
+msgid "Ihr angefangener Tisch ist gerade nicht geladen worden."
+msgstr "Розпочатий вами стіл зараз не завантажився."
+
+#: templates/storefront/fruehstueck/tisch.html
+msgid "Noch einmal laden"
+msgstr "Завантажити ще раз"
+
+#: apps/booking/breakfast_page.py
+msgid "Sie haben einen anderen Tag eingetragen. Bitte prüfen Sie Tag und Uhrzeit."
+msgstr "Ви вписали інший день. Перевірте, будь ласка, день і час."
+
+#: apps/booking/breakfast_page.py
+msgid "Dieses Gericht gibt es nicht mehr. Bitte wählen Sie ein anderes."
+msgstr "Цієї страви більше немає. Виберіть, будь ласка, іншу."
+
+#: apps/booking/breakfast_page.py
+msgid "Wie viele kommen genau? Bitte wählen Sie die Zahl."
+msgstr "Скільки вас буде точно? Виберіть, будь ласка, число."
+
+#: apps/booking/breakfast_page.py
+msgid "Bitte tragen Sie erst einen Tag ein."
+msgstr "Спочатку впишіть, будь ласка, день."
+
+#: apps/booking/breakfast_page.py
+msgid "Alle Teller sind schon gedeckt. Wählen Sie den Teller, den Sie tauschen möchten."
+msgstr "Усі тарілки вже накриті. Виберіть ту, яку хочете замінити."
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Diese Reservierung haben Sie schon abgeschickt."
+msgstr "Це бронювання ви вже надіслали."
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Zur Reservierung"
+msgstr "До броні"
+
+#: templates/storefront/fruehstueck/tisch.html
+msgid "Der Tisch wird noch aktualisiert. Bitte tippen Sie gleich noch einmal."
+msgstr "Стіл ще оновлюється. Натисніть ще раз за мить."
+
+#: templates/storefront/fruehstueck/tisch.html
+msgid "Neu anfangen"
+msgstr "Почати заново"
+
+#: apps/booking/breakfast_page.py
+msgid "So viele Sonderwünsche passen nicht in eine Nachricht. Bitte rufen Sie uns an."
+msgstr "Стільки особливих побажань не вміщається в одне повідомлення. Зателефонуйте нам."
+
+#. FB-34 «Wohnzimmer» — граница строк (в интерфейс не выводится)
+msgid "fb33-stack-anchor-fb34e"
+msgstr "fb33-stack-anchor-fb34e"
+
+#: apps/tenants/sitetemplates.py
+msgid "Wohnzimmer"
+msgstr "Вітальня"
+
+#: apps/tenants/sitetemplates.py
+msgid "Der Gast sucht sich eine Ecke aus: Leinen, Weiß und Olive."
+msgstr "Гість обирає собі куточок: льон, білий та оливковий."
+
+#: apps/tenants/sitetemplates.py
+msgid "Ecke aussuchen → heute frei → Karte → Abende → Haus"
+msgstr "Вибір куточка → вільно сьогодні → меню → вечори → дім"
+
+#: templates/booking/resource_page.html
+msgid "Wofür sich der Platz eignet und wofür nicht. Beschreibung und Foto zeigt das Design „Wohnzimmer“."
+msgstr "Для чого це місце підходить, а для чого ні. Опис і фото показує дизайн «Вітальня»."
+
+#: apps/booking/views_resources.py
+#, python-format
+msgid "Bitte kürzen Sie die Beschreibung: höchstens %(n)s Zeichen."
+msgstr "Скоротіть опис: не більше ніж %(n)s знаків."
+
+#: apps/booking/views_resources.py
+msgid "Das Foto wurde nicht gespeichert: Bitte ein Bild (JPG, PNG, WebP) hochladen."
+msgstr "Фото не збережено: завантажте зображення (JPG, PNG, WebP)."
+
+#: templates/storefront/wohnzimmer/_abend_gross.html
+msgid "dieser Termin"
+msgstr "на цю дату"
+
+#: templates/storefront/wohnzimmer/_abend_gross.html
+msgid "Zum Abend"
+msgstr "Про цей вечір"
+
+#: templates/storefront/wohnzimmer/_abend_gross.html
+msgid "Alle Abende"
+msgstr "Усі вечори"
+
+#: templates/storefront/wohnzimmer/_ecken.html
+msgid "Alle Ecken"
+msgstr "Усі куточки"
+
+#: templates/storefront/wohnzimmer/_ecken.html
+msgid "Zurzeit nicht online buchbar."
+msgstr "Зараз онлайн не бронюється."
+
+#: templates/storefront/wohnzimmer/_ecken.html
+msgid "In den nächsten Wochen online nicht frei."
+msgstr "Найближчими тижнями онлайн місць немає."
+
+#: templates/storefront/wohnzimmer/_ecken.html
+msgid "Diese Ecke reservieren"
+msgstr "Забронювати цей куточок"
+
+#: templates/storefront/wohnzimmer/_ecken.html
+#, python-format
+msgid "%(a)s bis %(b)s Personen"
+msgstr "Від %(a)s до %(b)s осіб"
+
+#: templates/storefront/wohnzimmer/_ecken.html
+#, python-format
+msgid "%(n)s Platz"
+msgid_plural "%(n)s Plätze"
+msgstr[0] "%(n)s місце"
+msgstr[1] "%(n)s місця"
+msgstr[2] "%(n)s місць"
+msgstr[3] "%(n)s місця"
+
+#: templates/storefront/wohnzimmer/_eintritt.html
+msgid "Eintritt frei"
+msgstr "Вхід вільний"
+
+#: templates/storefront/wohnzimmer/_heute.html
+msgid "Für heute ist online nichts mehr frei."
+msgstr "На сьогодні онлайн вільних місць немає."
+
+#: templates/storefront/wohnzimmer/_heute.html
+#, python-format
+msgid "Heute, %(day)s"
+msgstr "Сьогодні, %(day)s"
+
+#: templates/storefront/wohnzimmer/_heute.html
+#, python-format
+msgid "Betriebsferien bis %(d)s."
+msgstr "Відпустка до %(d)s."
+
+#: templates/storefront/wohnzimmer/_heute.html
+#, python-format
+msgid "Offen bis %(t)s Uhr."
+msgstr "Відчинено до %(t)s."
+
+#: templates/storefront/wohnzimmer/_heute.html
+#, python-format
+msgid "Gerade geschlossen, wieder offen: %(d)s, %(t)s Uhr."
+msgstr "Зараз зачинено, відчинимося: %(d)s, %(t)s."
+
+#: templates/storefront/wohnzimmer/_heute_platz.html
+msgid "Die freien Zeiten konnten nicht geladen werden."
+msgstr "Не вдалося завантажити вільний час."
+
+#: templates/storefront/wohnzimmer/_heute_platz.html
+msgid "Ecke reservieren"
+msgstr "Забронювати куточок"
+
+#: templates/storefront/wohnzimmer/_home_list.html
+msgid "Was haben Sie vor?"
+msgstr "Що у вас у планах?"
+
+#: templates/storefront/wohnzimmer/_home_list.html
+msgid "Aus der Karte"
+msgstr "З нашого меню"
+
+#: templates/storefront/wohnzimmer/_menue.html
+msgid "Wo ist was?"
+msgstr "Де що розташовано?"
+
+#: templates/storefront/wohnzimmer/_menue.html
+msgid "Alle Ecken ansehen"
+msgstr "Переглянути всі куточки"
+
+#: templates/storefront/wohnzimmer/_start.html
+msgid "Wo möchten Sie sitzen?"
+msgstr "Де ви хочете сидіти?"
+
+#: templates/storefront/wohnzimmer/_start.html
+msgid "Suchen Sie sich eine Ecke aus. Das Reservieren geht ohne Konto."
+msgstr "Оберіть собі куточок. Бронювання — без реєстрації."
+
+#: templates/storefront/wohnzimmer/_uebersicht.html
+msgid "Nach Bereichen geordnet, keine maßstäbliche Zeichnung."
+msgstr "За зонами, а не креслення в масштабі."
+
+#: templates/storefront/wohnzimmer/_wahl.html
+msgid "kein Tag frei"
+msgstr "вільних днів немає"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+msgid "Welche Ecke?"
+msgstr "Який куточок?"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+msgid "bitte wählen"
+msgstr "оберіть"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+msgid "egal, wo Platz ist"
+msgstr "байдуже, де є місце"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+msgid "Zeiten zeigen"
+msgstr "Показати час"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+msgid "Das würde passen:"
+msgstr "Ось що підійде:"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+#, python-format
+msgid "Um wie viel Uhr am %(day)s?"
+msgstr "О котрій: %(day)s?"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+#, python-format
+msgid "Anzahlung %(p)s €"
+msgstr "Передоплата %(p)s €"
+
+#: templates/storefront/wohnzimmer/abende.html
+msgid "Und danach"
+msgstr "А потім"
+
+#: templates/storefront/wohnzimmer/abende.html
+msgid "Eine Ecke nur für Sie"
+msgstr "Куточок лише для вас"
+
+#: templates/storefront/wohnzimmer/abende.html
+msgid "Tag, Uhrzeit und Platz aussuchen. Das Reservieren geht ohne Konto."
+msgstr "Оберіть день, час і місце. Бронювання — без реєстрації."
+
+#: templates/storefront/wohnzimmer/karte.html
+msgid "Noch keinen Platz im Kopf?"
+msgstr "Ще не вирішили, де сісти?"
+
+#: templates/storefront/wohnzimmer/karte.html
+msgid "Ecke aussuchen"
+msgstr "Обрати куточок"
+
+#: templates/storefront/wohnzimmer/tisch.html
+msgid "Jede Ecke ist ein bisschen anders"
+msgstr "Кожен куточок трохи особливий"
+
+#: templates/storefront/wohnzimmer/tisch.html
+msgid "Suchen Sie sich aus, wo Sie sitzen möchten. Das Reservieren geht ohne Konto."
+msgstr "Оберіть, де хочете сидіти. Бронювання — без реєстрації."
+
+#: templates/storefront/wohnzimmer/tisch.html
+msgid "Die Zeiten konnten nicht geladen werden. Bitte versuchen Sie es noch einmal."
+msgstr "Не вдалося завантажити час. Спробуйте ще раз."
+
+#: templates/storefront/wohnzimmer/tisch.html
+#, python-format
+msgid "Alle Plätze bei %(name)s: Ecke ansehen, Tag und Uhrzeit wählen, ohne Konto reservieren."
+msgstr "Усі місця в «%(name)s»: перегляньте куточки, оберіть день і час, забронюйте без реєстрації."
+
+#: apps/booking/corner_page.py
+#, python-format
+msgid "Wir sind %(gaeste)s, kommen am %(tag)s und sitzen gern hier: %(ecke)s."
+msgstr "Нас буде %(gaeste)s, прийдемо цього дня: %(tag)s, хочемо сидіти тут: %(ecke)s."
+
+#: apps/booking/corner_page.py
+#, python-format
+msgid "„%(name)s“ hat %(n)s Plätze, Sie sind %(party)s."
+msgstr "«%(name)s»: місць — %(n)s, а вас — %(party)s."
+
+#: apps/booking/corner_page.py
+#, python-format
+msgid "„%(name)s“ reservieren wir online ab %(n)s Personen."
+msgstr "«%(name)s» онлайн бронюємо від %(n)s осіб."
+
+#: apps/booking/corner_page.py
+msgid "Diese Ecke ist nicht mehr online buchbar. Bitte wählen Sie eine andere."
+msgstr "Цей куточок більше не можна забронювати онлайн. Оберіть інший."
+
+#: apps/booking/corner_page.py
+msgid "In den nächsten Wochen ist hier online nichts mehr frei. Rufen Sie uns bitte an."
+msgstr "Найближчими тижнями тут онлайн місць немає. Зателефонуйте нам."
+
+#: apps/booking/corner_page.py
+msgid "Ihre Auswahl hat sich geändert. Bitte prüfen Sie die Zeiten noch einmal."
+msgstr "Ваш вибір змінився. Перевірте час ще раз."
+
+#: apps/booking/corner_page.py
+#, python-format
+msgid "Online reservieren wir bis %(n)s Personen. Für mehr rufen Sie uns bitte an."
+msgstr "Онлайн бронюємо до %(n)s осіб. Якщо вас більше, зателефонуйте нам."
+
+#: apps/booking/corner_page.py
+msgid "An diesem Tag ist hier nichts mehr frei. Bitte wählen Sie einen anderen."
+msgstr "Цього дня тут місць немає. Оберіть інший."
+
+#: apps/booking/corner_page.py
+#, python-format
+msgid "Um %(t)s Uhr ist hier nichts mehr frei. Bitte wählen Sie eine andere Zeit."
+msgstr "О %(t)s тут місць немає. Оберіть інший час."
+
+#: apps/booking/corner_page.py
+msgid "Drinnen"
+msgstr "У залі"
+
+#: apps/booking/corner_page.py
+msgid "Draußen"
+msgstr "Надворі"
+
+#: apps/booking/corner_page.py
+msgid "Terrasse"
+msgstr "Тераса"
+
+#: apps/booking/corner_page.py
+msgid "Garten"
+msgstr "Сад"
+
+#: templates/storefront/wohnzimmer/_heute.html
+msgid "Zurzeit geschlossen."
+msgstr "Зараз зачинено."
+
+#: templates/storefront/wohnzimmer/_heute.html
+#, python-format
+msgid "So viele Ecken sind für %(n)s Person noch frei:"
+msgid_plural "So viele Ecken sind für %(n)s Personen noch frei:"
+msgstr[0] "Скільки куточків ще вільно для %(n)s людини:"
+msgstr[1] "Скільки куточків ще вільно для %(n)s людей:"
+msgstr[2] "Скільки куточків ще вільно для %(n)s людей:"
+msgstr[3] "Скільки куточків ще вільно для %(n)s людини:"
+
+#: apps/booking/corner_page.py
+msgid "Noch nicht reserviert. Bitte prüfen Sie Ihre Angaben und tippen Sie auf „Ecke reservieren“."
+msgstr "Ще не заброньовано. Перевірте дані й натисніть «Забронювати куточок»."
+
+#: apps/booking/corner_page.py
+msgid "An diesem Tag ist hier keine Reservierung möglich. Bitte wählen Sie einen anderen."
+msgstr "Цього дня тут забронювати не можна. Оберіть, будь ласка, інший."
 
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"

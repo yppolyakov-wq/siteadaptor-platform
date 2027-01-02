@@ -99,6 +99,22 @@ CBLOCK_TEMPLATES = {
 }
 
 
+@register.filter(name="day_near")
+def day_near(value, style="l"):
+    """FB-34.35: «Freitag», а через неделю и дальше — «Freitag, 8.1.»: в пятницу одно имя дня
+    читалось бы как сегодня. `style` — формат имени («l» или «D»)."""
+    from datetime import datetime
+
+    from django.utils import timezone
+    from django.utils.formats import date_format
+
+    if not value:
+        return ""
+    day = timezone.localdate(value) if isinstance(value, datetime) else value
+    far = (day - timezone.localdate()).days >= 7
+    return date_format(day, f"{style}, j.n." if far else style)
+
+
 @register.filter(name="stars")
 def stars_filter(n):
     """GK-6: 1..5 → «★★★★☆»; мусор/вне диапазона → '' (конфиг не раздуваем —
@@ -2302,10 +2318,10 @@ def order_bag(context):
     request = context.get("request")
     if request is None or not context.get("storefront_orders_enabled"):
         return None
-    from apps.catalog import theke_page
+    from apps.catalog import bakery_day
     from apps.orders import bag
 
-    return bag.context(request, theke_page._cart(request), look="lieferung")
+    return bag.context(request, bakery_day.cart(request), look="lieferung")
 
 
 @register.simple_tag
@@ -2376,6 +2392,36 @@ def online_party_choices(request) -> list:
     return memo
 
 
+@register.simple_tag(takes_context=True)
+def menu_corners(context) -> list:
+    """FB-34.47.6: уголки дизайна «Wohnzimmer» для панели меню; [] — столов онлайн нет."""
+    from apps.booking import corner_page
+    from apps.core import modules
+
+    tenant = getattr(context.get("request"), "tenant", None)
+    if tenant is None or not modules.is_module_active(tenant, "booking"):
+        return []
+    return _menu_part(lambda: corner_page.menu_corners(tenant), [])
+
+
+@register.simple_tag
+def corner_words(table) -> str:
+    """FB-34.47.4: первая фраза описания уголка — «für wen» в строке главной."""
+    from apps.core.richtext import to_plain
+
+    plain = to_plain(table.bio_localized() or "").strip()
+    first = plain.splitlines()[0] if plain else ""
+    return first if len(first) <= 90 else first[:89].rsplit(" ", 1)[0] + "…"
+
+
+@register.simple_tag
+def text_lang_of(obj, field) -> str:
+    """Язык поля с оверлеем `<field>_i18n`, если перевода на язык гостя нет."""
+    from apps.catalog.week_plan import text_lang
+
+    return text_lang({"de": getattr(obj, field), **(getattr(obj, f"{field}_i18n") or {})})
+
+
 @register.simple_tag
 def desc_lang(obj) -> str:
     """Язык описания с оверлеем `description_i18n`, если перевода на язык гостя нет."""
@@ -2385,13 +2431,19 @@ def desc_lang(obj) -> str:
 
 
 @register.simple_tag
-def lang_name(obj):
-    """FB-34.20.4: имя объекта; не переведённое на язык гостя — с `lang` (читает верный голос)."""
+def lang_name(obj, field=""):
+    """FB-34.20.4: имя объекта; не переведённое на язык гостя — с `lang` (читает верный голос).
+    `field` — поле с переводами рядом (`label` + `label_i18n` у варианта и опции)."""
     from django.utils.html import format_html
 
     from apps.catalog.week_plan import text_lang
 
-    if hasattr(obj, "name_localized"):  # набор: база — поле, переводы — рядом
+    if field:
+        text, base = getattr(obj, f"{field}_localized"), getattr(obj, field)
+        text = text() if callable(text) else text
+        # собрано из переведённых осей — уже язык страницы
+        names = {"de": base, **(getattr(obj, f"{field}_i18n") or {})} if text == base else {}
+    elif hasattr(obj, "name_localized"):  # набор: база — поле, переводы — рядом
         text, names = obj.name_localized(), {"de": obj.name, **(obj.name_i18n or {})}
     else:
         text, names = str(obj), getattr(obj, "name", None)

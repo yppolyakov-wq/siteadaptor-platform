@@ -1,0 +1,1 @@
+{% load i18n siteui %}{% for d in bp_days %}{% if d.on and d.until %}<p class="bp-for tk-mute text-sm" data-bp-for="{{ forloop.counter }}">{% blocktrans with day=d.until|day_near t=d.until|date:"G:i" %}Bestellen bis {{ day }}, {{ t }} Uhr.{% endblocktrans %}</p>{% endif %}{% endfor %}

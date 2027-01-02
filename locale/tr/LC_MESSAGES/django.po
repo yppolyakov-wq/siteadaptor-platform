@@ -30264,6 +30264,9 @@ msgstr "Bu rezervasyon silinsin mi?"
 msgid "Dieser Frühbucherpreis ist abgelaufen."
 msgstr "Bu erken rezervasyon fiyatının süresi doldu."
 
+msgid "Die Karten haben sich geändert. Bitte wählen Sie neu."
+msgstr "Biletler değişti. Lütfen yeniden seçin."
+
 msgid "Eine bezahlte Buchung braucht einen Betrag."
 msgstr "Ödenmiş bir rezervasyonun tutarı olmalıdır."
 
@@ -42342,6 +42345,1029 @@ msgstr "Görüşmek üzere!"
 #, python-format
 msgid "„%(item)s“ ist heute ausverkauft."
 msgstr "“%(item)s” bugün tükendi."
+
+#. FB-34 «Backplan» — граница строк (в интерфейс не выводится)
+msgid "fb33-stack-anchor-fb34b"
+msgstr "fb33-stack-anchor-fb34b"
+
+#: apps/tenants/sitetemplates.py
+msgid "Backplan"
+msgstr "Fırın planı"
+
+#: apps/tenants/sitetemplates.py
+msgid "Brot und Tag auf einen Blick: Mehlweiß, Mohnrot und Roggengrün."
+msgstr "Ekmek ve gün tek bakışta: un beyazı, gelincik kırmızısı ve çavdar yeşili."
+
+#: apps/tenants/sitetemplates.py
+msgid "Brot des Tages → Woche → morgen → Laden"
+msgstr "Günün ekmeği → hafta → yarın → dükkân"
+
+#: templates/storefront/backplan/_day.html
+msgid "zu"
+msgstr "kapalı"
+
+#: apps/catalog/backplan_page.py
+msgid "und"
+msgstr "ve"
+
+#: templates/storefront/backplan/_week.html
+msgid "Brot"
+msgstr "Ekmek"
+
+#: templates/storefront/backplan/_start.html
+msgid "Wann gibt es was?"
+msgstr "Ne zaman ne var?"
+
+#: templates/storefront/backplan/_start.html
+#, python-format
+msgid "%(day)s gibt es %(bread)s"
+msgstr "%(day)s günü %(bread)s var"
+
+#: templates/storefront/backplan/_start.html
+msgid "Jedes Brot hat seine Tage. Suchen Sie Ihres, wir legen es zurück."
+msgstr "Her ekmeğin kendi günleri var. Sizinkini seçin, sizin için ayıralım."
+
+#: templates/storefront/backplan/_start.html
+msgid "Jedes Brot hat seine Tage."
+msgstr "Her ekmeğin kendi günleri var."
+
+#: templates/storefront/backplan/_start.html
+#, python-format
+msgid "Gebacken: %(days)s"
+msgstr "Pişirildiği günler: %(days)s"
+
+#: templates/storefront/backplan/_act.html
+msgid "Für heute zurücklegen"
+msgstr "Bugün için ayır"
+
+#: templates/storefront/backplan/_act.html
+#, python-format
+msgid "Für %(day)s zurücklegen"
+msgstr "%(day)s için ayır"
+
+#: templates/storefront/backplan/_act.html
+msgid "Brot ansehen"
+msgstr "Ekmeğe bak"
+
+#: templates/storefront/backplan/_act.html
+msgid "Zurzeit nicht zum Zurücklegen"
+msgstr "Şu anda ayrılamıyor"
+
+#: templates/storefront/backplan/_home_list.html
+msgid "Morgen aus dem Ofen"
+msgstr "Yarın fırından"
+
+#: templates/storefront/backplan/_home_list.html
+#, python-format
+msgid "%(day)s aus dem Ofen"
+msgstr "%(day)s günü fırından"
+
+#: templates/storefront/backplan/_home_list.html
+msgid "Zum ganzen Backplan"
+msgstr "Tüm fırın planına git"
+
+#: templates/storefront/backplan/_phone_bar.html
+#, python-format
+msgid "Für %(day)s: ansehen"
+msgstr "%(day)s için: bak"
+
+#: templates/storefront/backplan/_phone_bar.html
+msgid "Zurückgelegtes ansehen"
+msgstr "Ayrılanlara bak"
+
+#: templates/storefront/backplan/listing.html
+msgid "Brotsorten"
+msgstr "Ekmek çeşitleri"
+
+#: templates/storefront/backplan/listing.html
+#, python-format
+msgid "Woche ab %(day)s"
+msgstr "%(day)s gününden itibaren hafta"
+
+#: templates/storefront/backplan/listing.html
+msgid "Der Plan gilt jede Woche."
+msgstr "Plan her hafta geçerlidir."
+
+#: templates/storefront/backplan/listing.html
+msgid "Immer da, ohne Plan"
+msgstr "Her zaman var, plansız"
+
+#: templates/storefront/backplan/_days.html
+msgid "nicht mehr möglich"
+msgstr "artık mümkün değil"
+
+#: templates/storefront/backplan/_related.html
+#, python-format
+msgid "%(day)s liegt daneben"
+msgstr "%(day)s günü yanında"
+
+#: templates/storefront/backplan/_cart_title.html
+msgid "An keinem Tag gibt es alles"
+msgstr "Hepsinin olduğu bir gün yok"
+
+#: templates/storefront/backplan/_cart_title.html
+#, python-format
+msgid "%(day)s gibt es alles"
+msgstr "%(day)s günü hepsi var"
+
+#: templates/storefront/backplan/_cart_week.html
+msgid "Diese Brote backen wir nicht am selben Tag. Nehmen Sie bitte eines heraus oder bestellen Sie zweimal."
+msgstr "Bu ekmekleri aynı gün pişirmiyoruz. Lütfen birini çıkarın veya iki ayrı sipariş verin."
+
+#: templates/storefront/backplan/_menu_rows.html
+msgid "Wann gibt es …?"
+msgstr "Ne zaman var?"
+
+#: templates/storefront/backplan/_cart_title.html
+msgid "Keine Abholzeit frei"
+msgstr "Boş teslim saati yok"
+
+#: templates/storefront/backplan/_cart_week.html
+#, python-format
+msgid "%(day)s: Das geht nicht. Bitte wählen Sie einen anderen Tag."
+msgstr "%(day)s: mümkün değil. Lütfen başka bir gün seçin."
+
+#: templates/storefront/backplan/_cart_week.html
+msgid "Für diese Auswahl ist gerade keine Abholzeit frei. Versuchen Sie es bitte später noch einmal oder rufen Sie uns an."
+msgstr "Bu seçim için şu anda boş teslim saati yok. Lütfen daha sonra tekrar deneyin veya bizi arayın."
+
+#: apps/orders/public_views.py
+msgid "Für diesen Tag können wir es nicht mehr zurücklegen. Bitte neu wählen."
+msgstr "Bu gün için artık ayıramıyoruz. Lütfen yeniden seçin."
+
+#: templates/storefront/backplan/_cart_title.html
+msgid "Nicht alles ist noch da"
+msgstr "Her şey kalmadı"
+
+#: templates/storefront/backplan/_cart_week.html
+#, python-format
+msgid "Davon ist nicht mehr genug da: %(names)s. Bitte nehmen Sie es heraus oder verringern Sie die Menge."
+msgstr "Yeterince kalmadı: %(names)s. Lütfen çıkarın veya miktarı azaltın."
+
+#. FB-34 «Tortenvitrine» — граница строк (в интерфейс не выводится)
+msgid "fb33-stack-anchor-fb34c"
+msgstr "fb33-stack-anchor-fb34c"
+
+#: templates/storefront/vitrine/listing.html
+msgid "Torten"
+msgstr "Pastalar"
+
+#: apps/tenants/sitetemplates.py
+msgid "Tortenvitrine"
+msgstr "Pasta vitrini"
+
+#: apps/tenants/sitetemplates.py
+msgid "Erst die Gäste, dann die Torte: Pistazie, Rosé und Himbeerrot."
+msgstr "Önce misafirler, sonra pasta: fıstık yeşili, gül pembesi ve ahududu kırmızısı."
+
+#: apps/tenants/sitetemplates.py
+msgid "Gäste und Tag → Torten → Kosten → Laden"
+msgstr "Misafir ve gün → pastalar → tadım → dükkân"
+
+#: apps/catalog/vitrine_page.py
+msgid "Diese Torte bestellen"
+msgstr "Bu pastayı sipariş et"
+
+#: templates/storefront/vitrine/_start.html
+#, python-format
+msgid "%(n)s Gäste, eine Torte"
+msgstr "%(n)s misafir, tek pasta"
+
+#: templates/storefront/vitrine/_start.html
+msgid "Ihre Gäste, eine Torte"
+msgstr "Misafirleriniz, tek pasta"
+
+#: templates/storefront/vitrine/_start.html
+msgid "Sagen Sie uns, wie viele kommen. Größe und Preis stehen sofort fest."
+msgstr "Kaç kişi geleceğini söyleyin. Boyut ve fiyat hemen belli olur."
+
+#: templates/storefront/vitrine/_home_list.html
+msgid "Alle ansehen"
+msgstr "Tümünü gör"
+
+#: templates/storefront/vitrine/listing.html
+msgid "Anlass"
+msgstr "Vesile"
+
+#: templates/storefront/vitrine/listing.html
+msgid "Außerdem bei uns"
+msgstr "Dükkânımızda ayrıca"
+
+#: templates/storefront/vitrine/_idea.html
+msgid "Beschreiben Sie uns Ihre Torte"
+msgstr "Pastanızı bize anlatın"
+
+#: templates/storefront/vitrine/_cart_notes.html
+msgid "Das gibt es nicht am selben Tag. Nehmen Sie bitte eines heraus oder bestellen Sie zweimal."
+msgstr "Bunlar aynı gün bulunmuyor. Lütfen birini çıkarın veya iki ayrı sipariş verin."
+
+#: templates/storefront/vitrine/_start.html
+msgid "Einfach so"
+msgstr "Öylesine"
+
+#: templates/storefront/vitrine/_idea.html
+msgid "Foto oder Skizze anhängen"
+msgstr "Fotoğraf veya çizim ekleyin"
+
+#: templates/storefront/vitrine/listing.html
+#, python-format
+msgid "Für %(day)s"
+msgstr "%(day)s için"
+
+#: templates/storefront/vitrine/listing.html
+#, python-format
+msgid "Für %(n)s Gäste"
+msgstr "%(n)s misafir için"
+
+#: templates/storefront/vitrine/listing.html
+#, python-format
+msgid "Für %(n)s, am %(day)s"
+msgstr "%(n)s kişilik, %(day)s"
+
+#: templates/storefront/vitrine/_say_head.html
+msgid "Ihre Auswahl"
+msgstr "Seçiminiz"
+
+#: templates/storefront/vitrine/_say_bar.html
+msgid "Ihre Auswahl ansehen"
+msgstr "Seçiminizi görün"
+
+#: templates/storefront/vitrine/_idea.html
+msgid "Ihre eigene Idee"
+msgstr "Kendi fikriniz"
+
+#: templates/storefront/vitrine/_form.html
+msgid "Im Preis enthalten."
+msgstr "Fiyata dahildir."
+
+#: templates/storefront/vitrine/_home_list.html
+msgid "In der Vitrine"
+msgstr "Vitrinde"
+
+#: templates/storefront/vitrine/_start.html
+msgid "Noch offen"
+msgstr "Henüz belli değil"
+
+#: templates/storefront/vitrine/listing.html
+msgid "Tag oder Gäste ändern"
+msgstr "Günü veya misafir sayısını değiştir"
+
+#: templates/storefront/vitrine/listing.html
+msgid "Tag und Gäste wählen"
+msgstr "Gün ve misafir sayısı seçin"
+
+#: templates/storefront/vitrine/_start.html
+msgid "Torten ansehen"
+msgstr "Pastaları gör"
+
+#: templates/storefront/vitrine/_start.html
+#, python-format
+msgid "Torten für %(n)s ansehen"
+msgstr "%(n)s kişilik pastaları gör"
+
+#: templates/storefront/cart.html
+msgid "Wann ist das Fest?"
+msgstr "Kutlama ne zaman?"
+
+#: templates/storefront/vitrine/_start.html
+msgid "Wann?"
+msgstr "Ne zaman?"
+
+#: templates/storefront/vitrine/_form.html
+msgid "Was soll daraufstehen?"
+msgstr "Üzerinde ne yazsın?"
+
+#: templates/storefront/vitrine/_start.html
+msgid "Was wird gefeiert?"
+msgstr "Ne kutlanıyor?"
+
+#: templates/storefront/vitrine/listing.html
+msgid "Welche Torte?"
+msgstr "Hangi pasta?"
+
+#: templates/storefront/vitrine/_form.html
+msgid "Zurzeit nicht zu bestellen"
+msgstr "Şu anda sipariş edilemiyor"
+
+#: templates/storefront/vitrine/_card.html
+#, python-format
+msgid "frühestens am %(day)s"
+msgstr "en erken %(day)s"
+
+#: templates/storefront/vitrine/_price.html
+#, python-format
+msgid "für %(n)s Gäste"
+msgstr "%(n)s misafir için"
+
+#: templates/storefront/vitrine/_price.html
+#, python-format
+msgid "reicht für %(n)s Gäste"
+msgstr "%(n)s kişiye yeter"
+
+#: templates/storefront/vitrine/listing.html
+#, python-format
+msgid "Mindestens einen Tag vorher bestellen"
+msgid_plural "Mindestens %(n)s Tage vorher bestellen"
+msgstr[0] "En az %(n)s gün önceden sipariş verin"
+msgstr[1] "En az %(n)s gün önceden sipariş verin"
+
+#: templates/storefront/vitrine/_form.html
+#, python-format
+msgid "Der größte verfügbare reicht für %(n)s Gäste. Für mehr nehmen Sie mehrere."
+msgstr "Mevcut en büyüğü %(n)s kişiye yeter. Daha fazlası için birkaç tane alın."
+
+#: templates/storefront/vitrine/_form.html
+#, python-format
+msgid "Für %(n)s Gäste gibt es gerade keine eigene Größe. Unser Vorschlag: %(m)s Gäste."
+msgstr "Şu anda %(n)s kişilik boyut yok. Önerimiz: %(m)s kişilik."
+
+#: templates/storefront/vitrine/_days.html
+#, python-format
+msgid "Am %(day)s geht es nicht. Unser Vorschlag: %(next)s."
+msgstr "%(day)s mümkün değil. Önerimiz: %(next)s."
+
+#: templates/storefront/vitrine/_days.html
+msgid "Der Tag gilt dann für Ihre ganze Auswahl."
+msgstr "Bu gün o zaman seçtiğiniz her şey için geçerli olur."
+
+#: templates/storefront/vitrine/listing.html
+#, python-format
+msgid "%(n)s bis %(m)s Tage vorher bestellen"
+msgstr "%(n)s–%(m)s gün önceden sipariş verin"
+
+#. FB-34 «Frühstück» — граница строк (в интерфейс не выводится)
+msgid "fb33-stack-anchor-fb34d"
+msgstr "fb33-stack-anchor-fb34d"
+
+#: templates/storefront/fruehstueck/_allergens.html
+msgid "Allergene: bitte im Café erfragen"
+msgstr "Alerjenler: lütfen kafede sorun"
+
+#: templates/storefront/fruehstueck/_allergens.html
+#, python-format
+msgid "enthält %(list)s"
+msgstr "içerir: %(list)s"
+
+#: templates/storefront/fruehstueck/_anders.html
+msgid "So oder lieber anders?"
+msgstr "Böyle mi, yoksa farklı mı?"
+
+#: templates/storefront/fruehstueck/_anders.html
+msgid "Allergene der Extras: bitte im Café erfragen."
+msgstr "Seçeneklerin alerjenleri: lütfen kafede sorun."
+
+#: templates/storefront/fruehstueck/_anders.html
+msgid "So übernehmen"
+msgstr "Böyle olsun"
+
+#: templates/storefront/fruehstueck/_ende.html
+msgid "Handy, falls es später wird"
+msgstr "Cep telefonu, gecikirseniz"
+
+#: templates/storefront/fruehstueck/_ende.html
+msgid "E-Mail für die Bestätigung"
+msgstr "Onay için e-posta"
+
+#: templates/storefront/fruehstueck/_ende.html
+msgid "Noch etwas?"
+msgstr "Başka bir şey var mı?"
+
+#: templates/storefront/fruehstueck/_ende.html
+msgid "Anzahlung für den Tisch"
+msgstr "Masa için ön ödeme"
+
+#: templates/storefront/fruehstueck/_ende.html
+msgid "Bezahlt wird im Café"
+msgstr "Ödeme kafede yapılır"
+
+#: templates/storefront/fruehstueck/_ende.html
+msgid "Ihre Auswahl ist ein Wunsch: Das Café sieht sie vorher, bestellt und bezahlt wird vor Ort."
+msgstr "Seçiminiz bir dilektir: kafe onu önceden görür, sipariş ve ödeme yerinde yapılır."
+
+#: templates/storefront/fruehstueck/_ende.html
+msgid "Etwas ändern oder absagen? Rufen Sie uns bitte an:"
+msgstr "Değiştirmek veya iptal etmek mi istiyorsunuz? Lütfen bizi arayın:"
+
+#: templates/storefront/fruehstueck/_gebucht.html
+msgid "Ihre Auswahl haben wir dem Café mitgegeben. Bestellt und bezahlt wird vor Ort."
+msgstr "Seçiminizi kafeye ilettik. Sipariş ve ödeme yerinde yapılır."
+
+#: templates/storefront/fruehstueck/_home_list.html
+msgid "Jeder bekommt seinen Teller"
+msgstr "Herkese kendi tabağı"
+
+#: templates/storefront/fruehstueck/_home_list.html
+msgid "In die Mitte kommt, was alle mögen"
+msgstr "Herkesin sevdiği ortaya gelir"
+
+#: templates/storefront/fruehstueck/_home_list.html
+msgid "Das stellen wir zum Teilen hin. Nachlegen geht vor Ort immer."
+msgstr "Bunları paylaşmanız için koyarız. Yerinde her zaman ekleyebilirsiniz."
+
+#: templates/storefront/fruehstueck/_home_list.html
+msgid "Alle Preise inkl. MwSt."
+msgstr "Tüm fiyatlara KDV dahildir"
+
+#: templates/storefront/fruehstueck/_menue.html
+msgid "Nächste freie Morgen"
+msgstr "Sıradaki boş sabahlar"
+
+#: templates/storefront/fruehstueck/_menue.html
+msgid "Tisch decken"
+msgstr "Masayı kur"
+
+#: templates/storefront/fruehstueck/_morgen.html
+msgid "In den nächsten Wochen ist online kein Tisch mehr frei. Rufen Sie uns bitte an."
+msgstr "Önümüzdeki haftalarda internette boş masa kalmadı. Lütfen bizi arayın."
+
+#: templates/storefront/fruehstueck/_morgen.html
+#, python-format
+msgid "%(t)s Uhr"
+msgstr "saat %(t)s"
+
+#: templates/storefront/fruehstueck/_start.html
+msgid "Für wie viele decken wir?"
+msgstr "Kaç kişilik kuralım?"
+
+#: templates/storefront/fruehstueck/_start.html
+msgid "Tisch und Frühstück zusammen aussuchen. Bestellt und bezahlt wird im Café."
+msgstr "Masayı ve kahvaltıyı birlikte seçin. Sipariş ve ödeme kafede yapılır."
+
+#: templates/storefront/fruehstueck/_summe.html
+msgid "Wer bekommt was?"
+msgstr "Kim ne yiyor?"
+
+#: templates/storefront/fruehstueck/_summe.html
+msgid "Name oder Spitzname, wenn Sie mögen. Nur das Café sieht ihn."
+msgstr "İsterseniz ad veya takma ad. Yalnızca kafe görür."
+
+#: templates/storefront/fruehstueck/_summe.html
+msgid "bestellt im Café"
+msgstr "kafede sipariş verir"
+
+#: templates/storefront/fruehstueck/_summe.html
+msgid "für die Mitte"
+msgstr "ortaya"
+
+#: templates/storefront/fruehstueck/_summe.html
+msgid "zusammen etwa"
+msgstr "toplam yaklaşık"
+
+#: templates/storefront/fruehstueck/_summe.html
+msgid "Teller ändern"
+msgstr "Tabakları değiştir"
+
+#: templates/storefront/fruehstueck/_summe.html
+#, python-format
+msgid "Teller %(n)s"
+msgstr "Tabak %(n)s"
+
+#: templates/storefront/fruehstueck/_teller.html
+msgid "Auf meinen Tisch"
+msgstr "Masama ekle"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Der Tisch ist gedeckt"
+msgstr "Masa hazır"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Fast gedeckt"
+msgstr "Neredeyse hazır"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Tag, Zeit oder Personen ändern"
+msgstr "Gün, saat veya kişi sayısını değiştir"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Wie viele?"
+msgstr "Kaç kişi?"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Welcher Morgen?"
+msgstr "Hangi sabah?"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Anderer Tag"
+msgstr "Başka gün"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Ab wann?"
+msgstr "Saat kaçtan itibaren?"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Ihr Tisch"
+msgstr "Masanız"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "wählt gerade"
+msgstr "şimdi seçiyor"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "In der Mitte"
+msgstr "Ortada"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Teller abräumen"
+msgstr "Tabağı kaldır"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Und in die Mitte?"
+msgstr "Ya ortaya?"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Wer noch nichts hat, bestellt im Café."
+msgstr "Tabağı olmayan kafede sipariş verir."
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Weiter zur Reservierung"
+msgstr "Rezervasyona devam"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "%(name)s ist versorgt"
+msgstr "%(name)s hazır"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "Teller %(n)s ist gedeckt"
+msgstr "Tabak %(n)s hazır"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "%(name)s hat noch nichts"
+msgstr "%(name)s henüz seçmedi"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "Teller %(n)s ist noch leer"
+msgstr "Tabak %(n)s henüz boş"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "Ihr Tisch gehört Ihnen bis %(t)s Uhr."
+msgstr "Masa saat %(t)s'e kadar sizin."
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "Teller %(n)s (%(what)s) ist bei %(party)s Personen nicht dabei."
+msgstr "Tabak %(n)s (%(what)s), %(party)s kişi için dahil değil."
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "Was isst %(name)s?"
+msgstr "%(name)s ne yiyor?"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "Was kommt auf Teller %(n)s?"
+msgstr "Tabak %(n)s: ne olsun?"
+
+#: templates/storefront/fruehstueck/_wahl.html
+#, python-format
+msgid "%(n)s Personen oder mehr"
+msgstr "%(n)s kişi veya daha fazla"
+
+#: templates/storefront/fruehstueck/_zeile.html
+#, python-format
+msgid "%(what)s in die Mitte"
+msgstr "%(what)s ortaya"
+
+#: templates/storefront/fruehstueck/_zeile.html
+#, python-format
+msgid "%(what)s auf Teller %(n)s"
+msgstr "%(what)s, tabak %(n)s"
+
+#: templates/storefront/fruehstueck/tisch.html
+msgid "Das hat nicht geklappt. Ihr Tisch ist noch da, bitte versuchen Sie es noch einmal."
+msgstr "Olmadı. Masanız duruyor, lütfen tekrar deneyin."
+
+#: apps/booking/breakfast_page.py
+msgid "Ein Preis hat sich gerade geändert. Bitte sehen Sie noch einmal über den Tisch."
+msgstr "Bir fiyat az önce değişti. Lütfen masaya bir kez daha bakın."
+
+#: apps/booking/breakfast_page.py
+msgid "Ihre Nachricht ist zu lang. Bitte kürzen Sie sie etwas."
+msgstr "Mesajınız çok uzun. Lütfen biraz kısaltın."
+
+#: apps/booking/breakfast_page.py
+msgid "Diesen Tag gibt es nicht mehr. Bitte wählen Sie einen anderen."
+msgstr "Bu gün artık seçilemiyor. Lütfen başka bir gün seçin."
+
+#: apps/booking/breakfast_page.py
+#, python-format
+msgid "Für mehr als %(n)s Personen decken wir gern auf Anfrage — bitte rufen Sie uns an."
+msgstr "%(n)s kişiden fazlası için lütfen bizi arayın, memnuniyetle masa kurarız."
+
+#: apps/booking/breakfast_page.py
+msgid "So weit im Voraus nehmen wir noch keine Reservierung an."
+msgstr "Bu kadar ileri bir tarih için henüz rezervasyon almıyoruz."
+
+#: apps/booking/breakfast_page.py
+#, python-format
+msgid "Um %(t)s Uhr ist kein Tisch mehr frei. Bitte wählen Sie eine andere Zeit."
+msgstr "Saat %(t)s için boş masa kalmadı. Lütfen başka bir saat seçin."
+
+#: apps/booking/breakfast_page.py
+#, python-format
+msgid "Teller %(n)s: „%(what)s“ — %(why)s."
+msgstr "Tabak %(n)s: “%(what)s” — %(why)s."
+
+#: apps/booking/breakfast_page.py
+#, python-format
+msgid "Teller %(n)s: das Gericht — %(why)s."
+msgstr "Tabak %(n)s: yemek — %(why)s."
+
+#: apps/booking/breakfast_page.py
+#, python-format
+msgid "Für die Mitte: „%(what)s“ — %(why)s."
+msgstr "Ortaya: “%(what)s” — %(why)s."
+
+#: apps/booking/table_plates.py
+msgid "an diesem Tag nicht auf der Karte"
+msgstr "o gün menüde yok"
+
+#: apps/booking/table_plates.py
+msgid "ausverkauft"
+msgstr "tükendi"
+
+#: apps/booking/table_plates.py
+msgid "gibt es nicht mehr"
+msgstr "artık yok"
+
+#: apps/booking/table_plates.py
+msgid "eine Auswahl gibt es nicht mehr"
+msgstr "bir seçenek artık yok"
+
+#: apps/booking/public_views.py
+msgid "Einen Moment bitte: Warten Sie eine Minute und laden Sie die Seite neu."
+msgstr "Bir dakika lütfen: biraz bekleyip sayfayı yenileyin."
+
+#: apps/booking/public_views.py
+msgid "Ihre Reservierung ist schon abgeschickt, die Änderung ist nicht angekommen. Bitte rufen Sie uns an."
+msgstr "Rezervasyonunuz zaten gönderildi, ancak değişiklik bize ulaşmadı. Lütfen bizi arayın."
+
+#: apps/booking/public_views.py
+msgid "Die Anzahlung für diese Zeit hat sich geändert. Bitte prüfen Sie sie noch einmal."
+msgstr "Bu saat için ön ödeme değişti. Lütfen tekrar kontrol edin."
+
+#: apps/tenants/sitetemplates.py
+msgid "Frühstückstisch"
+msgstr "Kahvaltı masası"
+
+#: apps/tenants/sitetemplates.py
+msgid "Der Gast deckt den Tisch: Himmelblau, Weiß und Orange."
+msgstr "Misafir masayı kurar: gök mavisi, beyaz ve turuncu."
+
+#: apps/tenants/sitetemplates.py
+msgid "Tisch und Morgen → Teller → für die Mitte → Café"
+msgstr "Masa ve sabah → tabaklar → ortaya → kafe"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "%(n)s Teller"
+msgid_plural "%(n)s Teller"
+msgstr[0] "%(n)s tabak"
+msgstr[1] "%(n)s tabak"
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+#, python-format
+msgid "%(n)s für die Mitte"
+msgid_plural "%(n)s für die Mitte"
+msgstr[0] "ortaya %(n)s"
+msgstr[1] "ortaya %(n)s"
+
+#: templates/storefront/fruehstueck/_anders.html
+#, python-format
+msgid "bis zu %(n)s"
+msgstr "en fazla %(n)s"
+
+#: templates/storefront/fruehstueck/tisch.html
+msgid "Ihr angefangener Tisch ist gerade nicht geladen worden."
+msgstr "Başladığınız masa şu anda yüklenemedi."
+
+#: templates/storefront/fruehstueck/tisch.html
+msgid "Noch einmal laden"
+msgstr "Yeniden yükle"
+
+#: apps/booking/breakfast_page.py
+msgid "Sie haben einen anderen Tag eingetragen. Bitte prüfen Sie Tag und Uhrzeit."
+msgstr "Başka bir gün girdiniz. Lütfen gün ve saati kontrol edin."
+
+#: apps/booking/breakfast_page.py
+msgid "Dieses Gericht gibt es nicht mehr. Bitte wählen Sie ein anderes."
+msgstr "Bu yemek artık yok. Lütfen başka bir yemek seçin."
+
+#: apps/booking/breakfast_page.py
+msgid "Wie viele kommen genau? Bitte wählen Sie die Zahl."
+msgstr "Tam olarak kaç kişi geliyorsunuz? Lütfen sayıyı seçin."
+
+#: apps/booking/breakfast_page.py
+msgid "Bitte tragen Sie erst einen Tag ein."
+msgstr "Lütfen önce bir gün girin."
+
+#: apps/booking/breakfast_page.py
+msgid "Alle Teller sind schon gedeckt. Wählen Sie den Teller, den Sie tauschen möchten."
+msgstr "Bütün tabaklar dolu. Değiştirmek istediğiniz tabağı seçin."
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Diese Reservierung haben Sie schon abgeschickt."
+msgstr "Bu rezervasyonu zaten gönderdiniz."
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Zur Reservierung"
+msgstr "Rezervasyona git"
+
+#: templates/storefront/fruehstueck/tisch.html
+msgid "Der Tisch wird noch aktualisiert. Bitte tippen Sie gleich noch einmal."
+msgstr "Masa hâlâ güncelleniyor. Lütfen birazdan tekrar dokunun."
+
+#: templates/storefront/fruehstueck/tisch.html
+msgid "Neu anfangen"
+msgstr "Baştan başla"
+
+#: apps/booking/breakfast_page.py
+msgid "So viele Sonderwünsche passen nicht in eine Nachricht. Bitte rufen Sie uns an."
+msgstr "Bu kadar çok özel istek tek bir mesaja sığmıyor. Lütfen bizi arayın."
+
+#. FB-34 «Wohnzimmer» — граница строк (в интерфейс не выводится)
+msgid "fb33-stack-anchor-fb34e"
+msgstr "fb33-stack-anchor-fb34e"
+
+#: apps/tenants/sitetemplates.py
+msgid "Wohnzimmer"
+msgstr "Oturma odası"
+
+#: apps/tenants/sitetemplates.py
+msgid "Der Gast sucht sich eine Ecke aus: Leinen, Weiß und Olive."
+msgstr "Misafir köşesini seçer: keten, beyaz ve zeytin yeşili."
+
+#: apps/tenants/sitetemplates.py
+msgid "Ecke aussuchen → heute frei → Karte → Abende → Haus"
+msgstr "Köşe seç → bugün boş → menü → akşamlar → mekân"
+
+#: templates/booking/resource_page.html
+msgid "Wofür sich der Platz eignet und wofür nicht. Beschreibung und Foto zeigt das Design „Wohnzimmer“."
+msgstr "Bu yerin neye uygun olduğu ve olmadığı. Açıklamayı ve fotoğrafı “Oturma odası” tasarımı gösterir."
+
+#: apps/booking/views_resources.py
+#, python-format
+msgid "Bitte kürzen Sie die Beschreibung: höchstens %(n)s Zeichen."
+msgstr "Lütfen açıklamayı kısaltın: en fazla %(n)s karakter."
+
+#: apps/booking/views_resources.py
+msgid "Das Foto wurde nicht gespeichert: Bitte ein Bild (JPG, PNG, WebP) hochladen."
+msgstr "Fotoğraf kaydedilmedi: lütfen bir resim (JPG, PNG, WebP) yükleyin."
+
+#: templates/storefront/wohnzimmer/_abend_gross.html
+msgid "dieser Termin"
+msgstr "bu tarih"
+
+#: templates/storefront/wohnzimmer/_abend_gross.html
+msgid "Zum Abend"
+msgstr "Akşamı gör"
+
+#: templates/storefront/wohnzimmer/_abend_gross.html
+msgid "Alle Abende"
+msgstr "Tüm akşamlar"
+
+#: templates/storefront/wohnzimmer/_ecken.html
+msgid "Alle Ecken"
+msgstr "Tüm köşeler"
+
+#: templates/storefront/wohnzimmer/_ecken.html
+msgid "Zurzeit nicht online buchbar."
+msgstr "Şu anda çevrimiçi rezerve edilemiyor."
+
+#: templates/storefront/wohnzimmer/_ecken.html
+msgid "In den nächsten Wochen online nicht frei."
+msgstr "Önümüzdeki haftalarda çevrimiçi boş yer yok."
+
+#: templates/storefront/wohnzimmer/_ecken.html
+msgid "Diese Ecke reservieren"
+msgstr "Bu köşeyi ayırt"
+
+#: templates/storefront/wohnzimmer/_ecken.html
+#, python-format
+msgid "%(a)s bis %(b)s Personen"
+msgstr "%(a)s–%(b)s kişi"
+
+#: templates/storefront/wohnzimmer/_ecken.html
+#, python-format
+msgid "%(n)s Platz"
+msgid_plural "%(n)s Plätze"
+msgstr[0] "%(n)s yer"
+msgstr[1] "%(n)s yer"
+
+#: templates/storefront/wohnzimmer/_eintritt.html
+msgid "Eintritt frei"
+msgstr "Giriş ücretsiz"
+
+#: templates/storefront/wohnzimmer/_heute.html
+msgid "Für heute ist online nichts mehr frei."
+msgstr "Bugün için çevrimiçi boş yer kalmadı."
+
+#: templates/storefront/wohnzimmer/_heute.html
+#, python-format
+msgid "Heute, %(day)s"
+msgstr "Bugün, %(day)s"
+
+#: templates/storefront/wohnzimmer/_heute.html
+#, python-format
+msgid "Betriebsferien bis %(d)s."
+msgstr "%(d)s tarihine kadar tatildeyiz."
+
+#: templates/storefront/wohnzimmer/_heute.html
+#, python-format
+msgid "Offen bis %(t)s Uhr."
+msgstr "Saat %(t)s'e kadar açık."
+
+#: templates/storefront/wohnzimmer/_heute.html
+#, python-format
+msgid "Gerade geschlossen, wieder offen: %(d)s, %(t)s Uhr."
+msgstr "Şu anda kapalı, yeniden açılış: %(d)s, %(t)s."
+
+#: templates/storefront/wohnzimmer/_heute_platz.html
+msgid "Die freien Zeiten konnten nicht geladen werden."
+msgstr "Boş saatler yüklenemedi."
+
+#: templates/storefront/wohnzimmer/_heute_platz.html
+msgid "Ecke reservieren"
+msgstr "Köşe ayırt"
+
+#: templates/storefront/wohnzimmer/_home_list.html
+msgid "Was haben Sie vor?"
+msgstr "Ne yapmak istersiniz?"
+
+#: templates/storefront/wohnzimmer/_home_list.html
+msgid "Aus der Karte"
+msgstr "Menüden"
+
+#: templates/storefront/wohnzimmer/_menue.html
+msgid "Wo ist was?"
+msgstr "Ne nerede?"
+
+#: templates/storefront/wohnzimmer/_menue.html
+msgid "Alle Ecken ansehen"
+msgstr "Tüm köşelere bak"
+
+#: templates/storefront/wohnzimmer/_start.html
+msgid "Wo möchten Sie sitzen?"
+msgstr "Nerede oturmak istersiniz?"
+
+#: templates/storefront/wohnzimmer/_start.html
+msgid "Suchen Sie sich eine Ecke aus. Das Reservieren geht ohne Konto."
+msgstr "Kendinize bir köşe seçin. Rezervasyon için hesap gerekmez."
+
+#: templates/storefront/wohnzimmer/_uebersicht.html
+msgid "Nach Bereichen geordnet, keine maßstäbliche Zeichnung."
+msgstr "Bölümlere göre sıralı, ölçekli çizim değildir."
+
+#: templates/storefront/wohnzimmer/_wahl.html
+msgid "kein Tag frei"
+msgstr "boş gün yok"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+msgid "Welche Ecke?"
+msgstr "Hangi köşe?"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+msgid "bitte wählen"
+msgstr "lütfen seçin"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+msgid "egal, wo Platz ist"
+msgstr "fark etmez, neresi boşsa"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+msgid "Zeiten zeigen"
+msgstr "Saatleri göster"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+msgid "Das würde passen:"
+msgstr "Bunlar uygun olur:"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+#, python-format
+msgid "Um wie viel Uhr am %(day)s?"
+msgstr "%(day)s günü saat kaçta?"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+#, python-format
+msgid "Anzahlung %(p)s €"
+msgstr "Ön ödeme %(p)s €"
+
+#: templates/storefront/wohnzimmer/abende.html
+msgid "Und danach"
+msgstr "Ve sonrası"
+
+#: templates/storefront/wohnzimmer/abende.html
+msgid "Eine Ecke nur für Sie"
+msgstr "Yalnızca size bir köşe"
+
+#: templates/storefront/wohnzimmer/abende.html
+msgid "Tag, Uhrzeit und Platz aussuchen. Das Reservieren geht ohne Konto."
+msgstr "Günü, saati ve yeri seçin. Rezervasyon için hesap gerekmez."
+
+#: templates/storefront/wohnzimmer/karte.html
+msgid "Noch keinen Platz im Kopf?"
+msgstr "Henüz bir yer düşünmediniz mi?"
+
+#: templates/storefront/wohnzimmer/karte.html
+msgid "Ecke aussuchen"
+msgstr "Köşe seç"
+
+#: templates/storefront/wohnzimmer/tisch.html
+msgid "Jede Ecke ist ein bisschen anders"
+msgstr "Her köşe biraz farklı"
+
+#: templates/storefront/wohnzimmer/tisch.html
+msgid "Suchen Sie sich aus, wo Sie sitzen möchten. Das Reservieren geht ohne Konto."
+msgstr "Nerede oturmak istediğinizi seçin. Rezervasyon için hesap gerekmez."
+
+#: templates/storefront/wohnzimmer/tisch.html
+msgid "Die Zeiten konnten nicht geladen werden. Bitte versuchen Sie es noch einmal."
+msgstr "Saatler yüklenemedi. Lütfen tekrar deneyin."
+
+#: templates/storefront/wohnzimmer/tisch.html
+#, python-format
+msgid "Alle Plätze bei %(name)s: Ecke ansehen, Tag und Uhrzeit wählen, ohne Konto reservieren."
+msgstr "%(name)s içindeki tüm yerler: köşelere bakın, gün ve saat seçin, hesapsız ayırtın."
+
+#: apps/booking/corner_page.py
+#, python-format
+msgid "Wir sind %(gaeste)s, kommen am %(tag)s und sitzen gern hier: %(ecke)s."
+msgstr "Biz %(gaeste)s, geleceğimiz gün %(tag)s, oturmak istediğimiz yer: %(ecke)s."
+
+#: apps/booking/corner_page.py
+#, python-format
+msgid "„%(name)s“ hat %(n)s Plätze, Sie sind %(party)s."
+msgstr "“%(name)s” köşesinde %(n)s yer var, siz %(party)s kişisiniz."
+
+#: apps/booking/corner_page.py
+#, python-format
+msgid "„%(name)s“ reservieren wir online ab %(n)s Personen."
+msgstr "“%(name)s” köşesi çevrimiçi en az %(n)s kişi için ayırtılır."
+
+#: apps/booking/corner_page.py
+msgid "Diese Ecke ist nicht mehr online buchbar. Bitte wählen Sie eine andere."
+msgstr "Bu köşe artık çevrimiçi ayırtılamıyor. Lütfen başka bir köşe seçin."
+
+#: apps/booking/corner_page.py
+msgid "In den nächsten Wochen ist hier online nichts mehr frei. Rufen Sie uns bitte an."
+msgstr "Önümüzdeki haftalarda burada çevrimiçi boş yer yok. Lütfen bizi arayın."
+
+#: apps/booking/corner_page.py
+msgid "Ihre Auswahl hat sich geändert. Bitte prüfen Sie die Zeiten noch einmal."
+msgstr "Seçiminiz değişti. Lütfen saatleri tekrar kontrol edin."
+
+#: apps/booking/corner_page.py
+#, python-format
+msgid "Online reservieren wir bis %(n)s Personen. Für mehr rufen Sie uns bitte an."
+msgstr "Çevrimiçi en fazla %(n)s kişilik rezervasyon alıyoruz. Daha fazlası için lütfen bizi arayın."
+
+#: apps/booking/corner_page.py
+msgid "An diesem Tag ist hier nichts mehr frei. Bitte wählen Sie einen anderen."
+msgstr "Bu gün burada boş yer kalmadı. Lütfen başka bir gün seçin."
+
+#: apps/booking/corner_page.py
+#, python-format
+msgid "Um %(t)s Uhr ist hier nichts mehr frei. Bitte wählen Sie eine andere Zeit."
+msgstr "Saat %(t)s için burada boş yer kalmadı. Lütfen başka bir saat seçin."
+
+#: apps/booking/corner_page.py
+msgid "Drinnen"
+msgstr "İçeride"
+
+#: apps/booking/corner_page.py
+msgid "Draußen"
+msgstr "Dışarıda"
+
+#: apps/booking/corner_page.py
+msgid "Terrasse"
+msgstr "Teras"
+
+#: apps/booking/corner_page.py
+msgid "Garten"
+msgstr "Bahçe"
+
+#: templates/storefront/wohnzimmer/_heute.html
+msgid "Zurzeit geschlossen."
+msgstr "Şu anda kapalı."
+
+#: templates/storefront/wohnzimmer/_heute.html
+#, python-format
+msgid "So viele Ecken sind für %(n)s Person noch frei:"
+msgid_plural "So viele Ecken sind für %(n)s Personen noch frei:"
+msgstr[0] "%(n)s kişi için boş köşeler:"
+msgstr[1] "%(n)s kişi için boş köşeler:"
+
+#: apps/booking/corner_page.py
+msgid "Noch nicht reserviert. Bitte prüfen Sie Ihre Angaben und tippen Sie auf „Ecke reservieren“."
+msgstr "Henüz rezerve edilmedi. Lütfen bilgilerinizi kontrol edip “Köşe ayırt” düğmesine dokunun."
+
+#: apps/booking/corner_page.py
+msgid "An diesem Tag ist hier keine Reservierung möglich. Bitte wählen Sie einen anderen."
+msgstr "Bu gün burada rezervasyon yapılamıyor. Lütfen başka bir gün seçin."
 
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"

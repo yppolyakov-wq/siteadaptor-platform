@@ -1,0 +1,38 @@
+{% comment %}FB-34.46.2: утра и времена — отдельным запросом; смена числа или дня спрашивает снова. Сбой — фраза,
+форма работает сама: день и час выберут на странице стола.{% endcomment %}<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
+document.querySelectorAll("[data-fr-pick]").forEach(function (form) {
+  var when = form.querySelector("[data-fr-when]"), sum = form.querySelector("[data-fr-sum]"), say = form.querySelector("[data-fr-say]"), last = 0, mine = false; // mine: время выбрал гость, а не мы
+  if (!window.fetch) return;
+  function total() { var t = form.querySelector("[name=slot]:checked"); sum.textContent = t ? t.getAttribute("data-sum") : ""; }
+  function load(focus) {
+    var turn = ++last, list = new URLSearchParams(new FormData(form));
+    if (!mine) list.delete("slot"); // время стояло от нас — для новых дня и числа берём ближайшее заново
+    var q = list.toString();
+    var stop = window.AbortController && new AbortController();
+    if (stop) setTimeout(function () { stop.abort(); }, 8000);
+    when.setAttribute("aria-busy", "true");
+    fetch(form.getAttribute("data-url") + "?" + q, { credentials: "same-origin", signal: stop ? stop.signal : undefined }).then(function (r) {
+      if (!r.ok || r.redirected) throw new Error(r.status);
+      return r.text();
+    }).then(function (html) {
+      if (turn !== last) return;
+      when.innerHTML = html;
+      when.removeAttribute("aria-busy");
+      total();
+      if (!focus) return;
+      var twin = form.querySelector('[name="' + focus.name + '"]:checked');
+      if (twin && (document.activeElement === document.body || document.activeElement.name === focus.name)) twin.focus({ preventScroll: true }); // ушёл дальше — не дёргаем
+      var said = [].map.call(when.querySelectorAll(".fr-say"), function (p) { return p.textContent; }).join(" ");
+      say.textContent = (said + " " + sum.textContent).trim();
+    }).catch(function () {
+      if (turn !== last) return;
+      when.textContent = form.getAttribute("data-fail"); // прежние времена могли устареть
+      when.removeAttribute("aria-busy");
+      sum.textContent = "";
+      if (focus) say.textContent = when.textContent;
+    });
+  }
+  form.addEventListener("change", function (e) { if (e.target.name === "slot") { mine = true; total(); say.textContent = sum.textContent; } else load(e.target); });
+  load();
+});
+</script>

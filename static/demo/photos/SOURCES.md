@@ -850,6 +850,21 @@ FB-34.50.7 (2026-12-26, демо «Kurz & Gut»): кадрировано до г
 - `naegel-rot-haende.webp` — https://commons.wikimedia.org/wiki/File%3ACrossed_hands_%28Unsplash%29.jpg — CC0 1.0
 - `naegel-natur-bluete.webp` — https://commons.wikimedia.org/wiki/File%3AFlowers_on_Fingers_%28Unsplash%29.jpg — CC0 1.0
 - `naegel-feile-hell.webp` — https://stocksnap.io/photo/beauty-woman-OCZSBORYR9 — CC0 1.0 (stocksnap, автор: Beauty and Fashion)
+- `torte-blutorange.webp` — https://commons.wikimedia.org/wiki/File:Blood_Orange_Chiffon_Cake_with_Mango_Curd_%28Unsplash%29.jpg — CC0 1.0 — обрезка
+- `torte-erdbeer.webp` — https://commons.wikimedia.org/wiki/File:Strawberry_layer_cake.jpg — CC0 1.0 — обрезка
+- `torte-prinzessin.webp` — https://commons.wikimedia.org/wiki/File:Princess_Cake_2025-Oct-02.jpg — CC0 1.0 — обрезка
+- `torte-brombeere.webp` — https://commons.wikimedia.org/wiki/File:Winter_Cake_%28Unsplash%29.jpg — CC0 1.0 — обрезка без бутылки
+- `torte-rosen.webp` — https://commons.wikimedia.org/wiki/File:Fifteenth_birthday_cake_%28Unsplash%29.jpg — CC0 1.0 — обрезка
+- `torte-streusel.webp` — https://commons.wikimedia.org/wiki/File:Colorful_Cake_%28Unsplash%29.jpg — CC0 1.0 — обрезка
+- `toertchen-papaya.webp` — https://commons.wikimedia.org/wiki/File:Coconut_and_Papaya_cake_%28Unsplash%29.jpg — CC0 1.0
+- `fruehstueck-eier.webp` — https://commons.wikimedia.org/wiki/File:Brunching_with_Friends_%28Unsplash%29.jpg — CC0 1.0 — вырезка из кадра стола
+- `fruehstueck-eierpfanne.webp` — https://commons.wikimedia.org/wiki/File:Brunching_with_Friends_%28Unsplash%29.jpg — CC0 1.0 — вырезка из кадра стола
+- `fruehstueck-waffel.webp` — https://commons.wikimedia.org/wiki/File:Brunching_with_Friends_%28Unsplash%29.jpg — CC0 1.0 — вырезка из кадра стола
+- `fruehstueck-tisch.webp` — https://commons.wikimedia.org/wiki/File:Brunching_with_Friends_%28Unsplash%29.jpg — CC0 1.0 — уменьшено
+- `fruehstueck-pfannkuchen.webp` — https://commons.wikimedia.org/wiki/File:Breakfast_table_with_pancakes_%28Unsplash%29.jpg — CC0 1.0 — вырезка из кадра стола
+- `fruehstueck-kakao.webp` — https://commons.wikimedia.org/wiki/File:Breakfast_table_with_pancakes_%28Unsplash%29.jpg — CC0 1.0 — вырезка из кадра стола
+- `fruehstueck-muster.webp` — https://commons.wikimedia.org/wiki/File:Breakfast_table_with_pancakes_%28Unsplash%29.jpg — CC0 1.0 — уменьшено
+
 
 
 ## Дизайн «Hofladen» — демо «Hof Lindner» (2027-01)

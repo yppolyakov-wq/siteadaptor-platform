@@ -16,6 +16,8 @@ MAX_LINES = 12
 LOOKS = {
     "theke": {"template": "storefront/theke/_bag.html", "slot": True},
     "lieferung": {"template": "storefront/lieferung/_bag.html", "slot": False},
+    "vitrine": {"template": "storefront/theke/_bag.html", "slot": True},
+    "backplan": {"template": "storefront/theke/_bag.html", "slot": True},
     # пакета на странице нет: числа — на карточках и в шапке
     "hofladen": {"template": "storefront/hofladen/_bag.html", "slot": False},
 }

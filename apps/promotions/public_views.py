@@ -449,12 +449,22 @@ def storefront_home(request):
     from apps.catalog.models import Product as _Product
 
     has_products = bool(products_preview) or _Product.objects.filter(is_active=True).exists()
-    from apps.catalog import theke_page
+    from apps.booking import breakfast_page, corner_page
+    from apps.catalog import backplan_page, theke_page, vitrine_page
+    from apps.events.listing import next_event
 
     response = render(
         request,
         "storefront/home.html",
         {
+            # FB-34.31: «Backplan» — неделя хлебов сеткой
+            **backplan_page.home(request, site, products_preview),
+            # FB-34.41: «Tortenvitrine» — повод, день и лента «Gäste»
+            **vitrine_page.home(request, site, products_preview),
+            # FB-34.46.2: «Frühstückstisch» — «Wie viele?», тарелки и общее
+            **breakfast_page.home(request, site),
+            # FB-34.47.4: «Wohnzimmer» — зоны, уголки, набор, ближайший вечер
+            **corner_page.home(request, site, evening=next_event),
             # FB-34.22: дизайн «Theke» — день и час, строки с пакетом; чужому дизайну — пусто
             **theke_page.home(request, site, [] if products_are_samples else products_preview),
             "products_are_samples": products_are_samples,
@@ -1678,7 +1688,7 @@ def product_list(request, slug=None):
             Category.objects.select_related("parent"), slug=slug, is_active=True
         )
     else:
-        slug = request.GET.get("kategorie", "")
+        slug = facets_registry.text(request.GET.get("kategorie"))
         if slug:
             category = Category.objects.filter(slug=slug, is_active=True).first()
             if category is None:
@@ -2104,7 +2114,7 @@ def product_list(request, slug=None):
     # (выбор посетителя, своя композиция раздела) остаётся прежней страницей.
     # FB-34.60.6c: у «Lieferung» — «Bestellen»: разделы плитками и корзина рядом.
     is_menu_card = (
-        sitetemplates.layout_of(cfg) in ("speisekarte", "lieferung")
+        sitetemplates.layout_of(cfg) in ("speisekarte", "lieferung", "wohnzimmer")
         and str(cfg["catalog_layout"]["preset"]).startswith("preisliste")
         and cat_style in ("", "preisliste")
     )
@@ -2303,19 +2313,29 @@ def product_list(request, slug=None):
             menu_sheets = [menu_card.tiles(price_groups_from(page.items))]
         else:
             template = "storefront/speisekarte/karte.html"
+            if sitetemplates.layout_of(cfg) == "wohnzimmer":  # FB-34.47.5: всё одним листом
+                template = "storefront/wohnzimmer/karte.html"
             menu_sheets = menu_card.sheets(price_groups_from(page.items))
-    from apps.catalog import theke_page
+    from apps.catalog import backplan_page, theke_page, vitrine_page
 
-    theke = theke_page.listing(
-        request,
-        cfg,
-        category,
-        narrowed=bool(
-            any_facet_active or q or ansicht or any(k in request.GET for k in ("sort", "cursor"))
-        ),
+    narrowed = bool(
+        any_facet_active or q or ansicht or any(k in request.GET for k in ("sort", "cursor"))
     )
+    theke = theke_page.listing(request, cfg, category, narrowed=narrowed)
     if theke:
         template = "storefront/theke/listing.html"
+    else:  # FB-34.32: «Backplan» — «Wann gibt es was?»
+        theke = backplan_page.listing(request, cfg, category, narrowed=narrowed)
+        if theke:
+            template = "storefront/backplan/listing.html"
+    if not theke:  # FB-34.42: «Tortenvitrine» — повод фильтрует и здесь, прочее — обычный листинг
+        other = {
+            k: v for k, v in _facets.items() if k not in ("kategorie", "kollektion", "preview")
+        }
+        other_filter = any(other.values()) or any(k in request.GET for k in ("sort", "cursor"))
+        theke = vitrine_page.listing(request, cfg, category, narrowed=other_filter)
+        if theke:
+            template = "storefront/vitrine/listing.html"
     return render(
         request,
         template,
@@ -2638,10 +2658,11 @@ def product_detail(request, pk=None, pslug=None, cslug=None):
     )
     look = (_cfg.get("design") or {}).get("look")
     theke = look == "theke"
-    if (theke or sitetemplates.is_shop_page(_cfg)) and product.category_id:
-        anywhere = theke or look == "lookbook"  # бутик без подразделов — тоже из всего магазина
-        related = _fill_related(product, related, limit, anywhere=anywhere)
     layout = sitetemplates.layout_of(sitetemplates.layout_config(request, _cfg))
+    bakery = theke or layout in ("backplan", "vitrine")
+    if (bakery or sitetemplates.is_shop_page(_cfg)) and product.category_id:
+        anywhere = bakery or look == "lookbook"  # бутик без подразделов — тоже из всего магазина
+        related = _fill_related(product, related, limit, anywhere=anywhere)
     if layout == "lieferung" and product.category_id:
         from apps.catalog import menu_card
 
@@ -2654,8 +2675,9 @@ def product_detail(request, pk=None, pslug=None, cslug=None):
     if related_mode == "raster" and not related_layout.get("tail"):
         # R7: «Höchstens N» в сетке — показать все N, неполный ряд не обрезать (DL-11)
         related_layout = {**related_layout, "tail": "show"}
+    from apps.booking import breakfast_page
+    from apps.catalog import backplan_page, theke_page, vitrine_page
     from apps.catalog import reviews as product_reviews
-    from apps.catalog import theke_page
     from apps.core.sellable import sellable_for
 
     from .price_layer import (
@@ -2680,6 +2702,12 @@ def product_detail(request, pk=None, pslug=None, cslug=None):
             "own_page": own_page,
             # FB-34.23: дизайн «Theke» — день, «Bestellen bis», плитки; чужому дизайну — пусто
             **theke_page.product(request, _cfg, product, related),
+            # FB-34.33: «Backplan» — день первым выбором
+            **backplan_page.product(request, _cfg, product, related),
+            # FB-34.43: «Tortenvitrine» — лента меняет размер
+            **vitrine_page.product(request, _cfg, product, related),
+            # FB-34.46.4: «Frühstückstisch» — эта тарелка на стол
+            **breakfast_page.product(request, _cfg, product),
             # P6 «ценовой слой»: активная акция на ЭТОТ товар — баннер с промо-ценой
             # и ссылкой на акцию (чекаут по промо-цене — там, /p/<uuid>/kaufen/).
             "target_promo": target_promo,

@@ -6,6 +6,7 @@
 закрывает services.book (anti-double-book). Модуль booking выключен → 404.
 """
 
+import hashlib
 import logging
 import uuid
 from datetime import date, datetime, timedelta
@@ -13,6 +14,7 @@ from types import SimpleNamespace
 
 import stripe
 from django.contrib import messages
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.http import Http404, HttpResponse, QueryDict
 from django.shortcuts import get_object_or_404, redirect, render
@@ -35,7 +37,7 @@ from apps.core import (
 from apps.core.fsm import IllegalTransition
 from apps.promotions.services import OutOfStock as PromoSoldOut
 
-from . import availability, payments, pricing, services, table_rules, table_wishes
+from . import availability, payments, pricing, services, table_plates, table_rules, table_wishes
 from .models import Booking, Pass, Resource, Service
 from .state_machine import BookingSM
 
@@ -1924,11 +1926,103 @@ def heute_frei(request):
 def tisch_slots(request):
     """KA-12 GA-4: «Tisch reservieren» без выбора стола — гость задаёт день и число
     гостей, видит объединённые свободные времена; стол подбирается при брони."""
-    if request.method == "POST":
+    from . import breakfast_page, corner_page
+
+    # FB-34.46.3: «Frühstückstisch» — стол накрывают одной формой; во встроенном окне — общая страница
+    # Дизайн сменили, пока гость накрывал, — его форма и его тарелки остаются на своей странице
+    laid = not _is_embed(request) and (
+        breakfast_page.is_on(request) or breakfast_page.has_form(request)
+    )
+    page = _breakfast_table if laid else _tisch_page
+    # FB-34.47.3: «Wohnzimmer» — уголок; его форма узнаётся по себе, а не по дизайну
+    corner = corner_page.has_form(request) or not laid and corner_page.is_on(request)
+    if corner and not _is_embed(request):
+        laid, page = True, _corner_table
+    if request.method == "POST" and "setze" not in request.POST:
         # FB-34.20.4: форма «Speisekarte» шлёт сюда же — после отказа та же страница с набранным.
         # Дизайн сменили, пока гость писал, — бронь всё равно принимаем, а не теряем молча.
-        return tisch_book(request, here=_is_menu_layout(request) and not _is_embed(request))
-    return _tisch_page(request)
+        here = laid or _is_menu_layout(request) and not _is_embed(request)
+        return tisch_book(request, here=page if here else None)
+    return page(request)  # кнопка `setze` меняет стол и ничего не бронирует
+
+
+#: Отправок формы стола в минуту: разбор тарелок дороже отказа
+LAID_LIMIT = 30
+#: Страница «накрытого стола» меняется каждой кнопкой: лимит выше общего, фраза вместо белого экрана.
+BREAKFAST_LIMIT = 240
+
+
+def _corner_table(request, status=200):
+    from . import corner_page
+
+    _require_booking_active(request)
+    tables = list(table_rules.online_tables())
+    if not tables and not corner_page.has_form(
+        request
+    ):  # сняли, пока гость писал, — набранное держим
+        raise Http404
+    if ratelimit.hit(
+        "tisch_teller", ratelimit.client_ip(request), limit=BREAKFAST_LIMIT, window=60
+    ):
+        return HttpResponse(
+            _("Einen Moment bitte: Warten Sie eine Minute und laden Sie die Seite neu."),
+            status=429,
+            content_type="text/plain; charset=utf-8",
+        )
+    ctx = {
+        **corner_page.context(request, tables),
+        "no_show_terms": _no_show_terms(request),
+        "passes_enabled": _passes_enabled(),
+        "attr": attribution.context(request),
+    }
+    booked = _laid_code(request) if corner_page.has_form(request) else ""
+    if booked:  # «Назад» после брони: стол занят им самим
+        ctx["wz_says"], ctx["wz_others"] = [], []
+        ctx["wz_booked"] = reverse("storefront-termin-ok", args=[booked])
+    part = request.POST.get("box") == "1"
+    name = "_wahl.html" if part else "tisch.html"
+    response = render(request, f"{corner_page.FOLDER}/{name}", ctx, status=status)
+    response["Cache-Control"] = "private, no-store"
+    if request.GET or request.method == "POST":  # сама страница — в поиске, варианты выбора — нет
+        response["X-Robots-Tag"] = "noindex"
+    return response
+
+
+def _breakfast_table(request, status=200):
+    from . import breakfast_page
+
+    _require_booking_active(request)
+    tables = list(table_rules.online_tables())
+    if not tables:
+        raise Http404
+    if ratelimit.hit(
+        "tisch_teller", ratelimit.client_ip(request), limit=BREAKFAST_LIMIT, window=60
+    ):
+        return HttpResponse(
+            _("Einen Moment bitte: Warten Sie eine Minute und laden Sie die Seite neu."),
+            status=429,
+            content_type="text/plain; charset=utf-8",
+        )
+    tenant = request.tenant
+    ctx = {
+        **breakfast_page.context(request, tables),
+        "no_show_terms": _no_show_terms(request),
+        "passes_enabled": _passes_enabled(),
+        "table_rule": table_rules.rules(tenant),
+        "attr": attribution.context(request),
+    }
+    booked = _laid_code(request) if breakfast_page.has_form(request) else ""
+    if booked:  # «Назад» после брони: его же стол не «занят», а уже за ним
+        ctx["fr_says"] = []
+        ctx["fr_booked"] = reverse("storefront-termin-ok", args=[booked])
+    ctx["deposit_required"] = ctx["fr_deposit"] > 0 and getattr(tenant, "payments_enabled", False)
+    ctx["deposit_eur"] = f"{ctx['fr_deposit'] / 100:.2f}".replace(".", ",")
+    part = request.POST.get("box") == "1"
+    name = "_tisch_box.html" if part else "tisch.html"
+    response = render(request, f"{breakfast_page.FOLDER}/{name}", ctx, status=status)
+    response["Cache-Control"] = "private, no-store"
+    response["X-Robots-Tag"] = "noindex"
+    return response
 
 
 #: что гость набрал и отметил сам (вместе с галкой рассылки) — вернуть после отказа
@@ -2098,6 +2192,22 @@ def tisch_heute(request):
     # Дороже обычной страницы (слоты каждого стола) и без логина — свой лимит, мягче не нужен.
     if ratelimit.hit("tisch_heute", ratelimit.client_ip(request), limit=60, window=60):
         return HttpResponse(status=429)
+    from . import breakfast_page, corner_page
+
+    if corner_page.is_on(request):  # FB-34.47.4: «Heute» — открыто ли и сколько уголков по часам
+        part = corner_page.today(request, tables)
+        response = render(request, f"{corner_page.FOLDER}/_heute.html", part)
+        response["Cache-Control"] = "private, no-store"
+        response["X-Robots-Tag"] = "noindex"
+        return response
+    if breakfast_page.is_on(request):  # FB-34.46.2: ближайшие утра вместо сегодняшнего вечера
+        short = request.GET.get("kurz") == "1"
+        part = breakfast_page.next_mornings if short else breakfast_page.times
+        name = "_morgen.html" if short else "_zeiten.html"
+        response = render(request, f"{breakfast_page.FOLDER}/{name}", part(request, tables))
+        response["Cache-Control"] = "private, no-store"
+        response["X-Robots-Tag"] = "noindex"
+        return response
     choices = free_tables.party_choices(request.tenant)
     if not choices:  # последний стол сняли между двумя запросами
         raise Http404
@@ -2116,18 +2226,23 @@ def tisch_heute(request):
     return response
 
 
-def tisch_book(request, here=False):
+def tisch_book(request, here=None):
     """KA-12 GA-4: бронь автоподбором — годные столы (наименьший первым) по очереди.
-    `here` — отказ отвечает той же страницей с набранным (FB-34.20.4), а не переходом."""
+    `here` — страница, которая отвечает на отказ с набранным (FB-34.20.4), а не переход."""
+    from . import breakfast_page, corner_page
+
     _require_booking_active(request)
     embed = _is_embed(request)
+    cornered = corner_page.has_form(request)
+    if cornered:
+        corner_page.prepare(request)
     party = _party_from(request.POST.get("party_size"), default=1)
     suffix = f"?gaeste={party}" + ("&embed=1" if embed else "")
     back_url = reverse("storefront-tisch") + suffix
 
     def back():
         if here:
-            return _tisch_page(request)
+            return here(request)
         return _embed_redirect(
             "storefront-tisch", embed, request=request, extra=[("gaeste", str(party))]
         )
@@ -2146,6 +2261,15 @@ def tisch_book(request, here=False):
         )
         return back()
     candidates = table_rules.fitting_tables(party)
+    if cornered:  # FB-34.47.3: названный уголок — только он; сверка раньше лимита и брони
+        known = _already_booked(request, embed)
+        if known is not None:
+            return known
+        narrowed, why = corner_page.refusal(request, candidates)
+        if why:
+            messages.error(request, why)
+            return back()
+        candidates = narrowed
     if not candidates:
         messages.error(
             request,
@@ -2155,49 +2279,201 @@ def tisch_book(request, here=False):
             % {"n": party},
         )
         return back()
+    cancel_url, note = request.build_absolute_uri(back_url), None
+    laid = cornered or breakfast_page.has_form(request) or table_plates.sent(request.POST)
+    plates = None
+    if laid:
+        if ratelimit.hit(
+            "tisch_abgeschickt", ratelimit.client_ip(request), limit=LAID_LIMIT, window=60
+        ):
+            messages.error(request, _("Zu viele Versuche. Bitte später erneut."))
+            return here(request, status=429) if here else back()
+        plates = breakfast_page.plates_of(request)
+        known = _already_booked(request, embed)
+        if known is not None:
+            return known
+        why = breakfast_page.refusal(request, plates)
+        if why:  # до лимита и до брони: тарелка ушла или подорожала — говорим, а не режем молча
+            messages.error(request, why)
+            return back()
+        if plates is not None and not plates.empty:
+            note = breakfast_page.note_of(request, plates)
+    if "kaution" in request.POST:
+        # предоплату гость видел: другой стол с другой суммой молча не берём
+        seen = request.POST["kaution"]
+        same = [t for t in candidates if str(t.deposit_cents) == seen]
+        free = breakfast_page.free_at(request.POST.get("start"), candidates)
+        if not same or free and str(free[0].deposit_cents) != seen:
+            messages.error(
+                request,
+                _(
+                    "Die Anzahlung für diese Zeit hat sich geändert. Bitte prüfen Sie sie noch einmal."
+                ),
+            )
+            return back()
+        candidates = same
+
+        def cancel_url(booking):  # отмена оплаты ведёт к брони: стол уже занят ею
+            return request.build_absolute_uri(
+                reverse("storefront-termin-ok", args=[booking.reference_code])
+            )
+
+    def attempt():
+        return _termin_book_core(
+            request, candidates, back=back, cancel_url=cancel_url, embed=embed, note=note
+        )
+
     response = _once(
         request,
         embed,
         back,
-        lambda: _termin_book_core(
-            request,
-            candidates,
-            back=back,
-            cancel_url=request.build_absolute_uri(back_url),
-            embed=embed,
-        ),
+        (lambda: _one_form_at_a_time(request, embed, back, attempt)) if laid else attempt,
+        laid=laid,
     )
     if here and response.status_code == 429:  # пустая белая страница стёрла бы набранное
         messages.error(request, _("Zu viele Versuche. Bitte später erneut."))
-        return _tisch_page(request, status=429)
+        return here(request, status=429)
     return response
 
 
-def _once(request, embed, back, attempt):
+def _has_token(request) -> bool:
+    return submit_once.valid(request.POST.get(submit_once.FIELD, ""))
+
+
+def _keep_laid(request, code) -> None:
+    if not _has_token(request):
+        return
+    try:
+        cache.set(_laid_key(request), (code, _laid_print(request)), submit_once.TTL)
+    except Exception:  # бронь уже в базе: сбой кэша не должен оборвать Stripe, письма и ответ гостю
+        logger.exception("tisch: метка брони %s не записана", code)
+
+
+#: Сколько держать форму занятой, если воркер упал посреди отправки.
+BUSY_TTL = 60
+
+
+def _one_form_at_a_time(request, embed, back, attempt):
+    """Та же форма с другим телефоном, пока первая отправка ещё идёт: `_once` их не сведёт (данные
+    разные), а стол нужен один."""
+    if not _has_token(request):
+        return attempt()
+    key = f"{_laid_key(request)}:busy"
+    mine = uuid.uuid4().hex
+    try:
+        free = cache.add(key, mine, BUSY_TTL)
+    except Exception:  # кэш недоступен: занятость держит база
+        logger.exception("tisch: метка «форма занята» не поставлена")
+        free = True
+    if not free:
+        messages.info(request, _("Ihre Reservierung wird gerade gespeichert. Einen Moment."))
+        return back()
+    try:
+        return _already_booked(request, embed) or attempt()
+    finally:
+        try:
+            if cache.get(key) == mine:  # шли дольше минуты — метка уже чужая
+                cache.delete(key)
+        except Exception:  # сама снимется через BUSY_TTL
+            logger.exception("tisch: метка «форма занята» не снята")
+
+
+def _laid_key(request) -> str:
+    return f"tisch_laid:{request.tenant.schema_name}:{request.POST.get('form_token', '')}"
+
+
+def _laid_print(request) -> str:
+    """Отпечаток всего, что гость отправил, — тарелки, имена, пожелания, контакт."""
+    # что ставит сервер, а не гость (предоплата, конец, показанный выбор), правкой не считаем
+    skip = (
+        "csrfmiddlewaretoken",
+        "box",
+        "gesehen",
+        "platz",
+        "schritt",
+        "kaution",
+        "end",
+        "zeit",
+        "vorher",
+    )
+    rows = sorted((k, v) for k in request.POST if k not in skip for v in request.POST.getlist(k))
+    return hashlib.sha256(repr(rows).encode()).hexdigest()
+
+
+def _laid_mark(request) -> tuple:
+    """(код брони, отпечаток формы); кэш недоступен — без этой защиты, как в `submit_once`."""
+    try:
+        return cache.get(_laid_key(request)) or ("", "")
+    except Exception:
+        logger.exception("tisch: метка брони не прочитана")
+        return ("", "")
+
+
+def _laid_code(request, mark=None) -> str:
+    """Код брони, которой уже стала эта форма; отменённая не в счёт."""
+    if not _has_token(request):
+        return ""
+    code = (mark or _laid_mark(request))[0]
+    live = Booking.objects.filter(reference_code=code).exclude(status="cancelled")
+    return code if code and live.exists() else ""
+
+
+def _already_booked(request, embed):
+    """FB-34.46.5: эта форма уже стала бронью («Назад», правка, отправка) — второй стол не берём, а
+    говорим, дошла ли правка. Бронь с тех пор отменили — форму принимаем снова."""
+    if not _has_token(request):
+        return None
+    mark = _laid_mark(request)
+    code = _laid_code(request, mark)
+    if not code:
+        return None
+    if mark[1] != _laid_print(request):
+        messages.warning(
+            request,
+            _(
+                "Ihre Reservierung ist schon abgeschickt, die Änderung ist nicht angekommen. "
+                "Bitte rufen Sie uns an."
+            ),
+        )
+    return _embed_redirect("storefront-termin-ok", embed, request=request, code=code)
+
+
+def _once(request, embed, back, attempt, laid=False):
     """Одна форма — одна бронь: автоподбор на двойное нажатие отдал бы второй стол. Ключ —
-    токен показа и сами данные: поправленная форма (другое время, имя) — новая бронь."""
+    токен показа и сами данные: поправленная форма (другое время, имя, уголок) — новая бронь.
+    Отменённая бронь форму не держит. `laid` — накрытый стол или уголок: метка брони ставится сразу
+    после записи, до ответа Stripe."""
 
     def first(settle):
         request.on_booked = settle
+        if laid:
+            request.on_created = lambda code: _keep_laid(request, code)
         try:
             return attempt()
         finally:
             if getattr(request, "booked_code", ""):
                 settle(request.booked_code)
 
+    def repeat(code):
+        # накрытый стол: в ключе нет тарелок и пожеланий — скажем, если их правка не дошла
+        if laid and (booked := _already_booked(request, embed)):
+            return booked
+        live = Booking.objects.filter(reference_code=code).exclude(status="cancelled")
+        if not live.exists():  # отменена или снята: «Vielen Dank» было бы ложью
+            return None
+        return _embed_redirect("storefront-termin-ok", embed, request=request, code=code)
+
     def busy():
         messages.info(request, _("Ihre Reservierung wird gerade gespeichert. Einen Moment."))
         return back()
 
-    fields = ("start", "party_size", "name", "phone", "email")
+    fields = ("start", "party_size", "name", "phone", "email", "ecke")
     return submit_once.run(
         "tisch_once",
         request.POST.get(submit_once.FIELD, ""),
         [request.POST.get(key, "") for key in fields],
         attempt=first,
-        repeat=lambda code: _embed_redirect(
-            "storefront-termin-ok", embed, request=request, code=code
-        ),
+        repeat=repeat,
         busy=busy,
     )
 
@@ -2239,10 +2515,11 @@ def termin_book(request, pk):
     )
 
 
-def _termin_book_core(request, candidates, *, back, cancel_url, embed):
+def _termin_book_core(request, candidates, *, back, cancel_url, embed, note=None):
     """Общее ядро онлайн-брони ресурса. candidates — ресурсы в порядке подбора: один
     (гость выбрал стол/курс) или годные столы автоподбора (KA-12 GA-4). Бронь
-    пробуется по очереди: стол, занятый между показом и POST, уступает следующему."""
+    пробуется по очереди: стол, занятый между показом и POST, уступает следующему.
+    `note` — готовое примечание (FB-34.46.5: тарелки), `cancel_url` — адрес или функция от брони."""
     if request.POST.get("website"):  # honeypot
         return back()
     if any("\x00" in value for value in request.POST.values()):
@@ -2340,7 +2617,9 @@ def _termin_book_core(request, candidates, *, back, cancel_url, embed):
                     notify=no_show.kind == "none",
                     note=table_wishes.note_with_wishes(
                         request.POST.getlist("wunsch"), request.POST.get("note", "")
-                    ),
+                    )
+                    if note is None
+                    else note,
                     source_channel=found.channel[:50],
                     extras=extras_snap,
                     # KA-12 GA-1: «Sofort bestätigen» — только без депозита и без правила
@@ -2356,13 +2635,14 @@ def _termin_book_core(request, candidates, *, back, cancel_url, embed):
                 )
                 break
             # GA-4: стол заняли (или закрыли) между показом и POST — следующий.
-            except (services.SlotTaken, services.ResourceClosed):
+            except (services.SlotTaken, services.ResourceClosed, Resource.DoesNotExist):
                 if candidate is candidates[-1]:
                     raise
     except readiness.SellBlocked:
         messages.error(request, readiness.NEUTRAL_MESSAGE)
         return back()
-    except (services.SlotTaken, services.ResourceClosed):
+    except (services.SlotTaken, services.ResourceClosed, Resource.DoesNotExist):
+        # DoesNotExist — стол выключили в ту же секунду (FB-34.47.3)
         messages.error(request, _("This slot is no longer available. Please pick another."))
         return back()
     except option_trackers.PoolFull as exc:
@@ -2379,8 +2659,11 @@ def _termin_book_core(request, candidates, *, back, cancel_url, embed):
         return back()
 
     request.booked_code = booking.reference_code  # `_once`: повтор ведёт к этой брони
+    getattr(request, "on_created", str)(booking.reference_code)
     if not no_show.forced:  # обязательный депозит ещё может снять бронь — код позже, с исходом
         getattr(request, "on_booked", str)(booking.reference_code)
+    if callable(cancel_url):
+        cancel_url = cancel_url(booking)
     resource = booking.resource  # GA-4: депозит/возврат — по назначенному столу
 
     def after_deal():
@@ -2426,7 +2709,9 @@ def _termin_book_core(request, candidates, *, back, cancel_url, embed):
             cancel_url=cancel_url,
         )
         if forced == "back":
-            request.booked_code = ""  # бронь снята: повтор формы — новая попытка, а не она
+            booking.refresh_from_db()
+            if booking.status == "cancelled":  # повтор формы — новая попытка, а не она
+                request.booked_code = ""
             return back()
         after_deal()
         if forced is not None:
@@ -2515,6 +2800,8 @@ def termin_pay(request, code):
 
 
 def termin_confirmation(request, code):
+    from . import breakfast_page
+
     _require_booking_active(request)
     # MEDIUM-6: троттлим перебор короткого reference_code (щедро — легитимный клиент
     # открывает свою страницу пару раз).
@@ -2550,6 +2837,11 @@ def termin_confirmation(request, code):
             "group_bookings": group,
             "group_total_eur": group_total_eur,
             "telegram_link": deep_link_for_page(request, booking.customer),
+            # FB-34.46.5: список тарелок ушёл владельцу; сами тарелки и имена здесь не показываем
+            "fr_told": table_plates.told(booking.note),
+            # черновик стола во вкладке больше не нужен — с тарелками или без
+            "fr_done": booking.resource.type == Resource.TYPE_TABLE
+            and breakfast_page.is_on(request),
             "visit": salon_termin.confirmation(booking) if salon else None,
         },
         _is_embed(request),

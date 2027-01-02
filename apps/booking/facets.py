@@ -4,7 +4,7 @@
 
 from django.utils.translation import gettext_lazy as _
 
-from apps.core.facets import FacetProvider, collection_chips, i18n_icontains_q
+from apps.core.facets import FacetProvider, collection_chips, i18n_icontains_q, text
 
 
 class ServiceFacets(FacetProvider):
@@ -13,7 +13,7 @@ class ServiceFacets(FacetProvider):
     def selected(self, params) -> dict:
         """Валидные значения фасетов из GET: slug подборки (UB3-2) + видео (LS-1)."""
         return {
-            "kollektion": (params.get("kollektion") or "").strip(),
+            "kollektion": text(params.get("kollektion")),
             "video": params.get("video") == "1",
         }
 
@@ -45,7 +45,7 @@ class ServiceFacets(FacetProvider):
         }
 
     def search(self, items, q):
-        q = (q or "").strip()
+        q = text(q)
         if not q:
             return items
         return items.filter(

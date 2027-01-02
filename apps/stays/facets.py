@@ -7,7 +7,7 @@
 
 from django.utils.translation import gettext_lazy as _
 
-from apps.core.facets import FacetProvider, collection_chips, i18n_icontains_q
+from apps.core.facets import FacetProvider, collection_chips, i18n_icontains_q, text
 
 
 class StayDateFacets(FacetProvider):
@@ -23,7 +23,7 @@ class StayDateFacets(FacetProvider):
             "bis": _parse_date(params.get("bis")),
             "adults": adults,
             "children": children,
-            "kollektion": (params.get("kollektion") or "").strip(),
+            "kollektion": text(params.get("kollektion")),
         }
 
     def apply(self, items, params):
@@ -41,7 +41,7 @@ class StayDateFacets(FacetProvider):
         return {"collection_chips": collection_chips("stay_units", items)}
 
     def search(self, items, q):
-        q = (q or "").strip()
+        q = text(q)
         if not q:
             return items
         return items.filter(

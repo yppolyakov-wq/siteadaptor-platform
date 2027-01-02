@@ -108,7 +108,7 @@ def _main(response):
 
 def test_registered_at_the_end_and_only_for_trades():
     assert sitetemplates.LOOK_FAMILIES[-1]["key"] == "werk_foto"
-    bundle = sitetemplates.BUNDLES[-1]
+    bundle = next(b for b in sitetemplates.BUNDLES if b["key"] == "werk_foto")
     assert bundle["key"] == bundle["look"] == bundle["layout"] == "werk_foto"
     assert set(bundle["recommended_for"]) == {"handwerker", "werkstatt"}
     assert "werk_foto" in sitetemplates.layout_keys()

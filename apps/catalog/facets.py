@@ -12,7 +12,7 @@ from decimal import Decimal, InvalidOperation
 
 from django.utils.translation import gettext_lazy as _
 
-from apps.core.facets import FacetProvider, collection_chips, i18n_icontains_q
+from apps.core.facets import FacetProvider, collection_chips, i18n_icontains_q, text
 
 # Пороги фасета рейтинга (минимум звёзд) — те же значения, что _RATING_THRESHOLDS
 # агрегатора (A8); только их принимаем из GET.
@@ -65,7 +65,7 @@ def _multi(params, name) -> list:
     raw = getlist(name) if callable(getlist) else [params.get(name, "")]
     out = []
     for value in raw:
-        value = (value or "").strip()
+        value = text(value)
         if value and value not in out:
             out.append(value)
     return out
@@ -156,12 +156,12 @@ class CatalogFacets(FacetProvider):
         except (TypeError, ValueError):
             bewertung = 0
         return {
-            "kategorie": (params.get("kategorie") or "").strip(),
+            "kategorie": text(params.get("kategorie")),
             "diet": diet if diet in food.VALID_DIETS else "",
             "preis_von": _money(params.get("preis_von")),
             "preis_bis": _money(params.get("preis_bis")),
             "nur_verfuegbar": params.get("nur_verfuegbar") == "1",
-            "herkunft": (params.get("herkunft") or "").strip(),
+            "herkunft": text(params.get("herkunft")),
             # M2 Boutique: фасет размера (ось `size`, иначе легаси-label) —
             # мультивыбор: покупатель почти всегда носит два соседних размера.
             "groesse": _multi(params, "groesse"),
@@ -171,10 +171,10 @@ class CatalogFacets(FacetProvider):
             # O-2 (Outlet): состояние товара и марка — своя ось у B-Ware. Здесь
             # мультивыбора нет намеренно: «Neu ohne OVP» и «Retoure» покупатель
             # выбирает по одному, а марок в аутлете десятки (список, не чипы).
-            "zustand": (params.get("zustand") or "").strip(),
-            "marke": (params.get("marke") or "").strip(),
+            "zustand": text(params.get("zustand")),
+            "marke": text(params.get("marke")),
             # M4-B Lookbook: подборка товаров владельца (M2M Collection).
-            "kollektion": (params.get("kollektion") or "").strip(),
+            "kollektion": text(params.get("kollektion")),
             "bewertung": bewertung if bewertung in RATING_THRESHOLDS else 0,
             # 2026-09-03: «Nur reduzierte» — товары с действующей акцией. Считаем
             # тем же резолвером, что рисует промо-цену на карточке (иначе фильтр
@@ -533,7 +533,7 @@ class CatalogFacets(FacetProvider):
         return sizes if len(sizes) > 1 else []
 
     def search(self, items, q):
-        q = (q or "").strip()
+        q = text(q)
         if not q:
             return items
         # name/description — JSON i18n {"de","en"}: ищем по всем локалям реестра.

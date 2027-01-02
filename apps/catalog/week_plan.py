@@ -57,10 +57,11 @@ def _baked(product, day) -> bool:
     return product.available_on(day) and not (until and day <= until)
 
 
-def grid(tenant, data: dict) -> dict:
+def grid(tenant, data: dict, *, start: str = "monday") -> dict:
     """→ {"days": [{date, today, closed}], "rows": [{product, lang, cells: [{day, on}]}], "more", "closed"} или {}.
 
-    Столбцы — Пн–Вс, за каждым ближайшая такая дата: закрытые дни и каникулы помечены. Товар,
+    Столбцы — Пн–Вс, за каждым ближайшая такая дата: закрытые дни и каникулы помечены
+    (`start="today"` — те же даты подряд, с сегодняшней: дизайн «Backplan»). Товар,
     у которого в открытые дни нет ничего, остаётся: дни задал владелец. Это план выпечки:
     срок заказа товара (`order_lead_days`) точку не гасит. Запросы — товары, закрытия и по
     одному на уровень ветки категории; от числа товаров не зависят."""
@@ -86,7 +87,8 @@ def grid(tenant, data: dict) -> dict:
         return {}
     today = timezone.localdate()
     # каждый день недели — ближайший: закрытия прошлого понедельника гостю уже ни к чему
-    week = [today + timedelta(days=(i - today.weekday()) % 7) for i in range(7)]
+    shift = 0 if start == "today" else today.weekday()
+    week = [today + timedelta(days=(i - shift) % 7) for i in range(7)]
     hours = openinghours.normalize(getattr(tenant, "opening_hours_structured", None))
     holidays = closures.closed_days(today, today + timedelta(days=6), tenant)
     days = [

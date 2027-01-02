@@ -809,13 +809,32 @@ def _add_error(request, msg, *, product_pk=None, fallback="storefront-cart"):
     return redirect(fallback)
 
 
+def _keep_bake_day(request, product) -> bool:
+    """FB-34.33: «Für Freitag zurücklegen» — запомнить день вместе с хлебом. False — в этот день его
+    уже не отложить: время заняли или страница устарела. Окон у магазина нет или гость за
+    столиком — дня не выбирают, хлеб кладём без него."""
+    from apps.catalog.day_range import DayRange
+
+    from . import pickup_slots
+
+    if pickup_slots.config(request.tenant) is None or request.session.get("table"):
+        return True
+    day = pickup_choice.parse_day(request.POST["bake_day"])
+    if day is None or not DayRange(request.tenant).has(product, day):
+        return False
+    return pickup_choice.remember_day(request, request.POST["bake_day"], [product])
+
+
 @require_POST
 def cart_add(request):
     _require_orders_active(request)
 
     from apps.catalog.models import Product, ProductVariant
 
-    product = get_object_or_404(Product, pk=request.POST.get("product"), is_active=True)
+    try:
+        product = get_object_or_404(Product, pk=request.POST.get("product"), is_active=True)
+    except (ValidationError, ValueError):  # не UUID — такого товара нет
+        raise Http404 from None
     if product.primary_action == "request" and not _quote_cart(request.tenant):
         # W4-6b: «nur auf Anfrage» — корзины нет (кнопки нет; это ручной/протухший POST).
         return _add_error(
@@ -857,6 +876,10 @@ def cart_add(request):
     cart = _cart(request)
     if inscription.too_many(cart, key):
         return _add_error(request, _("Zu viele verschiedene Aufschriften in einem Warenkorb."))
+    if request.POST.get("bake_day") and not _keep_bake_day(request, product):
+        # раньше корзины: иначе хлеб лёг бы, а день остался прежним — молча
+        said = _("Für diesen Tag können wir es nicht mehr zurücklegen. Bitte neu wählen.")
+        return _add_error(request, said, product_pk=product.pk)
     cart[key] = min(cart.get(key, 0) + qty, MAX_QTY)
     request.session[CART_SESSION_KEY] = cart
     _remember_attribution(request)
@@ -979,18 +1002,22 @@ def cart_bag(request):
 @require_GET
 def cart_menu(request, slug):
     """FB-34.26: товары раздела на выбранный день — в панель меню дизайна «Theke»."""
-    from apps.catalog import theke_page
+    from apps.catalog import backplan_page, theke_page, vitrine_page
     from apps.catalog.models import Category
 
     _require_orders_active(request)
-    if not theke_page.is_on(page_settings.raw_config(request), request):
+    cfg = page_settings.raw_config(request)
+    page, template = theke_page, "storefront/theke/_menu_rows.html"
+    if backplan_page.is_on(cfg, request):  # FB-34.35: «Wann gibt es …?»
+        page, template = backplan_page, "storefront/backplan/_menu_rows.html"
+    elif vitrine_page.is_on(cfg, request):  # FB-34.44: «Welche Torte?»
+        page, template = vitrine_page, "storefront/vitrine/_menu_rows.html"
+    elif not theke_page.is_on(cfg, request):
         raise Http404
     if ratelimit.hit("cart_menu", ratelimit.client_ip(request), limit=300, window=RL_WINDOW):
         return HttpResponse(status=429)
     category = get_object_or_404(Category, slug=slug, is_active=True)
-    response = render(
-        request, "storefront/theke/_menu_rows.html", theke_page.menu(request, category)
-    )
+    response = render(request, template, page.menu(request, category))
     response["Cache-Control"] = "private, no-store"
     return response
 
@@ -998,24 +1025,31 @@ def cart_menu(request, slug):
 def _bag_response(request):
     from django.template.loader import render_to_string
 
-    from apps.catalog import theke_page
+    from apps.catalog import bakery_day
 
     from . import bag
 
     summed = cart_sum(request)
     look = bag.look_of(request)
-    slot = theke_page.slot_for(request, summed) if bag.LOOKS[look]["slot"] else None
+    slot = bakery_day.slot_for(request, summed) if bag.LOOKS[look]["slot"] else None
     ctx = bag.context(request, summed, slot=slot, look=look)
-    response = JsonResponse(
-        {
-            "ok": True,
-            "bag": render_to_string(bag.LOOKS[look]["template"], ctx, request=request),
-            "steps": ctx["bag_steps"],
-            "count": ctx["bag_count"],
-            "total": ctx["bag_total_text"],
-            "say": ctx["bag_say"],
-        }
-    )
+    data = {
+        "ok": True,
+        "bag": render_to_string(bag.LOOKS[look]["template"], ctx, request=request),
+        "steps": ctx["bag_steps"],
+        "count": ctx["bag_count"],
+        "total": ctx["bag_total_text"],
+        "say": ctx["bag_say"],
+    }
+    if look == "backplan":  # день в шапке и на кнопке меняется вместе с корзиной
+        from apps.catalog import backplan_page
+
+        data["day"] = backplan_page.day_words(request)
+    elif look == "vitrine":
+        from apps.catalog import vitrine_page
+
+        data["day"] = vitrine_page.day_words(request)
+    response = JsonResponse(data)
     response["Cache-Control"] = "private, no-store"
     return response
 
@@ -1403,18 +1437,20 @@ def cart_view(request):
         else 0,
     )
     # FB-34.24: дизайн «Theke» — плитки дня и часа, состав в пакете; чужому дизайну — пусто
-    from apps.catalog import theke_page
+    # FB-34.34: «Backplan» — сетка корзины и только те дни, когда есть всё
+    from apps.catalog import backplan_page, theke_page, vitrine_page
 
-    ctx.update(
-        theke_page.checkout(
-            request,
-            _cfg,
-            summed,
-            two_fields=bool(ctx.get("pickup_dates")),
-            table=bool(request.session.get("table")),
-            kept=kept if isinstance(kept, dict) else None,
+    for page in (theke_page, backplan_page, vitrine_page):
+        ctx.update(
+            page.checkout(
+                request,
+                _cfg,
+                summed,
+                two_fields=bool(ctx.get("pickup_dates")),
+                table=bool(request.session.get("table")),
+                kept=kept if isinstance(kept, dict) else None,
+            )
         )
-    )
     return render(request, "storefront/cart.html", ctx)
 
 
@@ -1999,18 +2035,19 @@ def order_confirmation(request, code):
     ):
         return HttpResponse(status=429)
     order = get_object_or_404(Order, reference_code=code)
-    from apps.catalog import theke_page
+    from apps.catalog import backplan_page, theke_page, vitrine_page
     from apps.telegram.notify import deep_link_for_page
     from apps.tenants import siteconfig
 
+    cfg = siteconfig.normalize(page_settings.raw_config(request))
     return render(
         request,
         "storefront/order_confirmation.html",
         {
             "order": order,
-            **theke_page.confirmation(
-                request, order, siteconfig.normalize(page_settings.raw_config(request))
-            ),
+            **theke_page.confirmation(request, order, cfg),
+            **backplan_page.confirmation(request, order, cfg),
+            **vitrine_page.confirmation(request, order, cfg),
             "just_paid": request.GET.get("paid") == "1",
             # FB-33 D4a: кнопка «Jetzt bezahlen» и тексты вместо неё — одно условие.
             "pay_state": order_payments.pay_state(order, getattr(request, "tenant", None)),

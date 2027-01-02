@@ -101,7 +101,7 @@ def _home(config=BERATER):
 
 def test_registered():
     assert sitetemplates.is_shop_page(BERATER)
-    assert sitetemplates.LOOK_FAMILIES[38]["key"] == "berater"  # после тем салона, сведённых раньше
+    assert sitetemplates.LOOK_FAMILIES[42]["key"] == "berater"  # после салона и пекарни
     bundle = next(b for b in sitetemplates.BUNDLES if b["key"] == "berater")
     assert bundle["look"] == bundle["composition"] == "berater"
 

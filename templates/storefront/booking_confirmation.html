@@ -46,7 +46,7 @@
       <p class="text-sm text-amber-700 bg-amber-50 rounded-lg px-3 py-2 mt-4">{% trans "We'll confirm your booking shortly." %}</p>
       {% endif %}
     {% endif %}
-{% endblock %}    {% if request.tenant.address %}<p class="text-sm text-gray-500 mt-4">{{ request.tenant.address }}</p>{% endif %}
+{% endblock %}    {% if fr_told or fr_done %}{% include "storefront/fruehstueck/_gebucht.html" %}{% endif %}{% if request.tenant.address %}<p class="text-sm text-gray-500 mt-4">{{ request.tenant.address }}</p>{% endif %}
   </div>
 {% endblock %}  {% confirmation_after %}{% include "storefront/_telegram_cta.html" %}
   {% include "storefront/_problem_cta.html" with pc_kind="booking" pc_id=booking.reference_code %}

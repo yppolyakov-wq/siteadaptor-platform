@@ -7,7 +7,7 @@ in-memory (вьюха работает со list) — search/sort тоже in-me
 
 from django.utils.translation import gettext_lazy as _
 
-from apps.core.facets import FacetProvider
+from apps.core.facets import FacetProvider, text
 
 _KEYS = ("cat", "level", "lang", "city", "dur", "month", "teacher")
 
@@ -22,7 +22,7 @@ class EventFacets(FacetProvider):
     kind = "event"
 
     def selected(self, params) -> dict:
-        return {k: (params.get(k) or "").strip() for k in _KEYS}
+        return {k: text(params.get(k)) for k in _KEYS}
 
     def apply(self, items, params):
         from apps.events.public_views import _event_matches
@@ -36,7 +36,7 @@ class EventFacets(FacetProvider):
         return _event_facets(items)
 
     def search(self, items, q):
-        q = (q or "").strip().lower()
+        q = text(q).lower()
         if not q:
             return items
 

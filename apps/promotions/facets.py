@@ -16,7 +16,7 @@ from datetime import timedelta
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from apps.core.facets import FacetProvider, i18n_icontains_q
+from apps.core.facets import FacetProvider, i18n_icontains_q, text
 
 from . import promo_types
 
@@ -62,14 +62,14 @@ class PromoFacets(FacetProvider):
 
     def selected(self, params) -> dict:
         """Валидные значения из GET: группа владельца + три системных фильтра."""
-        endet = (params.get("endet") or "").strip()
+        endet = text(params.get("endet"))
         try:
             rabatt = int(params.get("rabatt") or 0)
         except (TypeError, ValueError):
             rabatt = 0
-        ziel = (params.get("ziel") or "").strip()
+        ziel = text(params.get("ziel"))
         return {
-            "gruppe": (params.get("gruppe") or "").strip(),
+            "gruppe": text(params.get("gruppe")),
             "endet": endet if endet in ("heute", "woche") else "",
             "rabatt": rabatt if rabatt in DISCOUNT_PRESETS else 0,
             "reservierbar": params.get("reservierbar") == "1",

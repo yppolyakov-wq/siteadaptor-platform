@@ -71,16 +71,19 @@ def run(prefix, token, data, *, attempt, repeat, busy):
             return busy()
         waited += 1
         time.sleep(PAUSE)
-    settled = []
+    settled, kept = [], []
 
     def settle(code):
-        if settled:
+        if kept:
             return
         settled.append(code)
-        _cached(cache.set, key, code, TTL)
+        if _cached(cache.set, key, code, TTL) is not _DOWN:
+            kept.append(code)
 
     try:
         return attempt(settle)
     finally:
         if not settled:
             _cached(cache.delete, key)
+        elif not kept:  # кэш моргнул: без кода повтор через BUSY_TTL записал бы вторую сделку
+            settle(settled[0])

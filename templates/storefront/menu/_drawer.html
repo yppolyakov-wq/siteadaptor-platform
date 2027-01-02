@@ -13,14 +13,14 @@
       <ul class="flex flex-col gap-0.5">
         {% for s in storefront_menu %}
         {% salon_menu s as price_menu %}<li data-sf-menu-item="{{ s.label }}">
-          <a href="{{ s.url|default:'#sf-menu' }}" data-sf-menu-row-link{% if s.children or s.goods or s.groups or price_menu or storefront_look == 'theke' and s.slug and storefront_orders_enabled %} data-sf-menu-has{% endif %}{% if not s.url %} data-sf-menu-nolink{% endif %}{% if s.current %} aria-current="{{ s.current }}"{% endif %} class="group/r flex items-center gap-3 min-h-[56px] px-3 py-2 rounded-xl hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-gray-900 data-[on]:bg-gray-100 aria-[current]:shadow-[inset_3px_0_0_var(--accent-text,var(--accent))]">
+          <a href="{{ s.url|default:'#sf-menu' }}" data-sf-menu-row-link{% if s.children or s.goods or s.groups or price_menu or storefront_day_menu and s.slug and storefront_orders_enabled %} data-sf-menu-has{% endif %}{% if not s.url %} data-sf-menu-nolink{% endif %}{% if s.current %} aria-current="{{ s.current }}"{% endif %} class="group/r flex items-center gap-3 min-h-[56px] px-3 py-2 rounded-xl hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-gray-900 data-[on]:bg-gray-100 aria-[current]:shadow-[inset_3px_0_0_var(--accent-text,var(--accent))]">
             {% if s.image %}<img src="{{ s.image }}" alt="" loading="lazy" class="w-12 h-12 shrink-0 rounded-lg object-cover">{% elif s.icon %}<span aria-hidden="true" class="w-12 h-12 shrink-0 rounded-lg bg-gray-100 grid place-items-center text-xl">{{ s.icon }}</span>{% endif %}
             <span class="flex-1 min-w-0">
               <span class="block font-semibold text-base break-words">{{ s.label }}</span>
               {% if s.desc %}<span class="block text-sm text-gray-600 break-words">{{ s.desc }}</span>{% elif s.children %}<span class="block text-sm text-gray-600 truncate">{% for c in s.children|slice:":3" %}{{ c.label }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}
             </span>
             {% if s.low_price %}<span class="text-sm text-gray-600 tabular-nums">{% trans "from" %} {{ s.low_price|floatformat:2 }} €</span>{% elif s.count %}<span class="sr-only">{% blocktrans count n=s.count %}{{ n }} Artikel{% plural %}{{ n }} Artikel{% endblocktrans %}</span><span aria-hidden="true" class="text-sm font-semibold text-gray-600 tabular-nums">{{ s.count }}</span>{% endif %}
-            {% if s.children or s.goods or s.groups or price_menu or storefront_look == 'theke' and s.slug and storefront_orders_enabled %}<svg class="shrink-0 text-gray-500 max-md:rotate-90 max-md:group-data-[on]/r:-rotate-90" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>{% endif %}
+            {% if s.children or s.goods or s.groups or price_menu or storefront_day_menu and s.slug and storefront_orders_enabled %}<svg class="shrink-0 text-gray-500 max-md:rotate-90 max-md:group-data-[on]/r:-rotate-90" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>{% endif %}
           </a>
           {% if s.children or s.goods or s.groups or price_menu %}
           <div data-sf-menu-pane id="sf-menu-pane-{{ forloop.counter }}" hidden class="px-3 pt-2 pb-4 md:absolute md:inset-y-0 md:left-[400px] md:w-[min(560px,calc(100vw-400px))] md:overflow-y-auto md:overscroll-contain md:p-7">
@@ -42,13 +42,13 @@
             </ul>{% endif %}
             {% if s.url %}<a href="{{ s.url }}" class="inline-flex min-h-[44px] items-center gap-2 mt-3 md:mt-6 font-semibold max-md:underline max-md:underline-offset-4 md:px-5 md:rounded-lg md:[background:var(--accent)] md:[color:var(--accent-ink,#fff)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900">{% if s.has_images or s.count %}{% blocktrans with label=s.label %}Alles in {{ label }}{% endblocktrans %}{% else %}{{ s.label }}{% endif %}<span aria-hidden="true">→</span></a>{% endif %}{% endif %}
           </div>
-          {% elif storefront_look == 'theke' and s.slug and storefront_orders_enabled %}{% include "storefront/theke/_menu_pane.html" with n=forloop.counter %}
+          {% elif storefront_day_menu and s.slug and storefront_orders_enabled %}{% include "storefront/theke/_menu_pane.html" with n=forloop.counter %}
           {% endif %}
         </li>
         {% endfor %}
       </ul>
     </nav>
-    <div class="shrink-0 border-t border-gray-200 mx-3 px-2 py-3 text-sm text-gray-600">{% if storefront_look == "outlet" %}<div class="mb-3"><p class="mb-2 font-bold text-gray-900" aria-hidden="true">{% trans "Nach Preis" %}</p>{% include "storefront/outlet/_price_chips.html" with here=False now="" %}</div>{% endif %}
+    <div class="shrink-0 border-t border-gray-200 mx-3 px-2 py-3 text-sm text-gray-600">{% if storefront_look == "outlet" %}<div class="mb-3"><p class="mb-2 font-bold text-gray-900" aria-hidden="true">{% trans "Nach Preis" %}</p>{% include "storefront/outlet/_price_chips.html" with here=False now="" %}</div>{% endif %}{% if storefront_layout == "fruehstueck" %}{% include "storefront/fruehstueck/_menue.html" %}{% endif %}{% if storefront_layout == "wohnzimmer" %}{% include "storefront/wohnzimmer/_menue.html" %}{% endif %}
       <ul class="flex flex-wrap gap-2">
         {% if style == 'shop' and storefront_nav_cta %}<li><a href="{{ storefront_nav_cta.url }}" class="inline-flex min-h-[44px] items-center rounded-full border border-gray-900 px-4 font-semibold text-gray-900" data-nav-cta>{{ storefront_nav_cta.label }}</a></li>{% endif %}
         {% if storefront_account_enabled %}<li><a href="{% url 'account-home' %}" class="inline-flex min-h-[44px] items-center rounded-full border border-gray-300 px-4 font-semibold text-gray-900 hover:border-gray-500">{% trans "My account" %}</a></li>{% endif %}
@@ -61,7 +61,7 @@
     </div>
     </div>
   </div>
-{% if storefront_look == 'theke' and storefront_orders_enabled %}<p class="sr-only" role="status" data-tk-live></p><p class="tk-warn" role="alert" data-tk-warn></p>{% endif %}</dialog>
+{% if storefront_day_menu and storefront_orders_enabled %}<p class="sr-only" role="status" data-tk-live></p><p class="tk-warn" role="alert" data-tk-warn></p>{% endif %}</dialog>
 <noscript><style>[data-sf-menu-pane] { display: block; position: static; width: auto; padding: 0 0.75rem 1rem; }</style></noscript>
 <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
 (function () {

@@ -113,6 +113,24 @@ resource_settings/resource_profile писали поля безусловно �
       <label class="block"><span class="block text-xs font-medium text-gray-600 mb-1">{% trans "Bereich" %}</span>
       <input name="zone" type="text" maxlength="40" value="{{ r.zone }}" placeholder="{% trans 'z. B. Terrasse' %}" class="ui-input"></label>
     </div>
+    {# FB-34.47.2: уголок на сайте — фото и описание; видно у дизайна «Wohnzimmer» #}
+    <input type="hidden" name="ecke_present" value="1">
+    <div data-i18n-loc="{{ base_loc }}" class="sm:col-span-3">
+      <label class="block"><span class="block text-xs font-medium text-gray-600 mb-1">{% trans "Beschreibung" %}</span>
+      <textarea name="bio" rows="3" lang="{{ base_loc }}" class="ui-input" aria-describedby="res-ecke-note" data-rte>{{ r.bio }}</textarea></label>
+      <p id="res-ecke-note" class="mt-1 text-xs text-gray-600">{% trans "Wofür sich der Platz eignet und wofür nicht. Beschreibung und Foto zeigt das Design „Wohnzimmer“." %}</p>
+    </div>
+    {% for grp in by_loc %}{% for inp in grp.list %}{% if inp.field == 'bio' %}
+    <div data-i18n-loc="{{ grp.grouper }}" class="hidden sm:col-span-3">
+      <label class="block"><span class="block text-xs font-medium text-gray-600 mb-1">{% trans "Beschreibung" %} ({{ inp.locale|upper }})</span>
+      <textarea name="{{ inp.input_name }}" rows="3" lang="{{ inp.locale }}" class="ui-input" data-rte>{{ inp.value }}</textarea></label>
+    </div>
+    {% endif %}{% endfor %}{% endfor %}
+    <div class="sm:col-span-3 flex flex-wrap items-center gap-3">
+      {% if r.photo_url %}<img src="{{ r.photo_url }}" alt="" class="w-14 h-14 rounded-lg object-cover shrink-0">{% endif %}
+      {% include "catalog/_photo_add_tile.html" with target="photo" small=1 %}<input name="photo" type="file" accept="image/*" class="hidden" aria-label="{% trans "Photo" %}">
+      {% if r.photo_url %}<label class="flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" name="remove_photo" value="1" class="rounded"> {% trans "Remove photo" %}</label>{% endif %}
+    </div>
   </div>
   {% endif %}
 

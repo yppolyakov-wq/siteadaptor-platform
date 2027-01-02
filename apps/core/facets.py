@@ -23,6 +23,11 @@
 """
 
 
+def text(raw) -> str:
+    """Строка фильтра из адреса: без краёв и без NUL — на нём Postgres отвечает ошибкой."""
+    return str(raw or "").replace("\x00", "").strip()
+
+
 def i18n_icontains_q(q: str, flat_fields=(), json_fields=()):
     """Q-условие «q встречается в любом из полей на любой локали».
 

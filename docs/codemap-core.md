@@ -85,16 +85,16 @@
 | `districts.py` | T-8.17: реестр районов городов (план docs/t8-15-districts-portal-plan-2026-10-09.md). | 26 | 3 | aggregator, platform_bot, tenants |
 | `documents.py` | I18N-7b: общий слой печатных документов (PDF) — язык, шрифт, форматы. | 21 | 8 | catalog, events, finance, inventory, jobs, orders |
 | `drawer.py` | UX-D D1: шторка кабинета — серверная половина. | 16 | 8 | booking, collections, finance, inventory, orders, promotions |
-| `extras.py` | Универсальный движок Extras (#7): доп-услуги к брони на все архетипы. | 13 | 5 | booking, events, finance, stays, tenants |
+| `extras.py` | Универсальный движок Extras (#7): доп-услуги к брони на все архетипы. | 15 | 5 | booking, events, finance, stays, tenants |
 | `extras_pages.py` | UX-D D6.1: «Zusatzleistungen» — список строками, «＋ Zusatzleistung» шторкой и страница | 2 | 1 | config |
-| `facets.py` | UB2-1: протокол `FacetProvider` — единый интерфейс фасетов листингов витрины. | 16 | 6 | booking, catalog, events, promotions, stays, tenants |
+| `facets.py` | UB2-1: протокол `FacetProvider` — единый интерфейс фасетов листингов витрины. | 17 | 6 | booking, catalog, events, promotions, stays, tenants |
 | `faq_content.py` | FB-33 M3-5b: вопросы FAQ сайта — один писатель (`site_config["faq"]` и его переводы). | 7 | 1 | tenants |
 | `faq_views.py` | FB-33 M2b-2a: виды блока FAQ — ЕДИНСТВЕННЫЙ список видов FAQ на всех страницах. | 5 | 1 | tenants |
 | `finder.py` | FD-1: Finder «вопросы → 3 предложения» — rule-based guided selling. | 5 | 2 | promotions, tenants |
 | `folio.py` | KA-12 B2-3: фолио платежей сделки (`core.DealPayment`). | 13 | 4 | events, finance, jobs, orders |
 | `form_answers.py` | FB-33 M2i: свои вопросы формы и ответы на них — чистое ядро (без моделей и site_config). | 11 | 3 | account, jobs, orders |
 | `form_fields.py` | KA-M2: денежное поле, которое понимает «12,50» на любом языке кабинета. | 8 | 4 | catalog, crm, events, promotions |
-| `form_spec.py` | FB-33 M2i: «Поля форм» — какие поля формы заявки и оформления спрашивать и какие обязательны. | 11 | 3 | jobs, orders, tenants |
+| `form_spec.py` | FB-33 M2i: «Поля форм» — какие поля формы заявки и оформления спрашивать и какие обязательны. | 12 | 4 | catalog, jobs, orders, tenants |
 | `freshness.py` | Г3: «срок свежести» товаров и услуг в каталоге города. | 10 | 4 | aggregator, booking, catalog, imports |
 | `fsm.py` | Декларативная машина состояний. Спецификация: docs/references/patterns/state-machine.md. | 33 | 13 | account, billing, booking, events, finance, inbox |
 | `funnels.py` | E5 «задача-первым»: реестр шагов воронок покупки для прогресс-степпера. | 1 | 1 | tenants |
@@ -150,8 +150,8 @@
 | `models.py` | Базовые абстрактные модели и миксины для всех TENANT-приложений. | 92 | 26 | aggregator, booking, catalog, collections, community, crm |
 | `module_presets.py` | AIS-M M-1: замороженные исторические пресеты модулей по типу бизнеса. | 1 | 0 |  |
 | `module_report.py` | AIS-M M-1e: какие живые бизнесы держат исторический пресет модулей. | 1 | 1 | tenants |
-| `modules.py` | Реестр модулей кабинета (Track D / D0a) — только код, без таблиц. | 39 | 7 | crm, imports, jobs, orders, promotions, scripts |
-| `money.py` | KA-M2: разбор суммы, введённой человеком, независимо от языка интерфейса. | 33 | 11 | booking, catalog, collections, events, finance, imports |
+| `modules.py` | Реестр модулей кабинета (Track D / D0a) — только код, без таблиц. | 42 | 10 | booking, catalog, crm, events, imports, jobs |
+| `money.py` | KA-M2: разбор суммы, введённой человеком, независимо от языка интерфейса. | 31 | 11 | booking, catalog, collections, events, finance, imports |
 | `money_contract.py` | KA-MC: денежный контракт сделки — единое чтение «сколько стоит / оплачено / | 27 | 7 | booking, events, finance, jobs, orders, stays |
 | `nav_registry.py` | W8: ЕДИНЫЙ реестр навигации кабинета (план w8-nav-registry-plan-2026-08-05.md). | 12 | 2 | orders, tenants |
 | `next_steps.py` | AIS W4-5c: карточки «Nächster Schritt» на главной кабинета (мастер v4). | 1 | 0 |  |
@@ -199,10 +199,10 @@
 | `price_conditions.py` | В2: условие цены акции — «2. Stück −50 %», «2 für 1», «ab 3 Stück −20 %». | 6 | 3 | aggregator, promotions, tenants |
 | `quick_links_migration.py` | FB-33 M2c-2: перенос «Быстрых ссылок» из баннера главной в отдельный блок. | 3 | 1 | tenants |
 | `ratelimit.py` | Rate-limit публичных эндпоинтов (Hardening H8). | 61 | 17 | account, aggregator, booking, community, events, finance |
-| `readiness.py` | AIS-W W4-0: единый реестр готовности — «что обязательно и что желательно заполнить». | 20 | 7 | booking, events, loyalty, orders, promotions, stays |
+| `readiness.py` | AIS-W W4-0: единый реестр готовности — «что обязательно и что желательно заполнить». | 21 | 7 | booking, events, loyalty, orders, promotions, stays |
 | `redirects_views.py` | M21.1: экран «Weiterleitungen» (Website → старые адреса после переезда). | 1 | 1 | config |
 | `refunds.py` | KA-H4 (2026-10-23): возврат оплаты при отмене — одна точка для всех поверхностей. | 20 | 6 | booking, events, finance, jobs, orders, stays |
-| `richtext.py` | SR-3: ограниченный rich-text для описаний (визуальный редактор кабинета). | 20 | 7 | aggregator, booking, catalog, events, imports, publishing |
+| `richtext.py` | SR-3: ограниченный rich-text для описаний (визуальный редактор кабинета). | 21 | 8 | aggregator, booking, catalog, events, imports, publishing |
 | `role_templates.py` | KA-12 E6.7f: шаблоны ролей (Rollenvorlagen) — именованные наборы прав по архетипу. | 3 | 0 |  |
 | `roles.py` | Роли пользователя в тенанте (M6 / master-plan §7, шов multi-user). | 18 | 9 | catalog, community, crm, documents, events, finance |
 | `sale_locks.py` | FB-33 34d1: один порядок блокировок при продаже — акции → товары → варианты (→ партии). | 11 | 5 | catalog, imports, inventory, jobs, orders |
@@ -229,7 +229,7 @@
 | `status_labels.py` | FB-4a/FB-4b: свои имена статусов (кабинет-отображение) — generic по kind. | 7 | 1 | crm |
 | `status_registry.py` | FB-3 Вариант B, Phase 0: реестр дескрипторов статусов (роль + флаги). | 64 | 13 | account, booking, catalog, community, crm, documents |
 | `storefront_profile.py` | T-8.1: профиль витрины «Nur Aktionen» (план docs/t8-1-aktion-demos-plan-2026-10-09.md). | 17 | 5 | aggregator, config, imports, promotions, tenants |
-| `storefront_state.py` | Почему витрина бизнеса сейчас закрыта для гостя («bald online», AIS-A A-0). | 16 | 7 | aggregator, booking, catalog, orders, promotions, stays |
+| `storefront_state.py` | Почему витрина бизнеса сейчас закрыта для гостя («bald online», AIS-A A-0). | 17 | 7 | aggregator, booking, catalog, orders, promotions, stays |
 | `structure_migration.py` | FB-33 M6b3: перенос старых данных страниц объектов в свою структуру — ядро команды | 3 | 1 | tenants |
 | `studio_pages.py` | STU-1: единый реестр «тип страницы витрины → её настройки» для Studio. | 9 | 0 |  |
 | `submit_once.py` | Одна отправленная форма — одна сделка: двойное нажатие, «Назад» и повтор ведут к той же. | 2 | 2 | booking, stays |

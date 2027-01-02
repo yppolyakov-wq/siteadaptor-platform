@@ -1,0 +1,1 @@
+{% load i18n siteui %}{% if day %}{% blocktrans with day=day|day_near %}Für {{ day }}: ansehen{% endblocktrans %}{% else %}{% trans "Zurückgelegtes ansehen" %}{% endif %}

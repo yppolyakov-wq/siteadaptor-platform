@@ -139,30 +139,31 @@ def veranstaltung_index(request):
         hero=lambda: listing_composition.hero_from_tenant(request.tenant, _raw),
         kind="event",
     )
-    return render(
-        request,
-        "storefront/event_index.html",
-        {
-            **design_samples.listing_context(request, "events"),  # T4
-            "events": events,
-            "facets": facets,
-            "f": selected,
-            "active_filters": active_filters,
-            "show_filters": show_filters,
-            "total": len(base),
-            "events_is_list": events_is_list,
-            "events_grid": events_grid,
-            "events_layout": ev_layout,
-            # UB2-2: тулбар каркаса; активные фасеты несём в carry (поиск их не
-            # сбрасывает), форма фасетов симметрично несёт q/sort.
-            "show_listing_toolbar": True,
-            "q": q,
-            "sort": sort,
-            "sort_options": provider.sort_options(),
-            "toolbar_hidden": [(k, v) for k, v in selected.items() if v],
-            **comp,
-        },
-    )
+    from apps.booking import corner_page
+
+    context = {
+        **design_samples.listing_context(request, "events"),  # T4
+        "events": events,
+        "facets": facets,
+        "f": selected,
+        "active_filters": active_filters,
+        "show_filters": show_filters,
+        "total": len(base),
+        "events_is_list": events_is_list,
+        "events_grid": events_grid,
+        "events_layout": ev_layout,
+        # UB2-2: тулбар каркаса; активные фасеты несём в carry (поиск их не
+        # сбрасывает), форма фасетов симметрично несёт q/sort.
+        "show_listing_toolbar": True,
+        "q": q,
+        "sort": sort,
+        "sort_options": provider.sort_options(),
+        "toolbar_hidden": [(k, v) for k, v in selected.items() if v],
+        **comp,
+    }
+    if corner_page.is_on(request):  # FB-34.47.5: «Abende» — ближайший крупно, дальше строками
+        return render(request, "storefront/wohnzimmer/abende.html", context)
+    return render(request, "storefront/event_index.html", context)
 
 
 # Порог: панель фильтров каталога ретритов показываем только при > N событий.
@@ -800,6 +801,10 @@ def veranstaltung_book(request, pk):
         return _refuse_over(request, event)
     except services.TierClosed:
         return _refuse(request, event, _("Dieser Frühbucherpreis ist abgelaufen."))
+    except services.TierUnknown:
+        return _refuse(
+            request, event, _("Die Karten haben sich geändert. Bitte wählen Sie neu."), ("tier",)
+        )
     except services.SoldOut as exc:
         return _refuse(
             request,
