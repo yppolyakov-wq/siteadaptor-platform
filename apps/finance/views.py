@@ -6,6 +6,7 @@
 """
 
 import logging
+import uuid
 from datetime import date
 from decimal import Decimal
 
@@ -203,19 +204,39 @@ def expenses(request):
 def _order_cogs(entries):
     """ERP-1: Wareneinsatz по заказам, чья ВЫРУЧКА записана в период (момент =
     RevenueEntry.date, тот же, что в строке Einnahmen). Снимок EK — из позиции
-    (легаси-позиции без снимка честно считаются нулём и подсвечиваются)."""
+    (легаси-позиции без снимка честно считаются нулём и подсвечиваются).
+
+    ERP-9.0: ссылка записи — не всегда голый номер заказа. Полный возврат
+    (`<заказ>:return`) снимает себестоимость вернувшегося на склад в периоде возврата:
+    испорченные штуки остаются расходом. Уступка в цене (`<заказ>:minderung:…`) товар не
+    двигает. Поштучный возврат без полного себестоимость пока не уменьшает (ERP-9.10)."""
     from apps.orders.models import OrderItem
 
-    order_ids = [r.source_ref for r in entries if r.source == "order" and r.source_ref]
-    if not order_ids:
+    sold, returned = set(), set()
+    for entry in entries:
+        if entry.source != "order":
+            continue
+        order_id, _sep, suffix = (entry.source_ref or "").partition(":")
+        target = {"": sold, "return": returned}.get(suffix)
+        if target is None:
+            continue
+        try:
+            target.add(uuid.UUID(order_id))
+        except ValueError:
+            continue  # ручная запись со своей ссылкой — заказа за ней нет
+    if not (sold or returned):
         return Decimal("0"), False
     cogs = Decimal("0")
     missing = False
-    for item in OrderItem.objects.filter(order_id__in=order_ids).only(
-        "qty", "cost_price", "product_id", "combo_id"
+    for item in OrderItem.objects.filter(order_id__in=sold | returned).only(
+        "order_id", "qty", "returned_qty", "restocked_qty", "cost_price", "product_id", "combo_id"
     ):
+        qty = item.qty if item.order_id in sold else 0
+        if item.order_id in returned:
+            damaged = (item.returned_qty or 0) - (item.restocked_qty or 0)
+            qty -= item.qty - damaged
         if item.cost_price is not None:
-            cogs += item.cost_price * item.qty
+            cogs += item.cost_price * qty
         elif item.product_id is not None or item.combo_id is not None:
             missing = True  # товарная позиция без EK-снимка (легаси/без закупа)
     return cogs, missing

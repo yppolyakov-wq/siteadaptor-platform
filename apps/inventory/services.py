@@ -96,15 +96,18 @@ def log_catalog_change(*, product, old, new, variant=None, actor=""):
     delta = int(new) - (int(old) if old is not None else 0)
     if delta == 0:
         return None
-    return record_movement(
-        product=product,
-        variant=variant,
-        kind=StockMovement.KIND_ADJUSTMENT,
-        delta=delta,
-        source="catalog",
-        note="Katalog",
-        actor=actor,
-    )
+    with transaction.atomic():
+        if delta < 0:
+            _lower_lots(product, variant, counter=int(new), taken=-delta)
+        return record_movement(
+            product=product,
+            variant=variant,
+            kind=StockMovement.KIND_ADJUSTMENT,
+            delta=delta,
+            source="catalog",
+            note="Katalog",
+            actor=actor,
+        )
 
 
 def reconciliation(product, variant=None) -> dict:
@@ -445,6 +448,46 @@ def restore_fefo(product, variant=None, *, qty):
         lot.save(update_fields=["qty_remaining", "updated_at"])
         remaining -= add
     return qty - remaining
+
+
+def _lower_lots(product, variant, *, counter, taken) -> int:
+    """ERP-9.0: остаток уменьшили рукой — уменьшить и партии: `taken` штук по FEFO (как при
+    продаже) и не меньше, чем нужно, чтобы партии не обещали больше, чем лежит на складе
+    (`counter`). Второе заодно лечит расхождение прежних корректировок."""
+    lock_for_sale(targets=[(product, variant)])  # сначала товар, потом партии — как продажа
+    return consume_fefo(
+        product, variant, qty=max(taken, lot_balance(product, variant) - max(0, counter))
+    )
+
+
+def correct_stock(*, product, variant=None, kind, delta=0, set_absolute=None, actor="", note=""):
+    """ERP-9.0: корректировка или инвентура рукой — счётчик, леджер И партии одной atomic.
+
+    Раньше партии не двигались: после «Verderb −4» они обещали 10 штук при остатке 6.
+    Найденный излишек в партии не доливаем: его срок неизвестен, а долив оживил бы
+    списанную просроченную партию. → StockMovement или None (остаток уже такой)."""
+    with transaction.atomic():
+        lock_for_sale(targets=[(product, variant)])
+        mv = apply_manual_movement(
+            product=product,
+            variant=variant,
+            kind=kind,
+            delta=delta,
+            set_absolute=set_absolute,
+            actor=actor,
+            note=note,
+        )
+        if has_lots(product, variant):
+            entity = variant if variant is not None else product
+            counter = (
+                type(entity)
+                ._base_manager.filter(pk=entity.pk)
+                .values_list("stock_quantity", flat=True)
+                .get()
+            )
+            taken = -mv.delta if mv is not None and mv.delta < 0 else 0
+            _lower_lots(product, variant, counter=counter or 0, taken=taken)
+    return mv
 
 
 def writeoff_lot(lot_pk, *, actor="", note=""):

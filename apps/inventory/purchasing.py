@@ -71,6 +71,15 @@ def set_po_status(bestellung, status, *, actor="") -> Bestellung:
     return bestellung
 
 
+def _lock_line(position) -> None:
+    """ERP-9.0: взять заказ и строку под блокировку и перечитать строку в тот же объект.
+
+    Иначе второй клик считал «открыто» по числам, прочитанным до первого, и приход
+    проводился дважды. Порядок везде один: заказ → строка → товар."""
+    Bestellung.objects.select_for_update(no_key=True).filter(pk=position.bestellung_id).first()
+    position.refresh_from_db(from_queryset=BestellPosition.objects.select_for_update(no_key=True))
+
+
 def receive_po_line(
     position,
     *,
@@ -87,15 +96,17 @@ def receive_po_line(
     двигает счётчик один раз, помечает `qty_received += qty`. `qty=None` → принять всё
     оставшееся (`qty_open`). `tenant` — для тумблера партий (иначе connection.tenant).
     `update_cost=True` → обновить `cost_price` сущности из EK строки (форк владельца, по
-    умолчанию выкл). `location` — Standort прихода (E2). Возвращает принятое кол-во."""
-    open_qty = position.qty_open
-    take = open_qty if qty is None else max(0, min(int(qty), open_qty))
-    if take <= 0:
-        return 0
-    product = position.product
-    variant = position.variant
+    умолчанию выкл). `location` — Standort прихода (E2). Отменённый заказ не
+    принимается. Возвращает принятое кол-во."""
     tenant_lots = _tenant_lots_enabled(tenant)
     with transaction.atomic():
+        _lock_line(position)
+        open_qty = position.qty_open
+        take = open_qty if qty is None else max(0, min(int(qty), open_qty))
+        if take <= 0 or position.bestellung.status == Bestellung.STATUS_CANCELLED:
+            return 0
+        product = position.product
+        variant = position.variant
         if tenant_lots:
             services.receive_lot(
                 product=product,
@@ -159,12 +170,13 @@ def return_po_line(position, *, qty, tenant=None, actor="", location=None):
     ключа приёмки). Записи приёмки НЕ удаляются: частичные приёмки уже
     разнесены по своим строкам, сторно складывается с ними в Ergebnis.
     Возвращает фактически возвращённое количество."""
-    take = max(0, min(int(qty), position.qty_returnable))
-    if take <= 0:
-        return 0
-    product = position.product
-    variant = position.variant
     with transaction.atomic():
+        _lock_line(position)
+        take = max(0, min(int(qty), position.qty_returnable))
+        if take <= 0:
+            return 0
+        product = position.product
+        variant = position.variant
         mv = services.apply_manual_movement(
             product=product,
             variant=variant,

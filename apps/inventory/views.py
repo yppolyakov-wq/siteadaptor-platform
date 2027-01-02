@@ -270,7 +270,7 @@ def _handle_bulk_stocktake(request, actor):
         counted = _int(raw, -1)
         if counted < 0:
             continue
-        mv = services.apply_manual_movement(
+        mv = services.correct_stock(
             product=e["product"],
             variant=e["variant"],
             kind=StockMovement.KIND_STOCKTAKE,
@@ -427,7 +427,7 @@ def _handle_post(request):
             messages.success(request, _("Wareneingang gebucht."))
     elif action == "adjustment":
         delta = _int(request.POST.get("delta"))
-        mv = services.apply_manual_movement(
+        mv = services.correct_stock(
             product=product,
             variant=variant,
             kind=StockMovement.KIND_ADJUSTMENT,
@@ -441,7 +441,7 @@ def _handle_post(request):
         if counted < 0:
             messages.error(request, _("Bitte gezählten Bestand eingeben."))
         else:
-            mv = services.apply_manual_movement(
+            mv = services.correct_stock(
                 product=product,
                 variant=variant,
                 kind=StockMovement.KIND_STOCKTAKE,
