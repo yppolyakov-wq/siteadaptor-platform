@@ -23,7 +23,7 @@ BUSINESS_TYPES = [code for code, _label in Tenant.BUSINESS_TYPES]
 def _tenant(business_type="bakery", enable=()):
     off = [m for m in modules.default_disabled_for(business_type) if m not in enable]
     return TenantFactory(
-        slug=f"fa-{business_type[:7]}-{uuid4().hex[:4]}",
+        slug=f"fa-{business_type[:7]}-{uuid4().hex[:12]}",
         business_type=business_type,
         disabled_modules=off,
     )
