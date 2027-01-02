@@ -28,6 +28,8 @@
 
 ## 1. Деньги и Stripe
 
+- **Поле под правом — искать все входы (FB-34.90.0, 2027-01-02).** Цена номера была закрыта `preise.edit` на странице, но открыта правкой на сайте и в мастере:
+  `grep` по имени столбца, а не по форме. И присвоенное поле — сразу в `update_fields`: своя скидка «Lücken-Deal» с июля 2026 «сохранялась» без записи.
 - **Два класса `OutOfStock` (FB-34.90.0, 2027-01-02).** Лимит акции — `promotions/services.py`, склад — `orders/services.py`: вокруг `create_order`, `book_stay`, `set_item_qty` ловить оба; `PromoNotEligible` — раньше акции (её подкласс, причина другая).
 - **stripe ≥ 15: `StripeObject` — не dict (25a-stripe-get, 2026-12-14).** `.get/.items` ему возвращает только shim dj-stripe (`djstripe/_stripe_compat.py`, в `AppConfig.ready`), а `isinstance(x, dict)` ложно ВСЕГДА — адрес плательщика из `customer_details` у настоящего события терялся молча. Тесты с dict через подмену `construct_event` этого не видят. Вебхук: `construct_event` — только проверка подписи, событие — `json.loads` проверенного тела (сторож `apps/billing/tests/test_25a_stripe_event_dict.py`); ответы `retrieve/create` — читать через `[...]`/`in`, не `isinstance(..., dict)`. Подмена `construct_event` в тестах больше ничего не отдаёт в код: тело запроса — само событие (`json.dumps(event)`).
 - **Письмо из вебхука вне `schema_context` молча не уходит (FB-33 ст.13 D3).** `Notification` — TENANT; в тестах TENANT-приложения в public, поэтому тест зелёный. Замок — шпион `connection.schema_name` в момент `notify`.

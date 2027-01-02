@@ -20,7 +20,6 @@ ALLOWED = {
     "apps/imports/cscart.py": (1, "импорт"),
     "apps/orders/shipping_admin.py": (1, "вес, кг — MC-rest"),
     "apps/catalog/price_list.py": (1, "фасовка «0,125 kg» — MC-rest"),
-    "apps/core/setup_steps.py": (1, "цена мастера — MC-rest"),
     "apps/promotions/message_parse.py": (1, "сумма из сообщения — MC-rest"),
     "apps/catalog/facets.py": (1, "фильтр витрины, не запись — MC-rest"),
     "apps/aggregator/query_intent.py": (1, "поиск портала, не запись"),

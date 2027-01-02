@@ -414,14 +414,17 @@ def test_stay_inline_edit_price():
     from types import SimpleNamespace
 
     from apps.stays import views
+    from apps.stays.tests.test_d4_room_page import _req as cabinet_req
 
     unit = _unit(price_cents=9000)
+
+    owner = cabinet_req("get", {}).user  # цена номера — право «Preise»
 
     def call(payload):
         req = RequestFactory().post(
             "/dashboard/stays/inline-edit/", json.dumps(payload), content_type="application/json"
         )
-        req.user = SimpleNamespace(is_authenticated=True)
+        req.user = owner
         req.tenant = SimpleNamespace(schema_name="public")
         return views.stay_inline_edit(req)
 

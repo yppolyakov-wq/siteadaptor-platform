@@ -1158,9 +1158,12 @@ ROOM_AMOUNTS = {
 
 def _amounts_msg(bad) -> str:
     """Отказ по суммам номера; у цены ночи пустое поле — тоже отказ, 0 — только явный."""
+    texts = []
     if "price_eur" in bad:
-        return _("Bitte einen Preis eintragen, z. B. 4,90 – oder 0 für kostenlos.")
-    return _("Bitte einen Betrag wie 25,00 angeben.")
+        texts.append(_("Bitte einen Preis eintragen, z. B. 4,90 – oder 0 für kostenlos."))
+    if set(bad) - {"price_eur"}:
+        texts.append(_("Bitte einen Betrag wie 25,00 angeben."))
+    return " ".join(texts)
 
 
 # UX-D D4.6: вкладки страницы номера (белый список) и вкладка по умолчанию для действий
@@ -1299,8 +1302,10 @@ def units(request, pk=None):
                 # только принятые суммы: иначе сотрудник вернул бы цену, которую сменили рядом
                 *(ROOM_AMOUNTS[f] for f, value in cents.items() if value is not None),
             ]
-            if can_price:
+            if can_price and request.POST.get("vat_rate") is not None:
                 _uf.append("vat_rate")
+            if can_price and request.POST.get("gap_present"):
+                _uf += ["gap_max_nights", "gap_discount_percent"]
             if "badge" in request.POST:  # FB-20: presence-guard (W0)
                 from apps.core.labels import clean as clean_label
 

@@ -1818,7 +1818,7 @@ UC6-6g: внутренний скролл + кламп у нижнего кра�
       try {
         lastEditDoc.querySelectorAll("[data-edit],[data-cat-edit],[data-edit-model]").forEach(function (el) { styleEditable(el, on); });
         // #7-B: цена — не contenteditable (свой инпут-поповер); только курсор+пунктир в режиме правки.
-        lastEditDoc.querySelectorAll("[data-price-edit],[data-dt-edit]").forEach(function (el) {
+        lastEditDoc.querySelectorAll("{% if can_edit_prices %}[data-price-edit]{% else %}[data-price-edit]:not([data-edit-model=stay]){% endif %},[data-dt-edit]").forEach(function (el) {
           el.style.cursor = on ? "pointer" : "";
           el.style.outline = on ? "1px dashed rgba(16,185,129,.7)" : "none";
           el.style.outlineOffset = "2px";
@@ -3722,7 +3722,8 @@ UC6-6g: внутренний скролл + кламп у нижнего кра�
       // #7-B: инлайн-цена — клик по цене (товар без вариантов) в режиме правки → инпут-поповер
       // → POST base_price → перерисовка превью (новая цена + Grundpreis). Уважает editOn (SE-9d).
       doc.querySelectorAll("[data-price-edit]").forEach(function (el) {
-        if (!sfOnce(el, "priceEdit")) return;
+        if (!sfOnce(el, "priceEdit")) return;{% if not can_edit_prices %}
+        if (el.getAttribute("data-edit-model") === "stay") return;  // Z-4 Р-7: цены номеров — право «Preise»{% endif %}
         el.style.cursor = editOn ? "pointer" : "";
         if (editOn) { el.style.outline = "1px dashed rgba(16,185,129,.7)"; el.style.outlineOffset = "2px"; }
         el.addEventListener("click", function (e) {

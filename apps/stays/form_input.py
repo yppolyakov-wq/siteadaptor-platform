@@ -47,13 +47,14 @@ def amounts(post, names, *, required=()) -> tuple[dict, list]:
 
 
 _REFUSED = "stay_amounts"
+MAX_TYPED = 300  # длиннее любого имени: обрезанное сохранилось бы вторым нажатием
 
 
 def keep_refused(request, form: str, names, bad) -> None:
     """Отказ по сумме: набранное (`names`) ждёт показа той же формы — один раз."""
     request.session[_REFUSED] = {
         "form": form,
-        "typed": {name: (request.POST.get(name) or "")[:120] for name in names},
+        "typed": {name: (request.POST.get(name) or "")[:MAX_TYPED] for name in names},
         "bad": list(bad),
     }
 

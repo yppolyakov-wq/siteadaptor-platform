@@ -349,3 +349,30 @@ def test_staff_save_does_not_bring_an_old_price_back(monkeypatch):
     views.units(_req("post", _settings_post(unit), role=Membership.ROLE_STAFF), pk=unit.pk)
     unit.refresh_from_db()
     assert unit.price_cents == 9900 and unit.name == "Seeblick"
+
+
+def test_own_gap_discount_is_saved():
+    """Своя скидка номера «Lücken-Deal» присваивалась, но не записывалась — «Unit saved.»."""
+    unit = _unit()
+    data = _settings_post(unit, gap_present="1", gap_max_nights="3", gap_discount_percent="20")
+    views.units(_req("post", data), pk=unit.pk)
+    unit.refresh_from_db()
+    assert (unit.gap_max_nights, unit.gap_discount_percent) == (3, 20)
+    views.units(_req("post", _settings_post(unit)), pk=unit.pk)  # полей нет — не трогаем
+    unit.refresh_from_db()
+    assert (unit.gap_max_nights, unit.gap_discount_percent) == (3, 20)
+    off = _settings_post(unit, gap_present="1", gap_max_nights="0", gap_discount_percent="0")
+    views.units(_req("post", off, role=Membership.ROLE_STAFF), pk=unit.pk)
+    unit.refresh_from_db()
+    assert unit.gap_max_nights == 3  # без «Preise» скидку не меняют
+    views.units(_req("post", off), pk=unit.pk)
+    unit.refresh_from_db()
+    assert (unit.gap_max_nights, unit.gap_discount_percent) == (0, 0)
+
+
+def test_two_refused_amounts_are_both_named():
+    unit = _unit()
+    data = _settings_post(unit, price_eur="", deposit_eur=BAD)
+    request, _response, html = _send(views.units, data, pk=unit.pk)
+    assert "0 für kostenlos" in _errors(request)[0] and "25,00" in _errors(request)[0]
+    assert html.count('aria-invalid="true"') == 2

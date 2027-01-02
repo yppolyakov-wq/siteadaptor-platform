@@ -9,6 +9,7 @@ skip/back/live/demo_start/load_demo/clear_demo + прыжок ?step=<key>), а
 Ключи HANDLERS обязаны совпадать с onboarding.STEP_KEYS (замок в тестах).
 """
 
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -18,6 +19,8 @@ from django.utils.translation import gettext_lazy
 
 from apps.core import page_presets as _page_presets
 from apps.core.config_write import SKIP, update_config
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -690,21 +693,6 @@ def _offer_kind(tenant) -> str | None:
     return kind if kind in _OFFER_KINDS else None
 
 
-def _parse_price_eur(raw: str):
-    """'12,50 €' / '12.50' → Decimal ≥ 0, иначе None (пустое/мусор). Немецкая
-    запятая-разделитель и символ € допускаются (владелец печатает как привык)."""
-    from decimal import Decimal, InvalidOperation
-
-    s = (raw or "").strip().replace("€", "").replace(" ", "").replace(",", ".")
-    if not s:
-        return None
-    try:
-        val = Decimal(s)
-    except (InvalidOperation, ValueError):
-        return None
-    return val if val >= 0 else None
-
-
 def _parse_dt_local(raw: str):
     """'2026-07-20T14:30' (input datetime-local) → aware datetime, иначе None."""
     from datetime import datetime
@@ -769,10 +757,23 @@ def _offer_items(tenant) -> list[dict]:
 
 
 def _offer_refused(request) -> dict:
-    """Набранное после отказа по цене номера — один раз (`form_input.keep_refused`)."""
+    """Набранное после отказа по цене — один раз (`form_input.keep_refused`)."""
     from apps.stays.form_input import refused
 
     return refused(request, "setup_offer")
+
+
+def _offer_denied(request, kind) -> bool:
+    """Номер создаётся с ценой — нужно «Preise», как у «＋ Zimmer» (Z-4 Р-7)."""
+    from apps.core.permissions import has_perm
+
+    return kind == "stays" and not has_perm(request.user, "preise.edit")
+
+
+def _price_refusal(kind) -> str:
+    if kind == "stays":
+        return _("Bitte einen Preis eintragen, z. B. 4,90 – oder 0 für kostenlos.")
+    return _("Bitte einen Betrag wie 25,00 angeben.")
 
 
 def create_offer(request) -> None:
@@ -789,20 +790,27 @@ def create_offer(request) -> None:
     if not name:
         messages.error(request, _("Please enter a name."))
         return
-    price = _parse_price_eur(request.POST.get("offer_price", ""))
-    cents = int((price * 100).to_integral_value()) if price is not None else 0
-    if kind == "stays":  # цена ночи обязательна: пустое или опечатка — не бесплатный номер
-        from apps.stays.form_input import keep_refused, price_cents
+    if _offer_denied(request, kind):
+        messages.error(request, _("Preise und Tarife ändern nur Inhaber und Admins."))
+        return
+    from apps.core.money import parse_amount, to_cents
+    from apps.stays.form_input import keep_refused
 
-        cents = price_cents(request.POST.get("offer_price"))
-        if cents is None:
-            messages.error(
-                request, _("Bitte einen Preis eintragen, z. B. 4,90 – oder 0 für kostenlos.")
-            )
-            keep_refused(
-                request, "setup_offer", ("offer_name", "offer_price", "gap_deal"), ["offer_price"]
-            )
-            return
+    try:
+        price = parse_amount(request.POST.get("offer_price"))
+        refusal = price is None and kind == "stays"  # цена ночи обязательна, 0 — только явный
+    except ValueError:  # опечатка — не бесплатная позиция
+        price, refusal = None, True
+    if refusal:
+        messages.error(request, _price_refusal(kind))
+        keep_refused(
+            request,
+            "setup_offer",
+            ("offer_name", "offer_price", "offer_starts_at", "gap_deal"),
+            ["offer_price"],
+        )
+        return
+    cents = 0 if price is None else to_cents(price)
     try:
         if kind == "catalog":
             from decimal import Decimal
@@ -847,6 +855,7 @@ def create_offer(request) -> None:
                 status=Event.STATUS_PUBLISHED,
             )
     except Exception:  # noqa: BLE001 — не роняем мастер из-за одной позиции
+        logger.exception("setup: offer not created (kind=%s)", kind)
         messages.error(request, _("Couldn't add it — please try again."))
         return
     messages.success(request, _("Added — edit the details anytime."))
@@ -866,7 +875,9 @@ def _ctx_content(request):
         "offer_url": url,
         # AB6.2c: мини-форма первой сущности (по kind) + список уже добавленных.
         "offer_kind": kind,
-        "offer_refused": _offer_refused(request) if kind == "stays" else {},
+        "offer_denied": _offer_denied(request, kind),
+        "offer_refused": _offer_refused(request),
+        "offer_price_refusal": _price_refusal(kind),
         "offer_needs_date": kind == "events",
         "offer_name_ph": _OFFER_NAME_PH.get(kind, ""),
         "offer_items": _offer_items(request.tenant),

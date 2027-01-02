@@ -3900,6 +3900,7 @@ def home_builder_view(request):
         "tenant/site_home.html",
         {
             "nav": "site",
+            "can_edit_prices": _perm_chrome(request.user, "preise.edit"),
             # FB-33 24g: подписи плашки действий — из «+ Block» (`block_catalog.bar_labels`)
             "bar_block_labels": block_catalog.bar_labels(),
             # LAY-6a: язык контента (= язык канвы) и выбор из включённых локалей.

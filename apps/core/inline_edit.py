@@ -19,11 +19,12 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
-from django.http import HttpResponse, HttpResponseBadRequest
+from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseForbidden
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
 from apps.core.money import parse_amount, parse_money
+from apps.core.permissions import has_perm
 
 _MAX_MONEY = Decimal("1000000")
 
@@ -38,7 +39,8 @@ class Field:
     required: пустой text → 400 («главное» поле не затирается).
     clamp: обрезка длины text (0 = нет). gate: имя bool-атрибута объекта,
     True → 400 (has_variants/has_tiers — цена правится в форме).
-    bump: сброс кэша витрины после записи (асимметрии легаси сохранены)."""
+    bump: сброс кэша витрины после записи (асимметрии легаси сохранены).
+    perm: право сверх `view_perms` этого адреса; нет его → 403."""
 
     kind: str
     attr: str
@@ -47,6 +49,7 @@ class Field:
     clamp: int = 0
     bump: bool = True
     gate: str = ""
+    perm: str = ""
 
 
 INLINE_REGISTRY = {
@@ -63,7 +66,9 @@ INLINE_REGISTRY = {
     "stay": {
         "name": Field("text", "name", required=True, clamp=120),
         "description": Field("text", "description"),
-        "price_eur": Field("cents", "price_cents"),
+        # Z-4 Р-7: цены номеров — только с «Preise», как на странице номера (цену товара и
+        # услуги меняет и «Sortiment» — решение владельца 2026-11-06).
+        "price_eur": Field("cents", "price_cents", perm="preise.edit"),
     },
     "service": {
         "name": Field("text", "name", required=True, clamp=120),
@@ -130,6 +135,8 @@ def dispatch(request, model_key: str):
     spec = fields.get(field) if field else None
     if not pk or spec is None:
         return HttpResponseBadRequest()
+    if spec.perm and not has_perm(request.user, spec.perm):
+        return HttpResponseForbidden()
     model = _model(model_key)
     try:
         obj = model.objects.get(pk=pk)

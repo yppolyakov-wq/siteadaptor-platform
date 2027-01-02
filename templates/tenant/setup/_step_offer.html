@@ -8,7 +8,7 @@ primary-архетипу (товар/услуга/номер/событие) —
 
 {% if offer_kind %}
   {% comment %}AB6.2c: мини-форма создания первой сущности (action=create_offer → остаёмся на слайде).{% endcomment %}
-  <form method="post" class="bg-white rounded-xl shadow-sm p-4 mb-4 space-y-3">
+  {% if offer_denied %}<p class="text-sm text-gray-600 mb-4" data-offer-denied>{% trans "Preise und Tarife ändern nur Inhaber und Admins." %}</p>{% else %}<form method="post" class="bg-white rounded-xl shadow-sm p-4 mb-4 space-y-3">
     {% csrf_token %}<input type="hidden" name="setup_step" value="{{ step }}">
     <div>
       <label class="block text-sm font-medium mb-1" for="id_offer_name">{{ offer_label }}</label>
@@ -18,12 +18,12 @@ primary-архетипу (товар/услуга/номер/событие) —
       <div class="flex-1">
         <label class="block text-sm font-medium mb-1" for="id_offer_price">{% trans "Preis (€)" %}</label>
         <input id="id_offer_price" name="offer_price" type="text" inputmode="decimal" placeholder="0,00"{% if offer_kind == "stays" %} required{% endif %}{% if offer_refused.bad %} value="{{ offer_refused.typed.offer_price }}" aria-invalid="true" aria-describedby="offer-price-err"{% endif %} class="w-full rounded-lg border border-gray-300 px-3 py-2">
-        {% if offer_refused.bad %}<p id="offer-price-err" class="mt-1 text-xs text-red-700"><span aria-hidden="true">⚠ </span>{% trans "Bitte einen Preis eintragen, z. B. 4,90 – oder 0 für kostenlos." %}</p>{% endif %}
+        {% if offer_refused.bad %}<p id="offer-price-err" class="mt-1 text-xs text-red-700"><span aria-hidden="true">⚠ </span>{{ offer_price_refusal }}</p>{% endif %}
       </div>
       {% if offer_needs_date %}
         <div class="flex-1">
           <label class="block text-sm font-medium mb-1" for="id_offer_starts_at">{% trans "Datum & Uhrzeit" %}</label>
-          <input id="id_offer_starts_at" name="offer_starts_at" type="datetime-local" class="w-full rounded-lg border border-gray-300 px-3 py-2">
+          <input id="id_offer_starts_at" name="offer_starts_at" type="datetime-local"{% if offer_refused.bad %} value="{{ offer_refused.typed.offer_starts_at }}"{% endif %} class="w-full rounded-lg border border-gray-300 px-3 py-2">
         </div>
       {% endif %}
     </div>
@@ -35,7 +35,7 @@ primary-архетипу (товар/услуга/номер/событие) —
       </label>
     {% endif %}
     <button type="submit" name="action" value="create_offer" class="bg-indigo-600 text-white text-sm font-medium px-4 py-2 rounded-lg hover:bg-indigo-700">+ {% trans "Hinzufügen" %}</button>
-  </form>
+  </form>{% endif %}
 
   {% if offer_items %}
     <div class="mb-4">
