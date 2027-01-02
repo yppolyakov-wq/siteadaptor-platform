@@ -1,0 +1,44 @@
+{% comment %}FB-34.90.3: дни и суммы — отдельным запросом (главная в кэше). Сбой: остаётся форма дат и цены ночи.{% endcomment %}<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
+(function () {
+  if (window.hdTage || !window.fetch || !window.DOMParser) return;
+  window.hdTage = true;
+  var turn = 0;
+  function put(html, key) {
+    var got = new DOMParser().parseFromString(html, "text/html"), days = got.querySelector('[data-hd-part="tage"]');
+    if (!days) throw new Error("no days");
+    document.querySelectorAll("[data-hd-slot]").forEach(function (slot) {
+      var part = got.querySelector('[data-hd-part="' + slot.getAttribute("data-hd-slot") + '"]');
+      if (part) slot.innerHTML = part.innerHTML;
+    });
+    var box = document.querySelector('[data-hd-slot="tage"]');
+    if (!key) return;
+    var next = box.querySelector('[data-hd-go="' + key + '"]') || box.querySelector("a");
+    if (next) next.focus({ preventScroll: true });
+    var sum = box.querySelector(".hd-sum"), live = document.querySelector("[data-hd-live]");
+    if (sum && live) live.textContent = sum.textContent.replace(/\s+/g, " ").trim();
+  }
+  function load(query, key, href) {
+    var mine = ++turn, box = document.querySelector('[data-hd-slot="tage"]');
+    if (box) box.setAttribute("aria-busy", "true");
+    fetch("{% url 'storefront-unterkunft-tage' %}" + query, { credentials: "same-origin" }).then(function (r) {
+      if (!r.ok || r.redirected) throw new Error(r.status);
+      return r.text();
+    }).then(function (html) {
+      if (mine !== turn) return;
+      // гость уже заполняет форму дат — не выдёргиваем её из-под пальцев
+      if (!key && box && box.contains(document.activeElement)) return;
+      put(html, key);
+    }).catch(function () {
+      if (href) location.href = href;
+    }).then(function () { if (mine === turn && box) box.removeAttribute("aria-busy"); });
+  }
+  document.addEventListener("click", function (e) {
+    var link = e.target.closest && e.target.closest('[data-hd-slot="tage"] a[data-hd-go]');
+    if (!link || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    load(link.search, link.getAttribute("data-hd-go"), link.href);
+  });
+  function init() { if (document.querySelector('[data-hd-slot="tage"]')) load("", ""); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+})();
+</script>

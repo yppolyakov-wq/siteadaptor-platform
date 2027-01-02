@@ -1,0 +1,15 @@
+{% load i18n siteui %}{% comment %}FB-34.90.3: первый экран «Direkt buchen» — два фото встык, под ними дни. Страница лежит в кэше, поэтому цен на
+даты в ней нет: их досылает `_script.html`; без JS остаётся форма дат.{% endcomment %}
+{% firstof lead.image hd.photos.0 as first_photo %}
+<section class="hd-start" data-hero-split>
+  <div class="hd-cover{% if not first_photo %} hd-plain{% endif %}">
+    {% if first_photo %}<div class="hd-pair{% if not hd.photos.1 and hd.photos.0|default:first_photo == first_photo %} hd-one{% endif %}"><img src="{{ first_photo }}" alt="" width="1000" height="640" fetchpriority="high">{% if hd.photos.0 and hd.photos.0 != first_photo %}<img src="{{ hd.photos.0 }}" alt="" width="1000" height="640">{% elif hd.photos.1 %}<img src="{{ hd.photos.1 }}" alt="" width="1000" height="640">{% endif %}</div>{% endif %}
+    <div class="hd-cover-text">
+      <h1 class="hd-title"{% if not lead.from_banner %} data-edit="hero_title"{% endif %}>{{ lead.title|default:request.tenant.name }}</h1>
+      {% if lead.text %}<p{% if not lead.from_banner and "hero" not in sample_wrapped %} data-edit="hero_text"{% endif %}>{{ lead.text }}</p>{% endif %}
+    </div>
+  </div>
+  <div class="sr-only" role="status" data-hd-live></div>
+  <div data-hd-slot="tage">{% include "storefront/hotel_direkt/_suche.html" with today=hd.today max_date=hd.max_date adults=hd.adults children=hd.children rooms=hd.rooms room_choices=hd.room_choices %}</div>
+</section>
+{% include "storefront/hotel_direkt/_script.html" %}

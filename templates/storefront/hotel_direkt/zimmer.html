@@ -4,7 +4,8 @@
 (`apps/stays/hotel_direkt.py`). Баннеры, свои блоки и пустое состояние — от stay_index.html.{% endcomment %}
 {% block listing_header %}
 {% if messages %}{% for m in messages %}<div role="{% if m.tags == 'error' %}alert{% else %}status{% endif %}" class="hd-note">{{ m }}</div>{% endfor %}{% endif %}
-{% include "storefront/hotel_direkt/_suche.html" %}
+{% if searched %}<details class="hd-change"><summary><span>{% trans "Tage und Gäste ändern" %}</span></summary>{% include "storefront/hotel_direkt/_suche.html" %}</details>{% else %}{% include "storefront/hotel_direkt/_suche.html" %}{% endif %}
+{% if strip %}{% url 'storefront-unterkunft' as list_url %}<div class="hd-list-days">{% include "storefront/hotel_direkt/_streifen.html" with base=list_url %}</div>{% endif %}
 {% page_title "stay_rooms" as pt %}
 <div class="hd-head" id="zimmer">
   <h1 class="hd-title"{% if is_preview and not searched %} data-edit="page_titles.stay_rooms.title"{% endif %}>{% if searched %}{% if direkt.free_total %}{% blocktrans count n=direkt.free_total %}{{ n }} Zimmer ist frei{% plural %}{{ n }} Zimmer sind frei{% endblocktrans %}{% else %}{% trans "Für diese Tage ist kein Zimmer buchbar" %}{% endif %}{% elif pt.title %}{{ pt.title }}{% else %}{% trans "Unsere Zimmer" %}{% endif %}</h1>

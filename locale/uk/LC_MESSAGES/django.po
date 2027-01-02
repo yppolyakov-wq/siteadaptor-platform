@@ -44372,6 +44372,74 @@ msgstr[1] "до %(n)s гостей"
 msgstr[2] "до %(n)s гостей"
 msgstr[3] "до %(n)s гостя"
 
+msgid "Eine Woche früher"
+msgstr "На тиждень раніше"
+
+msgid "Eine Woche später"
+msgstr "На тиждень пізніше"
+
+msgid "zu"
+msgstr "закрито"
+
+msgid "online nicht buchbar"
+msgstr "онлайн не бронюється"
+
+msgid "Günstigste Nacht im Haus, je Zimmer"
+msgstr "Найнижча ціна ночі в готелі, за номер"
+
+msgid "zusammen"
+msgstr "разом"
+
+msgid "zusammen, mit Kurtaxe"
+msgstr "разом, з курортним збором"
+
+msgid "Zimmer und Gründe ansehen"
+msgstr "Номери та причини"
+
+msgid "Alle Zimmer vergleichen"
+msgstr "Порівняти всі номери"
+
+msgid "Tage und Gäste ändern"
+msgstr "Змінити дні та гостей"
+
+msgid "Andere Tage, andere Summe"
+msgstr "Інші дні, інша сума"
+
+msgid "Ihre Tage"
+msgstr "Ваші дні"
+
+#, python-format
+msgid "%(x)s € weniger"
+msgstr "на %(x)s € менше"
+
+#, python-format
+msgid "%(x)s € mehr"
+msgstr "на %(x)s € більше"
+
+#, python-format
+msgid "%(n)s freies Zimmer ansehen"
+msgid_plural "%(n)s freie Zimmer ansehen"
+msgstr[0] "Дивитися %(n)s вільний номер"
+msgstr[1] "Дивитися %(n)s вільні номери"
+msgstr[2] "Дивитися %(n)s вільних номерів"
+msgstr[3] "Дивитися %(n)s вільних номерів"
+
+#, python-format
+msgid "für %(n)s Nacht"
+msgid_plural "für %(n)s Nächte"
+msgstr[0] "за %(n)s ніч"
+msgstr[1] "за %(n)s ночі"
+msgstr[2] "за %(n)s ночей"
+msgstr[3] "за %(n)s ночей"
+
+#, python-format
+msgid "So viel kostet %(n)s Nacht, wenn Sie früher oder später kommen."
+msgid_plural "So viel kosten %(n)s Nächte, wenn Sie früher oder später kommen."
+msgstr[0] "Стільки коштує %(n)s ніч, якщо приїхати раніше або пізніше."
+msgstr[1] "Стільки коштують %(n)s ночі, якщо приїхати раніше або пізніше."
+msgstr[2] "Стільки коштують %(n)s ночей, якщо приїхати раніше або пізніше."
+msgstr[3] "Стільки коштують %(n)s ночей, якщо приїхати раніше або пізніше."
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

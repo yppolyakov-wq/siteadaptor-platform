@@ -1,0 +1,7 @@
+{% load i18n siteui seo %}{% comment %}FB-34.90.3: номера на главной — с ценой ночи; с датами их заменяет ответ `/unterkunft/tage/`.{% endcomment %}
+<section data-reveal class="hd-home-rooms">
+  <div class="hd-home-head">{% section_title site 'stay_rooms' as st %}<h2 class="hd-h2" data-edit="section_titles.stay_rooms">{% if st %}{{ st }}{% else %}{% trans "Unsere Zimmer" %}{% endif %}</h2><a href="{% url 'storefront-unterkunft' %}" class="hd-more">{% trans "Alle Zimmer vergleichen" %}</a></div>
+  {% section_intro site 'stay_rooms' as si %}{% if si or is_preview %}<p class="hd-lead whitespace-pre-line" data-edit="section_intros.stay_rooms">{{ si }}</p>{% endif %}
+  <div data-hd-slot="zimmer"><ul role="list" class="hd-tiles">{% for r in hd.overview|slice:":4" %}{% include "storefront/hotel_direkt/_kachel.html" %}{% endfor %}</ul></div>
+  <div data-hd-slot="nachbarn"></div>
+</section>

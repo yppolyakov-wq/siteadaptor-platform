@@ -26454,6 +26454,16 @@ def _kuechen_kits() -> list[DemoKit]:
 KITS.update({kit.key: kit for kit in _kuechen_kits()})
 
 
+def _direkt_kit() -> DemoKit:
+    """FB-34.90.5: городская гостиница «Immergrün» — витрина дизайна «Direkt buchen»."""
+    from .demo_hotel import hotel_direkt_kit
+
+    return hotel_direkt_kit(DemoKit)
+
+
+KITS["city_hotel"] = _direkt_kit()
+
+
 #: Бюджет ширины строки меню в пикселях. Контейнер шапки — `max-w-7xl`, и на меню
 #: приходится ~788 px на широком экране (замер 1280/1440/1920), но на 1024 px
 #: остаётся заметно меньше. Берём с запасом, чтобы `fitNav` не уводил хвост в
@@ -28205,6 +28215,7 @@ def _seed_kit_modules(tenant, kit: DemoKit, refs: dict) -> None:
                     description_i18n=_ud_ov,
                     quantity=spec.get("qty", 1),
                     price_cents=int(Decimal(str(spec.get("price", "0"))) * 100),
+                    weekend_price_cents=int(Decimal(str(spec.get("weekend", "0"))) * 100),
                     min_nights=spec.get("min_nights", 1),
                     max_guests=spec.get("guests", 2),
                     deposit_cents=int(Decimal(str(spec.get("deposit", "0"))) * 100),

@@ -851,3 +851,8 @@ FB-34.50.7 (2026-12-26, демо «Kurz & Gut»): кадрировано до г
 - `naegel-rot-haende.webp` — https://commons.wikimedia.org/wiki/File%3ACrossed_hands_%28Unsplash%29.jpg — CC0 1.0
 - `naegel-natur-bluete.webp` — https://commons.wikimedia.org/wiki/File%3AFlowers_on_Fingers_%28Unsplash%29.jpg — CC0 1.0
 - `naegel-feile-hell.webp` — https://stocksnap.io/photo/beauty-woman-OCZSBORYR9 — CC0 1.0 (stocksnap, автор: Beauty and Fashion)
+- `zimmer-graublau.webp` — https://commons.wikimedia.org/wiki/File:Interior_of_a_room_of_The_Market_House,_Reading_2025-05-03.jpg — CC0 1.0 (wikimedia, автор: Andy Li)
+- `zimmer-gelber-stuhl.webp` — https://commons.wikimedia.org/wiki/File:Room_with_1_Queen_Bed_-_Sonder_Rose_(Rotterdam)_2024-12-01.jpg — CC0 1.0 (wikimedia, автор: Andy Li) — обрезка: тёмный угол слева срезан
+- `zimmer-holz-lampen.webp` — https://commons.wikimedia.org/wiki/File:Bed_in_hotel_room_2.jpg — CC0 1.0 (wikimedia, автор: Kurt Kaiser)
+- `zimmer-zwei-breite-betten.webp` — https://commons.wikimedia.org/wiki/File:Bed_in_hotel_room_3.jpg — CC0 1.0 (wikimedia, автор: Kurt Kaiser)
+- `zimmer-zwei-betten.webp` — https://commons.wikimedia.org/wiki/File:Room_at_the_President_Hotel_Auckland.jpg — CC0 1.0 (wikimedia, автор: Mx. Granger)

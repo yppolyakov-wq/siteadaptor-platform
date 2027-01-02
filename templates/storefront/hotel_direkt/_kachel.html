@@ -1,0 +1,6 @@
+{% load i18n %}<li class="hd-tile">{% if r.photos %}<img src="{{ r.photos.0 }}" alt="" width="640" height="480" loading="lazy" decoding="async">{% endif %}
+  <h3><a href="{{ r.href }}">{{ r.unit.name_localized }}</a></h3>
+  <p class="hd-muted">{% if r.unit.area_sqm %}{{ r.unit.area_sqm }} m²{% endif %}{% if r.unit.area_sqm and r.free %}, {% endif %}{% if r.free %}{% blocktrans with n=r.free %}noch {{ n }} frei{% endblocktrans %}{% endif %}</p>
+  {% if r.tariffs %}<p><strong class="hd-price">{% if r.tariffs|length > 1 %}{% trans "from" %} {% endif %}{{ r.cheapest|floatformat:"-2" }} €</strong> <span class="hd-muted">{% blocktrans count n=direkt.nights %}für {{ n }} Nacht{% plural %}für {{ n }} Nächte{% endblocktrans %}</span></p>
+  {% elif r.night %}<p><strong class="hd-price">{% trans "from" %} {{ r.night|floatformat:"-2" }} €</strong> <span class="hd-muted">{% trans "pro Nacht" %}{% if hd.city_tax %}, {% trans "zzgl. Kurtaxe" %}{% endif %}</span></p>{% endif %}
+</li>

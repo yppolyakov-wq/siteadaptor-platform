@@ -43921,6 +43921,68 @@ msgid_plural "bis %(n)s Gäste"
 msgstr[0] "up to %(n)s guest"
 msgstr[1] "up to %(n)s guests"
 
+msgid "Eine Woche früher"
+msgstr "One week earlier"
+
+msgid "Eine Woche später"
+msgstr "One week later"
+
+msgid "zu"
+msgstr "closed"
+
+msgid "online nicht buchbar"
+msgstr "cannot be booked online"
+
+msgid "Günstigste Nacht im Haus, je Zimmer"
+msgstr "Cheapest night in the house, per room"
+
+msgid "zusammen"
+msgstr "in total"
+
+msgid "zusammen, mit Kurtaxe"
+msgstr "in total, including visitor's tax"
+
+msgid "Zimmer und Gründe ansehen"
+msgstr "See rooms and reasons"
+
+msgid "Alle Zimmer vergleichen"
+msgstr "Compare all rooms"
+
+msgid "Tage und Gäste ändern"
+msgstr "Change days and guests"
+
+msgid "Andere Tage, andere Summe"
+msgstr "Different days, different total"
+
+msgid "Ihre Tage"
+msgstr "Your days"
+
+#, python-format
+msgid "%(x)s € weniger"
+msgstr "%(x)s € less"
+
+#, python-format
+msgid "%(x)s € mehr"
+msgstr "%(x)s € more"
+
+#, python-format
+msgid "%(n)s freies Zimmer ansehen"
+msgid_plural "%(n)s freie Zimmer ansehen"
+msgstr[0] "See %(n)s free room"
+msgstr[1] "See %(n)s free rooms"
+
+#, python-format
+msgid "für %(n)s Nacht"
+msgid_plural "für %(n)s Nächte"
+msgstr[0] "for %(n)s night"
+msgstr[1] "for %(n)s nights"
+
+#, python-format
+msgid "So viel kostet %(n)s Nacht, wenn Sie früher oder später kommen."
+msgid_plural "So viel kosten %(n)s Nächte, wenn Sie früher oder später kommen."
+msgstr[0] "What %(n)s night costs if you come earlier or later."
+msgstr[1] "What %(n)s nights cost if you come earlier or later."
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

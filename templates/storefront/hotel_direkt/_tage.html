@@ -1,0 +1,15 @@
+{% load i18n %}{% comment %}FB-34.90.3: ответ `/unterkunft/tage/` — части для главной, их раскладывает `_script.html`.{% endcomment %}{% url 'storefront-unterkunft' as list_url %}
+<div data-hd-part="tage">{% include "storefront/hotel_direkt/_streifen.html" with base=list_url strip_open=True %}
+  <div class="hd-sum">
+    <div><p class="hd-h3">{{ von|date:"D j. F" }} {% trans "bis" %} {{ bis|date:"D j. F" }}</p><p class="hd-muted">{% blocktrans count n=direkt.nights %}{{ n }} Nacht{% plural %}{{ n }} Nächte{% endblocktrans %}, {% blocktrans count n=guests %}{{ n }} Gast{% plural %}{{ n }} Gäste{% endblocktrans %}{% if rooms > 1 %}, {% blocktrans with n=rooms %}{{ n }} Zimmer{% endblocktrans %}{% endif %}</p></div>
+    {% if total is not None %}<div><p class="hd-price">{% trans "from" %} {{ total|floatformat:"-2" }} €</p><p class="hd-muted">{% if direkt.kurtaxe %}{% trans "zusammen, mit Kurtaxe" %}{% else %}{% trans "zusammen" %}{% endif %}</p>{% if cancel %}<p class="hd-muted">{{ cancel }}</p>{% endif %}</div>
+    {% else %}<p class="hd-h3">{% trans "Für diese Tage ist kein Zimmer buchbar" %}</p>{% endif %}
+    <a href="{{ list_href }}" class="hd-button" rel="nofollow">{% if total is None %}{% trans "Zimmer und Gründe ansehen" %}{% elif single %}{% trans "Zimmer ansehen" %}{% else %}{% blocktrans count n=direkt.free_total %}{{ n }} freies Zimmer ansehen{% plural %}{{ n }} freie Zimmer ansehen{% endblocktrans %}{% endif %}</a>
+  </div>
+  <details class="hd-change"><summary><span>{% trans "Tage und Gäste ändern" %}</span></summary>{% include "storefront/hotel_direkt/_suche.html" %}</details>
+</div>
+{% if direkt.free %}<div data-hd-part="zimmer"><ul role="list" class="hd-tiles">{% for r in direkt.free|slice:":4" %}{% include "storefront/hotel_direkt/_kachel.html" %}{% endfor %}</ul></div>{% endif %}
+<div data-hd-part="nachbarn">{% if nearby %}<section class="hd-nearby" aria-labelledby="hd-nachbarn">
+  <div><h2 class="hd-h2" id="hd-nachbarn">{% trans "Andere Tage, andere Summe" %}</h2><p class="hd-text">{% blocktrans count n=direkt.nights %}So viel kostet {{ n }} Nacht, wenn Sie früher oder später kommen.{% plural %}So viel kosten {{ n }} Nächte, wenn Sie früher oder später kommen.{% endblocktrans %}</p></div>
+  <ul role="list">{% for n in nearby %}<li{% if n.own %} class="hd-own"{% endif %}>{% if n.own %}<span class="hd-when">{{ n.von|date:"D j." }} {% trans "bis" %} {{ n.bis|date:"D j. F" }}</span>{% else %}<a href="{{ list_url }}{{ n.href }}" rel="nofollow" class="hd-when">{{ n.von|date:"D j." }} {% trans "bis" %} {{ n.bis|date:"D j. F" }}</a>{% endif %}<strong>{% trans "from" %} {{ n.total|floatformat:"-2" }} €</strong><span>{% if n.own %}{% trans "Ihre Tage" %}{% elif n.less %}{% blocktrans with x=n.less|floatformat:"-2" %}{{ x }} € weniger{% endblocktrans %}{% elif n.more %}{% blocktrans with x=n.more|floatformat:"-2" %}{{ x }} € mehr{% endblocktrans %}{% endif %}</span></li>{% endfor %}</ul>
+</section>{% endif %}</div>

@@ -43,6 +43,8 @@ def _unit(name="", **kw):
 
 
 def _page(tenant, nights=2, **data):
+    if nights and StayUnit.objects.count() == 1:  # один номер на даты — сразу его страница
+        _unit("Nebenzimmer", min_nights=20)
     query = {"von": D0.isoformat(), "bis": (D0 + timedelta(days=nights)).isoformat(), "erw": "2"}
     query = {**query, **data} if nights else data
     resp = public_views.unterkunft_index(_req(data=query, tenant=tenant))

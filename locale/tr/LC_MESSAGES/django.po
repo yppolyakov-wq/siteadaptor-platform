@@ -44068,6 +44068,68 @@ msgid_plural "bis %(n)s Gäste"
 msgstr[0] "en fazla %(n)s misafir"
 msgstr[1] "en fazla %(n)s misafir"
 
+msgid "Eine Woche früher"
+msgstr "Bir hafta önce"
+
+msgid "Eine Woche später"
+msgstr "Bir hafta sonra"
+
+msgid "zu"
+msgstr "kapalı"
+
+msgid "online nicht buchbar"
+msgstr "internetten ayırtılamaz"
+
+msgid "Günstigste Nacht im Haus, je Zimmer"
+msgstr "Evdeki en uygun gece, oda başına"
+
+msgid "zusammen"
+msgstr "toplam"
+
+msgid "zusammen, mit Kurtaxe"
+msgstr "konaklama vergisi dahil toplam"
+
+msgid "Zimmer und Gründe ansehen"
+msgstr "Odaları ve nedenleri gör"
+
+msgid "Alle Zimmer vergleichen"
+msgstr "Tüm odaları karşılaştır"
+
+msgid "Tage und Gäste ändern"
+msgstr "Günleri ve kişileri değiştir"
+
+msgid "Andere Tage, andere Summe"
+msgstr "Başka günler, başka tutar"
+
+msgid "Ihre Tage"
+msgstr "Sizin günleriniz"
+
+#, python-format
+msgid "%(x)s € weniger"
+msgstr "%(x)s € daha az"
+
+#, python-format
+msgid "%(x)s € mehr"
+msgstr "%(x)s € daha fazla"
+
+#, python-format
+msgid "%(n)s freies Zimmer ansehen"
+msgid_plural "%(n)s freie Zimmer ansehen"
+msgstr[0] "%(n)s boş odayı gör"
+msgstr[1] "%(n)s boş odayı gör"
+
+#, python-format
+msgid "für %(n)s Nacht"
+msgid_plural "für %(n)s Nächte"
+msgstr[0] "%(n)s gece için"
+msgstr[1] "%(n)s gece için"
+
+#, python-format
+msgid "So viel kostet %(n)s Nacht, wenn Sie früher oder später kommen."
+msgid_plural "So viel kosten %(n)s Nächte, wenn Sie früher oder später kommen."
+msgstr[0] "Daha erken ya da geç gelirseniz %(n)s gecenin fiyatı."
+msgstr[1] "Daha erken ya da geç gelirseniz %(n)s gecenin fiyatı."
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

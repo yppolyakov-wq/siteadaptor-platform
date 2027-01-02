@@ -827,6 +827,7 @@ urlpatterns = [
     path("karten/<uuid:pk>/kaufen/", booking_public.karte_kaufen, name="storefront-karte-kaufen"),
     # Übernachtung / date-range-бронь (Track E / E3): юнит → даты → форма.
     path("unterkunft/", stays_public.unterkunft_index, name="storefront-unterkunft"),
+    path("unterkunft/tage/", stays_public.unterkunft_tage, name="storefront-unterkunft-tage"),
     path("unterkunft/<uuid:pk>/", stays_public.unterkunft_unit, name="storefront-unterkunft-unit"),
     # UA4-4b: приём отзыва о номере (verified guest).
     path(

@@ -121,18 +121,22 @@ def overbooked_nights(unit, arrival, departure) -> list:
     return out
 
 
-def free_rooms(unit, arrival, departure, rows) -> int:
-    """Сколько номеров категории свободно КАЖДУЮ ночь диапазона (`rows` — `occupancy_rows`)."""
+def free_by_night(unit, start, end, rows) -> dict:
+    """{ночь: сколько номеров категории свободно} за ``[start, end)`` (`rows` — `occupancy_rows`)."""
     stays, blocks = rows
-    return min(
-        max(
-            0,
-            unit.quantity
-            - sum(rooms for s_arr, s_dep, rooms in stays if s_arr <= night < s_dep)
-            - sum(1 for b_start, b_end in blocks if b_start <= night <= b_end),
-        )
-        for night in nights_between(arrival, departure)
-    )
+    free = dict.fromkeys(nights_between(start, end), unit.quantity)
+    for s_arr, s_dep, rooms in stays:
+        for night in nights_between(max(s_arr, start), min(s_dep, end)):
+            free[night] -= rooms
+    for b_start, b_end in blocks:  # конец блокировки — включительно
+        for night in nights_between(max(b_start, start), min(b_end + timedelta(days=1), end)):
+            free[night] -= 1
+    return {night: max(0, n) for night, n in free.items()}
+
+
+def free_rooms(unit, arrival, departure, rows) -> int:
+    """Сколько номеров категории свободно КАЖДУЮ ночь диапазона."""
+    return min(free_by_night(unit, arrival, departure, rows).values(), default=0)
 
 
 def occupancy_by_day(unit, arrival, departure, *, rows=None) -> dict:

@@ -3216,7 +3216,6 @@ BUNDLES.append(
             "hero_style": "split",
             "nav_style": "panel",
             "nav_cta": True,
-            "hero_widget": "stays",
             "sections_on": ("hero", "stay_rooms", "about", "contact"),
             "sections_off": (
                 "archetypes",

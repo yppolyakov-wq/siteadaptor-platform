@@ -1047,6 +1047,22 @@ def salon_auszeit(context, site):
 
 
 @register.simple_tag(takes_context=True)
+def hotel_start(context):
+    """FB-34.90.3: номера и форма дат для главной «Direkt buchen» — один расчёт на страницу.
+    Суммы на даты досылает `/unterkunft/tage/`. None — другое устройство или номеров нет."""
+    request = context.get("request")
+    if request is None or context.get("storefront_layout") != "hotel_direkt":
+        return None
+    from apps.core.storefront_state import stays_active
+    from apps.stays import hotel_direkt
+
+    if not hasattr(request, "_hotel_start"):
+        active = stays_active(getattr(request, "tenant", None))
+        request._hotel_start = hotel_direkt.start() if active else None
+    return request._hotel_start
+
+
+@register.simple_tag(takes_context=True)
 def salon_arbeiten(context, site):
     """FB-34.50.13: работы для главной — без времени, один расчёт на страницу. None — другое
     устройство или показать нечего: блоки рисуются как обычно."""

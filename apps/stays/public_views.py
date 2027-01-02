@@ -7,6 +7,7 @@
 Stripe Connect ведём на оплату, иначе обычная бронь.
 """
 
+import hashlib
 import uuid
 from datetime import date, timedelta
 from urllib.parse import urlencode
@@ -138,18 +139,36 @@ def _payments_on(tenant) -> bool:
     return bool(getattr(tenant, "payments_enabled", False) and connect.is_connect_configured())
 
 
-def _direkt_list(request, found, units, *, von, bis, searched, today, params) -> dict:
+def _direkt_list(request, found, units, *, von, bis, searched, today, params, plans) -> dict:
     """Контекст списка «Direkt buchen»: с датами — суммы за поездку, без дат — номера."""
     attr = dict(attribution.query_tail(request))  # источник перехода живёт и в ссылках
-    ctx = {
-        "rooms": params["rooms"] or 1,
-        "room_choices": range(1, max((u.quantity for u in units), default=1) + 1),
-        "attr": attr,
-        "guests": params["erw"] + (params["kinder"] or 0),
-    }
+    last = today + timedelta(days=_horizon_days())
     dates = {"von": von.isoformat(), "bis": bis.isoformat()} if searched else {}
     keep = {**dates, **params, **attr} if searched else {"embed": params["embed"], **attr}
-    ctx["chips_keep"] = urlencode({k: v for k, v in keep.items() if v})
+    filters = {
+        k: request.GET.get(k, "").strip() for k in ("q", "sort", "kollektion") if request.GET.get(k)
+    }
+    ctx = {
+        "rooms": params["rooms"] or 1,
+        "room_choices": hotel_direkt.room_choices(units),
+        "attr": attr,
+        "guests": params["erw"] + (params["kinder"] or 0),
+        "chips_keep": urlencode({k: v for k, v in keep.items() if v}),
+        "city_tax": bool(pricing.kurtaxe_total_cents(1, 1)),
+    }
+    if units:
+        ctx["strip"] = hotel_direkt.strip(
+            units,
+            von=von if searched else None,
+            bis=bis if searched else None,
+            ab=_parse_date(request.GET.get("ab")),
+            guests=ctx["guests"],
+            rooms=ctx["rooms"],
+            plans=plans,
+            today=today,
+            last=last,
+            params={**params, **attr, **filters},
+        )
     if searched:
         # доступные вперёд, дешевле сверху — как в обычном списке
         found = sorted(found, key=lambda o: (not o.available, o.from_cents))
@@ -162,14 +181,66 @@ def _direkt_list(request, found, units, *, von, bis, searched, today, params) ->
             payments_on=_payments_on(getattr(request, "tenant", None)),
         )
         return ctx
-    ctx["overview"] = hotel_direkt.overview(
-        units,
-        rate_plans_mod.active_plans(),
-        {"embed": params["embed"], **attr},
-    )
-    ctx["city_tax"] = bool(pricing.kurtaxe_total_cents(1, 1))
+    ctx["overview"] = hotel_direkt.overview(units, plans, {"embed": params["embed"], **attr}, today)
     ctx["dates_wrong"] = bool(request.GET.get("von") or request.GET.get("bis"))
     return ctx
+
+
+#: Поездка длиннее в строке дней главной не сравнивается — только в списке.
+TAGE_MAX_NIGHTS = 30
+
+
+def unterkunft_tage(request):
+    """FB-34.90.3: календарь дома для главной «Direkt buchen» — мимо кэша страниц, с коротким
+    своим. Без дат — ближайшие две ночи как предложение."""
+    from django.conf import settings
+    from django.core.cache import cache
+    from django.db import connection
+    from django.template.loader import render_to_string
+    from django.utils.translation import get_language
+
+    _require_stays_active(request)
+    today = timezone.localdate()
+    last = today + timedelta(days=_horizon_days())
+    von, bis = _parse_date(request.GET.get("von")), _parse_date(request.GET.get("bis"))
+    if not (von and bis and today <= von <= last and 0 < (bis - von).days <= TAGE_MAX_NIGHTS):
+        von = today + timedelta(days=1)
+        bis = von + timedelta(days=hotel_direkt.SUGGESTED_NIGHTS)
+    ab = _parse_date(request.GET.get("ab"))
+    adults, children = _parse_guests(request.GET)
+    attr = dict(attribution.query_tail(request))
+    units = list(StayUnit.objects.filter(is_active=True))
+    rooms = _parse_room_count(request.GET, units)
+    parts = (von, bis, ab or "", adults, children, rooms, sorted(attr.items()), today)
+    digest = hashlib.sha256(repr(parts).encode()).hexdigest()
+    key = f"hoteltage:{connection.schema_name}:{get_language()}:{digest}"
+    ttl = getattr(settings, "HOUSE_CALENDAR_TTL", 60)
+    html = cache.get(key) if ttl else None
+    if html is None:
+        params = {"erw": adults, "kinder": children or "", "rooms": rooms if rooms > 1 else ""}
+        html = render_to_string(
+            "storefront/hotel_direkt/_tage.html",
+            {"attr": attr}
+            | hotel_direkt.home_days(
+                units,
+                von=von,
+                bis=bis,
+                ab=ab,
+                adults=adults,
+                children=children,
+                rooms=rooms,
+                today=today,
+                last=last,
+                params={**params, **attr},
+                payments_on=_payments_on(getattr(request, "tenant", None)),
+            ),
+        )
+        if ttl:
+            cache.set(key, html, ttl)
+    response = HttpResponse(html)
+    response["Cache-Control"] = "private, no-store"
+    response["X-Robots-Tag"] = "noindex"
+    return response
 
 
 def unterkunft_index(request):
@@ -207,15 +278,20 @@ def unterkunft_index(request):
     # Один юнит без поиска — сразу на его страницу (как было); с датами — прокинем их.
     # UB2-2/3-2: при активном ?q=/?kollektion= не редиректим (фильтр сузил список —
     # это не «один юнит» у бизнеса).
+    direkt = hotel_direkt.is_on(request, _lcfg)
+    if direkt and searched and len(units) == 1 and not q and not kollektion:
+        # «Direkt buchen»: один номер — выбирать не из чего, даты едут на его страницу
+        url = reverse("storefront-unterkunft-unit", args=[units[0].pk])
+        return redirect(f"{url}?{request.GET.urlencode()}")
     if len(units) == 1 and not searched and not q and not kollektion:
         url = reverse("storefront-unterkunft-unit", args=[units[0].pk])
         return redirect(f"{url}?embed=1" if embed else url)
 
     # FB-34.90.2: своё устройство страниц отеля — расчёт тот же, вид и слова свои
-    direkt = hotel_direkt.is_on(request, _lcfg)
     rooms = _parse_room_count(request.GET, units) if direkt else 1
     results = None
     found = []
+    plans = rate_plans_mod.active_plans() if direkt else []
     next_free_stay = None  # R3: ближайший свободный диапазон (empty-state)
     search_qs = ""  # UB1-2: query-хвост карточки результата (даты/гости + embed)
     if searched:
@@ -322,6 +398,7 @@ def unterkunft_index(request):
             bis=bis,
             searched=searched,
             today=today,
+            plans=plans,
             params={
                 "erw": adults,
                 "kinder": children or "",
