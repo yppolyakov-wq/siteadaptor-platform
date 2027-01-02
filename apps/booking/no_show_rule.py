@@ -34,6 +34,7 @@ PASS = "pass"
 # Пробник «есть ли у этого адреса неявки» упирается в лимит по самому адресу.
 RL_EMAIL_LIMIT = 10
 RL_EMAIL_WINDOW = 3600
+RL_NET_LIMIT = 12  # проверок правила с одной сети в час, по всем адресам вместе
 
 
 @dataclass(frozen=True)
@@ -157,4 +158,5 @@ def pass_covers(code: str, *, service=None, slots: int = 1) -> bool:
     card = Pass.objects.filter(code__iexact=code, is_active=True).first()
     if card is None or not card.is_valid or card.credits_left < slots:
         return False
-    return not (card.service_id and service is not None and card.service_id != service.pk)
+    # карта услуги стол не покрывает: `redeem_pass` её всё равно отклонит
+    return not (card.service_id and (service is None or card.service_id != service.pk))

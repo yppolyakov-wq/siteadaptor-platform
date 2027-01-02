@@ -2,7 +2,7 @@
     <input type="hidden" name="start" value="{{ selected.0.isoformat }}">
     <input type="hidden" name="end" value="{{ selected.1.isoformat }}">
     <input type="hidden" name="party_size" value="{{ party }}">
-    <input type="hidden" name="form_token" value="{{ form_token }}">
+    <input type="hidden" name="form_token" value="{{ form_token }}">{% if deposit_required %}<input type="hidden" name="deposit_seen" value="{{ deposit_seen }}">{% endif %}
     <input type="text" name="website" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true">
     <fieldset>
       <legend><h2 class="sk-step">{% trans "Dürfen wir etwas vorbereiten?" %}</h2></legend>
@@ -22,5 +22,5 @@
     </fieldset>
     {% include "storefront/_extras.html" %}
     {% comment %}PMS-B1 (UWG §7): согласие не предотмечено, подтверждается Double-Opt-In.{% endcomment %}
-    <label class="sk-consent"><input type="checkbox" name="marketing" value="on"><span>{% trans "Email me news and offers (optional) — a confirmation email follows, unsubscribe anytime." %}</span></label>
+    <label class="sk-consent"><input type="checkbox" name="marketing" value="on"{% if sent_marketing %} checked{% endif %}><span>{% trans "Email me news and offers (optional) — a confirmation email follows, unsubscribe anytime." %}</span></label>
     <div class="mt-3">{% include "storefront/_privacy_note.html" %}</div>

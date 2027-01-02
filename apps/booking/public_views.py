@@ -279,6 +279,15 @@ def _no_show_gate(request, tenant, *, base_deposit, estimate, slots, offline, se
         # Не пустая страница (в iframe embed — белый экран): тот же нейтральный текст.
         messages.error(request, no_show_rule.call_message(tenant))
         return no_show_rule.Decision(no_show_rule.CALL), email, "back"
+    # Ответ правила зависит от чужого адреса: перебор РАЗНЫХ адресов держит свой лимит на сеть
+    if ratelimit.hit(
+        "termin_rule",
+        ratelimit.client_net(request),
+        limit=no_show_rule.RL_NET_LIMIT,
+        window=no_show_rule.RL_EMAIL_WINDOW,
+    ):
+        messages.error(request, no_show_rule.call_message(tenant))
+        return no_show_rule.Decision(no_show_rule.CALL), email, "back"
     is_flagged = no_show_rule.flagged(tenant, email)
     # Ревью C1: Mehrfachkarte пропускает правило, только если ТОЧНО покроет все
     # периоды; мусорный/исчерпанный код правило не обходит.
@@ -320,7 +329,9 @@ def _rule_cancel(bookings) -> None:
             )
 
 
-def _forced_deposit(request, tenant, bookings, *, base_deposit, payable, ok_url, cancel_url):
+def _forced_deposit(
+    request, tenant, bookings, *, base_deposit, payable, ok_url, cancel_url, agreed=None
+):
     """E6.4c: депозит по правилу для созданной брони. Сумма — по ФАКТИЧЕСКОЙ брони
     (скидка/сертификат известны только после `book`). None — депозит не нужен
     (сертификат закрыл цену): вызывающий идёт обычным путём.
@@ -339,6 +350,12 @@ def _forced_deposit(request, tenant, bookings, *, base_deposit, payable, ok_url,
     if cents <= 0:
         enqueue_booking_email(booking, "created")
         return None
+    if agreed is not None and not agreed(cents):
+        # карта сгорела между сверкой и записью — сумму гость ещё не видел
+        _rule_cancel(bookings)
+        request.booked_code = ""
+        _ask_deposit(request, cents)
+        return "ask"
     booking.deposit_cents = cents
     booking.payment_state = Booking.PAYMENT_PENDING
     booking.save(update_fields=["deposit_cents", "payment_state", "updated_at"])
@@ -354,6 +371,62 @@ def _forced_deposit(request, tenant, bookings, *, base_deposit, payable, ok_url,
         return "back"
     enqueue_booking_email(booking, "created")
     return redirect(url)
+
+
+def _chosen_redirect(request, url):
+    """Страница выбора с тем же днём, временем и числом гостей: форма, вернувшаяся с новой суммой,
+    стоит на адресе отправки, и её ссылки выбора ведут сюда."""
+    query = request.GET.urlencode()
+    return redirect(f"{url}?{query}" if query else url)
+
+
+def _table_deposit_ctx(request, cents: int) -> dict:
+    """Задаток на странице брони стола. `deposit_quote` — сумма, которую вернула сверка при отправке
+    (`_ask_deposit`): она, а не обычная цена стола, и будет списана."""
+    quote = getattr(request, "deposit_quote", 0)
+    cents = quote or cents
+    shown = bool(quote) or cents > 0 and getattr(request.tenant, "payments_enabled", False)
+    return {
+        "deposit_required": shown,
+        "deposit_eur": f"{cents / 100:.2f}".replace(".", ","),
+        "deposit_seen": str(cents) if shown else "",
+    }
+
+
+def _deposit_due(request, tenant, resource, no_show, *, offline, large_party) -> int:
+    """Задаток, который спишут за этот стол, — ДО записи брони. Условия те же, что в конце
+    `_termin_book_core`: правило неявок, иначе задаток самого стола."""
+    from . import no_show_rule
+
+    if no_show.forced:
+        # цены у записи ресурса нет (В-A3) — потолка тоже
+        return no_show_rule.amount_cents(tenant, resource.deposit_cents, None)
+    if offline or resource.deposit_cents <= 0:
+        return 0
+    if not (getattr(tenant, "payments_enabled", False) and connect.is_connect_configured()):
+        return 0
+    if not large_party and request.POST.get("pass_code", "").strip():
+        return 0  # предъявлен код карты — денег не берём, даже с опечаткой (`_redeem_pass_if_code`)
+    return resource.deposit_cents
+
+
+def _deposit_agreed(request, cents: int) -> bool:
+    """Гость видел ровно эту сумму: форма возвращает показанное. Ничего не спишут — согласия не
+    нужно. Поле не меняет сумму — только решает, спросить ли ещё раз."""
+    return cents <= 0 or request.POST.get("deposit_seen", "") == str(cents)
+
+
+def _ask_deposit(request, cents: int) -> None:
+    """Сумма не та, что на странице (§ 312j BGB): брони нет, форма вернётся с новой суммой."""
+    request.deposit_quote = cents
+    messages.error(
+        request,
+        _(
+            "Für diese Reservierung ist eine Anzahlung von %(sum)s € nötig. "
+            "Bitte prüfen Sie den Betrag und bestätigen Sie noch einmal."
+        )
+        % {"sum": f"{cents / 100:.2f}".replace(".", ",")},
+    )
 
 
 def _embed_redirect(name, embed, *, request=None, extra=(), **kwargs):
@@ -1454,13 +1527,19 @@ def service_book(request, pk):
 def termin_slots(request, pk):
     _require_booking_active(request)
     resource = get_object_or_404(Resource, pk=pk, is_active=True, bookable_online=True)
-    day = _parse_day(request.GET.get("tag"))
+    return _slots_page(request, resource)
+
+
+def _slots_page(request, resource, status=200):
+    """Страница записи на ресурс; POST — она же с набранным, когда изменился задаток."""
+    sent = request.POST if request.method == "POST" else None
+    raw_slot = sent.get("start", "") if sent is not None else request.GET.get("slot", "")
+    day = _parse_day(raw_slot[:10] if sent is not None else request.GET.get("tag"))
     today = timezone.localdate()
     # G9: слоты с остатком мест; для групповых курсов (capacity>1) → «N frei».
     slots = availability.free_slots_with_spots(resource, day)
     # Выбранный слот (?slot=<start iso>) раскрывает форму контактов — без JS.
     selected = None
-    raw_slot = request.GET.get("slot", "")
     if raw_slot:
         for start, end, _spots in slots:
             if start.isoformat() == raw_slot:
@@ -1489,9 +1568,7 @@ def termin_slots(request, pk):
         # KA-12 E6.4c: общая строка политики для ВСЕХ (не вывод о человеке) +
         # e-mail обязателен, пока правило включено.
         "no_show_terms": _no_show_terms(request),
-        "deposit_required": resource.deposit_cents > 0
-        and getattr(getattr(request, "tenant", None), "payments_enabled", False),
-        "deposit_eur": f"{resource.deposit_cents / 100:.2f}".replace(".", ","),
+        **_table_deposit_ctx(request, resource.deposit_cents),
         "passes_enabled": _passes_enabled(),  # G9: поле Mehrfachkarte-Code
         # KA-12 GA-1: предел поля «Gäste» и подсказка правила столов.
         "party_max": table_rules.online_max(getattr(request, "tenant", None), resource),
@@ -1502,6 +1579,7 @@ def termin_slots(request, pk):
         "next_day": day + timedelta(days=1) if day < max_day else None,
         "cal_qs": "",  # A3: ресурс уже в пути URL — доп. параметров дня нет
         **cal,
+        **(_sent_fields(sent) if sent is not None else {}),
     }
     embed = _is_embed(request)
     if request.GET.get("box") == "1":
@@ -1517,12 +1595,14 @@ def termin_slots(request, pk):
                 "attr": attribution.context(request),
             },
         )
-    return _render_embed(
+    response = _render_embed(
         request,
         "storefront/booking_slots.html",
         ctx,
         _is_embed(request),
     )
+    response.status_code = status
+    return response
 
 
 def _party_from(raw, default=2) -> int:
@@ -1553,6 +1633,8 @@ def _sent_fields(post) -> dict:
     kept |= {f"{key}|{value}": True for key in _SENT_CHOICE for value in post.getlist(key)[:50]}
     return {
         "sent": {key: post.get(key, "")[:2000] for key in _SENT_TEXT},
+        "sent_party": _party_from(post.get("party_size")),
+        "sent_marketing": post.get("marketing") == "on",  # своя галка гостя, не предвыбор
         "sent_wishes": post.getlist("wunsch"),
         "sent_kept": kept,
         "event_input": {"extras": post.getlist("extra")},  # `_extras.html`: услуги и без скриптов
@@ -1669,14 +1751,14 @@ def _tisch_page(request, status=200):
         "extras": extras_engine.active_for("booking"),
         **_payment_ctx(tenant, "booking"),
         "no_show_terms": _no_show_terms(request),
-        "deposit_required": deposit > 0 and getattr(tenant, "payments_enabled", False),
-        "deposit_eur": f"{deposit / 100:.2f}".replace(".", ","),
+        **_table_deposit_ctx(request, deposit),
         "passes_enabled": _passes_enabled(),
         "table_rule": table_rules.rules(tenant),
         "prev_day": day - timedelta(days=1) if day > today else None,
         "next_day": day + timedelta(days=1) if day < max_day else None,
         "cal_qs": f"&gaeste={party}",
         **cal,
+        **(_sent_fields(sent) if sent is not None else {}),
     }
     box, page = "storefront/_booking_slots_box.html", "storefront/booking_slots.html"
     if sheet:
@@ -1687,11 +1769,13 @@ def _tisch_page(request, status=200):
             book_url=reverse("storefront-tisch"),
             form_token=uuid.uuid4().hex,  # повторная отправка — та же бронь (`_once`)
             # время из ссылки уже заняли — сказать, а не молча снять выбор
-            slot_gone=bool(raw_slot) and selected is None and sent is None,
+            # после отказа о занятом времени уже сказано сообщением, после вопроса о сумме — нет
+            slot_gone=bool(raw_slot)
+            and selected is None
+            and (sent is None or bool(getattr(request, "deposit_quote", 0))),
             evening=found,
             error_field=wrong[0],
             error_text=wrong[1],
-            **(_sent_fields(sent) if sent is not None else {}),
             slot_groups=[
                 (_("Mittags"), [s for s in slots if timezone.localtime(s[0]).hour < EVENING_HOUR]),
                 (_("Abends"), [s for s in slots if timezone.localtime(s[0]).hour >= EVENING_HOUR]),
@@ -1807,7 +1891,7 @@ def tisch_book(request, here=False):
         )
 
     if request.method != "POST":
-        return back()
+        return _chosen_redirect(request, reverse("storefront-tisch"))
     tenant = getattr(request, "tenant", None)
     if table_rules.decide(tenant, Resource(type=Resource.TYPE_TABLE), party) == table_rules.CALL:
         messages.error(
@@ -1829,7 +1913,7 @@ def tisch_book(request, here=False):
             % {"n": party},
         )
         return back()
-    response = _once(
+    return _once(
         request,
         embed,
         back,
@@ -1837,14 +1921,11 @@ def tisch_book(request, here=False):
             request,
             candidates,
             back=back,
+            ask=lambda status=200: _tisch_page(request, status=status),
             cancel_url=request.build_absolute_uri(back_url),
             embed=embed,
         ),
     )
-    if here and response.status_code == 429:  # пустая белая страница стёрла бы набранное
-        messages.error(request, _("Zu viele Versuche. Bitte später erneut."))
-        return _tisch_page(request, status=429)
-    return response
 
 
 #: Повторная отправка формы стола: сколько помнить бронь и сколько ждать первую отправку.
@@ -1905,7 +1986,7 @@ def termin_book(request, pk):
     _require_booking_active(request)
     embed = _is_embed(request)  # A4: сохраняем iframe-режим во всём флоу
     if request.method != "POST":
-        return _embed_redirect("storefront-termin-slots", embed, request=request, pk=pk)
+        return _chosen_redirect(request, reverse("storefront-termin-slots", args=[pk]))
     # KA-12 GA-4: стол «nur vor Ort» (bookable_online=False) онлайн не бронируется.
     resource = get_object_or_404(Resource, pk=pk, is_active=True, bookable_online=True)
     cancel_url = request.build_absolute_uri(
@@ -1915,21 +1996,25 @@ def termin_book(request, pk):
         request,
         [resource],
         back=lambda: _embed_redirect("storefront-termin-slots", embed, request=request, pk=pk),
+        ask=lambda status=200: _slots_page(request, resource, status=status),
         cancel_url=cancel_url,
         embed=embed,
     )
 
 
-def _termin_book_core(request, candidates, *, back, cancel_url, embed):
+def _termin_book_core(request, candidates, *, back, ask, cancel_url, embed):
     """Общее ядро онлайн-брони ресурса. candidates — ресурсы в порядке подбора: один
     (гость выбрал стол/курс) или годные столы автоподбора (KA-12 GA-4). Бронь
-    пробуется по очереди: стол, занятый между показом и POST, уступает следующему."""
+    пробуется по очереди: стол, занятый между показом и POST, уступает следующему.
+    `ask` — страница с набранным и новой суммой, если спишут не то, что гость видел."""
     if request.POST.get("website"):  # honeypot
         return back()
     if any("\x00" in value for value in request.POST.values()):
         raise Http404  # NUL Postgres не хранит: это не набор с клавиатуры
     if ratelimit.hit("termin", ratelimit.client_ip(request), limit=RL_LIMIT, window=RL_WINDOW):
-        return HttpResponse(status=429)
+        # не пустая белая страница: набранное остаётся (вопрос о задатке тратит вторую попытку)
+        messages.error(request, _("Zu viele Versuche. Bitte später erneut."))
+        return ask(status=429)
 
     try:
         start = datetime.fromisoformat(request.POST.get("start", ""))
@@ -1985,13 +2070,14 @@ def _termin_book_core(request, candidates, *, back, cancel_url, embed):
         )
         return back()
     pay_kwargs = _payment_kwargs(request, "booking")
+    offline = payment_methods.offline_payment(SimpleNamespace(**pay_kwargs))
     no_show, email, early = _no_show_gate(
         request,
         tenant,
         base_deposit=candidates[0].deposit_cents,  # первый стол подбора (ревью GA-4)
         estimate=None,
         slots=1,
-        offline=payment_methods.offline_payment(SimpleNamespace(**pay_kwargs)),
+        offline=offline,
     )
     if early == "back":
         return back()
@@ -2006,6 +2092,16 @@ def _termin_book_core(request, candidates, *, back, cancel_url, embed):
     try:
         booking = None
         for candidate in candidates:
+            large_party = decision == table_rules.REQUEST
+            rule = no_show
+            if rule.kind == "pass" and large_party:
+                rule = no_show_rule_decision_deposit()
+            due = _deposit_due(
+                request, tenant, candidate, rule, offline=offline, large_party=large_party
+            )
+            if not _deposit_agreed(request, due):
+                _ask_deposit(request, due)
+                return ask()
             try:
                 booking = services.book(
                     candidate,
@@ -2060,6 +2156,9 @@ def _termin_book_core(request, candidates, *, back, cancel_url, embed):
         return back()
 
     request.booked_code = booking.reference_code  # `_once`: повтор ведёт к этой брони
+    if no_show.kind == "pass" and booking.is_large_party:
+        # Gruppenanfrage карту не гасит — действует правило, иначе бронь прошла бы молча
+        no_show = no_show_rule_decision_deposit()
     resource = booking.resource  # GA-4: депозит/возврат — по назначенному столу
 
     def after_deal():
@@ -2103,8 +2202,12 @@ def _termin_book_core(request, candidates, *, back, cancel_url, embed):
             payable=lambda b: (b.total_cents - b.voucher_paid_cents) if b.price_cents else None,
             ok_url=_termin_ok_url(request, booking, embed),
             cancel_url=cancel_url,
+            agreed=lambda cents: _deposit_agreed(request, cents),
         )
+        if forced == "ask":
+            return ask()
         if forced == "back":
+            request.booked_code = ""  # бронь снята: повтор той же формы — новая попытка
             return back()
         after_deal()
         if forced is not None:
@@ -2121,6 +2224,12 @@ def _termin_book_core(request, candidates, *, back, cancel_url, embed):
         and getattr(tenant, "payments_enabled", False)
         and connect.is_connect_configured()
     ):
+        if not _deposit_agreed(request, resource.deposit_cents):
+            # владелец сменил задаток, пока бронь писалась
+            _rule_cancel([booking])
+            request.booked_code = ""
+            _ask_deposit(request, resource.deposit_cents)
+            return ask()
         booking.deposit_cents = resource.deposit_cents
         booking.payment_state = Booking.PAYMENT_PENDING
         booking.save(update_fields=["deposit_cents", "payment_state", "updated_at"])

@@ -329,7 +329,13 @@ def test_book_with_deposit_redirects_to_stripe(monkeypatch, settings):
     request = _req(
         "post",
         f"/termin/{resource.pk}/buchen/",
-        {"start": start.isoformat(), "end": end.isoformat(), "name": "Karla", "email": "k@test.de"},
+        {
+            "start": start.isoformat(),
+            "end": end.isoformat(),
+            "name": "Karla",
+            "email": "k@test.de",
+            "deposit_seen": "1000",  # FB-34.60.23: форма возвращает показанный задаток
+        },
         tenant=tenant,
     )
     response = public_views.termin_book(request, pk=resource.pk)

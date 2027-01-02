@@ -55,12 +55,12 @@
   <h2 class="font-semibold">{{ day|date:"d.m.Y" }} · {{ selected.0|time:"H:i" }}–{{ selected.1|time:"H:i" }}</h2>
   <input type="hidden" name="start" value="{{ selected.0.isoformat }}">
   <input type="hidden" name="end" value="{{ selected.1.isoformat }}">
-  <input type="text" name="website" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true">
+  <input type="text" name="website" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true">{% if deposit_required %}<input type="hidden" name="deposit_seen" value="{{ deposit_seen }}">{% endif %}
   {% if no_show_terms %}{% include "storefront/_required_legend.html" %}{% endif %}
   <div class="grid sm:grid-cols-2 gap-4">
     <div>
       <label class="block text-sm font-medium mb-1" for="id_name">{% trans "Name" %} {% include "storefront/_required_mark.html" %}</label>
-      <input id="id_name" name="name" type="text" required class="w-full rounded-lg border border-gray-300 px-3 py-2">
+      <input id="id_name" name="name" type="text" required{% if sent.name %} value="{{ sent.name }}"{% endif %} class="w-full rounded-lg border border-gray-300 px-3 py-2">
     </div>
     <div>
       <label class="block text-sm font-medium mb-1" for="id_party">{% trans "Guests" %}</label>
@@ -68,7 +68,7 @@
       <input type="hidden" name="party_size" value="{{ party }}">
       <p id="id_party" class="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2">{{ party }}</p>
       {% else %}
-      <input id="id_party" name="party_size" type="number" value="2" min="1" max="{{ party_max|default:50 }}" class="w-full rounded-lg border border-gray-300 px-3 py-2">
+      <input id="id_party" name="party_size" type="number" value="{{ sent_party|default:2 }}" min="1" max="{{ party_max|default:50 }}" class="w-full rounded-lg border border-gray-300 px-3 py-2">
       {% endif %}
       {% if table_rule %}<p class="text-xs text-gray-500 mt-1" data-table-rule>{% if table_rule.instant_max %}{% blocktrans with n=table_rule.instant_max %}Bis {{ n }} Personen sofort bestätigt.{% endblocktrans %} {% endif %}{% blocktrans with n=table_rule.online_max %}Größere Gruppen bis {{ n }} Personen als Anfrage.{% endblocktrans %}</p>{% endif %}
     </div>
@@ -76,21 +76,21 @@
   <div class="grid sm:grid-cols-2 gap-4">
     <div>
       <label class="block text-sm font-medium mb-1" for="id_email">{% trans "Email" %}{% if no_show_terms %} {% include "storefront/_required_mark.html" %}{% endif %}</label>
-      <input autocomplete="email" id="id_email" name="email" type="email"{% if no_show_terms %} required{% endif %} class="w-full rounded-lg border border-gray-300 px-3 py-2">
+      <input autocomplete="email" id="id_email" name="email" type="email"{% if sent.email %} value="{{ sent.email }}"{% endif %}{% if no_show_terms %} required{% endif %} class="w-full rounded-lg border border-gray-300 px-3 py-2">
     </div>
     <div>
       <label class="block text-sm font-medium mb-1" for="id_phone">{% trans "Phone" %}</label>
-      <input autocomplete="tel" id="id_phone" name="phone" type="tel" class="w-full rounded-lg border border-gray-300 px-3 py-2">
+      <input autocomplete="tel" id="id_phone" name="phone" type="tel"{% if sent.phone %} value="{{ sent.phone }}"{% endif %} class="w-full rounded-lg border border-gray-300 px-3 py-2">
     </div>
   </div>
   <div>
     <label class="block text-sm font-medium mb-1" for="id_note">{% trans "Note (optional)" %}</label>
-    <textarea id="id_note" name="note" rows="2" class="w-full rounded-lg border border-gray-300 px-3 py-2"></textarea>
+    <textarea id="id_note" name="note" rows="2" class="w-full rounded-lg border border-gray-300 px-3 py-2">{{ sent.note }}</textarea>
   </div>
   {% if passes_enabled %}
     <div>
       <label class="block text-sm font-medium mb-1" for="id_pass">{% trans "Pass code (optional)" %}</label>
-      <input id="id_pass" name="pass_code" type="text" placeholder="K-XXXXXX" class="w-full rounded-lg border border-gray-300 px-3 py-2">
+      <input id="id_pass" name="pass_code" type="text" placeholder="K-XXXXXX"{% if sent.pass_code %} value="{{ sent.pass_code }}"{% endif %} class="w-full rounded-lg border border-gray-300 px-3 py-2">
       <p class="text-xs text-gray-400 mt-1">{% trans "Have a multi-visit pass? Enter the code to redeem one visit." %}</p>
     </div>
   {% endif %}
@@ -98,7 +98,7 @@
   {% comment %}PMS-B1 (UWG §7): согласие на рассылки — НЕ предотмечено;
   подтверждается Double-Opt-In письмом.{% endcomment %}
   <label class="flex items-start gap-2 text-xs text-gray-500">
-    <input type="checkbox" name="marketing" value="on" class="mt-0.5 rounded border-gray-300">
+    <input type="checkbox" name="marketing" value="on"{% if sent_marketing %} checked{% endif %} class="mt-0.5 rounded border-gray-300">
     <span>{% trans "Email me news and offers (optional) — a confirmation email follows, unsubscribe anytime." %}</span>
   </label>
   {% if no_show_terms %}<p class="text-xs text-gray-500" data-no-show-terms>{% trans "Nach wiederholtem Nichterscheinen bitten wir bei Online-Buchungen um eine Anzahlung." %}</p>{% endif %}

@@ -43568,6 +43568,10 @@ msgstr "Посмотреть все наборы"
 msgid "Heute nicht zum Mitnehmen"
 msgstr "Сегодня с собой не продаём"
 
+#, python-format
+msgid "Für diese Reservierung ist eine Anzahlung von %(sum)s € nötig. Bitte prüfen Sie den Betrag und bestätigen Sie noch einmal."
+msgstr "Для этого бронирования нужен задаток %(sum)s €. Проверьте сумму и подтвердите ещё раз."
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

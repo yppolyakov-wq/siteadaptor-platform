@@ -43211,6 +43211,10 @@ msgstr "Alle Menüs ansehen"
 msgid "Heute nicht zum Mitnehmen"
 msgstr "Heute nicht zum Mitnehmen"
 
+#, python-format
+msgid "Für diese Reservierung ist eine Anzahlung von %(sum)s € nötig. Bitte prüfen Sie den Betrag und bestätigen Sie noch einmal."
+msgstr "Für diese Reservierung ist eine Anzahlung von %(sum)s € nötig. Bitte prüfen Sie den Betrag und bestätigen Sie noch einmal."
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

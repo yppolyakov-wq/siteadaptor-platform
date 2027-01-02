@@ -43271,6 +43271,10 @@ msgstr "Tüm menüleri gör"
 msgid "Heute nicht zum Mitnehmen"
 msgstr "Bugün paket servisi yok"
 
+#, python-format
+msgid "Für diese Reservierung ist eine Anzahlung von %(sum)s € nötig. Bitte prüfen Sie den Betrag und bestätigen Sie noch einmal."
+msgstr "Bu rezervasyon için %(sum)s € ön ödeme gerekiyor. Lütfen tutarı kontrol edip yeniden onaylayın."
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

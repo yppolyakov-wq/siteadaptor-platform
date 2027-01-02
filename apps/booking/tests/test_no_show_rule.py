@@ -318,7 +318,7 @@ def test_resource_forced_deposit(stripe_on):
     _past_no_show("anna@web.de")
     resource = _resource(deposit_cents=1000)
     _rule(resource, _future_day())
-    response = _post_resource(_tenant(), resource)
+    response = _post_resource(_tenant(), resource, deposit_seen="1000")
     assert response.url == "https://stripe.test/dep"
     assert (
         Booking.objects.get(resource=resource, customer__email="anna@web.de").deposit_cents == 1000
