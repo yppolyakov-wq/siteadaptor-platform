@@ -801,6 +801,10 @@ def veranstaltung_book(request, pk):
         return _refuse_over(request, event)
     except services.TierClosed:
         return _refuse(request, event, _("Dieser Frühbucherpreis ist abgelaufen."))
+    except services.TierUnknown:
+        return _refuse(
+            request, event, _("Die Karten haben sich geändert. Bitte wählen Sie neu."), ("tier",)
+        )
     except services.SoldOut as exc:
         return _refuse(
             request,

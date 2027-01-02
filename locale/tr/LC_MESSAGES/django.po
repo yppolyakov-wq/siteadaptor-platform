@@ -30264,6 +30264,9 @@ msgstr "Bu rezervasyon silinsin mi?"
 msgid "Dieser Frühbucherpreis ist abgelaufen."
 msgstr "Bu erken rezervasyon fiyatının süresi doldu."
 
+msgid "Die Karten haben sich geändert. Bitte wählen Sie neu."
+msgstr "Biletler değişti. Lütfen yeniden seçin."
+
 msgid "Eine bezahlte Buchung braucht einen Betrag."
 msgstr "Ödenmiş bir rezervasyonun tutarı olmalıdır."
 

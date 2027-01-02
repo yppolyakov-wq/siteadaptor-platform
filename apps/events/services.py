@@ -30,6 +30,10 @@ class TierClosed(Exception):
     """KA-12 T-3: выбранная ранняя цена (тир с датой `until`) уже не продаётся."""
 
 
+class TierUnknown(ValueError):
+    """Витрина прислала заказ без вида билета или с чужим видом, а у события виды есть."""
+
+
 class EventNotBookable(Exception):
     """Событие не опубликовано / отменено."""
 
@@ -213,6 +217,10 @@ def book_ticket(
 
     # Цена из выбранного тира (Frühbucher/Standard…), иначе единая цена события.
     matched_tier = next((t for t in event.tier_list if t["label"] == tier_label), None)
+    if channel == "storefront" and event.tier_list and matched_tier is None:
+        # Иначе цена события (часто 0) вместо цены вида — платный билет даром, мимо мест вида.
+        # Ручная запись в кабинете без вида остаётся: там решает сотрудник.
+        raise TierUnknown()
     from .details import tier_open
 
     if matched_tier is not None and not tier_open(matched_tier):

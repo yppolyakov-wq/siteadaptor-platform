@@ -30212,6 +30212,9 @@ msgstr "Diese Buchung löschen?"
 msgid "Dieser Frühbucherpreis ist abgelaufen."
 msgstr "Dieser Frühbucherpreis ist abgelaufen."
 
+msgid "Die Karten haben sich geändert. Bitte wählen Sie neu."
+msgstr "Die Karten haben sich geändert. Bitte wählen Sie neu."
+
 msgid "Eine bezahlte Buchung braucht einen Betrag."
 msgstr "Eine bezahlte Buchung braucht einen Betrag."
 

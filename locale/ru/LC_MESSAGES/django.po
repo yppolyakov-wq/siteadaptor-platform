@@ -30391,6 +30391,9 @@ msgstr "Удалить это бронирование?"
 msgid "Dieser Frühbucherpreis ist abgelaufen."
 msgstr "Срок этой ранней цены истёк."
 
+msgid "Die Karten haben sich geändert. Bitte wählen Sie neu."
+msgstr "Билеты изменились. Выберите, пожалуйста, заново."
+
 msgid "Eine bezahlte Buchung braucht einen Betrag."
 msgstr "У оплаченного бронирования должна быть сумма."
 

@@ -30378,6 +30378,9 @@ msgstr "Видалити це бронювання?"
 msgid "Dieser Frühbucherpreis ist abgelaufen."
 msgstr "Термін цієї ранньої ціни минув."
 
+msgid "Die Karten haben sich geändert. Bitte wählen Sie neu."
+msgstr "Квитки змінилися. Виберіть, будь ласка, ще раз."
+
 msgid "Eine bezahlte Buchung braucht einen Betrag."
 msgstr "Оплачене бронювання повинно мати суму."
 

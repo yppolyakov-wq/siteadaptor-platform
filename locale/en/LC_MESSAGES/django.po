@@ -30120,6 +30120,9 @@ msgstr "Delete this booking?"
 msgid "Dieser Frühbucherpreis ist abgelaufen."
 msgstr "This early-bird price has expired."
 
+msgid "Die Karten haben sich geändert. Bitte wählen Sie neu."
+msgstr "The tickets have changed. Please choose again."
+
 msgid "Eine bezahlte Buchung braucht einen Betrag."
 msgstr "A paid booking needs an amount."
 
