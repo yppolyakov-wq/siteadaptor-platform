@@ -44268,6 +44268,9 @@ msgstr "Білий колір і ніжна шавлія, кнопки кора�
 msgid "Weiß und helles Blau, Knöpfe in Kirsche."
 msgstr "Білий і світло-блакитний, кнопки вишневі."
 
+msgid "Diese Buchung ist schon bei uns. Haben Sie im Formular noch etwas geändert, ist das nicht übernommen: Bitte schreiben Sie uns."
+msgstr "Це бронювання у нас уже є. Якщо ви щось змінили у формі, це не збережено: напишіть нам."
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

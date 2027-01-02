@@ -22,7 +22,7 @@ from django.utils.formats import date_format
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
-from apps.core import deal_card, deal_links, payment_methods, refunds, vat
+from apps.core import deal_card, deal_links, option_trackers, payment_methods, refunds, vat
 from apps.core import drawer as drawer_mod
 from apps.core import transactions as core_transactions
 from apps.core.fsm import GuestCheckedIn, IllegalTransition
@@ -33,6 +33,7 @@ from apps.core.richtext import clean_input
 from apps.core.roles import audit_export
 from apps.core.templatetags.cabinet import can_open
 from apps.core.view_perms import perm_required
+from apps.promotions.services import OutOfStock as PromoSoldOut
 
 from . import availability, capacity, front_desk, pricing, services, settings_actions
 from . import rate_plans as rate_plans_mod
@@ -562,7 +563,6 @@ def stay_action(request, pk):
         # KA-12 E4.7a (Z8): правка — одно целое. Гости/заметка/допы/трекеры/перенос/
         # номер в одной транзакции: отказ любого шага откатывает всё (раньше гости и
         # допы оставались сохранёнными при «даты заняты»).
-        from apps.core import option_trackers
 
         old_total = booking.total_cents
         room_taken = False
@@ -917,6 +917,14 @@ def stay_create(request):
     except services.PromoInvalid:
         # Раньше неверный промокод на стойке ронял 500 — теперь честная ошибка.
         return fail(_("This promo code is not valid for this booking."), "voucher_code")
+    except PromoSoldOut:  # FB-34.90.0: акцию забрали между чтением цены и списанием лимита
+        return fail(_("Diese Aktion ist leider ausverkauft."))
+    except option_trackers.PoolFull as exc:
+        return fail(
+            _("„%(label)s“ ist im gewählten Zeitraum leider ausgebucht.") % {"label": exc.label}
+        )
+    except option_trackers.OptionOutOfStock as exc:
+        return fail(_("„%(label)s“ ist leider nicht mehr verfügbar.") % {"label": exc.label})
     except ValueError:
         return fail(_("Invalid dates."), "departure")
     messages.success(request, _("Stay created."))

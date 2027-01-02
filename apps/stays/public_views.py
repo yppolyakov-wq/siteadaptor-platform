@@ -12,6 +12,7 @@ from datetime import date, timedelta
 
 import stripe
 from django.contrib import messages
+from django.db import transaction
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -29,10 +30,12 @@ from apps.core import (
     page_settings,
     ratelimit,
     readiness,
+    submit_once,
 )
 from apps.loyalty.public_views import gift_purchase_active as _gift_purchase_active
+from apps.promotions.services import OutOfStock as PromoSoldOut
 
-from . import availability, payments, pricing, restrictions, services
+from . import availability, booking_input, payments, pricing, restrictions, services
 from . import rate_plans as rate_plans_mod
 from .models import StayBooking, StayUnit
 
@@ -43,6 +46,7 @@ RATE_PLAN_UNAVAILABLE_MSG = gettext_lazy(
 
 RL_LIMIT = 5  # попыток брони на IP
 RL_WINDOW = 600  # за 10 минут
+RL_SENDS = 30  # отправок формы на IP, с повторами (повтор попытку брони не тратит)
 MAX_DAYS_AHEAD = 365  # горизонт заезда
 
 
@@ -325,6 +329,7 @@ def unterkunft_unit(request, pk):
     adults, children = _parse_guests(request.GET)
     guests = adults + children
     rooms = _parse_rooms(request.GET, unit)  # G5: число номеров
+    typed = booking_input.read(request, unit)  # набранное до отказа (FB-34.90.0)
 
     # Z-4: только тарифы этой категории — и в карточках, и в предоплате (иначе
     # предоплата тарифа чужой категории включила бы онлайн-оплату).
@@ -396,6 +401,12 @@ def unterkunft_unit(request, pk):
                 for ro in rate_options:
                     ro["delta_eur"] = ro["total_eur"] - base_eur
                     ro["is_cheapest"] = ro["total_eur"] == cheapest
+                # отказ вернул гостя сюда: отмечен его тариф; снятый с продажи молча не меняем
+                wanted = typed.get("rate_plan")
+                for ro in rate_options:
+                    ro["checked"] = (
+                        str(ro["rate"].pk) == wanted if wanted else ro is rate_options[0]
+                    )
     tenant = getattr(request, "tenant", None)
     payments_on = getattr(tenant, "payments_enabled", False) and connect.is_connect_configured()
     # G7: оплата при брони нужна, если бизнес принимает платежи и есть депозит юнита
@@ -517,6 +528,13 @@ def unterkunft_unit(request, pk):
         ),
     }
     ctx["attr"] = attribution.context(request)  # В5 V5-5b: ch/cl в формы дат и брони
+    if typed.get("payment") not in {m.get("code") for m in ctx.get("payment_methods") or ()}:
+        typed = {**typed, "payment": ""} if typed else typed  # способа больше нет — отмечен первый
+    ctx["typed"] = typed
+    ctx["rate_gone"] = bool(rate_options) and not any(ro["checked"] for ro in rate_options)
+    # повтор этой формы — та же бронь; пока первая отправка пишется, токен остаётся прежним
+    kept_token = typed.get("token")
+    ctx["form_token"] = kept_token if submit_once.valid(kept_token) else submit_once.new_token()
     if request.GET.get("buybox") == "1":
         # Батч B: fetch-своп из календаря дат — отдаём ТОЛЬКО фрагмент buy-box
         # (#stay-buybox на детали); партиалы диспатча — те же, что в шаблоне.
@@ -529,8 +547,12 @@ def unterkunft_unit(request, pk):
             buybox_fallback="storefront/_buybox_stay_unavailable.html",
             buybox_in_modal=True,
         )
-        return render(request, "storefront/_buybox.html", ctx)
-    return _render_embed(request, "storefront/stay_detail.html", ctx, _is_embed(request))
+        response = render(request, "storefront/_buybox.html", ctx)
+    else:
+        response = _render_embed(request, "storefront/stay_detail.html", ctx, _is_embed(request))
+    if typed:  # контакты гостя в разметке: общий компьютер, «Назад» через час
+        response["Cache-Control"] = "private, no-store"
+    return response
 
 
 def stay_review_submit(request, pk):
@@ -628,13 +650,15 @@ def unterkunft_unit_calendar(request, pk):
     return render(request, "storefront/_stay_calendar.html", ctx)
 
 
-def _back_to_unit(pk, von, bis, adults, children, embed=False, tail=()):
+def _back_to_unit(pk, von, bis, adults, children, embed=False, tail=(), rooms=1):
     from urllib.parse import urlencode
 
     url = reverse("storefront-unterkunft-unit", args=[pk])
     pairs = (
         [("von", von), ("bis", bis), ("erw", adults), ("kinder", children)] if von and bis else []
     )
+    if pairs and rooms > 1:  # иначе повтор после отказа взял бы один номер вместо двух
+        pairs.append(("rooms", rooms))
     if embed:
         pairs.append(("embed", "1"))
     pairs += list(tail)  # В5 V5-5b: ch/cl каталога города переживают ошибку брони
@@ -648,24 +672,117 @@ def unterkunft_book(request, pk):
     unit = get_object_or_404(StayUnit, pk=pk, is_active=True)
     if request.POST.get("website"):  # honeypot
         return redirect("storefront-unterkunft-unit", pk=pk)
-    if ratelimit.hit("stay", ratelimit.client_ip(request), limit=RL_LIMIT, window=RL_WINDOW):
-        return HttpResponse(status=429)
+    embed = _is_embed(request)
 
+    def to_booking(code):
+        url = reverse("storefront-stay-ok", args=[code])
+        return redirect(f"{url}?embed=1" if embed else url)
+
+    def repeat(code):
+        """Двойное нажатие, «Назад» из оплаты: та же поездка — та же бронь."""
+        if not (
+            StayBooking.objects.filter(reference_code=code)
+            .exclude(status=StayBooking.STATUS_CANCELLED)
+            .exists()
+        ):
+            return None
+        messages.info(
+            request,
+            _(
+                "Diese Buchung ist schon bei uns. Haben Sie im Formular noch etwas geändert, "
+                "ist das nicht übernommen: Bitte schreiben Sie uns."
+            ),
+        )
+        booking_input.forget(request)
+        return to_booking(code)
+
+    def busy():
+        booking_input.keep(request, unit, token=token)
+        messages.info(request, _("Ihre Reservierung wird gerade gespeichert. Einen Moment."))
+        adults, children = _parse_guests(request.POST)
+        return redirect(
+            _back_to_unit(
+                unit.pk,
+                _parse_date(request.POST.get("von")),
+                _parse_date(request.POST.get("bis")),
+                adults,
+                children,
+                embed,
+                tail=attribution.query_tail(request),
+                rooms=_parse_rooms(request.POST, unit),
+            )
+        )
+
+    if ratelimit.hit("stay_sends", ratelimit.client_ip(request), limit=RL_SENDS, window=RL_WINDOW):
+        return HttpResponse(
+            _("Zu viele Versuche. Bitte später erneut."), status=429, content_type="text/plain"
+        )
+    token = request.POST.get(submit_once.FIELD, "")
+    # Ту же поездку называют номер, даты, гости и имя; другое пожелание её не меняет.
+    fields = ("von", "bis", "erw", "kinder", "rooms", "name", "email")
+    return submit_once.run(
+        "stay_once",
+        token,
+        [str(unit.pk), *(request.POST.get(key, "").strip() for key in fields)],
+        attempt=lambda settle: _book_once(request, unit, embed, to_booking, settle),
+        repeat=repeat,
+        busy=busy,
+    )
+
+
+def _await_payment(booking, unit, rooms, tenant) -> int:
+    """Онлайн-оплата при брони: предоплата по тарифу (G7, % от итога) или, если её нет, депозит
+    юнита (E4). Сумма > 0 и бизнес принимает оплату — бронь ждёт её (→ Stripe Checkout на счёт
+    бизнеса); иначе 0 — обычная бронь без оплаты."""
+    from apps.core import payment_methods
+
+    prepay = pricing.prepayment_cents(booking.total_cents, booking.rate_plan)
+    upfront = prepay if prepay > 0 else unit.deposit_cents * rooms  # G5: депозит × номера
+    if (
+        upfront <= 0
+        or payment_methods.offline_payment(booking)  # CO-2d: «Rechnung» — без Stripe
+        or not getattr(tenant, "payments_enabled", False)
+        or not connect.is_connect_configured()
+    ):
+        return 0
+    booking.deposit_cents = upfront
+    booking.payment_state = StayBooking.PAYMENT_PENDING
+    booking.save(update_fields=["deposit_cents", "payment_state", "updated_at"])
+    return upfront
+
+
+def _book_once(request, unit, embed, to_booking, settle):
     von = _parse_date(request.POST.get("von"))
     bis = _parse_date(request.POST.get("bis"))
     adults, children = _parse_guests(request.POST)
     rooms = _parse_rooms(request.POST, unit)  # G5
-    embed = _is_embed(request)
     if not (von and bis):
         raise Http404
     back = _back_to_unit(
-        pk, von, bis, adults, children, embed, tail=attribution.query_tail(request)
+        unit.pk,
+        von,
+        bis,
+        adults,
+        children,
+        embed,
+        tail=attribution.query_tail(request),
+        rooms=rooms,
     )
 
+    def refuse(text, without=(), choose_again=False):
+        """Отказ: тот же номер, те же даты, набранное — в форме."""
+        booking_input.keep(request, unit, without=without, choose_again=choose_again)
+        messages.error(request, text)
+        return redirect(back)
+
+    if ratelimit.hit("stay", ratelimit.client_ip(request), limit=RL_LIMIT, window=RL_WINDOW):
+        return refuse(_("Zu viele Versuche. Bitte später erneut."))
     name = request.POST.get("name", "").strip()
     if not name:
-        messages.error(request, _("Please tell us your name."))
-        return redirect(back)
+        return refuse(_("Please tell us your name."))
+    limit = booking_input.too_long(request.POST)
+    if limit:  # иначе база отвечала ошибкой, и страница падала
+        return refuse(_("Bitte kürzen: höchstens %(n)s Zeichen.") % {"n": limit})
     from apps.core import extras as extras_engine
 
     extras_snap = extras_engine.snapshot(
@@ -675,6 +792,10 @@ def unterkunft_book(request, pk):
         entity_kind="stay",
         entity_id=str(unit.pk),
     )
+
+    def sold_out(label):
+        return [e["id"] for e in extras_snap if e["label"] == label]
+
     # H1/Z-4: выбранный тариф. Пусто → первый применимый (паритет с отмеченным радио);
     # чужой/неактивный/мусорный pk → честный отказ, без тихой подмены другим тарифом.
     try:
@@ -685,70 +806,73 @@ def unterkunft_book(request, pk):
             empty="first",
         )
     except rate_plans_mod.RatePlanInvalid:
-        messages.error(request, RATE_PLAN_UNAVAILABLE_MSG)
-        return redirect(back)
+        return refuse(RATE_PLAN_UNAVAILABLE_MSG, choose_again=True)
     from apps.aggregator import conversions
 
     found = attribution.resolve(request)  # В5 V5-5b
+    tenant = getattr(request, "tenant", None)
+    booking = None
     try:
-        booking = services.book_stay(
-            unit,
-            channel="storefront",  # AIS W4-5d: гейт готовности кассы
-            arrival=von,
-            departure=bis,
-            name=name,
-            email=request.POST.get("email", "").strip(),
-            phone=request.POST.get("phone", "").strip(),
-            adults=adults,
-            children=children,
-            note=request.POST.get("note", "").strip()[:2000],
-            source_channel=found.channel[:50],
-            extras=extras_snap,
-            rate_plan=rate_plan,
-            voucher_code=request.POST.get("voucher_code", "").strip(),
-            rooms=rooms,
-            enforce_restrictions=True,  # G12: витрина уважает Verkaufsregeln
-            dynamic_pricing=True,  # PMS-D: occupancy-правила цены (только витрина)
-            # SH-23c: способ оплаты и «кто покупает» — общий разбор (счёт юрлицу
-            # доступен только фирме, Р-3; срок оплаты по Р-2/Р-4).
-            **_payment_kwargs(request, "stay"),
-        )
+        # бронь и «ждём оплату» — вместе: сбой между ними терял предоплату
+        with transaction.atomic():
+            booking = services.book_stay(
+                unit,
+                channel="storefront",  # AIS W4-5d: гейт готовности кассы
+                arrival=von,
+                departure=bis,
+                name=name,
+                email=request.POST.get("email", "").strip(),
+                phone=request.POST.get("phone", "").strip(),
+                adults=adults,
+                children=children,
+                note=request.POST.get("note", "").strip()[:2000],
+                source_channel=found.channel[:50],
+                extras=extras_snap,
+                rate_plan=rate_plan,
+                voucher_code=request.POST.get("voucher_code", "").strip(),
+                rooms=rooms,
+                enforce_restrictions=True,  # G12: витрина уважает Verkaufsregeln
+                dynamic_pricing=True,  # PMS-D: occupancy-правила цены (только витрина)
+                # SH-23c: способ оплаты и «кто покупает» — общий разбор (счёт юрлицу
+                # доступен только фирме, Р-3; срок оплаты по Р-2/Р-4).
+                **_payment_kwargs(request, "stay"),
+            )
+            upfront = _await_payment(booking, unit, rooms, tenant)
     except readiness.SellBlocked:
-        messages.error(request, readiness.NEUTRAL_MESSAGE)
-        return redirect(back)
+        return refuse(readiness.NEUTRAL_MESSAGE)
     except services.RatePlanInvalid:  # Z-4: тариф сузили/выключили между формой и POST
-        messages.error(request, RATE_PLAN_UNAVAILABLE_MSG)
-        return redirect(back)
+        return refuse(RATE_PLAN_UNAVAILABLE_MSG, choose_again=True)
     except services.RestrictionViolated as exc:
-        messages.error(request, restrictions.message(exc.code, exc.n))
-        return redirect(back)
+        return refuse(restrictions.message(exc.code, exc.n))
     except services.MinStay:
-        messages.error(request, _("Please book at least the minimum number of nights."))
-        return redirect(back)
+        return refuse(_("Please book at least the minimum number of nights."))
     except services.MaxGuests:
-        messages.error(request, _("Too many guests for this unit."))
-        return redirect(back)
+        return refuse(_("Too many guests for this unit."))
     except services.PromoInvalid:
-        messages.error(request, _("This promo code is not valid for this booking."))
-        return redirect(back)
+        return refuse(_("This promo code is not valid for this booking."))
     except option_trackers.PoolFull as exc:
-        messages.error(
-            request,
+        return refuse(
             _("„%(label)s“ ist im gewählten Zeitraum leider ausgebucht.") % {"label": exc.label},
+            without=sold_out(exc.label),
+            choose_again=True,
         )
-        return redirect(back)
     except option_trackers.OptionOutOfStock as exc:
-        messages.error(
-            request,
+        return refuse(
             _("„%(label)s“ ist leider nicht mehr verfügbar.") % {"label": exc.label},
+            without=sold_out(exc.label),
+            choose_again=True,
         )
-        return redirect(back)
+    except PromoSoldOut:  # лимит акции забрали (или её сняли) между чтением цены и списанием
+        return refuse(_("Diese Aktion ist leider ausverkauft."), choose_again=True)
     except (services.StayUnavailable, ValueError):
-        messages.error(
-            request, _("These dates are no longer available. Please pick another range.")
-        )
-        return redirect(back)
+        return refuse(_("These dates are no longer available. Please pick another range."))
+    finally:
+        # Код — до писем и Stripe и даже при сбое на выходе из транзакции: повтор формы ведёт к
+        # этой брони, а если она откатилась, `repeat` её не найдёт и запишет заново.
+        if booking is not None:
+            settle(booking.reference_code)
 
+    booking_input.forget(request)
     conversions.count(request, "deal", "stay", booking, attribution=found)  # В5 V5-5b
 
     # PMS-B1 (UWG §7): галка согласия в воронке → Double-Opt-In письмо
@@ -758,31 +882,17 @@ def unterkunft_book(request, pk):
 
         maybe_send_doi(booking.customer, base_url=request.build_absolute_uri("/").rstrip("/"))
 
-    # Онлайн-оплата при брони: предоплата по тарифу (G7, % от итога) или, если её
-    # нет, депозит юнита (E4). Если сумма > 0 и бизнес принимает оплату — ведём на
-    # Stripe Checkout (на счёт бизнеса). Иначе — обычная бронь без оплаты.
-    tenant = getattr(request, "tenant", None)
-    prepay = pricing.prepayment_cents(booking.total_cents, booking.rate_plan)
-    upfront = prepay if prepay > 0 else unit.deposit_cents * rooms  # G5: депозит × номера
-    from apps.core import payment_methods
-
-    if (
-        upfront > 0
-        and not payment_methods.offline_payment(booking)  # CO-2d: «Rechnung» — без Stripe
-        and getattr(tenant, "payments_enabled", False)
-        and connect.is_connect_configured()
-    ):
-        booking.deposit_cents = upfront
-        booking.payment_state = StayBooking.PAYMENT_PENDING
-        booking.save(update_fields=["deposit_cents", "payment_state", "updated_at"])
+    if upfront:
         ok_url = (
             request.build_absolute_uri(reverse("storefront-stay-ok", args=[booking.reference_code]))
             + "?paid=1"
             + ("&embed=1" if embed else "")
         )
+        # «назад» — к уже записанной брони с «Jetzt bezahlen» (как `stay_pay`): с пустого
+        # номера гость бронировал второй раз
         cancel_url = request.build_absolute_uri(
-            reverse("storefront-unterkunft-unit", args=[unit.pk])
-        )
+            reverse("storefront-stay-ok", args=[booking.reference_code])
+        ) + ("?embed=1" if embed else "")
         try:
             return redirect(
                 payments.stay_deposit_checkout_url(
@@ -792,8 +902,7 @@ def unterkunft_book(request, pk):
         except stripe.error.StripeError as exc:
             # оплата временно недоступна — бронь остаётся (pending), не теряем её
             connect.log_checkout_error("stay", booking.pk, exc)
-    ok = reverse("storefront-stay-ok", args=[booking.reference_code])
-    return redirect(f"{ok}?embed=1" if embed else ok)
+    return to_booking(booking.reference_code)
 
 
 def unterkunft_confirmation(request, code):

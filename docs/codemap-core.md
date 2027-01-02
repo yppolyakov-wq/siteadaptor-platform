@@ -104,7 +104,7 @@
 | `hero_tiles.py` | Первый экран «ловит направления» (фидбэк владельца 2026-07-30): плитки-входы | 8 | 1 | tenants |
 | `home_texts.py` | FB-33 стопка 15 M5e-1a: тексты секций главной — один писатель. | 6 | 1 | tenants |
 | `i18n_cabinet.py` | T1 (FB-12): язык КАБИНЕТА (админ-панели) — отдельно от языка витрины. | 7 | 2 | platform_bot, tenants |
-| `i18n_input.py` | L3d: per-locale ввод для моделей с overlay-семантикой i18n. | 25 | 6 | booking, catalog, collections, events, promotions, stays |
+| `i18n_input.py` | L3d: per-locale ввод для моделей с overlay-семантикой i18n. | 26 | 6 | booking, catalog, collections, events, promotions, stays |
 | `i18n_json.py` | Overlay-переводы для ВЛОЖЕННОГО JSON (аудит переводов демо 2026-08-13). | 3 | 2 | events, tenants |
 | `i18n_seq.py` | Overlay-переводы для СПИСОЧНЫХ полей (план i18n-owner-content-2026-08-01). | 3 | 2 | booking, events |
 | `i18n_translate.py` | AIS-5: «🌐 Übersetzen» — перевод базового текста в ПУСТЫЕ поля языка ввода. | 4 | 0 |  |
@@ -181,7 +181,7 @@
 | `page_templates.py` | «Seitenvorlagen» (STU-19b) — экран снесён в FB-27 R4 (решение владельца 2026-11-11: | 6 | 1 | config |
 | `page_title.py` | FB-33 M2d: «Seitentitel» — свой заголовок и вступление страниц-списков и форм. | 10 | 2 | promotions, tenants |
 | `page_window.py` | FB-33 M3-6 (макет M0-11): «Einstellungen der Seite» окном с вкладкой «Seite». | 4 | 0 |  |
-| `pagecache.py` | Кэш публичных анонимных страниц (P2.2b) — выдача агрегатора/порталов. | 25 | 10 | aggregator, booking, catalog, events, orders, promotions |
+| `pagecache.py` | Кэш публичных анонимных страниц (P2.2b) — выдача агрегатора/порталов. | 26 | 10 | aggregator, booking, catalog, events, orders, promotions |
 | `pagination.py` | Keyset (cursor) пагинация. Спецификация: docs/references/patterns/cursor-pagination.md. | 18 | 9 | aggregator, crm, events, finance, inbox, orders |
 | `palette_search.py` | X8: поиск по ДАННЫМ для палитры Ctrl+K (план x8-palette-data-plan-2026-08-19). | 3 | 1 | finance |
 | `payment_cards.py` | FB-30.12b: вкладка «Zahlung» карточками (макет 7, `docs/fb30-plan-2026-11-15.md` §12b). | 1 | 0 |  |
@@ -190,7 +190,7 @@
 | `payments_page.py` | R7-3: «Zahlungen» — отдельная поверхность оплат (фидбэк владельца 2026-08-24 | 1 | 0 |  |
 | `perm_grants.py` | KA-12 E6.7c-2: единственный писатель прав и ролей команды. | 2 | 0 |  |
 | `perm_ui.py` | KA-12 E6.7d: экран выдачи прав — подписи и построение формы (только чтение). | 1 | 0 |  |
-| `permissions.py` | KA-12 E6.7: права сотрудников — единый реестр и проверка. | 43 | 8 | aggregator, booking, events, finance, orders, promotions |
+| `permissions.py` | KA-12 E6.7: права сотрудников — единый реестр и проверка. | 44 | 8 | aggregator, booking, events, finance, orders, promotions |
 | `personal_channels.py` | Личные каналы связи с клиентом (фидбэк владельца 2026-08-25). | 1 | 1 | publishing |
 | `personal_pages.py` | FB-33 D8: личные страницы витрины — вне индекса и без утечки адреса в Referer. | 2 | 0 |  |
 | `pii.py` | Минимизация персональных данных в свободном тексте (DSGVO). | 7 | 2 | aggregator, ai |
@@ -232,6 +232,7 @@
 | `storefront_state.py` | Почему витрина бизнеса сейчас закрыта для гостя («bald online», AIS-A A-0). | 16 | 7 | aggregator, booking, catalog, orders, promotions, stays |
 | `structure_migration.py` | FB-33 M6b3: перенос старых данных страниц объектов в свою структуру — ядро команды | 3 | 1 | tenants |
 | `studio_pages.py` | STU-1: единый реестр «тип страницы витрины → её настройки» для Studio. | 9 | 0 |  |
+| `submit_once.py` | Одна отправленная форма — одна сделка: двойное нажатие, «Назад» и повтор ведут к той же. | 2 | 2 | booking, stays |
 | `tasks.py` | C1: beat-задача утреннего дайджеста владельцу. | 8 | 1 | scripts |
 | `team.py` | W9-10 (Р-7, аудит 2026-08-05): «Team & Zugriff» — членства/роли + инвайт. | 1 | 1 | config |
 | `templatetags/attribution.py` | В5 V5-5: `{% portal_attribution_fields %}` — канал и карточку каталога города несут | 0 | 0 |  |

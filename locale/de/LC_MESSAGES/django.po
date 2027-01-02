@@ -43910,6 +43910,9 @@ msgstr "Weiß und zarter Salbei, Knöpfe in Koralle."
 msgid "Weiß und helles Blau, Knöpfe in Kirsche."
 msgstr "Weiß und helles Blau, Knöpfe in Kirsche."
 
+msgid "Diese Buchung ist schon bei uns. Haben Sie im Formular noch etwas geändert, ist das nicht übernommen: Bitte schreiben Sie uns."
+msgstr "Diese Buchung ist schon bei uns. Haben Sie im Formular noch etwas geändert, ist das nicht übernommen: Bitte schreiben Sie uns."
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

@@ -1,6 +1,7 @@
 """FB-34.20.4 · «Speisekarte»: страница блюда и бронь стола на одной странице."""
 
 import re
+import uuid
 from datetime import datetime, time, timedelta
 from urllib.parse import quote
 
@@ -320,7 +321,7 @@ def test_sending_the_form_twice_books_one_table():
 
 
 def test_refused_form_can_be_sent_again_with_the_same_token(monkeypatch):
-    tenant, token = _tenant(), "a" * 32
+    tenant, token = _tenant(), uuid.uuid4().hex  # ключ живёт в Redis час: повторный прогон
     _table()
     with monkeypatch.context() as patch:
         patch.setattr(public_views.availability, "free_slots", lambda *_a: [])
@@ -338,3 +339,26 @@ def test_nul_byte_is_refused_not_a_crash():
     _table()
     with pytest.raises(Http404):
         _send(_tenant(), note="a\x00b")
+
+
+def test_repeat_waits_while_a_forced_deposit_is_undecided(monkeypatch):
+    """Обязательный депозит ещё может снять бронь: повтор не слышит «принято» раньше исхода."""
+    from apps.core import submit_once
+
+    tenant, token = _tenant(), uuid.uuid4().hex
+    _table()
+    monkeypatch.setattr(submit_once, "PAUSE", 0)
+    monkeypatch.setattr(
+        public_views,
+        "_no_show_gate",
+        lambda *a, **k: (public_views.no_show_rule_decision_deposit(), "gast@web.de", None),
+    )
+    seen = []
+
+    def stripe_thinks(request, *args, **kwargs):
+        seen.append(_send(tenant, form_token=token))
+        return "back"
+
+    monkeypatch.setattr(public_views, "_forced_deposit", stripe_thinks)
+    _send(tenant, form_token=token)
+    assert len(seen) == 1 and "/t/" not in getattr(seen[0], "url", "")

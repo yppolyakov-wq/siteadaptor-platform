@@ -3,7 +3,7 @@
 {% block title %}{% trans "Booking received" %} — {{ request.tenant.name }}{% endblock %}
 
 {% block content %}
-<div>
+{% if embed and messages %}{% for m in messages %}<div role="status" class="rounded-lg px-4 py-2 text-sm bg-amber-50 text-amber-800 mb-3">{{ m }}</div>{% endfor %}{% endif %}<div>
   {% funnel_steps "stay" 3 %}{% confirmation_lead %}
   <div class="sf-lane sf-card bg-white rounded-2xl shadow-sm p-6 md:p-8">
     <h1 class="text-2xl font-bold mb-2">{% trans "Thank you! Your booking is in." %} 🎉</h1>
