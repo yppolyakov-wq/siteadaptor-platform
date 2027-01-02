@@ -579,6 +579,17 @@ def test_unreadable_deposit_and_dates_keep_the_old_value(owner):
     assert job.deposit_cents == 0 and job.valid_until is None
 
 
+@pytest.mark.parametrize(
+    "raw,cents",
+    [("1.234,50", 123450), ("12,5", 1250), ("1e999", 5000), ("NaN", 5000), ("-5", 5000), ("", 0)],
+)
+def test_deposit_form_reads_german_thousands(owner, raw, cents):
+    job = _job("new")
+    Job.objects.filter(pk=job.pk).update(deposit_cents=5000)
+    _detail(job, owner, action="deposit", deposit_eur=raw)
+    assert job.deposit_cents == cents
+
+
 def test_saving_contacts_keeps_a_long_address(owner):
     job, address = _job("new"), "Weg " * 300
     _detail(job, owner, action="customer", cust_name="Kunde", site_address=address)

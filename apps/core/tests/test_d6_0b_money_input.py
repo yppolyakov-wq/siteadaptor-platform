@@ -67,7 +67,8 @@ def test_no_float_money_parsing_left(path):
         ("apps.stays.form_input", "_eur_to_cents"),
         ("apps.events.details", "_eur_to_cents"),
         ("apps.booking.views", "_eur_to_cents"),
-        ("apps.jobs.views", "_parse_deposit_cents"),
+        # Anzahlung заявки (FB-34.80.1): мусор не 0, а прежняя сумма — замок там же, где форма:
+        # apps/jobs/tests/test_fb34_80_1_client_data.py::test_deposit_form_reads_german_thousands
     ],
 )
 def test_form_helpers_read_german_thousands(module, func):
