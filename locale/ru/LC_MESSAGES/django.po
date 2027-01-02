@@ -43355,6 +43355,14 @@ msgstr "Сначала впишите, пожалуйста, день."
 msgid "Alle Teller sind schon gedeckt. Wählen Sie den Teller, den Sie tauschen möchten."
 msgstr "Все тарелки уже накрыты. Выберите ту, которую хотите заменить."
 
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Ihr Tisch ist schon reserviert."
+msgstr "Ваш стол уже забронирован."
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Zur Reservierung"
+msgstr "К брони"
+
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"
 msgstr "fb33-stack-anchor-fb34"

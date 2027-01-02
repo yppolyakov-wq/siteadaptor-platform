@@ -682,3 +682,16 @@ def test_portal_channel_rides_with_every_button(food):
     tenant = _cafe()
     _table()
     assert _hidden(_step(tenant, "platz:2", ch="portal"), "ch") == ["portal"]
+
+
+def test_own_table_is_not_shown_as_taken_after_booking(food):
+    """«Назад» после брони: единственный стол занят им самим — так и сказано, со ссылкой."""
+    tenant = _cafe()
+    _table()
+    _send(tenant)
+    html = _step(tenant, "")
+    code = Booking.objects.get().reference_code
+    assert "Ihr Tisch ist schon reserviert." in html and f"/t/{code}/" in html
+    assert "kein Tisch mehr frei" not in html
+    Booking.objects.update(status="cancelled")
+    assert "schon reserviert" not in _step(tenant, "")

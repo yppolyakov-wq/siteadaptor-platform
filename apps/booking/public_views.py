@@ -1580,6 +1580,10 @@ def _breakfast_table(request, status=200):
         "table_rule": table_rules.rules(tenant),
         "attr": attribution.context(request),
     }
+    booked = _laid_code(request) if breakfast_page.has_form(request) else ""
+    if booked:  # «Назад» после брони: его же стол не «занят», а уже за ним
+        ctx["fr_says"] = []
+        ctx["fr_booked"] = reverse("storefront-termin-ok", args=[booked])
     ctx["deposit_required"] = ctx["fr_deposit"] > 0 and getattr(tenant, "payments_enabled", False)
     ctx["deposit_eur"] = f"{ctx['fr_deposit'] / 100:.2f}".replace(".", ",")
     part = request.POST.get("box") == "1"
@@ -1893,16 +1897,23 @@ def _laid_print(request) -> str:
     return hashlib.sha256(repr(rows).encode()).hexdigest()
 
 
+def _laid_code(request) -> str:
+    """Код брони, которой уже стала эта форма; отменённая не в счёт."""
+    if not re.fullmatch(r"[0-9a-f]{32}", request.POST.get("form_token", "")):
+        return ""
+    code = (cache.get(_laid_key(request)) or ("", ""))[0]
+    live = Booking.objects.filter(reference_code=code).exclude(status="cancelled")
+    return code if code and live.exists() else ""
+
+
 def _already_booked(request, embed):
     """FB-34.54: эта форма уже стала бронью («Назад», правка, отправка) — второй стол не берём, а
     говорим, дошла ли правка. Бронь с тех пор отменили — форму принимаем снова."""
-    if not re.fullmatch(r"[0-9a-f]{32}", request.POST.get("form_token", "")):
-        return None
-    code, seen = cache.get(_laid_key(request)) or ("", "")
+    code = _laid_code(request)
+    seen = (cache.get(_laid_key(request)) or ("", ""))[1]
     if not code:
-        return None
-    if not Booking.objects.filter(reference_code=code).exclude(status="cancelled").exists():
-        cache.delete(_once_key(request))  # иначе `_once` увёл бы к отменённой брони
+        if seen and _once_key(request):
+            cache.delete(_once_key(request))  # иначе `_once` увёл бы к отменённой брони
         return None
     if seen != _laid_print(request):
         messages.warning(

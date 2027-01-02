@@ -42919,6 +42919,14 @@ msgstr "Please enter a day first."
 msgid "Alle Teller sind schon gedeckt. Wählen Sie den Teller, den Sie tauschen möchten."
 msgstr "All plates are already set. Choose the plate you want to swap."
 
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Ihr Tisch ist schon reserviert."
+msgstr "Your table is already reserved."
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Zur Reservierung"
+msgstr "Go to the reservation"
+
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"
 msgstr "fb33-stack-anchor-fb34"

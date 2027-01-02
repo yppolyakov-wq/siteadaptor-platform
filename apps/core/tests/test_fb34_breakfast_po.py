@@ -91,6 +91,8 @@ MSGIDS = (
     "Wie viele kommen genau? Bitte wählen Sie die Zahl.",
     "Bitte tragen Sie erst einen Tag ein.",
     "Alle Teller sind schon gedeckt. Wählen Sie den Teller, den Sie tauschen möchten.",
+    "Ihr Tisch ist schon reserviert.",
+    "Zur Reservierung",
 )
 
 

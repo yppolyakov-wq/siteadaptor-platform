@@ -43066,6 +43066,14 @@ msgstr "Lütfen önce bir gün girin."
 msgid "Alle Teller sind schon gedeckt. Wählen Sie den Teller, den Sie tauschen möchten."
 msgstr "Bütün tabaklar dolu. Değiştirmek istediğiniz tabağı seçin."
 
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Ihr Tisch ist schon reserviert."
+msgstr "Masanız zaten ayrıldı."
+
+#: templates/storefront/fruehstueck/_tisch_box.html
+msgid "Zur Reservierung"
+msgstr "Rezervasyona git"
+
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"
 msgstr "fb33-stack-anchor-fb34"
