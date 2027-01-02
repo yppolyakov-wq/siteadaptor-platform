@@ -73,6 +73,15 @@ def forget_night_rates(unit) -> None:
     unit.__dict__.pop("_night_rates_cache", None)
 
 
+def prime_night_rates(unit, arrival, departure, window) -> None:
+    """Положить готовые цены дней (`night_rates_window`) в кэш окна, который читают
+    `night_rates_for` и `restrictions.violation`."""
+    cache = unit.__dict__.setdefault("_night_rates_cache", {})
+    cache[(arrival, departure)] = {
+        day: nr for day, nr in window.items() if arrival <= day <= departure
+    }
+
+
 def nightly_price_cents(unit, day, seasons=None, night_rates=None) -> int:
     """Цена ночи: NightRate (Z-2) → SeasonRate → выходные → база. ``night_rates`` —
     готовый словарь окна ({day: NightRate}); None — без поночного слоя."""
@@ -151,9 +160,15 @@ def night_snapshot(
                 mark = "@night"
             elif day.weekday() in WEEKEND_WEEKDAYS and unit.weekend_price_cents:
                 mark = "@weekend"
-        cents = apply_rate_plan(nightly_price_cents(unit, day, seasons, nights), rate_plan)
-        if occupancy_rules and occupancy_by_day is not None:
-            cents = occupancy_adjust(cents, occupancy_by_day.get(day), occupancy_rules)
+        cents = night_cents(
+            unit,
+            day,
+            seasons,
+            nights,
+            rate_plan,
+            occupancy_by_day=occupancy_by_day,
+            occupancy_rules=occupancy_rules,
+        )
         rows.append([day.isoformat(), cents, mark])
     return rows
 
@@ -229,6 +244,16 @@ def occupancy_adjust(cents, occupancy_pct, rules) -> int:
     return max(0, round(cents * (100 + best["percent"]) / 100))
 
 
+def night_cents(
+    unit, day, seasons, night_rates, rate_plan=None, *, occupancy_by_day=None, occupancy_rules=None
+) -> int:
+    """Цена одной ночи целиком: день/сезон/выходные → тариф → спрос."""
+    cents = apply_rate_plan(nightly_price_cents(unit, day, seasons, night_rates), rate_plan)
+    if occupancy_rules and occupancy_by_day is not None:
+        cents = occupancy_adjust(cents, occupancy_by_day.get(day), occupancy_rules)
+    return cents
+
+
 def quote_total_cents(
     unit, arrival, departure, rate_plan=None, *, occupancy_by_day=None, occupancy_rules=None
 ) -> int:
@@ -239,16 +264,23 @@ def quote_total_cents(
     (все существующие вызовы не меняются; включает только витрина stays)."""
     seasons = list(unit.season_rates.all())
     nights = night_rates_for(unit, arrival, departure)
-    total = 0
-    for day in nights_between(arrival, departure):
-        cents = apply_rate_plan(nightly_price_cents(unit, day, seasons, nights), rate_plan)
-        if occupancy_rules and occupancy_by_day is not None:
-            cents = occupancy_adjust(cents, occupancy_by_day.get(day), occupancy_rules)
-        total += cents
-    return total
+    return sum(
+        night_cents(
+            unit,
+            day,
+            seasons,
+            nights,
+            rate_plan,
+            occupancy_by_day=occupancy_by_day,
+            occupancy_rules=occupancy_rules,
+        )
+        for day in nights_between(arrival, departure)
+    )
 
 
-def gap_discount(unit, arrival, departure, settings, today=None) -> tuple[int, str]:
+def gap_discount(
+    unit, arrival, departure, settings, today=None, *, occ_rows=None
+) -> tuple[int, str]:
     """Lücken-Deal (план gap-deal-plan-2026-07-28): (percent, label) | (0, "").
 
     Промежуток = свободный отрезок ночей (free > 0 в семантике
@@ -274,7 +306,7 @@ def gap_discount(unit, arrival, departure, settings, today=None) -> tuple[int, s
 
     scan_lo = arrival - timedelta(days=max_nights)
     scan_hi = departure + timedelta(days=max_nights)
-    occ = availability.occupancy_by_day(unit, scan_lo, scan_hi)
+    occ = availability.occupancy_by_day(unit, scan_lo, scan_hi, rows=occ_rows)
 
     def _free(day) -> bool:
         return occ.get(day, 0) < 100
@@ -301,7 +333,7 @@ def gap_discount(unit, arrival, departure, settings, today=None) -> tuple[int, s
     return percent, _("Lücken-Deal −%(pct)s%%") % {"pct": percent}
 
 
-def _label_locale() -> str:
+def label_locale() -> str:
     """Язык бизнеса для подписи скидки. Внутри ``StaySettings.memo()`` (расчёт «ab»
     каталога города по десяткам заездов) — один запрос к тенанту на весь расчёт."""
     from apps.notifications.services import tenant_locale
@@ -326,6 +358,7 @@ def auto_discount(
     unit=None,
     departure=None,
     extra=None,
+    occ_rows=None,
 ) -> tuple[int, str]:
     """G4: авто-скидка на проживание (LOS / Frühbucher / Last-Minute), много правил.
 
@@ -354,7 +387,7 @@ def auto_discount(
     # кнопку (иначе одна и та же бронь получала бы разный текст).
     from django.utils import translation
 
-    with translation.override(_label_locale()):
+    with translation.override(label_locale()):
         for rule in settings.clean_auto_rules():
             kind, threshold, percent = rule["kind"], rule["threshold"], rule["percent"]
             if kind == StaySettings.KIND_LOS and nights >= threshold:
@@ -366,7 +399,9 @@ def auto_discount(
             elif kind == StaySettings.KIND_LAST and 0 <= lead <= threshold:
                 candidates.append((percent, _("Last-Minute −%(pct)s%%") % {"pct": percent}))
         if unit is not None and departure is not None:
-            gap_percent, gap_label = gap_discount(unit, arrival, departure, settings, today=today)
+            gap_percent, gap_label = gap_discount(
+                unit, arrival, departure, settings, today=today, occ_rows=occ_rows
+            )
             if gap_percent:
                 candidates.append((gap_percent, gap_label))
     # P4 «ценовой слой»: акция на номер — обычный кандидат (не суммируем, max).
@@ -402,7 +437,7 @@ def kurtaxe_total_cents(adults, nights, settings=None, children=0) -> int:
     return total
 
 
-def occupancy_kwargs(unit, von, bis) -> dict:
+def occupancy_kwargs(unit, von, bis, *, occ_rows=None) -> dict:
     """PMS-D: kwargs динамической цены для quote_total_cents.
 
     {} пока правила не заведены (цена байт-в-байт прежняя); включает ТОЛЬКО
@@ -416,15 +451,15 @@ def occupancy_kwargs(unit, von, bis) -> dict:
         return {}
     return {
         "occupancy_rules": rules,
-        "occupancy_by_day": availability.occupancy_by_day(unit, von, bis),
+        "occupancy_by_day": availability.occupancy_by_day(unit, von, bis, rows=occ_rows),
     }
 
 
 def from_price_cents(unit, von, bis, rate_plans) -> int:
     """Минимальная цена за диапазон (H2): дешевейший тариф, иначе база (H1).
     G4: применяем авто-скидку (LOS/Frühbucher/Last-Minute), чтобы «ab … €» в поиске
-    отражала реальную к оплате цену проживания. Единственный расчёт «ab» — витрина
-    отеля (public_views) и каталог города (from_price) зовут его (2026-11-09)."""
+    отражала реальную к оплате цену проживания. Зовёт
+    только «ab … / Nacht» каталога города без дат (from_price); сумма на даты — `offers`."""
     occ = occupancy_kwargs(unit, von, bis)  # PMS-D: честная «ab …» при спросе
     if rate_plans:
         room = min(quote_total_cents(unit, von, bis, rate_plan=rp, **occ) for rp in rate_plans)

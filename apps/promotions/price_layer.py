@@ -14,7 +14,6 @@ from django.utils import timezone, translation
 from django.utils.translation import gettext as _
 
 from apps.aggregator.stock_sync import touch_promotion
-from apps.notifications.services import tenant_locale
 
 from .models import Promotion
 from .services import OutOfStock
@@ -418,7 +417,17 @@ def purchase_service(
     )
 
 
-def stay_promo(unit, arrival=None):
+def stay_promos(unit_ids) -> dict:
+    """{номер: [акции в продаже]} одним запросом — для `stay_promo(…, promos=…)` списком."""
+    out = {uid: [] for uid in unit_ids}
+    for promo in Promotion.objects.filter(
+        Promotion.on_sale_q(), stay_unit_id__in=list(out)
+    ).exclude(discount_style="mystery"):
+        out[promo.stay_unit_id].append(promo)
+    return out
+
+
+def stay_promo(unit, arrival=None, *, promos=None):
     """P4: активная акция на номер → (promotion, percent, label) | None.
 
     Скидка задаётся процентом (`discount_percent`); правило окна проживания —
@@ -430,9 +439,7 @@ def stay_promo(unit, arrival=None):
         return None
     best = None
     # SF-9: mystery — не часть цены номера (quote/«ab …»/бейдж раскрыли бы секрет).
-    for promo in Promotion.objects.filter(Promotion.on_sale_q(), stay_unit=unit).exclude(
-        discount_style="mystery"
-    ):
+    for promo in stay_promos([unit.pk])[unit.pk] if promos is None else promos:
         if promo.price_condition:
             continue  # В2: условие не применяется ко всей брони
         percent = promo.discount_percent or 0
@@ -451,7 +458,9 @@ def stay_promo(unit, arrival=None):
         if best is None or percent > best[1]:
             title = promo.title.get("de") or next(iter(promo.title.values()), "Aktion")
             # I18N-13: метка попадает в снимок брони — язык БИЗНЕСА.
-            with translation.override(tenant_locale()):
+            from apps.stays.pricing import label_locale
+
+            with translation.override(label_locale()):
                 label = _("Aktion −%(pct)s%% · %(title)s") % {"pct": percent, "title": title}
             best = (promo, percent, label[:80])
     return best

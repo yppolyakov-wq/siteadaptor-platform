@@ -24,46 +24,28 @@ def parse_date(raw):
 
 def hotel_availability(tenant_schema, von, bis, guests) -> tuple[bool, int]:
     """(available, from_cents) для отеля на диапазон: дешевейший свободный номер,
-    вмещающий ``guests``. Учитывает min_nights, занятость (range_available) и
-    тарифы H1 (cheapest). Кеш по (схема, von, bis, guests)."""
-    key = f"hotelavail:{tenant_schema}:{von.isoformat()}:{bis.isoformat()}:{guests}"
+    вмещающий ``guests`` взрослых. Наличие, правила продаж и сумма — те же, что на сайте
+    отеля и в брони (`stays.offers`: тариф, спрос, скидки, акция, Kurtaxe).
+    Кеш по (схема, von, bis, guests)."""
+    key = f"hotelavail2:{tenant_schema}:{von.isoformat()}:{bis.isoformat()}:{guests}"
     cached = cache.get(key)
     if cached is not None:
         return cached
 
     result = (False, 0)
-    nights = (bis - von).days
-    if nights >= 1:
-        from apps.stays import availability, pricing, restrictions
-        from apps.stays import rate_plans as rate_plans_mod
+    if bis > von:
+        from apps.stays import offers
         from apps.stays.models import StayUnit
 
-        best = None
         with schema_context(tenant_schema):
-            plans = rate_plans_mod.active_plans()  # Z-4: тарифы с категориями
-            for unit in StayUnit.objects.filter(is_active=True, max_guests__gte=guests):
-                if nights < unit.min_nights:
-                    continue
-                if not availability.range_available(unit, von, bis):
-                    continue
-                # KA-12 Z-2: правила продаж витрины (G12 + стоп-продажа/ограничения дня) —
-                # портал не обещает то, что сайт отеля откажет забронировать.
-                if restrictions.violation(unit, von, bis):
-                    continue
-                rate_plans = rate_plans_mod.plans_for(unit, plans)
-                if rate_plans:
-                    cents = min(
-                        pricing.quote_total_cents(unit, von, bis, rate_plan=rp) for rp in rate_plans
-                    )
-                else:
-                    cents = pricing.quote_total_cents(unit, von, bis)
-                # G4: применяем авто-скидку (LOS/Frühbucher/Last-Minute), чтобы цена
-                # на портале совпадала с ценой на сайте отеля (там она уже со скидкой).
-                auto_cents, _label = pricing.auto_discount(cents, nights, von)
-                cents -= auto_cents
-                best = cents if best is None else min(best, cents)
-        if best is not None:
-            result = (True, best)
+            units = StayUnit.objects.filter(is_active=True, max_guests__gte=guests)
+            found = [
+                o.from_cents
+                for o in offers.offers_for(units, von, bis, adults=guests)
+                if o.available
+            ]
+        if found:
+            result = (True, min(found))
 
     cache.set(key, result, CACHE_TTL)
     return result

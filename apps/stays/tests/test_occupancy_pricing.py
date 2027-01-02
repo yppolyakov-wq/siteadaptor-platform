@@ -93,7 +93,7 @@ def test_storefront_quote_and_booking_use_dynamic_price_desk_does_not():
     from django.test import RequestFactory
 
     from apps.stays import views
-    from apps.stays.public_views import _quote
+    from apps.stays.offers import offers_for
 
     unit = _unit(quantity=2)
     _rules([{"occupancy": 50, "percent": 10}])
@@ -101,8 +101,8 @@ def test_storefront_quote_and_booking_use_dynamic_price_desk_does_not():
     services.book_stay(unit, arrival=D0, departure=D0 + timedelta(days=2), name="Erste")
 
     # Витринный квот: 2 ночи × 10000 × 1.10.
-    nights, total, available, reason, _n = _quote(unit, D0, D0 + timedelta(days=2), guests=2)
-    assert available and total == 22000
+    offer = offers_for([unit], D0, D0 + timedelta(days=2), adults=2)[0]
+    assert offer.available and offer.from_cents == 22000
 
     # Витринная бронь (dynamic_pricing=True) фиксирует ту же цену.
     b = services.book_stay(

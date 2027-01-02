@@ -43,12 +43,9 @@ def _lowest(unit, *, today, horizon):
     # цены и ограничения дней — ОДНИМ запросом на окно; ниже окно каждого заезда
     # кладётся в кэш, который читают restrictions и pricing (`night_rates_for`)
     window = pricing.night_rates_window([unit.pk], today, today + timedelta(days=span))[unit.pk]
-    cache = unit.__dict__.setdefault("_night_rates_cache", {})
 
     def prime(arrival, departure):
-        cache[(arrival, departure)] = {
-            day: nr for day, nr in window.items() if arrival <= day <= departure
-        }
+        pricing.prime_night_rates(unit, arrival, departure, window)
 
     free = {cell["day"]: cell["free"] for cell in rows[0][1]} if rows else {}
     base_nights = max(1, unit.min_nights)

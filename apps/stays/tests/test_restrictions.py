@@ -13,7 +13,7 @@ from django.contrib.sessions.middleware import SessionMiddleware
 from django.test import RequestFactory
 
 from apps.core.models import Membership
-from apps.stays import public_views, restrictions, views
+from apps.stays import offers, public_views, restrictions, views
 from apps.stays.models import StayBooking, StaySettings, StayUnit
 from apps.tenants.tests.factories import TenantFactory
 
@@ -139,10 +139,9 @@ def test_quote_carries_restriction_code_and_n():
     unit = _unit()
     _settings(restriction_rules=[_rule(min_nights=4)])
     day = TODAY + timedelta(days=400)  # далеко — но окно не задано
-    nights, total, available, reason, reason_n = public_views._quote(
-        unit, day, day + timedelta(days=2), 2
-    )
-    assert not available and reason == "rule_min_nights" and reason_n == 4
+    offer = offers.offers_for([unit], day, day + timedelta(days=2), adults=2)[0]
+    assert not offer.available and offer.from_cents == 0
+    assert offer.reason == "rule_min_nights" and offer.reason_n == 4
 
 
 def test_unterkunft_book_blocked_but_cabinet_walkin_allowed():

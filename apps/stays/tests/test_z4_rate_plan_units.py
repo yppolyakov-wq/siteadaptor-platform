@@ -244,10 +244,10 @@ def test_storefront_ab_price_ignores_cheaper_foreign_plan():
     a, b = _unit(), _unit()
     _plan("Spar", units=[b], percent_adjust=-50)
     von, bis = D0 + timedelta(days=1), D0 + timedelta(days=3)
-    assert (
-        public_views._unit_from_price_cents(a, von, bis, rp_mod.plans_for(a, rp_mod.active_plans()))
-        == 2 * 10000
-    )
+    from apps.stays.offers import offers_for
+
+    offer = offers_for([a], von, bis, adults=1)[0]
+    assert offer.from_cents == 2 * 10000 and not offer.options
 
 
 def test_storefront_post_with_foreign_plan_is_refused():

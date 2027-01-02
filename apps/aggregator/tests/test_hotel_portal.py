@@ -186,3 +186,47 @@ def test_portal_date_search_keeps_available_with_range_price():
     assert "Pension Seeblick" in body
     assert "180" in body  # 2 ночи × 90 € за диапазон
     assert "von=" in body and "erw=2" in body  # диплинк с датами
+
+
+@override_settings(ROOT_URLCONF="config.urls_portal")
+def test_one_broken_hotel_does_not_hide_the_city(monkeypatch, caplog):
+    """FB-34.90.1: сбой схемы одного отеля — запись в журнал, остальные в выдаче."""
+    portal = AggregatorPortal.objects.create(
+        host="hotels2.siteadaptor.de",
+        kind=AggregatorPortal.KIND_VERTICAL,
+        business_type="hotel",
+        title={"de": "Hotels"},
+        is_active=True,
+    )
+    for schema, name in (("broken", "Pension Kaputt"), ("fine", "Pension Seeblick")):
+        AggregatorListing.objects.create(
+            tenant_schema=schema,
+            tenant_slug=schema,
+            business_name=name,
+            business_type="hotel",
+            listing_kind=AggregatorListing.KIND_STAY,
+            source_ref=schema,
+            title={"de": "Zimmer"},
+            new_price=Decimal("90"),
+            detail_url=f"https://{schema}.siteadaptor.de/unterkunft/a/",
+            is_active=True,
+        )
+
+    def answer(schema, *_args):
+        if schema == "broken":
+            raise RuntimeError("schema is gone")
+        return True, 18000
+
+    monkeypatch.setattr(hotel_search, "hotel_availability", answer)
+    req = RequestFactory().get(
+        "/",
+        {"von": D0.isoformat(), "bis": (D0 + timedelta(days=2)).isoformat(), "gaeste": "2"},
+        HTTP_HOST="hotels2.siteadaptor.de",
+    )
+    req.portal = portal
+    req.tenant = types.SimpleNamespace(schema_name="public")
+    resp = portal_home(req)
+    body = resp.content.decode()
+    assert resp.status_code == 200
+    assert "Pension Seeblick" in body and "Pension Kaputt" not in body
+    assert "schema=broken" in caplog.text

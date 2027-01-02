@@ -23,7 +23,30 @@ def nights_between(arrival, departure) -> list:
     return out
 
 
-def range_available(unit, arrival, departure, *, exclude_pk=None, needed=1) -> bool:
+def occupancy_rows(unit_ids, start, end) -> dict:
+    """{unit_id: (брони [(заезд, выезд, номера)], блоки [(с, по)])} за ночи ``[start, end)``.
+
+    Два запроса на любое число номеров. Отдаётся аргументом ``rows`` в `range_available`,
+    `occupancy_by_day` и `pricing.gap_discount` (FB-34.90.1) — запись брони его не передаёт и
+    читает свежее под блокировкой."""
+    out = {uid: ([], []) for uid in unit_ids}
+    if not out:
+        return out
+    for unit_id, s_arr, s_dep, rooms in StayBooking.objects.filter(
+        unit_id__in=list(out),
+        status__in=status_registry.active_statuses_for("stay"),
+        arrival__lt=end,
+        departure__gt=start,
+    ).values_list("unit_id", "arrival", "departure", "rooms"):
+        out[unit_id][0].append((s_arr, s_dep, rooms))
+    for unit_id, b_start, b_end in UnitBlock.objects.filter(
+        unit_id__in=list(out), start_date__lt=end, end_date__gte=start
+    ).values_list("unit_id", "start_date", "end_date"):
+        out[unit_id][1].append((b_start, b_end))
+    return out
+
+
+def range_available(unit, arrival, departure, *, exclude_pk=None, needed=1, rows=None) -> bool:
     """Есть ли на КАЖДУЮ ночь ``[arrival, departure)`` место для ``needed`` номеров.
 
     Считает занятость по ночам в памяти (как booking.free_slots): активные брони
@@ -35,23 +58,27 @@ def range_available(unit, arrival, departure, *, exclude_pk=None, needed=1) -> b
     nights = nights_between(arrival, departure)
     if not nights:
         return False
-    last_night = nights[-1]
+    if rows is not None and exclude_pk is not None:
+        raise ValueError("rows already contain the excluded booking")
+    if rows is not None:  # готовая занятость окна (`occupancy_rows`), без запросов
+        stays, blocks = rows
+    else:
+        last_night = nights[-1]
+        stays = StayBooking.objects.filter(
+            unit=unit,
+            status__in=status_registry.active_statuses_for("stay"),
+            arrival__lt=departure,
+            departure__gt=arrival,
+        )
+        if exclude_pk is not None:
+            stays = stays.exclude(pk=exclude_pk)
+        stays = list(stays.values_list("arrival", "departure", "rooms"))
 
-    stays = StayBooking.objects.filter(
-        unit=unit,
-        status__in=status_registry.active_statuses_for("stay"),
-        arrival__lt=departure,
-        departure__gt=arrival,
-    )
-    if exclude_pk is not None:
-        stays = stays.exclude(pk=exclude_pk)
-    stays = list(stays.values_list("arrival", "departure", "rooms"))
-
-    blocks = list(
-        UnitBlock.objects.filter(
-            unit=unit, start_date__lte=last_night, end_date__gte=arrival
-        ).values_list("start_date", "end_date")
-    )
+        blocks = list(
+            UnitBlock.objects.filter(
+                unit=unit, start_date__lte=last_night, end_date__gte=arrival
+            ).values_list("start_date", "end_date")
+        )
 
     for night in nights:
         occupied = sum(rooms for s_arr, s_dep, rooms in stays if s_arr <= night < s_dep)
@@ -94,7 +121,7 @@ def overbooked_nights(unit, arrival, departure) -> list:
     return out
 
 
-def occupancy_by_day(unit, arrival, departure) -> dict:
+def occupancy_by_day(unit, arrival, departure, *, rows=None) -> dict:
     """PMS-D: занятость ночей ``[arrival, departure)`` юнита в процентах (0..100).
 
     Та же семантика подсчёта, что range_available: активные брони × rooms +
@@ -102,19 +129,22 @@ def occupancy_by_day(unit, arrival, departure) -> dict:
     nights = nights_between(arrival, departure)
     if not nights:
         return {}
-    stays = list(
-        StayBooking.objects.filter(
-            unit=unit,
-            status__in=status_registry.active_statuses_for("stay"),
-            arrival__lt=departure,
-            departure__gt=arrival,
-        ).values_list("arrival", "departure", "rooms")
-    )
-    blocks = list(
-        UnitBlock.objects.filter(
-            unit=unit, start_date__lte=nights[-1], end_date__gte=arrival
-        ).values_list("start_date", "end_date")
-    )
+    if rows is not None:
+        stays, blocks = rows
+    else:
+        stays = list(
+            StayBooking.objects.filter(
+                unit=unit,
+                status__in=status_registry.active_statuses_for("stay"),
+                arrival__lt=departure,
+                departure__gt=arrival,
+            ).values_list("arrival", "departure", "rooms")
+        )
+        blocks = list(
+            UnitBlock.objects.filter(
+                unit=unit, start_date__lte=nights[-1], end_date__gte=arrival
+            ).values_list("start_date", "end_date")
+        )
     quantity = max(1, unit.quantity)
     out = {}
     for night in nights:
@@ -344,24 +374,10 @@ def occupancy_grid(units, start_day, num_days):
     units = list(units)
     # KA-12 Z-3: два запроса на всё окно (брони + блоки по unit__in), не по паре
     # на юнит — сетка цен и Belegungsplan не растут запросами с числом категорий.
-    stays_by_unit, blocks_by_unit = {}, {}
-    ids = [u.pk for u in units]
-    if ids:
-        for unit_id, s_arr, s_dep, rooms in StayBooking.objects.filter(
-            unit_id__in=ids,
-            status__in=status_registry.active_statuses_for("stay"),
-            arrival__lt=end_day,
-            departure__gt=start_day,
-        ).values_list("unit_id", "arrival", "departure", "rooms"):
-            stays_by_unit.setdefault(unit_id, []).append((s_arr, s_dep, rooms))
-        for unit_id, b_start, b_end in UnitBlock.objects.filter(
-            unit_id__in=ids, start_date__lt=end_day, end_date__gte=start_day
-        ).values_list("unit_id", "start_date", "end_date"):
-            blocks_by_unit.setdefault(unit_id, []).append((b_start, b_end))
+    taken = occupancy_rows([u.pk for u in units], start_day, end_day)
     rows = []
     for unit in units:
-        stays = stays_by_unit.get(unit.pk, [])
-        blocks = blocks_by_unit.get(unit.pk, [])
+        stays, blocks = taken[unit.pk]
         cells = []
         for day in days:
             occupied = sum(rooms for s_arr, s_dep, rooms in stays if s_arr <= day < s_dep)

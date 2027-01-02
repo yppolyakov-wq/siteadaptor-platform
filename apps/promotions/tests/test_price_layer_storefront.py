@@ -196,11 +196,11 @@ def test_stay_detail_badge_before_dates_and_promo_quote_with_dates():
 
 
 def test_unit_listing_ab_price_includes_promo():
-    from apps.stays.public_views import _unit_from_price_cents
+    from apps.stays.offers import offers_for
 
     unit = _unit()
     promo = _promo()
     Promotion.objects.filter(pk=promo.pk).update(stay_unit=unit, discount_percent=20)
     von = timezone.localdate() + timedelta(days=7)
-    cents = _unit_from_price_cents(unit, von, von + timedelta(days=2), [])
-    assert cents == 16000  # 2 ночи × 100 € − 20 %
+    offer = offers_for([unit], von, von + timedelta(days=2), adults=1)[0]
+    assert offer.from_cents == 16000  # 2 ночи × 100 € − 20 %

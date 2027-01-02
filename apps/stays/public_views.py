@@ -35,9 +35,9 @@ from apps.core import (
 from apps.loyalty.public_views import gift_purchase_active as _gift_purchase_active
 from apps.promotions.services import OutOfStock as PromoSoldOut
 
-from . import availability, booking_input, payments, pricing, restrictions, services
+from . import availability, booking_input, offers, payments, pricing, restrictions, services
 from . import rate_plans as rate_plans_mod
-from .models import StayBooking, StayUnit
+from .models import StayBooking, StaySettings, StayUnit
 
 # Z-4: тариф не для этой категории / выключен / подделан — одна фраза гостю (Р-8).
 RATE_PLAN_UNAVAILABLE_MSG = gettext_lazy(
@@ -94,39 +94,6 @@ def _parse_rooms(params, unit):
     except (TypeError, ValueError):
         n = 1
     return max(1, min(n, unit.quantity))
-
-
-# 2026-11-09: расчёт «ab …» переехал в pricing — его же зовёт каталог города
-# (from_price.py), одна формула для витрины отеля и портала.
-def _occupancy_kwargs(unit, von, bis) -> dict:
-    from . import pricing
-
-    return pricing.occupancy_kwargs(unit, von, bis)
-
-
-def _quote(unit, von, bis, guests, rooms=1):
-    """(nights, total_cents, available, reason, reason_n) для диапазона. G5: rooms
-    номеров — вместимость × rooms, занятость needed=rooms, проживание × rooms.
-    G12: reason — код (в т.ч. правил продаж), reason_n — число для текста
-    (дни окна/минимум ночей; None, если не применимо)."""
-    nights = (bis - von).days
-    if nights < unit.min_nights:
-        return nights, 0, False, "min_nights", None
-    hit = restrictions.violation(unit, von, bis)  # G12: Verkaufsregeln (онлайн)
-    if hit:
-        return nights, 0, False, hit[0], hit[1]
-    if guests > unit.max_guests * rooms:
-        return nights, 0, False, "guests", None
-    if not availability.range_available(unit, von, bis, needed=rooms):
-        return nights, 0, False, "unavailable", None
-    total = pricing.quote_total_cents(unit, von, bis, **_occupancy_kwargs(unit, von, bis))
-    return nights, total * rooms, True, None, None
-
-
-def _unit_from_price_cents(unit, von, bis, rate_plans):
-    from . import pricing
-
-    return pricing.from_price_cents(unit, von, bis, rate_plans)
 
 
 def _is_embed(request):
@@ -196,30 +163,26 @@ def unterkunft_index(request):
         )
         plans = rate_plans_mod.active_plans()  # Z-4: тарифы с категориями, 2 запроса
         nights = (bis - von).days
-        rows = []
-        for unit in units:
-            _nights_q, _total_cents, available, reason, reason_n = _quote(unit, von, bis, guests)
-            from_cents = (
-                _unit_from_price_cents(unit, von, bis, rate_plans_mod.plans_for(unit, plans))
-                if available
-                else 0
+        # FB-34.90.1: «ab …» — та же сумма, что на странице номера и в брони (с Kurtaxe)
+        rows = [
+            {
+                "unit": offer.unit,
+                "available": offer.available,
+                "reason": offer.reason,
+                "reason_n": offer.reason_n,  # G12: число для текста причины
+                "from_eur": offer.from_cents / 100,
+                "nights": nights,
+            }
+            for offer in offers.offers_for(
+                units, von, bis, adults=adults, children=children, plans=plans, today=today
             )
-            rows.append(
-                {
-                    "unit": unit,
-                    "available": available,
-                    "reason": reason,
-                    "reason_n": reason_n,  # G12: число для текста причины
-                    "from_eur": from_cents / 100,
-                    "nights": nights,
-                }
-            )
+        ]
         # Доступные — вперёд (UX); внутри — дешевле сверху.
         rows.sort(key=lambda r: (not r["available"], r["from_eur"]))
         results = rows
         # R3 empty-state: искомые даты полностью заняты → ближайший свободный
         # диапазон (перехват уходящего гостя вместо тупика «нет мест»).
-        if not any(r["available"] for r in rows):
+        if nights <= offers.MAX_NIGHTS and not any(r["available"] for r in rows):
             nf = availability.next_free_range(
                 nights, guests=guests, from_day=von, max_days=MAX_DAYS_AHEAD
             )
@@ -339,60 +302,51 @@ def unterkunft_unit(request, pk):
     from apps.promotions.price_layer import stay_promo as _stay_promo
 
     promo_hit = _stay_promo(unit, von)
-    _promo_extra = [(promo_hit[1], promo_hit[2])] if promo_hit else None
     quote = None
     rate_options = []
     kurtaxe_eur = 0
     if von and bis and von >= today and bis > von:
-        nights, total_cents, available, reason, reason_n = _quote(unit, von, bis, guests, rooms)
-        # H9: Kurtaxe (adults × ночи × ставка) — поверх проживания, в итог брони.
-        kurtaxe_cents = (
-            pricing.kurtaxe_total_cents(adults, nights, children=children) if available else 0
-        )
-        kurtaxe_eur = kurtaxe_cents / 100
-        # G4: авто-скидка на проживание (без тарифа) — для показа итога без тарифов.
-        auto_cents, auto_label = (
-            pricing.auto_discount(
-                total_cents, nights, von, unit=unit, departure=bis, extra=_promo_extra
-            )
-            if available
-            else (0, "")
-        )
+        # FB-34.90.1: расчёт — общий с «ab …» списка и портала (`offers`), те же числа пишет бронь
+        offer = offers.offers_for(
+            [unit],
+            von,
+            bis,
+            adults=adults,
+            children=children,
+            rooms=rooms,
+            plans=rate_plans,
+            today=today,
+        )[0]
+        nights, available, base = offer.nights, offer.available, offer.base
+        kurtaxe_eur = base.kurtaxe_cents / 100 if base else 0  # H9: поверх проживания
         quote = {
             "von": von,
             "bis": bis,
             "guests": guests,
             "nights": nights,
-            "total_eur": (total_cents - auto_cents + kurtaxe_cents) / 100,
-            "auto_discount_eur": auto_cents / 100,
-            "auto_discount_label": auto_label,
+            "total_eur": base.total_cents / 100 if base else 0,
+            "auto_discount_eur": base.discount_cents / 100 if base else 0,
+            "auto_discount_label": base.discount_label if base else "",
             # PAngV: разбивка цены — подытог проживания + базовая ставка за ночь
             # (за номер), чтобы показать «X € × N Nächte» рядом с Gesamtpreis.
-            "accommodation_eur": total_cents / 100,
-            "nightly_eur": (total_cents / nights / rooms / 100) if nights and rooms else 0,
+            "accommodation_eur": base.lodging_cents / 100 if base else 0,
+            "nightly_eur": base.lodging_cents / nights / rooms / 100 if base else 0,
             "available": available,
-            "reason": reason,
-            "reason_n": reason_n,  # G12: число для текста причины (окно/ночи)
+            "reason": offer.reason,
+            "reason_n": offer.reason_n,  # G12: число для текста причины (окно/ночи)
         }
         if available and rate_plans:
-            occ = _occupancy_kwargs(unit, von, bis)  # PMS-D: карточки = приёмник
-            for rp in rate_plans:
-                rp_cents = pricing.quote_total_cents(unit, von, bis, rate_plan=rp, **occ) * rooms
-                rp_auto, rp_label = pricing.auto_discount(
-                    rp_cents, nights, von, unit=unit, departure=bis, extra=_promo_extra
-                )
-                rp_total_cents = rp_cents - rp_auto + kurtaxe_cents
-                rp_prepay = pricing.prepayment_cents(rp_total_cents, rp)  # G7
-                rate_options.append(
-                    {
-                        "rate": rp,
-                        "total_eur": rp_total_cents / 100,
-                        "price_cents": rp_total_cents,  # § 312j: `any_priced` в подписи кнопки
-                        "auto_discount_label": rp_label,
-                        "prepay_percent": rp.prepayment_percent,  # G7
-                        "prepay_eur": rp_prepay / 100,
-                    }
-                )
+            rate_options = [
+                {
+                    "rate": option.rate,
+                    "total_eur": option.total_cents / 100,
+                    "price_cents": option.total_cents,  # § 312j: `any_priced` в подписи кнопки
+                    "auto_discount_label": option.discount_label,
+                    "prepay_percent": option.rate.prepayment_percent,  # G7
+                    "prepay_eur": option.prepay_cents / 100,
+                }
+                for option in offer.options
+            ]
             # Батч B (решение владельца B-2): тарифы — абсолютная сумма + ДЕЛЬТА
             # к первому (базовому) тарифу («+84 € Frühstück») и метка «Bestpreis»
             # на самом дешёвом. Только презентация — поля/приёмник не меняются.
@@ -1167,27 +1121,21 @@ def unterkunft_ical(request, token):
 FEED_DAYS = 60  # горизонт фида цен/наличия для метапоиска (G8)
 
 
-def stays_feed(request):
-    """G8: машиночитаемый фид наличия и цен (rates & availability) для метапоиска
-    /channel/Google Hotel Center. Публичный (те же данные, что и поиск), noindex.
-
-    На каждый активный номер — посуточно на FEED_DAYS дней вперёд: число свободных
-    юнитов и базовая цена за ночь (сезон/выходные). Deep-link на прямую бронь с
-    датами — чтобы метапоиск вёл сразу в наш движок (Free Booking Links)."""
-    _require_stays_active(request)
-    from . import pricing
-
-    today = timezone.localdate()
-    units = list(StayUnit.objects.filter(is_active=True))
-    _days, rows = availability.occupancy_grid(units, today, FEED_DAYS)
-    base = request.build_absolute_uri(reverse("storefront-unterkunft"))
-    tenant = getattr(request, "tenant", None)
+def _feed_rooms(rows, today, base) -> list[dict]:
     rooms = []
+    end = today + timedelta(days=FEED_DAYS)
+    plans = rate_plans_mod.active_plans()
+    ids = [unit.pk for unit, _cells in rows]
+    window = pricing.night_rates_window(ids, today, end)
+    taken = availability.occupancy_rows(ids, today, end)
     for unit, cells in rows:
         seasons = list(unit.season_rates.all())
+        # цена ночи — самый дешёвый тариф, который можно купить, с надбавкой за спрос
+        unit_plans = rate_plans_mod.plans_for(unit, plans) or [None]
+        occ = pricing.occupancy_kwargs(unit, today, end, occ_rows=taken[unit.pk])
         # KA-12 Z-2: цена дня и стоп-продажа — те же, что витрина и бронь (иначе
         # метапоиск показал бы цену/наличие, которые не забронировать).
-        day_rates = pricing.night_rates_for(unit, today, today + timedelta(days=FEED_DAYS))
+        day_rates = window[unit.pk]
         nights = []
         for c in cells:
             nr = day_rates.get(c["day"])
@@ -1198,7 +1146,12 @@ def stays_feed(request):
                     "units_free": 0 if stop else c["free"],
                     "available": c["free"] > 0 and not stop,
                     "price": round(
-                        pricing.nightly_price_cents(unit, c["day"], seasons, day_rates) / 100, 2
+                        min(
+                            pricing.night_cents(unit, c["day"], seasons, day_rates, rp, **occ)
+                            for rp in unit_plans
+                        )
+                        / 100,
+                        2,
                     ),
                     "min_nights": max(unit.min_nights, nr.min_nights if nr else 0),
                     "closed_to_arrival": bool(nr and nr.no_checkin),
@@ -1217,6 +1170,30 @@ def stays_feed(request):
                 "nights": nights,
             }
         )
+    return rooms
+
+
+def stays_feed(request):
+    """G8: машиночитаемый фид наличия и цен (rates & availability) для метапоиска
+    /channel/Google Hotel Center. Публичный (те же данные, что и поиск), noindex.
+
+    На каждый активный номер — посуточно на FEED_DAYS дней вперёд: число свободных
+    юнитов и цена ночи — самый дешёвый тариф с надбавкой за спрос, как на сайте; Kurtaxe —
+    отдельно (`city_tax`). Deep-link на прямую бронь с
+    датами — чтобы метапоиск вёл сразу в наш движок (Free Booking Links)."""
+    _require_stays_active(request)
+    today = timezone.localdate()
+    units = list(StayUnit.objects.filter(is_active=True).prefetch_related("season_rates"))
+    _days, rows = availability.occupancy_grid(units, today, FEED_DAYS)
+    base = request.build_absolute_uri(reverse("storefront-unterkunft"))
+    tenant = getattr(request, "tenant", None)
+    with StaySettings.memo():  # одна строка настроек на весь фид
+        rooms = _feed_rooms(rows, today, base)
+        city_tax = {  # цена ночи — без Kurtaxe; сколько она добавит к сумме — здесь
+            "included": False,
+            "per_adult_night": pricing.kurtaxe_total_cents(1, 1) / 100,
+            "per_child_night": pricing.kurtaxe_total_cents(0, 1, children=1) / 100,
+        }
     return JsonResponse(
         {
             "property": {
@@ -1228,6 +1205,7 @@ def stays_feed(request):
             },
             "generated_at": timezone.now().isoformat(),
             "days": FEED_DAYS,
+            "city_tax": city_tax,
             "search_deeplink": base + "?von={arrival}&bis={departure}&erw={adults}",
             "rooms": rooms,
         },

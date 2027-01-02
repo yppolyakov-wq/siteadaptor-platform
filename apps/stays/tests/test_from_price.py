@@ -12,7 +12,7 @@ import pytest
 from django.utils import timezone
 
 from apps.aggregator import tasks
-from apps.stays import pricing, public_views
+from apps.stays import offers, pricing
 from apps.stays.from_price import lowest_nightly_cents
 from apps.stays.models import NightRate, SeasonRate, StayUnit, UnitBlock
 
@@ -38,9 +38,8 @@ def test_base_price_when_nothing_else_is_set():
 def test_storefront_and_portal_share_one_formula():
     unit = _unit()
     SeasonRate.objects.create(unit=unit, start_date=_d(3), end_date=_d(5), price_cents=7000)
-    assert public_views._unit_from_price_cents(unit, _d(3), _d(5), []) == (
-        pricing.from_price_cents(unit, _d(3), _d(5), [])
-    )
+    offer = offers.offers_for([unit], _d(3), _d(5), adults=1)[0]
+    assert offer.from_cents == pricing.from_price_cents(unit, _d(3), _d(5), []) == 14000
 
 
 def test_cheaper_season_lowers_the_from_price():

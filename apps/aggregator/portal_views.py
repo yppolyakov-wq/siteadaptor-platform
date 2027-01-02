@@ -8,6 +8,7 @@ SEO (P2.1c): canonical + CollectionPage/ItemList JSON-LD + sitemap/robots по
 хосту портала (домен из request, без django.contrib.sites — как в Track B5).
 """
 
+import logging
 from urllib.parse import urlencode
 
 from django.conf import settings
@@ -25,6 +26,8 @@ from apps.tenants.models import Tenant
 from . import portal_scope, portal_slides
 from .models import AggregatorListing
 from .views import SEARCH_RATE_LIMIT
+
+logger = logging.getLogger(__name__)
 
 _BTYPE_LABELS = dict(Tenant.BUSINESS_TYPES)
 
@@ -702,7 +705,17 @@ def portal_home(request, facet=None, district=None):
             search = {"von": von, "bis": bis, "guests": g, "nights": (bis - von).days}
             kept = []
             for c in cards:
-                ok, cents = hotel_search.hotel_availability(c.tenant_schema, von, bis, g)
+                try:
+                    ok, cents = hotel_search.hotel_availability(c.tenant_schema, von, bis, g)
+                except Exception:  # noqa: BLE001 — сбой одного отеля не гасит поиск по городу
+                    logger.exception(
+                        "hotel search failed: schema=%s %s..%s guests=%s",
+                        c.tenant_schema,
+                        von,
+                        bis,
+                        g,
+                    )
+                    continue
                 if ok:
                     c.range_total_eur = cents / 100
                     c.range_nights = search["nights"]
