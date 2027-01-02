@@ -118,6 +118,8 @@ def _kind_rows(event, kept=None) -> list[dict]:
         )
         if row["sold_out"]:
             row["number"] = 0
+        asked = (chosen or {}).get(row["label"], 0)
+        row["cut_from"] = asked if asked > row["number"] else 0  # сказать, а не уменьшить молча
     return rows
 
 
@@ -135,7 +137,7 @@ def _evening(event, cfg, agenda, extras, accommodation, kept=None) -> dict:
         "prices": {
             "base": event.price_cents,
             "max": KIND_MAX if event.seats_left is None else min(event.seats_left, KIND_MAX),
-            "tiers": {t["label"]: t["price_cents"] for t in event.tier_list},
+            "tiers": {t["label"]: event.price_for_tier(t["label"]) for t in event.tier_list},
             "units": {str(o["unit"].pk): o["price_cents"] for o in accommodation},
             "extras": {str(x.pk): x.price_cents for x in extras},
         },

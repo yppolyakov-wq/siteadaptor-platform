@@ -195,13 +195,18 @@ def _menus() -> dict:
     gift = {"label": "Gutscheine", "type": "url", "target": "/gutschein/"}
     hall = {"label": "Saal mieten", "type": "url", "target": "/anfrage/"}
     visit = {"label": "Das Haus", "type": "anchor", "target": "/#kontakt"}
+    gallery = {"label": "Galerie", "type": "page", "target": "gallery"}
     return _translated(
         {
-            "top": {"style": "panel", "sticky": True, "items": [plan, *genres, gift, hall, visit]},
+            "top": {
+                "style": "panel",
+                "sticky": True,
+                "items": [plan, *genres, gift, hall, gallery, visit],
+            },
             "footer": {
                 "columns": [
                     {**plan, "items": [plan, *genres]},
-                    {**visit, "items": [gift, hall, visit]},
+                    {**visit, "items": [gift, hall, gallery, visit]},
                 ]
             },
             "bottom": {

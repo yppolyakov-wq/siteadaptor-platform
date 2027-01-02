@@ -17,6 +17,7 @@
     <p class="text-xs ui-muted mb-3">{{ event.starts_at|date:"d.m.Y H:i" }}</p>
     <p class="text-2xl font-mono font-bold tracking-wider">{{ ticket.reference_code }}</p>
     <p class="text-gray-700 mt-1">{{ ticket.customer.name }}{% if ticket.quantity > 1 %} · {{ ticket.quantity }} {% trans "seats" %}{% endif %}</p>
+    {% if ticket.lines %}<ul class="mt-1 font-medium" data-checkin-kinds>{% for row in ticket.line_rows %}<li>{{ row.quantity }} × {{ row.label }}</li>{% endfor %}</ul>{% endif %}
     {% if participant_names %}
       <ul class="mt-2 text-sm text-gray-600 list-disc list-inside" data-checkin-participants>{% for n in participant_names %}<li>{{ n }}</li>{% endfor %}</ul>
     {% endif %}

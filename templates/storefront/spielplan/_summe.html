@@ -41,12 +41,17 @@
     fields.forEach(function (f) { f.less.setAttribute("aria-disabled", number(f) <= least); f.more.setAttribute("aria-disabled", number(f) >= most(f)); });
     var list = kinds.filter(number).map(function (f) { return number(f) + "× " + f.getAttribute("data-name"); }).join(" + ");
     var code = form.querySelector('input[name="voucher_code"]'), plain = code && code.value.trim() ? " ({% filter escapejs %}{% trans "ohne Gutschein" %}{% endfilter %})" : "";
-    say((list || box.getAttribute("data-seats") + ": " + n) + plain, money(total));
+    var open = !kinds.length && !tier && form.querySelector('input[name="tier"]');  // вид не выбран — суммы ещё нет
+    say((list || box.getAttribute("data-seats") + ": " + n) + plain, open ? "" : money(total));
   }
   form.addEventListener("change", sum); form.addEventListener("input", sum); sum();
   if (!step2.hidden) step2.insertBefore(line, step2.firstChild);  // отказ сервера открыл сразу второй шаг
-  form.addEventListener("click", function (e) {  // ни одной карты — дальше не пускаем, до общего шага
-    if (people() || !e.target.closest("[data-rv1-next]")) return;
+  form.addEventListener("click", function (e) {  // негодное число или ни одной карты — дальше не пускаем, до общего шага
+    if (!e.target.closest("[data-rv1-next]")) return;
+    // поле с числом больше потолка, спрятанное на шаге 1, молча держало бы отправку
+    var wrong = fields.filter(function (f) { return !f.checkValidity(); })[0];
+    if (wrong) { e.stopPropagation(); wrong.reportValidity(); return; }
+    if (people()) return;
     e.stopPropagation(); say("{% filter escapejs %}{% trans "Bitte wählen Sie mindestens eine Karte." %}{% endfilter %}", ""); fields[0].focus();
   }, true);
   go.addEventListener("click", function () { if (!step2.hidden) { step2.insertBefore(line, step2.firstChild); var f = step2.querySelector("input:not([type=hidden])"); if (f) f.focus({ preventScroll: true }); } });

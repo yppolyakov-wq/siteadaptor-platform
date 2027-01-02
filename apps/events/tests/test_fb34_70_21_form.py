@@ -161,3 +161,34 @@ def test_letters_and_confirmation_name_the_kinds(house):  # noqa: F811
             context = {"ticket": ticket, "event": event, "customer": ticket.customer}
             text = render_to_string(f"emails/ticket_{name}.txt", context)
             assert (f"2 (1× {TIERS[0]['label']}" in text) is named, name
+
+
+def test_page_sum_equals_the_ticket_and_cuts_are_said(house):  # noqa: F811
+    event = _event("Duo", _at(3, 12), tiers=TIERS)
+    _resp, page = _post(house, event, ["Erwachsene", "Ermäßigt"], ["2", "5"])
+    html = page()
+    assert "Sie wollten 5, jetzt eingetragen: 2" in html  # не молча
+    prices = [int(p) for p in re.findall(r'data-sp-qty data-price="(\d+)"', html)]
+    total = sum(p * int(n) for p, n in zip(prices, _numbers(html), strict=True))
+    _post(house, event, ["Erwachsene", "Ermäßigt"], _numbers(html))
+    assert Ticket.objects.get().total_cents == total == 6000
+
+
+def test_cash_desk_door_and_memo_name_the_kinds(house):  # noqa: F811
+    from apps.events import memo, payments, ticket_lines
+
+    event = _event("Duo" * 60, _at(3, 12), tiers=TIERS)
+    family = book_ticket(event, name="A", tiers=[(t["label"], 1) for t in TIERS])
+    name = payments._product_name(family, " (Rate 1)")
+    assert len(name) <= 250 and name.endswith(" (Rate 1)") and "1× Ermäßigt" in name
+    assert payments._product_name(book_ticket(event, name="B", tier_label="Erwachsene")) == (
+        event.title + " ×1"
+    )
+    with mock.patch.object(memo, "_wrap", side_effect=lambda c, text, x, y, **kw: y) as wrap:
+        builder = [f for n, f in vars(memo).items() if n.startswith(("build", "render", "event_"))][
+            0
+        ]
+        builder(family, house)
+    assert any("1 × Ermäßigt" in call.args[1] for call in wrap.call_args_list)
+    long = [{"label": "x" * 100, "price_cents": 0, "quantity": 1}] * 3
+    assert ticket_lines.words(long, None).count("x") == 300 and len(ticket_lines.words(long)) == 120

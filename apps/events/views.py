@@ -22,7 +22,7 @@ from apps.core.richtext import clean_input
 from apps.core.roles import audit_export
 from apps.core.view_perms import perm_required
 
-from . import itinerary, registration
+from . import itinerary, registration, ticket_lines
 from .forms import EventForm, TeacherForm, TourForm, unique_tour_slug
 from .models import Event, Teacher, Ticket, Tour
 from .services import book_ticket, has_started, is_over, notify_event_waitlist
@@ -695,7 +695,10 @@ def _ticket_transfer(request, ticket):
         if exc.reason == "full":
             messages.error(
                 request,
-                _("Am neuen Termin sind nur noch %(n)s Plätze frei.") % {"n": exc.available},
+                _("Am neuen Termin: „%(label)s“ nur noch %(n)s frei.")
+                % {"label": exc.label, "n": exc.available}
+                if exc.label
+                else _("Am neuen Termin sind nur noch %(n)s Plätze frei.") % {"n": exc.available},
             )
         else:
             messages.error(request, _TRANSFER_ERRORS[exc.reason])
@@ -1235,7 +1238,7 @@ def roster_csv(request, pk):
                 t.quantity,
                 t.get_status_display(),
                 t.get_payment_state_display(),
-                csv_safe(t.tier_label),
+                csv_safe(ticket_lines.words(t.lines, None) if t.lines else t.tier_label),
                 f"{t.payable_cents / 100:.2f}",
                 f"{money_contract.due('ticket', t):.2f}",
                 csv_safe(

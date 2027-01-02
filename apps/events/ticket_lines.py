@@ -25,10 +25,11 @@ def seats_cents(ticket) -> int:
     return sum(row["price_cents"] * row["quantity"] for row in rows(ticket))
 
 
-def words(lines) -> str:
-    """«2× Erwachsene + 1× Ermäßigt» — для списков, CSV и писем; длинное обрезано многоточием."""
+def words(lines, limit=LABEL_MAX) -> str:
+    """«2× Erwachsene + 1× Ermäßigt» — для списков и писем; длинное обрезано многоточием (CSV — без
+    обрезки: `limit=None`)."""
     text = " + ".join(f"{row['quantity']}× {row['label']}" for row in lines)
-    return text if len(text) <= LABEL_MAX else text[: LABEL_MAX - 1] + "…"
+    return text if limit is None or len(text) <= limit else text[: limit - 1] + "…"
 
 
 def sold(tickets) -> dict:

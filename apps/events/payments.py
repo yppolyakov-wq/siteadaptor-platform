@@ -15,12 +15,18 @@ from apps.core.payment_holds import start_online_hold
 logger = logging.getLogger(__name__)
 
 
+def _product_name(ticket, tail="") -> str:
+    """Строка кассы Stripe; у заказа из нескольких видов — с видами. Stripe берёт до 250 знаков."""
+    kinds = f" ({ticket.tier_label})" if ticket.lines else ""
+    return f"{ticket.event.title} ×{ticket.quantity}{kinds}"[: 250 - len(tail)] + tail
+
+
 def ticket_checkout_url(ticket, tenant, *, success_url: str, cancel_url: str) -> str:
     """URL Stripe-оплаты билета (на connected account бизнеса)."""
     return connect.connected_checkout_session(
         connect_id=tenant.stripe_connect_id,
         amount_cents=ticket.amount_due_now_cents,  # R4: депозит или вся payable
-        product_name=f"{ticket.event.title} ×{ticket.quantity}",
+        product_name=_product_name(ticket),
         metadata={
             "kind": "event_ticket",
             "tenant_schema": tenant.schema_name,
@@ -43,7 +49,7 @@ def installment_checkout_url(ticket, tenant, *, success_url: str, cancel_url: st
     return connect.installment_checkout_session(
         connect_id=tenant.stripe_connect_id,
         amount_cents=first_cents,
-        product_name=f"{ticket.event.title} ×{ticket.quantity} (Rate 1)",
+        product_name=_product_name(ticket, " (Rate 1)"),
         metadata={
             "kind": connect.INSTALLMENT_KIND,
             "tenant_schema": tenant.schema_name,

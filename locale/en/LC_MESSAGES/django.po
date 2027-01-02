@@ -43326,6 +43326,14 @@ msgstr "The genres have been changed in the meantime. Please check the list and 
 msgid "Die Kartenart „%(name)s“ steht zweimal da. Bitte geben Sie jeder Art einen eigenen Namen."
 msgstr "The ticket type “%(name)s” is listed twice. Please give each type its own name."
 
+#, python-format
+msgid "Am neuen Termin: „%(label)s“ nur noch %(n)s frei."
+msgstr "On the new date: only %(n)s left for “%(label)s”."
+
+#, python-format
+msgid "Sie wollten %(n)s, jetzt eingetragen: %(rest)s"
+msgstr "You wanted %(n)s, now entered: %(rest)s"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

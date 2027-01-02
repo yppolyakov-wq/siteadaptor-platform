@@ -10,12 +10,14 @@ I18N-7b: памятку скачивает КЛИЕНТ с витрины, по�
 import io
 
 from django.utils.translation import gettext as _
-from django.utils.translation import ngettext
+from django.utils.translation import ngettext, pgettext
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import mm
 from reportlab.pdfgen import canvas
 
 from apps.core.documents import doc_date, doc_datetime, fonts
+
+from . import ticket_lines
 
 _INK = (0.10, 0.10, 0.12)
 _MUTED = (0.42, 0.42, 0.48)
@@ -102,6 +104,10 @@ def build_memo_pdf(ticket, tenant) -> bytes:
     section(_("Please bring"), event.landing.get("bring") or [])
     if ticket.stay_booking_id and ticket.stay_booking:
         section(_("Accommodation"), [ticket.stay_booking.unit.name])
+
+    if ticket.lines:  # несколько видов в одном заказе
+        rows = [f"{row['quantity']} × {row['label']}" for row in ticket_lines.rows(ticket)]
+        section(pgettext("event tickets", "Karten"), rows)
 
     # Билет.
     y -= 6 * mm

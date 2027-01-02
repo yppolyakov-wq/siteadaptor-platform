@@ -907,8 +907,9 @@ def _notify_owner_event_cancelled(event, summary, tenant) -> None:
 class TransferRefused(Exception):
     """Перенос невозможен (`reason` — машинный код для сообщения кабинета)."""
 
-    def __init__(self, reason: str, available: int = 0):
+    def __init__(self, reason: str, available: int = 0, label: str = ""):
         super().__init__(reason)
+        self.label = label  # вид билета, которому не хватило мест; "" — зал
         self.reason = reason
         self.available = available
 
@@ -984,13 +985,13 @@ def transfer_ticket(ticket, target_id, *, actor=None) -> dict:
         price_diff = 0
         sold_by_tier = target.tier_sold_map() if target.tier_list else {}
         for line in ticket_lines.rows(locked):
-            tier = next((t for t in target.tier_list if t["label"] == line["label"]), None)
+            tier = ticket_lines.kind(target, line["label"])
             if tier is None and (target.tier_list or locked.lines):
                 raise TransferRefused("tier")  # вида билета у цели нет — учёт тиров разъехался бы
             if tier and tier.get("capacity"):
                 free = tier["capacity"] - sold_by_tier.get(tier["label"], 0)
                 if line["quantity"] > free:
-                    raise TransferRefused("full", available=max(free, 0))
+                    raise TransferRefused("full", available=max(free, 0), label=tier["label"])
             new_price = tier["price_cents"] if tier else target.price_cents
             price_diff += (new_price - line["price_cents"]) * line["quantity"]
         locked.event = target
