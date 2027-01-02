@@ -117,3 +117,15 @@ def test_saving_a_table_refreshes_the_cached_site(
     with django_capture_on_commit_callbacks(execute=True):
         _send(sofa, ecke_present="1", bio="<p>Neu</p>")
     assert len(seen) == 1
+
+
+def test_switching_a_table_off_refreshes_the_cached_site(
+    sofa, monkeypatch, django_capture_on_commit_callbacks
+):
+    """Выключенный уголок уходит с главной сразу — не только мастер (`test_fb34_50_team.py`)."""
+    seen = []
+    monkeypatch.setattr("apps.booking.views._bump_storefront", lambda request: seen.append(1))
+    with django_capture_on_commit_callbacks(execute=True):
+        vr.dispatch(_req("post", {"resource": str(sofa.pk)}), "toggle")
+    sofa.refresh_from_db()
+    assert not sofa.is_active and seen

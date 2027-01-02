@@ -2409,11 +2409,11 @@ def _laid_mark(request) -> tuple:
         return ("", "")
 
 
-def _laid_code(request) -> str:
+def _laid_code(request, mark=None) -> str:
     """Код брони, которой уже стала эта форма; отменённая не в счёт."""
     if not _has_token(request):
         return ""
-    code = _laid_mark(request)[0]
+    code = (mark or _laid_mark(request))[0]
     live = Booking.objects.filter(reference_code=code).exclude(status="cancelled")
     return code if code and live.exists() else ""
 
@@ -2423,10 +2423,11 @@ def _already_booked(request, embed):
     говорим, дошла ли правка. Бронь с тех пор отменили — форму принимаем снова."""
     if not _has_token(request):
         return None
-    code = _laid_code(request)
+    mark = _laid_mark(request)
+    code = _laid_code(request, mark)
     if not code:
         return None
-    if _laid_mark(request)[1] != _laid_print(request):
+    if mark[1] != _laid_print(request):
         messages.warning(
             request,
             _(
@@ -2440,24 +2441,25 @@ def _already_booked(request, embed):
 def _once(request, embed, back, attempt, laid=False):
     """Одна форма — одна бронь: автоподбор на двойное нажатие отдал бы второй стол. Ключ —
     токен показа и сами данные: поправленная форма (другое время, имя, уголок) — новая бронь.
-    `laid` — накрытый стол или уголок: метка брони ставится вместе с ключом, отменённая бронь форму
-    не держит."""
+    Отменённая бронь форму не держит. `laid` — накрытый стол или уголок: метка брони ставится сразу
+    после записи, до ответа Stripe."""
 
     def first(settle):
-        def told(code):
-            settle(code)
-            if laid:
-                _keep_laid(request, code)
-
-        request.on_booked = told
+        request.on_booked = settle
+        if laid:
+            request.on_created = lambda code: _keep_laid(request, code)
         try:
             return attempt()
         finally:
             if getattr(request, "booked_code", ""):
-                told(request.booked_code)
+                settle(request.booked_code)
 
     def repeat(code):
-        if laid and Booking.objects.filter(reference_code=code, status="cancelled").exists():
+        # накрытый стол: в ключе нет тарелок и пожеланий — скажем, если их правка не дошла
+        if laid and (booked := _already_booked(request, embed)):
+            return booked
+        live = Booking.objects.filter(reference_code=code).exclude(status="cancelled")
+        if not live.exists():  # отменена или снята: «Vielen Dank» было бы ложью
             return None
         return _embed_redirect("storefront-termin-ok", embed, request=request, code=code)
 
@@ -2657,6 +2659,7 @@ def _termin_book_core(request, candidates, *, back, cancel_url, embed, note=None
         return back()
 
     request.booked_code = booking.reference_code  # `_once`: повтор ведёт к этой брони
+    getattr(request, "on_created", str)(booking.reference_code)
     if not no_show.forced:  # обязательный депозит ещё может снять бронь — код позже, с исходом
         getattr(request, "on_booked", str)(booking.reference_code)
     if callable(cancel_url):
@@ -2706,7 +2709,9 @@ def _termin_book_core(request, candidates, *, back, cancel_url, embed, note=None
             cancel_url=cancel_url,
         )
         if forced == "back":
-            request.booked_code = ""  # бронь снята: повтор формы — новая попытка, а не она
+            booking.refresh_from_db()
+            if booking.status == "cancelled":  # повтор формы — новая попытка, а не она
+                request.booked_code = ""
             return back()
         after_deal()
         if forced is not None:
