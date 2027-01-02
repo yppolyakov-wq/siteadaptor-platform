@@ -3,7 +3,7 @@
 пока прежний стол не вернулся, черновик не пишем. Сбой сети или лимит — фраза, стол на экране цел.{% endcomment %}<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
 (function () {
   var form = document.getElementById("fr-form"), live = document.querySelector("[data-fr-live]"), fail = document.querySelector("[data-fr-fail]"), lost = document.querySelector("[data-fr-lost]");
-  var KEY = "fr-tisch", ENTRY = ["gaeste", "tag", "slot", "teller"], sending = 0, ready = true, running = null, queue = [], old = null;
+  var KEY = "fr-tisch", ENTRY = ["gaeste", "tag", "slot", "teller"], SENT = ["start", "end", "party_size", "gesehen", "kaution"], sending = 0, ready = true, running = null, queue = [], last = null, old = null;
   if (!form || !window.fetch || !window.FormData || !window.URLSearchParams) return;
   function pairs() {
     return Array.from(new FormData(form)).filter(function (p) { return typeof p[1] === "string" && ["csrfmiddlewaretoken", "website", "box", "setze"].indexOf(p[0]) < 0; });
@@ -18,19 +18,41 @@
     var b = form.querySelector("[data-buybar]");
     document.documentElement.style.setProperty("--sf-buybar-h", (b ? b.offsetHeight : 0) + "px");
   }
+  function key(f) { return f.id || f.name + "=" + f.value; } // у галок услуг и рассылки своего id нет
   function typed() { // видимые поля: что в них сейчас
     var out = {};
-    [].forEach.call(form.elements, function (f) { if (f.id && f.name && f.type !== "hidden") out[f.id] = [f.name, /^(radio|checkbox)$/.test(f.type) ? f.checked : f.value]; });
+    [].forEach.call(form.elements, function (f) { if (f.name && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName) && f.type !== "hidden" && f.name !== "website") out[key(f)] = { name: f.name, value: f.value, box: /^(radio|checkbox)$/.test(f.type), on: f.checked }; });
     return out;
   }
-  function carry(before, now) { // вписанное, пока шёл ответ, — в новую область
+  function one(name) { var f = form.querySelector('[name="' + name + '"]'); return f ? f.value : ""; }
+  function swaps() { // замены открытой тарелки: чья она, что на ней и что отмечено
+    var n = one("anders");
+    return { of: n && n + ":" + one("t" + n), list: pairs().filter(function (p) { return p[0] === "anders" || p[0].indexOf("mod-") === 0; }) };
+  }
+  function carry(before, now, same) { // вписанное, пока шёл ответ, — в новую область
+    var fresh = [].slice.call(form.elements);
     Object.keys(now).forEach(function (id) {
-      if (!before[id] || before[id][1] === now[id][1]) return;
-      var f = document.getElementById(id) || form.querySelector('input[type=hidden][name="' + now[id][0] + '"]'), v = now[id][1];
-      if (typeof v === "boolean") { if (f && f.type !== "hidden") f.checked = v; return; }
-      if (!f) { f = document.createElement("input"); f.type = "hidden"; f.name = now[id][0]; form.appendChild(f); }
-      f.value = v;
+      var n = now[id], was = before[id];
+      if (!was || (n.box ? was.on === n.on : was.value === n.value)) return;
+      if (n.name.indexOf("mod-") === 0 && !same) return; // открыта уже другая тарелка: эти замены ушли своим запросом
+      var f = fresh.filter(function (x) { return x.name && x.type !== "hidden" && key(x) === id; })[0];
+      if (f) { if (n.box) f.checked = n.on; else f.value = n.value; return; }
+      var twin = fresh.filter(function (x) { return x.type === "hidden" && x.name === n.name && (!n.box || x.value === n.value); })[0];
+      if (n.box && !n.on) { if (twin) twin.remove(); return; } // снятое согласие остаётся снятым
+      if (!twin) { twin = document.createElement("input"); twin.type = "hidden"; twin.name = n.name; form.appendChild(twin); }
+      twin.value = n.value;
     });
+  }
+  function spot() { // гость пишет в поле: вернуть его туда же после замены
+    var a = document.activeElement;
+    if (!a || !a.id || !form.contains(a) || !/^(INPUT|TEXTAREA)$/.test(a.tagName)) return null;
+    try { return [a.id, a.selectionStart, a.selectionEnd]; } catch (e) { return [a.id]; }
+  }
+  function back(to) {
+    var f = to && document.getElementById(to[0]);
+    if (!f) return;
+    f.focus({ preventScroll: true });
+    try { if (to[1] != null) f.setSelectionRange(to[1], to[2]); } catch (e) { /* у почты и даты выделения нет */ }
   }
   function post(list, done, trouble) {
     var body = new URLSearchParams(), before = typed(), note = trouble || fail;
@@ -42,22 +64,28 @@
     fail.hidden = lost.hidden = true;
     form.setAttribute("aria-busy", "true");
     fetch(form.action, { method: "POST", body: body, credentials: "same-origin", signal: stop ? stop.signal : undefined }).then(function (r) {
+      if (r.status === 429) return r.text().then(function (why) { var e = new Error("429"); e.say = why; throw e; });
       if (!r.ok || r.redirected) throw new Error(r.status);
       return r.text();
     }).then(function (html) {
       if (html.indexOf("data-fr-h1") < 0) throw new Error("box"); // не наша область
-      var open = form.querySelector("[data-fr-change]"), was = open && open.open, now = typed();
+      var open = form.querySelector("[data-fr-change]"), was = open && open.open, now = typed(), at = spot(), dish = swaps().of;
       form.innerHTML = html;
-      carry(before, now);
+      carry(before, now, dish === swaps().of);
+      back(at);
       open = form.querySelector("[data-fr-change]");
       if (open && was) open.open = true;
       if (eye) { eye.disconnect(); var b = form.querySelector("[data-buybar]"); if (b) eye.observe(b); }
       setTimeout(bar, 60);
       ready = true;
       keep();
-      done();
+      try { done(); } catch (e) { if (window.console) console.error(e); } // стол уже на экране
       next();
-    }).catch(function () {
+    }).catch(function (e) {
+      if (window.console) console.error("fr-tisch", e);
+      var text = note.querySelector("p") || note;
+      if (!text.hasAttribute("data-text")) text.setAttribute("data-text", text.textContent);
+      text.textContent = e.say || text.getAttribute("data-text");
       queue = []; // то, что стояло следом, опиралось на несостоявшийся ответ
       running = null;
       note.hidden = false;
@@ -66,9 +94,10 @@
   }
   function next() { running = queue.shift() || null; if (running) running.go(); }
   function run(name, go) { // одно за другим; двойное нажатие на ту же кнопку — одно
-    var now = Date.now(), tail = queue[queue.length - 1] || running;
-    if (tail && tail.name === name && now - tail.at < 600) return;
-    queue.push({ name: name, at: now, go: go });
+    var now = Date.now();
+    if (last && last.name === name && now - last.at < 600 && !/^(@|mods)/.test(name)) return; // ответ мог прийти раньше второго нажатия
+    last = { name: name, at: now };
+    queue.push({ go: go });
     if (!running) next();
   }
   function tell(h1Read) { // что легло, поправки, открытая тарелка, сумма; заголовок под фокусом прочтут и так
@@ -99,10 +128,18 @@
       if (u.searchParams.get("next") === was) { u.searchParams.set("next", now); a.href = u.pathname + u.search; }
     });
   }
+  function wait(by, sent) { // не молчать: бронь не ушла или ещё уходит
+    var old = form.querySelector("[data-fr-moment]"), p = old || document.createElement("p");
+    p.className = "fr-say"; p.setAttribute("data-fr-moment", "");
+    live.textContent = p.textContent = live.getAttribute(sent ? "data-sent" : "data-moment");
+    if (by && !old) by.insertAdjacentElement("afterend", p);
+  }
   function press(by, value, at, was) {
-    var seat = form.querySelector("[name=platz]").value, name = value || (at ? "@" + at : "mods");
+    var seat = form.querySelector("[name=platz]").value, name = value || (at ? "@" + at : "mods"), mine = swaps();
     run(name, function () {
       var list = pairs();
+      if (mine.of && mine.of.split(":")[1] === one("t" + mine.of.split(":")[0])) // замены — той тарелки, у которой их отметили
+        list = list.filter(function (p) { return p[0] !== "anders" && p[0].indexOf("mod-") !== 0; }).concat(mine.list);
       if (/^(teller|leer):/.test(value)) list = list.filter(function (p) { return p[0] !== "platz"; }).concat([["platz", seat]]); // тарелка — та, что стояла на кнопке
       post(list.concat([["setze", value]]), function () {
         var h1 = form.querySelector("[data-fr-h1]"), what = form.querySelector("#fr-what");
@@ -116,7 +153,7 @@
   form.addEventListener("submit", function (e) {
     var by = e.submitter;
     if (!by || by.name !== "setze") { // бронь — обычная отправка; двойное нажатие — одна
-      if (running || !ready || sending && Date.now() - sending < 15000) { e.preventDefault(); if (!ready && !running) run("restore", restore); return; }
+      if (running || !ready || sending && Date.now() - sending < 15000) { e.preventDefault(); wait(by, sending && !running); if (!ready && !running) run("restore", restore); return; }
       sending = Date.now();
       keep();
       return;
@@ -135,13 +172,20 @@
     else keep();
   });
   form.addEventListener("input", keep);
-  lost.querySelector("button").addEventListener("click", function () { run("restore", restore); });
-  window.addEventListener("pageshow", function () { sending = 0; });
+  lost.querySelector("[data-fr-again]").addEventListener("click", function () { run("restore", restore); });
+  lost.querySelector("[data-fr-new]").addEventListener("click", function () { // прежний стол не грузится: начать с того, что на экране
+    queue = []; ready = true; lost.hidden = true;
+    try { sessionStorage.removeItem(KEY); } catch (e) { /* хранилища нет */ }
+    keep(); clean(); land(form.querySelector("[data-fr-h1]"));
+  });
+  window.addEventListener("pageshow", function (e) { sending = 0; if (e.persisted) location.reload(); }); // «Назад» из памяти браузера: стол мог уйти вперёд
   old = form.hasAttribute("data-fresh") && saved();
   if (old) { // вернулись (язык, меню, «Назад»): стол прежний, названное в адресе — сильнее
     var asked = new URLSearchParams(location.search), named = ENTRY.slice(0, 3).filter(function (k) { return asked.has(k); });
-    old = old.filter(function (p) { return named.indexOf(p[0]) < 0 && !(asked.has("tag") && p[0] === "slot") && !(asked.has("teller") && p[0] === "schritt"); });
-    named.forEach(function (k) { old.push([k, asked.get(k)]); });
+    old = old.filter(function (p) { return named.indexOf(p[0]) < 0 && !(asked.has("tag") && p[0] === "slot") && !(asked.has("teller") && p[0] === "schritt") && !(named.length && SENT.indexOf(p[0]) >= 0); });
+    var via = pairs().filter(function (p) { return p[0] === "ch" || p[0] === "cl"; }); // откуда пришёл в этот раз
+    if (via.length) old = old.filter(function (p) { return p[0] !== "ch" && p[0] !== "cl"; }).concat(via);
+    named.forEach(function (k) { old.push([k, asked.getAll(k).filter(Boolean).pop() || ""]); }); // форма главной шлёт `slot` дважды: пустой и выбранный
     old.push(["setze", asked.get("teller") ? "dazu:" + asked.get("teller") : ""]);
     ready = false;
     run("restore", restore);

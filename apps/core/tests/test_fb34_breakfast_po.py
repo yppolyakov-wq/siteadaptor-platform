@@ -76,7 +76,7 @@ MSGIDS = (
     "gibt es nicht mehr",
     "eine Auswahl gibt es nicht mehr",
     "Einen Moment bitte: Warten Sie eine Minute und laden Sie die Seite neu.",
-    "Ihr Tisch ist schon reserviert, die Änderung ist nicht angekommen. Bitte rufen Sie uns an.",
+    "Ihre Reservierung ist schon abgeschickt, die Änderung ist nicht angekommen. Bitte rufen Sie uns an.",
     "Die Anzahlung für diese Zeit hat sich geändert. Bitte prüfen Sie sie noch einmal.",
     "Frühstückstisch",
     "Der Gast deckt den Tisch: Himmelblau, Weiß und Orange.",
@@ -91,8 +91,10 @@ MSGIDS = (
     "Wie viele kommen genau? Bitte wählen Sie die Zahl.",
     "Bitte tragen Sie erst einen Tag ein.",
     "Alle Teller sind schon gedeckt. Wählen Sie den Teller, den Sie tauschen möchten.",
-    "Ihr Tisch ist schon reserviert.",
+    "Diese Reservierung haben Sie schon abgeschickt.",
     "Zur Reservierung",
+    "Der Tisch wird noch aktualisiert. Bitte tippen Sie gleich noch einmal.",
+    "Neu anfangen",
 )
 
 

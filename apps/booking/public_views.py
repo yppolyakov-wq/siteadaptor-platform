@@ -1919,7 +1919,7 @@ def _already_booked(request, embed):
         messages.warning(
             request,
             _(
-                "Ihr Tisch ist schon reserviert, die Änderung ist nicht angekommen. "
+                "Ihre Reservierung ist schon abgeschickt, die Änderung ist nicht angekommen. "
                 "Bitte rufen Sie uns an."
             ),
         )

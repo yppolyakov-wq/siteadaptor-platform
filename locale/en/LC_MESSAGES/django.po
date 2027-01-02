@@ -42853,8 +42853,8 @@ msgid "Einen Moment bitte: Warten Sie eine Minute und laden Sie die Seite neu."
 msgstr "One moment please: wait a minute and reload the page."
 
 #: apps/booking/public_views.py
-msgid "Ihr Tisch ist schon reserviert, die Änderung ist nicht angekommen. Bitte rufen Sie uns an."
-msgstr "Your table is already reserved, but the change did not reach us. Please call us."
+msgid "Ihre Reservierung ist schon abgeschickt, die Änderung ist nicht angekommen. Bitte rufen Sie uns an."
+msgstr "Your reservation has already been sent, but the change did not reach us. Please call us."
 
 #: apps/booking/public_views.py
 msgid "Die Anzahlung für diese Zeit hat sich geändert. Bitte prüfen Sie sie noch einmal."
@@ -42920,12 +42920,49 @@ msgid "Alle Teller sind schon gedeckt. Wählen Sie den Teller, den Sie tauschen 
 msgstr "All plates are already set. Choose the plate you want to swap."
 
 #: templates/storefront/fruehstueck/_tisch_box.html
-msgid "Ihr Tisch ist schon reserviert."
-msgstr "Your table is already reserved."
+msgid "Diese Reservierung haben Sie schon abgeschickt."
+msgstr "You have already sent this reservation."
 
 #: templates/storefront/fruehstueck/_tisch_box.html
 msgid "Zur Reservierung"
 msgstr "Go to the reservation"
+
+#: templates/storefront/fruehstueck/tisch.html
+msgid "Der Tisch wird noch aktualisiert. Bitte tippen Sie gleich noch einmal."
+msgstr "The table is still updating. Please tap again in a moment."
+
+#: templates/storefront/fruehstueck/tisch.html
+msgid "Neu anfangen"
+msgstr "Start over"
+
+#. FB-34 «Wohnzimmer» — граница строк (в интерфейс не выводится)
+msgid "fb33-stack-anchor-fb34e"
+msgstr "fb33-stack-anchor-fb34e"
+
+#: apps/tenants/sitetemplates.py
+msgid "Wohnzimmer"
+msgstr "Living room"
+
+#: apps/tenants/sitetemplates.py
+msgid "Der Gast sucht sich eine Ecke aus: Leinen, Weiß und Olive."
+msgstr "Guests choose their corner: linen, white and olive."
+
+#: apps/tenants/sitetemplates.py
+msgid "Ecke aussuchen → heute frei → Karte → Abende → Haus"
+msgstr "Choose a corner → free today → menu → evenings → the house"
+
+#: templates/booking/resource_page.html
+msgid "Wofür sich der Platz eignet und wofür nicht. Beschreibung und Foto zeigt das Design „Wohnzimmer“."
+msgstr "What the spot is good for and what not. The “Living room” design shows the description and photo."
+
+#: apps/booking/views_resources.py
+#, python-format
+msgid "Bitte kürzen Sie die Beschreibung: höchstens %(n)s Zeichen."
+msgstr "Please shorten the description: at most %(n)s characters."
+
+#: apps/booking/views_resources.py
+msgid "Das Foto wurde nicht gespeichert: Bitte ein Bild (JPG, PNG, WebP) hochladen."
+msgstr "The photo was not saved: please upload an image (JPG, PNG, WebP)."
 
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"

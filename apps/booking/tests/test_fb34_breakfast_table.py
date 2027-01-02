@@ -691,7 +691,29 @@ def test_own_table_is_not_shown_as_taken_after_booking(food):
     _send(tenant)
     html = _step(tenant, "")
     code = Booking.objects.get().reference_code
-    assert "Ihr Tisch ist schon reserviert." in html and f"/t/{code}/" in html
+    assert "Diese Reservierung haben Sie schon abgeschickt." in html and f"/t/{code}/" in html
     assert "kein Tisch mehr frei" not in html
     Booking.objects.update(status="cancelled")
-    assert "schon reserviert" not in _step(tenant, "")
+    assert "schon abgeschickt" not in _step(tenant, "")
+
+
+def test_script_keeps_what_the_second_review_found():
+    """Скрипт серверные тесты не исполняют; держим места, где гость терял выбор молча (проверено в
+    браузере 1440/390): время с главной, замена чужой тарелки, снятое согласие, молчащая бронь."""
+    html = render_to_string("storefront/fruehstueck/_tisch_script.html")
+    assert "asked.getAll(k).filter(Boolean).pop()" in html  # `slot` приходит дважды
+    assert 'SENT = ["start", "end", "party_size", "gesehen", "kaution"]' in html
+    assert "if (twin) twin.remove()" in html  # снятая галка рассылки остаётся снятой
+    assert "mine = swaps()" in html and "!same) return" in html
+    assert "wait(by, sending && !running)" in html
+    assert "data-fr-new" in html
+
+
+def test_half_finished_booking_is_not_called_reserved(food):
+    """Заявка большой компании ещё не бронь: «schon abgeschickt», а не «reserviert»."""
+    tenant = _cafe()
+    _table()
+    _send(tenant)
+    Booking.objects.update(status="pending", is_large_party=True)
+    html = _step(tenant, "")
+    assert "schon abgeschickt" in html and "schon reserviert" not in html
