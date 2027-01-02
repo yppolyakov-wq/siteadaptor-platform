@@ -43469,6 +43469,10 @@ msgstr "kupon hariç"
 msgid "Die Genres wurden inzwischen geändert. Bitte prüfen Sie die Liste und speichern Sie noch einmal."
 msgstr "Türler bu arada değiştirildi. Lütfen listeyi kontrol edip yeniden kaydedin."
 
+#, python-format
+msgid "Die Kartenart „%(name)s“ steht zweimal da. Bitte geben Sie jeder Art einen eigenen Namen."
+msgstr "“%(name)s” bilet türü iki kez yazılmış. Lütfen her türe ayrı bir ad verin."
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

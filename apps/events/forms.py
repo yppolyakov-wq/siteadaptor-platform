@@ -254,6 +254,19 @@ class EventForm(OverlayI18nFormMixin, forms.ModelForm):
             self.save_m2m()  # R5/R3: accommodation_units + teachers (M2M)
         return event
 
+    def clean_tiers_text(self):
+        """FB-34.70.21: имя вида — его ключ (места, цена, строка билета); два одинаковых не различить."""
+        text = self.cleaned_data.get("tiers_text") or ""
+        labels = [t["label"] for t in details_mod.normalize_tiers(text.splitlines())]
+        if twice := next((n for n in labels if labels.count(n) > 1), ""):
+            raise forms.ValidationError(
+                _(
+                    "Die Kartenart „%(name)s“ steht zweimal da. Bitte geben Sie jeder Art einen eigenen Namen."
+                )
+                % {"name": twice}
+            )
+        return text
+
     def clean_cancellation(self):
         # R12: пусто → дефолт модели (flexible), чтобы поле было необязательным.
         return self.cleaned_data.get("cancellation") or Event.CANCEL_FLEXIBLE

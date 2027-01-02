@@ -232,8 +232,60 @@ def test_nobody_multiplies_the_ticket_price_again():
             continue
         text = path.read_text()
         for hit in re.finditer(
-            r"(?:ticket|locked)\.price_cents\b|price_cents \* self\.quantity", text
+            r"\b(?:ticket|locked)\.price_cents\b|price_cents \* self\.quantity", text
         ):
-            if path.parts[1] in ("events", "finance", "core"):
+            if path.parts[1] != "support":  # там `ticket` — обращение в поддержку
                 found.append(f"{path}:{text.count(chr(10), 0, hit.start()) + 1}")
     assert not found, found
+
+
+def test_same_named_kinds_cost_what_the_page_says():
+    """«K» до прошедшей даты и «K» потом: продаётся второй, по его цене — и на странице, и в записи."""
+    from apps.events.public_views import _kind_rows
+
+    past = {"label": "K", "price_cents": 900, "until": "2020-01-01"}
+    event = _event(tiers=[past, {"label": "K", "price_cents": 1200}, TIERS[0]])
+    assert [(r["label"], r["price_cents"]) for r in _kind_rows(event)] == [
+        ("K", 1200),
+        ("Erwachsene", 1800),
+    ]
+    assert event.price_for_tier("K") == 1200
+    assert _book(event, [("K", 1), ("Erwachsene", 1)]).total_cents == 3000
+    assert _book(event, [("K", 2)]).total_cents == 2400
+
+
+def test_event_form_refuses_two_kinds_with_one_name():
+    from apps.events.forms import EventForm
+
+    form = EventForm(data={"tiers_text": "K | 18 | 0\nK | 12 | 0"})
+    assert "tiers_text" in form.errors and "K" in str(form.errors["tiers_text"])
+    assert "tiers_text" not in EventForm(data={"tiers_text": "K | 18 | 0\nL | 12 | 0"}).errors
+
+
+@pytest.mark.django_db(transaction=True)
+def test_parallel_orders_never_oversell_a_kind():
+    """Места вида считаем под блокировкой события: без неё пять покупателей взяли бы больше."""
+    import threading
+
+    from django.db import connections
+
+    event = _event(capacity=9)
+    gate, sold_out = threading.Barrier(8), []
+
+    def buy():
+        try:
+            gate.wait(20)
+            _book(event, [("Erwachsene", 1), ("Kinder", 1)])
+        except services.SoldOut:
+            sold_out.append(1)
+        finally:
+            connections.close_all()
+
+    threads = [threading.Thread(target=buy) for _ in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(60)
+    fresh = Event.objects.get(pk=event.pk)
+    assert fresh.tier_sold_map() == {"Erwachsene": 4, "Kinder": 4}  # пятому не хватает места в зале
+    assert fresh.seats_sold == 8 and len(sold_out) == 4

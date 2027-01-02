@@ -225,14 +225,11 @@ def book_ticket(
     # Цена из выбранного тира (Frühbucher/Standard…), иначе единая цена события.
     from .details import tier_open
 
-    by_label = {
-        t["label"]: t for t in reversed(event.tier_list)
-    }  # одноимённые — первый, как раньше
-    matched_tier = by_label.get(tier_label) if lines is None else None
+    matched_tier = ticket_lines.kind(event, tier_label) if lines is None else None
     asked = (
         [(matched_tier, quantity)]
         if lines is None
-        else [(by_label[line["label"]], line["quantity"]) for line in lines]
+        else [(ticket_lines.kind(event, line["label"]), line["quantity"]) for line in lines]
     )
     for tier, _n in asked:
         if tier is not None and not tier_open(tier):

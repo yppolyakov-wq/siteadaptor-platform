@@ -249,6 +249,7 @@ SOURCE_SCANNERS = (
     "apps/aggregator/tests/test_stock_sync.py::test_every_mass_stock_update_sits_next_to_ledger_movement",
     "apps/aggregator/tests/test_stock_sync.py::test_every_promotion_limit_update_touches_listing",
     "apps/aggregator/tests/test_theme_portal.py::test_portal_scope_single_entry",
+    "apps/events/tests/test_fb34_70_21_ticket_lines.py::test_nobody_multiplies_the_ticket_price_again",
     "apps/ai/tests/test_registered_at_startup.py::test_every_ai_task_module_is_imported_at_startup",
     "apps/billing/tests/test_25a_stripe_event_dict.py::test_construct_event_result_is_never_read",
     "apps/billing/tests/test_fb33_s34c1_terms.py::test_only_featured_terms_writes_the_term",

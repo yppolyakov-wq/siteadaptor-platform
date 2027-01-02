@@ -51,6 +51,15 @@ def sold(tickets) -> dict:
     return found
 
 
+def kind(event, label) -> dict | None:
+    """Вид билета по имени. Одноимённых два («K» до даты и «K» потом) — тот, что ещё продаётся,
+    иначе первый: и страница, и запись берут один и тот же, показано = списано."""
+    from .details import tier_open
+
+    same = [tier for tier in event.tier_list if tier["label"] == label]
+    return next((tier for tier in same if tier_open(tier)), same[0] if same else None)
+
+
 def wanted(event, kinds) -> list[dict]:
     """Запрос «вид → число» → строки снимка в порядке видов события. Один вид дважды — одна строка;
     неизвестный вид, отрицательное число и пустой заказ — ValueError, а не догадка."""
@@ -59,17 +68,17 @@ def wanted(event, kinds) -> list[dict]:
         if number < 0:
             raise ValueError("negative number of tickets")
         counts[label] = counts.get(label, 0) + number
-    known = {tier["label"] for tier in event.tier_list}
+    known = dict.fromkeys(tier["label"] for tier in event.tier_list)
     if unknown := [label for label, number in counts.items() if number and label not in known]:
         raise ValueError(f"unknown ticket kind: {unknown[0]!r}")
     lines = [
         {
-            "label": tier["label"],
-            "price_cents": int(tier["price_cents"]),
+            "label": label,
+            "price_cents": int(kind(event, label)["price_cents"]),
             "quantity": number,
         }
-        for tier in event.tier_list
-        if (number := counts.pop(tier["label"], 0))  # pop: одноимённый вид второй раз не считаем
+        for label in known
+        if (number := counts.get(label))
     ]
     if not lines:
         raise ValueError("no tickets chosen")

@@ -532,9 +532,10 @@ class Event(I18nMixin, TimestampedModel, OwnStructureMixin):
     def price_for_tier(self, label):
         """Цена выбранного тира (центы); без тиров / без совпадения → price_cents."""
         if label:
-            for t in self.tier_list:
-                if t["label"] == label:
-                    return t["price_cents"]
+            from . import ticket_lines
+
+            if tier := ticket_lines.kind(self, label):
+                return tier["price_cents"]
         return self.price_cents
 
     def _ticket_prices(self) -> list[int]:

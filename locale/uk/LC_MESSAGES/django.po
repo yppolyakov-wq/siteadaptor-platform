@@ -43757,6 +43757,10 @@ msgstr "без сертифіката"
 msgid "Die Genres wurden inzwischen geändert. Bitte prüfen Sie die Liste und speichern Sie noch einmal."
 msgstr "Жанри тим часом змінили. Перевірте список і збережіть ще раз."
 
+#, python-format
+msgid "Die Kartenart „%(name)s“ steht zweimal da. Bitte geben Sie jeder Art einen eigenen Namen."
+msgstr "Вид квитка «%(name)s» вказано двічі. Дайте кожному виду свою назву."
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

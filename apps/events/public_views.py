@@ -95,7 +95,14 @@ def _schedule_month(request, cfg):
 def _kind_rows(event, kept=None) -> list[dict]:
     """FB-34.70.21: виды билета со счётчиком у каждого. Один продаваемый вид — прежняя форма ([]).
     Введённое до отказа возвращается; первый заход — один билет первого вида."""
-    rows = event.tiers_display
+    from . import ticket_lines
+
+    rows, seen = [], set()
+    for row in event.tiers_display:  # одноимённые виды (старые события) — одной строкой
+        tier = ticket_lines.kind(event, row["label"])
+        if row["label"] not in seen and all(row[key] == tier[key] for key in tier):
+            seen.add(row["label"])
+            rows.append(row)
     if sum(1 for row in rows if not row["sold_out"]) < 2:
         return []
     house = event.seats_left

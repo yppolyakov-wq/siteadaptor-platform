@@ -146,20 +146,30 @@ def _templates_with(pattern):
     found = {}
     for tpl in pathlib.Path("templates/storefront").rglob("*.html"):
         for m in re.finditer(pattern, tpl.read_text()):
-            found.setdefault(m.group(1), set()).add(tpl.name)
+            found.setdefault(m.group(1), set()).add(
+                tpl.relative_to("templates/storefront").as_posix()
+            )
         # FB-27 R7: каталог выводит блоки тегом `category_blocks` (своя схема категории
         # заменяет блоки каталога) — для замка это тот же хост «catalog».
         if 'part="before"' in pattern and re.search(
             r'category_blocks\s+category_block_host\s+part="before"', tpl.read_text()
         ):
-            found.setdefault("catalog", set()).add(tpl.name)
-            found.setdefault("category", set()).add(tpl.name)  # FB-30.16 R5: «Alle Kategorien»
+            found.setdefault("catalog", set()).add(
+                tpl.relative_to("templates/storefront").as_posix()
+            )
+            found.setdefault("category", set()).add(
+                tpl.relative_to("templates/storefront").as_posix()
+            )  # FB-30.16 R5: «Alle Kategorien»
         # FB-31 P3 R6: страницы акций — тегом `promo_blocks` (обзор, группы)
         if 'part="before"' in pattern and re.search(
             r'promo_blocks\s+promo_group_key\s+part="before"', tpl.read_text()
         ):
-            found.setdefault("promos", set()).add(tpl.name)
-            found.setdefault("promo_group", set()).add(tpl.name)
+            found.setdefault("promos", set()).add(
+                tpl.relative_to("templates/storefront").as_posix()
+            )
+            found.setdefault("promo_group", set()).add(
+                tpl.relative_to("templates/storefront").as_posix()
+            )
     return found
 
 
