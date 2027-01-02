@@ -263,5 +263,5 @@ for schema in Tenant.objects.exclude(schema_name="public").values_list("schema_n
   Правка — `or extras|any_priced` и сверка `rate_options` (`total_eur`).
 - **Осталось, решает владелец:** (1) правило неявок может потребовать задаток уже после отправки при кнопке
   «Tisch reservieren» — на странице только общая фраза без суммы (`booking/public_views.py::_forced_deposit`);
-  (2) повтор акций (`promotions/tasks.py::_next_window`) прибавляет сутки и недели к UTC — тот же сдвиг на час.
+  (2) сделано там же: повтор акций (`promotions/tasks.py::_next_window`) держит местный час; созданные акции не тронуты.
   Вопрос юристу: «Angebot annehmen» на смете (§ 312j Abs. 5 — индивидуальная переписка).

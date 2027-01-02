@@ -11,7 +11,7 @@ helper'ы (expire_due_reservations / roll_due_promotions), работающие 
 
 import copy
 import logging
-from datetime import timedelta
+from datetime import UTC, timedelta
 
 from django.conf import settings
 from django.db import transaction
@@ -184,27 +184,40 @@ def _next_window(starts, ends, recurrence, now, rules=None):
     (Mittagstisch Mo–Fr не появляется в субботу) и закрытые дни бизнеса
     (Betriebsferien). Не нашли за 14 дней или правило — мусор → прежний шаг.
     Недельный повтор дни не пропускает: его день недели задаёт сама дата акции."""
-    delta = timedelta(days=1) if recurrence == Promotion.DAILY else timedelta(weeks=1)
-    new_starts, new_ends = starts + delta, ends + delta
+    step = 1 if recurrence == Promotion.DAILY else 7
+    days = step
     # если beat молчал несколько циклов — перескакиваем к ближайшему будущему
     # окну (ровно один наследник, без «навёрстывания» пачкой)
-    while new_ends <= now:
-        new_starts += delta
-        new_ends += delta
+    while _window_after(starts, ends, days)[1] <= now:
+        days += step
     if recurrence != Promotion.DAILY:
-        return new_starts, new_ends
+        return _window_after(starts, ends, days)
     weekdays = rules.get("weekdays") if isinstance(rules, dict) else None
     if not (isinstance(weekdays, list) and all(isinstance(d, int) for d in weekdays)):
         weekdays = None
     from apps.core import closures
 
-    for _step in range(_MAX_SKIP_DAYS):
-        day = timezone.localtime(new_starts).date()
+    for skip in range(_MAX_SKIP_DAYS):
+        window = _window_after(starts, ends, days + skip)
+        day = timezone.localtime(window[0]).date()
         if (weekdays is None or day.weekday() in weekdays) and not _closed(closures, day):
-            return new_starts, new_ends
-        new_starts += delta
-        new_ends += delta
-    return new_starts - delta * _MAX_SKIP_DAYS, new_ends - delta * _MAX_SKIP_DAYS
+            return window
+    return _window_after(starts, ends, days)
+
+
+def _window_after(starts, ends, days):
+    """Окно через `days` дней в то же МЕСТНОЕ время и той же длины по местным часам: «Happy Hour»
+    17:00 остаётся в 17:00 и после перевода часов (FB-34.70.0; из базы время приходит в UTC)."""
+    zone = timezone.get_default_timezone()
+
+    def wall(dt):
+        return timezone.localtime(dt, zone).replace(tzinfo=None, fold=0)
+
+    def moment(local):
+        return local.replace(tzinfo=zone).astimezone(UTC)
+
+    new_starts = moment(wall(starts) + timedelta(days=days))
+    return new_starts, moment(wall(new_starts) + (wall(ends) - wall(starts)))
 
 
 def _closed(closures, day) -> bool:
