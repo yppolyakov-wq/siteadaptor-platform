@@ -43499,28 +43499,59 @@ msgstr "Наши предложения"
 msgid "Passt zu:"
 msgstr "Подходит к ответу:"
 
-#. FB-34.70.1: фото заявки
+#. FB-34.80.1: фото заявки
 #, python-format
 msgid "%(ok)s von %(total)s Fotos gespeichert. Nicht dabei: %(list)s."
 msgstr "Сохранено фото: %(ok)s из %(total)s. Не вошли: %(list)s."
 
-#. FB-34.70.1: фото заявки
+#. FB-34.80.1: фото заявки
 #, python-format
 msgid "Höchstens %(n)s Fotos sind möglich."
 msgstr "Можно приложить не больше %(n)s фото."
 
-#. FB-34.70.1: фото заявки
+#. FB-34.80.1: фото заявки
 msgid "Das Foto konnte gerade nicht gespeichert werden."
 msgstr "Фото сейчас не удалось сохранить."
 
-#. FB-34.70.1: фото заявки
+#. FB-34.80.1: фото заявки
 msgid "Die fehlenden Fotos können Sie uns nachreichen, wenn wir uns melden."
 msgstr "Недостающие фото можно прислать, когда мы с вами свяжемся."
 
-#. FB-34.70.1: фото заявки
+#. FB-34.80.1: фото заявки
 #, python-format
 msgid "Bitte wählen Sie Ihre Fotos noch einmal aus: höchstens %(n)s, je bis %(mb)s MB."
 msgstr "Выберите фото ещё раз: не больше %(n)s, каждое до %(mb)s МБ."
+
+#. FB-34.80.1: ввод заявки
+#, python-format
+msgid "Zu lang: %(got)s Zeichen, möglich sind %(max)s. Bitte kürzen."
+msgstr "Слишком длинно: %(got)s знаков, можно не больше %(max)s. Сократите, пожалуйста."
+
+#. FB-34.80.1: ввод заявки
+#, python-format
+msgid "„%(value)s“ können wir hier nicht übernehmen. Bitte geben Sie es noch einmal an."
+msgstr "«%(value)s» здесь не подходит. Укажите, пожалуйста, ещё раз."
+
+#. FB-34.80.1: ввод заявки
+#, python-format
+msgid "Bitte prüfen Sie: %(fields)s."
+msgstr "Проверьте, пожалуйста: %(fields)s."
+
+#. FB-34.80.1: ввод заявки
+msgid "Fotos nimmt dieses Formular gerade nicht an."
+msgstr "Эта форма сейчас не принимает фото."
+
+#. FB-34.80.1: ввод заявки
+msgid "Dieses Foto konnten wir nicht verarbeiten."
+msgstr "Это фото не удалось обработать."
+
+#. FB-34.80.1: ввод заявки
+msgid "Ungültiger Wert."
+msgstr "Неверное значение."
+
+#. FB-34.80.1: ввод заявки
+msgid "Ihre Anfrage ist noch nicht gesendet."
+msgstr "Ваша заявка ещё не отправлена."
 
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"

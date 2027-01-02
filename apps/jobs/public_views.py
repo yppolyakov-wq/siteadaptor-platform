@@ -18,6 +18,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.core import signing, validators
 from django.core.cache import cache
+from django.db import connection
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -107,7 +108,7 @@ def _parse_fulfillment(post, tenant) -> str:
     return val if val in ("pickup", "delivery") else ""
 
 
-#: FB-34.70.1: поля формы по порядку показа (фокус — на первом с ошибкой); свои вопросы стоят
+#: FB-34.80.1: поля формы по порядку показа (фокус — на первом с ошибкой); свои вопросы стоят
 #: между адресом и именем
 _BEFORE_QUESTIONS = (
     "title",
@@ -117,38 +118,102 @@ _BEFORE_QUESTIONS = (
     "event_type",
     "site_address",
 )
+_VEHICLE = ("site_plz", "vehicle", "vehicle_plate", "vehicle_hsn", "vehicle_tsn")
 _AFTER_QUESTIONS = ("name", "email", "phone", "photos")
 #: потолок одного возвращаемого значения (отказ отдаёт присланное обратно в HTML)
-_BACK_MAX = 10_000
+_BACK_MAX = {"description": 50_000}
+_BACK_MAX_OTHER = 5_000
 
 
-def _form_back(request, site, gaps, *, photo_error="") -> dict:
+def _form_back(request, site, post, gaps=(), wrong=None) -> dict:
     """Введённое для формы после отказа (`form_back` шаблона): значения, тексты ошибок по полям,
-    поле фокуса. Ничего не хранится: страница — ответ на сам POST."""
-    from apps.core import form_spec
+    поле фокуса. `wrong` — {поле: текст} для непустого, но негодного.
+    Ничего не хранится: страница — ответ на сам POST."""
+    from apps.core import form_answers, form_spec
 
-    keys = [*_BEFORE_QUESTIONS, *(q["id"] for q in form_spec.questions(site, "anfrage"))]
-    keys += _AFTER_QUESTIONS
-    other = ("site_plz", "vehicle", "vehicle_plate", "vehicle_hsn", "vehicle_tsn", "fulfillment")
+    questions = form_spec.questions(site, "anfrage")
+    keys = [*_BEFORE_QUESTIONS, *_VEHICLE, *(q["id"] for q in questions), *_AFTER_QUESTIONS]
     values = {
-        k: (request.POST.get(k) or "").replace("\x00", "")[:_BACK_MAX] for k in (*keys, *other)
+        k: (post.get(k) or "")[: _BACK_MAX.get(k, _BACK_MAX_OTHER)] for k in (*keys, "fulfillment")
     }
-    errors = {}
+    errors = dict(wrong or {})
+    # выбор, которого больше нет в списке, показать нельзя — называем его словами (D1 хранит
+    # такой ответ с пометкой, но только когда заявка уходит)
+    for q in questions:
+        raw = (post.get(q["id"]) or "").strip()
+        if q["type"] == "choice" and raw and raw not in q["options"]:
+            errors[q["id"]] = _wrong_value(raw)
     for key in gaps:
         text = _("Please fill in: %(fields)s.") % {"fields": _gap_labels(site, [key])}
         for field in ("email", "phone") if key == form_spec.CONTACT_MISSING else (key,):
             errors.setdefault(field, text)
-    if photo_error:
-        errors["photos"] = photo_error
+    gone = [k for k in form_answers.dropped(questions, post) if k not in values]
     return {
         "values": values,
         "errors": errors,
+        # ответы на вопросы, удалённые владельцем: едут дальше скрытыми полями
+        "gone": [(k, post.get(k, "")[:_BACK_MAX_OTHER]) for k in gone[: form_answers.STALE_MAX]],
         "focus": next((k for k in keys if k in errors), ""),
         # файлы браузер не возвращает — просим выбрать заново
         "photos_again": bool(request.FILES.getlist("photos")),
         "max_photos": services.MAX_PHOTOS,
         "max_mb": MAX_IMAGE_BYTES // (1024 * 1024),
     }
+
+
+def _wrong_value(raw) -> str:
+    return _("„%(value)s“ können wir hier nicht übernehmen. Bitte geben Sie es noch einmal an.") % {
+        "value": raw[:80]
+    }
+
+
+def _wrong_input(request, site, shown, questions, post) -> dict:
+    """{поле: текст ошибки} — длиннее, чем хранит заявка, или непустое, но не читается (дата,
+    число своего вопроса). Только показанные поля: о скрытом человек ничего не исправит."""
+    from apps.core import form_answers
+
+    asked = ["title", "name"]
+    asked += [k for k in ("email", "phone", "description", "site_address") if shown[k].on]
+    if request.tenant.has_service_area:
+        asked.append("site_plz")
+    if site.get("jobs_vehicle"):
+        asked += ["vehicle", "vehicle_plate", "vehicle_hsn", "vehicle_tsn"]
+    elif request.tenant.business_type == "werkstatt":
+        asked.append("vehicle")
+    wrong = services.too_long(post, asked)
+    for q in questions:
+        raw = post.get(q["id"]) or ""
+        limit = form_answers.too_long(q, raw)
+        if limit:
+            wrong[q["id"]] = services.too_long_text(len(raw.strip()), limit)
+        elif q["type"] in ("number", "date") and raw.strip():
+            if not form_answers.collect([q], post):
+                wrong[q["id"]] = _wrong_value(raw.strip())
+    return wrong
+
+
+def _unread_event_answers(post, shown, found) -> dict:
+    """AF-1: нечитаемая дата или число гостей и вид вне списка заявку не отклоняют. FB-34.80.1:
+    но и не пропадают — присланное лежит в ответах заявки словами клиента."""
+    out = {}
+    for key, _legacy in _EVENT_KEYS:
+        raw = (post.get(key) or "").strip()
+        if shown[key].on and raw and not found[key]:
+            out[key] = {"label": shown[key].label, "value": raw[:100], "type": "text"}
+    return out
+
+
+def _field_labels(site, keys) -> str:
+    """Подписи любых полей формы, в том числе места и машины."""
+    own = {
+        "site_plz": _("Postal code"),
+        "vehicle": _("Vehicle / licence plate (optional)"),
+        "vehicle_plate": _("Licence plate"),
+        "vehicle_hsn": "HSN",
+        "vehicle_tsn": "TSN",
+    }
+    rest = _gap_labels(site, [k for k in keys if k not in own])
+    return ", ".join([*([rest] if rest else []), *(own[k] for k in keys if k in own)])
 
 
 def _gap_labels(site, gaps) -> str:
@@ -189,7 +254,7 @@ def _anfrage_page(request, site, *, back=None, status=200):
             "details": back["values"]["description"]
             if back
             else (request.GET.get("details") or "")[:2000],
-            "form_back": back,  # FB-34.70.1: введённое и ошибки после отказа
+            "form_back": back,  # FB-34.80.1: введённое и ошибки после отказа
             "anfrage_cfg": site.get("anfrage") or {},  # AF-1: событийные поля
             # SH-24: выбор «привезти / заберу сам» — только у бизнеса с доставкой.
             "delivery_enabled": getattr(request.tenant, "delivery_enabled", False),
@@ -215,47 +280,67 @@ def anfrage(request):
     site = siteconfig.normalize(request.tenant.site_config)
     if request.method == "POST":
         if request.POST.get("website"):  # honeypot
+            # автозаполнение браузера тоже попадает сюда — след без значений
+            logger.info("anfrage: honeypot (schema %s)", connection.schema_name)
             return redirect("storefront-anfrage")
+        post = services.clean_post(request.POST)
         if ratelimit.hit("anfrage", ratelimit.client_ip(request), limit=RL_LIMIT, window=RL_WINDOW):
             messages.error(
                 request, _("Zu viele Anfragen. Bitte versuchen Sie es später noch einmal.")
             )
-            return _anfrage_page(request, site, back=_form_back(request, site, ()), status=429)
-        title = request.POST.get("title", "").strip()
-        name = request.POST.get("name", "").strip()
+            return _anfrage_page(request, site, back=_form_back(request, site, post), status=429)
+        title = post.get("title", "").strip()
+        name = post.get("name", "").strip()
         # FB-33 M2i: обязательные поля владельца — проверка сервера (полоса и модалка постят
         # сюда же); выключенные поля отбрасываются, даже если их прислали в обход формы
         shown = form_spec.view(site, "anfrage")
         questions = form_spec.questions(site, "anfrage")
         gaps = [k for k, value in (("title", title), ("name", name)) if not value]
-        gaps += form_spec.missing(site, "anfrage", request.POST, request.FILES)
-        if gaps:
-            # FB-34.70.1: отказ — та же страница с введённым, а не переход на чистую форму
-            if not (title and name):
+        gaps += form_spec.missing(site, "anfrage", post, request.FILES)
+        wrong = _wrong_input(request, site, shown, questions, post)
+        gaps = [k for k in gaps if k not in wrong]  # негодное называем негодным, а не пустым
+        if gaps or wrong:
+            # FB-34.80.1: отказ — та же страница с введённым, а не переход на чистую форму
+            if wrong:
+                messages.error(
+                    request,
+                    _("Bitte prüfen Sie: %(fields)s.") % {"fields": _field_labels(site, wrong)},
+                )
+            if not gaps:
+                pass
+            elif not (title and name):
                 messages.error(request, _("Please tell us your name and what you need."))
             else:
                 messages.error(
                     request,
                     _("Please fill in: %(fields)s.") % {"fields": _gap_labels(site, gaps)},
                 )
-            return _anfrage_page(request, site, back=_form_back(request, site, gaps), status=422)
+            return _anfrage_page(
+                request, site, back=_form_back(request, site, post, gaps, wrong), status=422
+            )
         # Фото проверяем ДО записи: обязательное и непринятое — отказ, а не заявка без фото
-        sent = request.FILES.getlist("photos") if shown["photos"].on else []
-        photos, lost = services.prepare_photos(sent)
+        sent = request.FILES.getlist("photos")
+        if shown["photos"].on:
+            photos, lost = services.prepare_photos(sent)
+        else:  # владелец выключил фото, пока форма была открыта: не берём, но и не молчим
+            photos = []
+            off = _("Fotos nimmt dieses Formular gerade nicht an.")
+            lost = [(f.name or "", off) for f in sent]
         if shown["photos"].req and not photos:
             note = services.photo_note(len(sent), lost)
-            messages.error(request, note)
-            back = _form_back(request, site, (), photo_error=note)
+            messages.error(request, f"{note} {_('Ihre Anfrage ist noch nicht gesendet.')}")
+            back = _form_back(request, site, post, wrong={"photos": note})
             return _anfrage_page(request, site, back=back, status=422)
 
         def field(key):
-            return request.POST.get(key, "").strip() if shown[key].on else ""
+            return post.get(key, "").strip() if shown[key].on else ""
 
-        site_plz = request.POST.get("site_plz", "").strip()
+        site_plz = post.get("site_plz", "").strip()
         from apps.aggregator import conversions
         from apps.core import attribution
 
         found = attribution.resolve(request)
+        events = _public_event_fields(post, shown, site)
         job = services.create_job(
             title=title,
             name=name,
@@ -265,27 +350,30 @@ def anfrage(request):
             site_address=field("site_address"),
             site_plz=site_plz,  # A7: PLZ объекта (Einzugsgebiet)
             source_channel=found.channel[:50],  # В5 V5-5
-            vehicle=request.POST.get("vehicle", "").strip(),
+            vehicle=post.get("vehicle", "").strip(),
             # A9: структурные данные авто (только если включён режим Kfz-Werkstatt).
-            vehicle_plate=request.POST.get("vehicle_plate", "").strip(),
-            vehicle_hsn=request.POST.get("vehicle_hsn", "").strip(),
-            vehicle_tsn=request.POST.get("vehicle_tsn", "").strip(),
+            vehicle_plate=post.get("vehicle_plate", "").strip(),
+            vehicle_hsn=post.get("vehicle_hsn", "").strip(),
+            vehicle_tsn=post.get("vehicle_tsn", "").strip(),
             # AF-1: событийные поля (Wunschdatum/Personen/Art) — только из конфига.
-            **_public_event_fields(request.POST, shown, site),
+            **events,
             # SH-24: «привезти» или «заберу сам» — только у бизнеса с доставкой.
-            fulfillment=_parse_fulfillment(request.POST, request.tenant),
+            fulfillment=_parse_fulfillment(post, request.tenant),
             # FB-33 M2i-2: ответы на свои вопросы — снимок с подписью на момент ответа;
             # D1: ответ на удалённый вопрос и выбор вне вариантов — с пометкой `stale`
-            custom_answers=form_answers.answers_for_deal(
-                questions,
-                request.POST,
-                kind="job",
-                next_id=form_spec.next_id(site, "anfrage"),
-            ),
+            custom_answers={
+                **_unread_event_answers(post, shown, events),
+                **form_answers.answers_for_deal(
+                    questions, post, kind="job", next_id=form_spec.next_id(site, "anfrage")
+                ),
+            },
         )
         lost += services.save_photos(job, photos)  # A7b
         conversions.count(request, "deal", "job", job, attribution=found)  # В5 V5-5: заявка
-        enqueue_job_email(job, "new")  # владельцу — новый лид
+        try:
+            enqueue_job_email(job, "new")  # владельцу — новый лид
+        except Exception:  # noqa: BLE001 — заявка уже записана: 500 дал бы повтор и дубль
+            logger.exception("anfrage: owner notify failed for job %s", job.pk)
         # A7: мягкий чек зоны — заявку принимаем всегда, но если PLZ вне списка зоны,
         # сообщаем клиенту (управление ожиданиями), не блокируя.
         if site_plz and not request.tenant.serves_plz(site_plz):
@@ -299,7 +387,7 @@ def anfrage(request):
         messages.success(
             request, _("Thank you! Your request has arrived — we'll get back to you soon.")
         )
-        if lost:  # FB-34.70.1: непринятое фото не пропадает молча
+        if lost:  # FB-34.80.1: непринятое фото не пропадает молча
             messages.info(
                 request,
                 services.photo_note(len(sent), lost)
@@ -684,7 +772,7 @@ def auftrag_status(request, token):
     Ссылка приходит клиенту в письме «Auftrag fertig». Гейт модулем jobs."""
     _require_jobs_active(request)
     job = get_object_or_404(Job.objects.select_related("customer"), public_token=token)
-    terminal = progress.ended(job, request.tenant)  # и свой статус отмены (FB-34.70.1)
+    terminal = progress.ended(job, request.tenant)  # и свой статус отмены (FB-34.80.1)
     if request.method == "POST" and request.POST.get("action") == "confirm_protocol":
         # KA-12 A-5: клиент подтверждает Abnahme — один раз, статус не меняется (О-3).
         if terminal:

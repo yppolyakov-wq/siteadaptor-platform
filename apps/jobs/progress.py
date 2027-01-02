@@ -1,4 +1,4 @@
-"""FB-34.70.1: ход работы для клиента — встроенный путь заявки и текущий СВОЙ шаг бизнеса.
+"""FB-34.80.1: ход работы для клиента — встроенный путь заявки и текущий СВОЙ шаг бизнеса.
 
 Раньше страница знала пять встроенных статусов: на «In Arbeit», «Teile bestellt» и
 «Abholbereit» (`status_presets.py`) не отмечался ни один шаг. Только чтение: правила статусов —
@@ -47,8 +47,10 @@ def label(job, tenant) -> dict:
     return {"text": found.label, "lang": "" if now == base else base}
 
 
-def _reached(status: str, tenant) -> int:
-    """Индекс последнего встроенного шага, который точно пройден (см. докстринг модуля)."""
+def _reached(job, tenant) -> int:
+    """Индекс последнего встроенного шага, который точно пройден: по рёбрам (см. докстринг
+    модуля), а принятая смета — по отметке `accepted_at`, сколько бы рёбер ни вело к шагу."""
+    status = job.status
     if status in FLOW:
         return FLOW.index(status)
     edges = status_registry.custom_edges(tenant, "job")
@@ -63,22 +65,24 @@ def _reached(status: str, tenant) -> int:
                 found.append(FLOW.index(src))
             else:
                 todo.append(src)
-    return min(found, default=0)
+    at = min(found, default=0)
+    return max(at, FLOW.index(Job.STATUS_ACCEPTED)) if job.accepted_at else at
 
 
 def accepted(job, tenant) -> bool:
-    """Смета принята, работа идёт: «Beauftragt» или свой шаг после него."""
+    """Смета принята, работа идёт: «Beauftragt» или свой шаг после него. После отказа от
+    договора — нет, даже если отменить заявку из своего шага нельзя (`withdrawal.withdraw`)."""
+    if job.withdrawn_at is not None:
+        return False
     if job.status in FLOW:
         return job.status == Job.STATUS_ACCEPTED
-    return not ended(job, tenant) and _reached(job.status, tenant) >= FLOW.index(
-        Job.STATUS_ACCEPTED
-    )
+    return not ended(job, tenant) and _reached(job, tenant) >= FLOW.index(Job.STATUS_ACCEPTED)
 
 
 def steps(job, tenant) -> list[dict]:
     """Шаги страницы: {label, lang, done, current}."""
     names = dict(Job.STATUSES)
-    at = _reached(job.status, tenant)
+    at = _reached(job, tenant)
     own = job.status not in FLOW
     out = [
         {

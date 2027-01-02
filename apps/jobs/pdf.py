@@ -82,7 +82,7 @@ def build_quote_pdf(job, tenant) -> bytes:
     # FB-33 M2i-2: ответы клиента на свои вопросы формы — под темой (пусто — как раньше)
     from apps.core import form_answers
 
-    answers = form_answers.rows(getattr(job, "custom_answers", None))
+    answers = form_answers.rows(getattr(job, "custom_answers", None), inside=False)
     if answers:
         from reportlab.lib.utils import simpleSplit
 

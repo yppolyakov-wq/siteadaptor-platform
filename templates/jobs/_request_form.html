@@ -1,56 +1,60 @@
-{% load i18n %}
+{% load i18n siteui %}
 {% comment %}X2c: форма ручной заявки — экран «＋ Neue Anfrage» (jobs:new).
 KA-12 A-2 (HW-2/G-4): те же поля, что у /anfrage/ — PLZ, фото, событие (по
 конфигу формы), авто (мастерская) — и источник обращения.{% endcomment %}
 <form method="post" action="{% url 'jobs:new' %}" enctype="multipart/form-data" class="ui-card p-6 max-w-xl space-y-4">
   {% csrf_token %}
   <h2 class="font-semibold">{% trans "New request" %} <span class="text-xs text-gray-400 font-normal">({% trans "e.g. phone call" %})</span></h2>
-  <input name="title" type="text" required aria-label="{% trans 'Kurze Bezeichnung' %}" placeholder="{% trans 'Kurze Bezeichnung' %}" class="ui-input">
+  <input name="title"{% back_attrs "title" %} type="text" required aria-label="{% trans 'Kurze Bezeichnung' %}" placeholder="{% trans 'Kurze Bezeichnung' %}" class="ui-input">{% back_error "title" %}
   <div class="grid sm:grid-cols-3 gap-4">
-    <input name="name" type="text" required aria-label="{% trans 'Name' %}" placeholder="{% trans 'Name' %}" class="rounded-lg border border-gray-300 px-3 py-2">
-    <input autocomplete="off" name="phone" type="tel" aria-label="{% trans 'Phone' %}" placeholder="{% trans 'Phone' %}" class="rounded-lg border border-gray-300 px-3 py-2">
-    <input autocomplete="off" name="email" type="email" aria-label="{% trans 'Email' %}" placeholder="{% trans 'Email' %}" class="rounded-lg border border-gray-300 px-3 py-2">
+    <input name="name"{% back_attrs "name" %} type="text" required aria-label="{% trans 'Name' %}" placeholder="{% trans 'Name' %}" class="rounded-lg border border-gray-300 px-3 py-2">
+    <input autocomplete="off" name="phone"{% back_attrs "phone" %} type="tel" aria-label="{% trans 'Phone' %}" placeholder="{% trans 'Phone' %}" class="rounded-lg border border-gray-300 px-3 py-2">
+    <input autocomplete="off" name="email"{% back_attrs "email" %} type="email" aria-label="{% trans 'Email' %}" placeholder="{% trans 'Email' %}" class="rounded-lg border border-gray-300 px-3 py-2">
   </div>
+  {% back_error "name" %}{% back_error "phone" %}{% back_error "email" %}
   <div class="grid sm:grid-cols-3 gap-4">
-    <input name="site_address" type="text" aria-label="{% trans 'Job address (optional)' %}" placeholder="{% trans 'Job address (optional)' %}" class="sm:col-span-2 rounded-lg border border-gray-300 px-3 py-2">
-    <input name="site_plz" type="text" inputmode="numeric" maxlength="10" aria-label="{% trans 'Postal code' %}" placeholder="{% trans 'Postal code' %}" class="rounded-lg border border-gray-300 px-3 py-2">
+    <input name="site_address"{% back_attrs "site_address" %} type="text" aria-label="{% trans 'Job address (optional)' %}" placeholder="{% trans 'Job address (optional)' %}" class="sm:col-span-2 rounded-lg border border-gray-300 px-3 py-2">
+    <input name="site_plz"{% back_attrs "site_plz" %} type="text" inputmode="numeric" maxlength="10" aria-label="{% trans 'Postal code' %}" placeholder="{% trans 'Postal code' %}" class="rounded-lg border border-gray-300 px-3 py-2">
   </div>
+  {% back_error "site_address" %}{% back_error "site_plz" %}
   {% if anfrage_cfg.fields %}
     <div class="grid sm:grid-cols-3 gap-4" data-request-event>
       {% if "date" in anfrage_cfg.fields %}
         <label class="block text-xs text-gray-500">{% trans "Wunschdatum" %}
-          <input name="event_date" type="date" class="ui-input mt-1 text-gray-900"></label>
+          <input name="event_date"{% back_attrs "event_date" %} type="date" class="ui-input mt-1 text-gray-900"></label>
       {% endif %}
       {% if "guests" in anfrage_cfg.fields %}
         <label class="block text-xs text-gray-500">{% trans "Personen" %}
-          <input name="guest_count" type="number" min="1" inputmode="numeric" class="ui-input mt-1 text-gray-900"></label>
+          <input name="guest_count"{% back_attrs "guest_count" %} type="number" min="1" inputmode="numeric" class="ui-input mt-1 text-gray-900"></label>
       {% endif %}
       {% if "event_type" in anfrage_cfg.fields %}
         <label class="block text-xs text-gray-500">{% trans "Art der Veranstaltung" %}
-          <input name="event_type" list="request-event-types" maxlength="100" class="ui-input mt-1 text-gray-900"></label>
+          <input name="event_type"{% back_attrs "event_type" %} list="request-event-types" maxlength="100" class="ui-input mt-1 text-gray-900"></label>
         <datalist id="request-event-types">{% for t in anfrage_cfg.event_types %}<option value="{{ t }}">{% endfor %}</datalist>
       {% endif %}
     </div>
+    {% back_error "event_date" %}{% back_error "guest_count" %}{% back_error "event_type" %}
   {% endif %}
   {% if jobs_vehicle %}
     <div class="grid sm:grid-cols-4 gap-4" data-request-vehicle>
-      <input name="vehicle" type="text" aria-label="{% trans "Fahrzeug" %}" placeholder="{% trans 'Fahrzeug (z. B. VW Golf)' %}" class="sm:col-span-2 rounded-lg border border-gray-300 px-3 py-2">
-      <input name="vehicle_plate" type="text" maxlength="15" aria-label="{% trans 'Licence plate' %}" placeholder="{% trans 'Licence plate' %}" class="rounded-lg border border-gray-300 px-3 py-2 uppercase">
+      <input name="vehicle"{% back_attrs "vehicle" %} type="text" aria-label="{% trans "Fahrzeug" %}" placeholder="{% trans 'Fahrzeug (z. B. VW Golf)' %}" class="sm:col-span-2 rounded-lg border border-gray-300 px-3 py-2">
+      <input name="vehicle_plate"{% back_attrs "vehicle_plate" %} type="text" maxlength="15" aria-label="{% trans 'Licence plate' %}" placeholder="{% trans 'Licence plate' %}" class="rounded-lg border border-gray-300 px-3 py-2 uppercase">
       <div class="grid grid-cols-2 gap-2">
-        <input aria-label="HSN" name="vehicle_hsn" type="text" maxlength="4" placeholder="HSN" class="rounded-lg border border-gray-300 px-3 py-2 uppercase">
-        <input aria-label="TSN" name="vehicle_tsn" type="text" maxlength="3" placeholder="TSN" class="rounded-lg border border-gray-300 px-3 py-2 uppercase">
+        <input aria-label="HSN" name="vehicle_hsn"{% back_attrs "vehicle_hsn" %} type="text" maxlength="4" placeholder="HSN" class="rounded-lg border border-gray-300 px-3 py-2 uppercase">
+        <input aria-label="TSN" name="vehicle_tsn"{% back_attrs "vehicle_tsn" %} type="text" maxlength="3" placeholder="TSN" class="rounded-lg border border-gray-300 px-3 py-2 uppercase">
       </div>
     </div>
+    {% back_error "vehicle" %}{% back_error "vehicle_plate" %}{% back_error "vehicle_hsn" %}{% back_error "vehicle_tsn" %}
   {% endif %}
-  <textarea name="description" rows="2" aria-label="{% trans 'Description (optional)' %}" placeholder="{% trans 'Description (optional)' %}" class="ui-input"></textarea>
+  <textarea name="description"{% back_attrs "description" "error" %} rows="2" aria-label="{% trans 'Description (optional)' %}" placeholder="{% trans 'Description (optional)' %}" class="ui-input">{{ form_back.values.description }}</textarea>{% back_error "description" %}
   <div class="grid sm:grid-cols-2 gap-4 items-end">
     <label class="block text-xs text-gray-500">{% trans "Source" %}
       <select name="source" class="ui-input mt-1 text-gray-900">
-        {% for code, label in manual_sources %}<option value="{{ code }}">{{ label }}</option>{% endfor %}
+        {% for code, label in manual_sources %}<option value="{{ code }}"{% if form_back.values.source == code %} selected{% endif %}>{{ label }}</option>{% endfor %}
       </select></label>
     <div class="text-xs text-gray-500">{% blocktrans with n=max_photos %}Fotos (max. {{ n }}){% endblocktrans %}
       <div class="mt-1">{% include "catalog/_photo_add_tile.html" with target="photos" %}</div>
-      <input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple class="hidden" aria-label="{% trans 'Fotos hinzufügen' %}"></div>
+      <input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple class="hidden" aria-label="{% trans 'Fotos hinzufügen' %}">{% back_error "photos" %}</div>
   </div>
   <button type="submit" class="ui-btn ui-btn-primary">{% trans "Create request" %}</button>
 </form>

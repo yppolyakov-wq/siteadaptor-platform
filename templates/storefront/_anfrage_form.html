@@ -4,7 +4,7 @@
 anfrage_cfg (site_config["anfrage"]), jobs_vehicle, has_service_area; POST
 всегда в /anfrage/ (action) — встроенная форма работает с любой страницы.{% endcomment %}
 <form method="post" action="{% url 'storefront-anfrage' %}" enctype="multipart/form-data" class="sf-lane bg-white rounded-2xl shadow-sm p-6 space-y-4">
-  {% csrf_token %}{% portal_attribution_fields %}
+  {% csrf_token %}{% portal_attribution_fields %}{% back_hidden %}
   <input type="text" name="website" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true">
   {% include "storefront/_required_legend.html" with legend_cls="text-sm text-gray-700" %}
   <div>
@@ -64,7 +64,7 @@ anfrage_cfg (site_config["anfrage"]), jobs_vehicle, has_service_area; POST
     {% if has_service_area %}
     <div class="w-28">
       <label class="block text-sm font-medium mb-1" for="id_plz">{% trans "Postal code" %}</label>
-      <input id="id_plz" name="site_plz"{% back_attrs "site_plz" %} type="text" inputmode="numeric" pattern="[0-9]*" maxlength="10" placeholder="40724" class="w-full rounded-lg border border-gray-300 px-3 py-2">
+      <input id="id_plz" name="site_plz"{% back_attrs "site_plz" %} type="text" inputmode="numeric" pattern="[0-9]*" maxlength="10" placeholder="40724" class="w-full rounded-lg border border-gray-300 px-3 py-2">{% back_error "site_plz" %}
     </div>
     {% endif %}
   </div>
@@ -75,20 +75,20 @@ anfrage_cfg (site_config["anfrage"]), jobs_vehicle, has_service_area; POST
     <legend class="text-sm font-medium px-1">{% trans "Vehicle details (optional)" %}</legend>
     <div>
       <label class="block text-sm mb-1" for="id_vehicle">{% trans "Make & model" %}</label>
-      <input id="id_vehicle" name="vehicle"{% back_attrs "vehicle" %} type="text" placeholder="{% trans 'z. B. VW Golf 1.6 TDI' %}" class="w-full rounded-lg border border-gray-300 px-3 py-2">
+      <input id="id_vehicle" name="vehicle"{% back_attrs "vehicle" %} type="text" placeholder="{% trans 'z. B. VW Golf 1.6 TDI' %}" class="w-full rounded-lg border border-gray-300 px-3 py-2">{% back_error "vehicle" %}
     </div>
     <div class="grid sm:grid-cols-3 gap-3">
       <div>
         <label class="block text-sm mb-1" for="id_plate">{% trans "Licence plate" %}</label>
-        <input id="id_plate" name="vehicle_plate"{% back_attrs "vehicle_plate" %} type="text" maxlength="15" placeholder="M-AB 1234" class="w-full rounded-lg border border-gray-300 px-3 py-2 uppercase">
+        <input id="id_plate" name="vehicle_plate"{% back_attrs "vehicle_plate" %} type="text" maxlength="15" placeholder="M-AB 1234" class="w-full rounded-lg border border-gray-300 px-3 py-2 uppercase">{% back_error "vehicle_plate" %}
       </div>
       <div>
         <label class="block text-sm mb-1" for="id_hsn">{% trans "HSN (2.1)" %}</label>
-        <input id="id_hsn" name="vehicle_hsn"{% back_attrs "vehicle_hsn" %} type="text" maxlength="4" inputmode="numeric" placeholder="0603" class="w-full rounded-lg border border-gray-300 px-3 py-2 uppercase">
+        <input id="id_hsn" name="vehicle_hsn"{% back_attrs "vehicle_hsn" %} type="text" maxlength="4" inputmode="numeric" placeholder="0603" class="w-full rounded-lg border border-gray-300 px-3 py-2 uppercase">{% back_error "vehicle_hsn" %}
       </div>
       <div>
         <label class="block text-sm mb-1" for="id_tsn">{% trans "TSN (2.2)" %}</label>
-        <input id="id_tsn" name="vehicle_tsn"{% back_attrs "vehicle_tsn" %} type="text" maxlength="3" placeholder="BNV" class="w-full rounded-lg border border-gray-300 px-3 py-2 uppercase">
+        <input id="id_tsn" name="vehicle_tsn"{% back_attrs "vehicle_tsn" %} type="text" maxlength="3" placeholder="BNV" class="w-full rounded-lg border border-gray-300 px-3 py-2 uppercase">{% back_error "vehicle_tsn" %}
       </div>
     </div>
     <p class="text-xs text-gray-400">{% trans "HSN/TSN are in your vehicle registration (fields 2.1 and 2.2) — helps us find the exact parts." %}</p>
@@ -99,7 +99,7 @@ anfrage_cfg (site_config["anfrage"]), jobs_vehicle, has_service_area; POST
   (2026-07-30, Partyservice-формы выглядели чужеродно).{% endcomment %}
   <div>
     <label class="block text-sm font-medium mb-1" for="id_vehicle">{% trans "Vehicle / licence plate (optional)" %}</label>
-    <input id="id_vehicle" name="vehicle"{% back_attrs "vehicle" %} type="text" placeholder="{% trans 'z. B. VW Golf · M-AB 1234' %}" class="w-full rounded-lg border border-gray-300 px-3 py-2">
+    <input id="id_vehicle" name="vehicle"{% back_attrs "vehicle" %} type="text" placeholder="{% trans 'z. B. VW Golf · M-AB 1234' %}" class="w-full rounded-lg border border-gray-300 px-3 py-2">{% back_error "vehicle" %}
   </div>
   {% endif %}
   {% include "storefront/_form_questions.html" %}<div class="grid sm:grid-cols-3 gap-4">

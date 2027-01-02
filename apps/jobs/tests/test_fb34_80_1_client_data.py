@@ -1,4 +1,4 @@
-"""FB-34.70.1: данные клиента не пропадают. Ход работы виден на своих статусах мастерской,
+"""FB-34.80.1: данные клиента не пропадают. Ход работы виден на своих статусах мастерской,
 отказ заявки возвращает введённое, о непринятом фото сказано словами."""
 
 import io
@@ -183,6 +183,38 @@ def test_builtin_path_is_unchanged(status):
     ]
 
 
+@pytest.mark.parametrize("status", ["in_arbeit", "abholbereit"])
+def test_withdrawn_contract_is_not_shown_as_accepted(settings, monkeypatch, status):
+    """Отказ от договора из своего шага: отменить заявку нельзя (рёбер нет), но страница говорит
+    об отказе, а не «вы приняли»."""
+    from django.utils import timezone
+
+    from apps.core import status_registry
+
+    settings.QUOTE_WITHDRAWAL_ENABLED = True
+    tenant, job = _tenant(), _job(status)
+    monkeypatch.setattr(status_registry, "_current_tenant", lambda: tenant)
+    now = timezone.now()
+    Job.objects.filter(pk=job.pk).update(accepted_at=now, withdrawal_info_at=now)
+    data = {"action": "withdraw", "confirm": "1"}
+    public_views.angebot(_req(tenant, data, path="/x/"), job.public_token)
+    body = _html(public_views.angebot(_req(tenant, method="get", path="/x/"), job.public_token))
+    assert "data-withdrawn" in body and "Sie haben dieses Angebot angenommen" not in body
+
+
+def test_accepted_quote_counts_even_with_an_early_edge():
+    """Ребро «Anfrage → In Arbeit» для мелких работ не отнимает «Beauftragt» у принятой сметы."""
+    from django.utils import timezone
+
+    tenant = _tenant()
+    tenant.site_config["status_edges"]["job"].append({"src": "new", "dst": "in_arbeit"})
+    job = _job("in_arbeit")
+    assert not progress.accepted(job, tenant)
+    job.accepted_at = timezone.now()
+    assert progress.accepted(job, tenant)
+    assert ("Beauftragt", True, False) in _steps(job, tenant)
+
+
 def test_own_label_carries_its_language():
     tenant, job = _tenant(), _job("in_arbeit")
     with translation.override("ru"):
@@ -324,6 +356,7 @@ def test_required_photo_that_cannot_be_kept_refuses_before_the_record():
     assert not Notification.objects.exists()
     _assert_kept(body)
     assert "gross.jpg" in body and "5 MB" in body
+    assert "noch nicht gesendet" in body
     assert 'aria-invalid="true"' in _tag(body, "photos")
 
 
@@ -365,3 +398,188 @@ def test_cabinet_new_request_names_lost_photos(django_user_model):
     views.job_new.__wrapped__(request)
     assert Job.objects.get().photos.count() == 1
     assert "1 von 2" in _messages(request) and "gross.jpg" in _messages(request)
+
+
+# --- ревью: негодный ввод — отказ с введённым, а не 500 и не молчаливая обрезка -------------
+
+
+def _ok(**extra):
+    return {**FULL, "q3": "2", **extra}
+
+
+@pytest.mark.parametrize(
+    "key,value",
+    [
+        ("name", "N" * 201),
+        ("phone", "0761 123456 oder 0171 9876543 (ab 18 Uhr)"),
+        ("email", "a" * 250 + "@example.com"),
+        ("title", "t" * 201),
+        ("description", "d" * 5001),
+        ("site_address", "a" * 2001),
+        ("site_plz", "7" * 11),
+        ("vehicle", "v" * 121),
+        ("vehicle_hsn", "06031"),
+        ("q3", "e" * 241),
+    ],
+)
+def test_wrong_input_is_named_and_kept(key, value):
+    response = public_views.anfrage(_req(_full_tenant(), _ok(**{key: value})))
+    body = _html(response)
+    assert response.status_code == 422 and not Job.objects.exists()
+    assert value in body
+    kind = "textarea" if key == "description" else "input"
+    assert 'aria-invalid="true"' in _tag(body, key, kind)
+    assert body.count(f'id="anfrage-{key}-err"') == (key != "q3")
+
+
+@pytest.mark.parametrize(
+    "key,value", [("event_date", "24.12.2026"), ("guest_count", "ca. 50"), ("event_type", "Taufe")]
+)
+def test_unread_event_value_reaches_the_owner(key, value):
+    """AF-1: такое поле заявку не отклоняет — но присланное видно владельцу."""
+    from apps.core import form_answers
+
+    tenant = _full_tenant(event_date="opt", guest_count="opt", event_type="opt")
+    tenant.site_config["anfrage"] = {"fields": ["event_type"], "event_types": ["Hochzeit"]}
+    response = public_views.anfrage(_req(tenant, _ok(**{key: value})))
+    job = Job.objects.get()
+    assert response.status_code == 302 and not getattr(job, key)
+    assert value in [shown for _label, shown in form_answers.rows(job.custom_answers)]
+
+
+@pytest.mark.parametrize("key", ["name", "title", "description"])
+def test_nul_never_breaks_the_request(key):
+    response = public_views.anfrage(_req(_full_tenant(), _ok(**{key: "a\0b"})))
+    assert response.status_code == 302 and Job.objects.count() == 1
+
+
+def test_line_breaks_count_once():
+    """Браузер считает перевод строки одним знаком: 500 знаков ответа доходят целиком."""
+    fields = {"anfrage": {"custom": [{"id": "q1", "type": "textarea", "label": "Mehr?"}]}}
+    answer = "\r\n".join(["x" * 9] * 50)  # 499 знаков в поле, 548 в POST
+    tenant = _tenant({"form_fields": fields})
+    public_views.anfrage(_req(tenant, {"title": "T", "name": "N", "phone": "1", "q1": answer}))
+    assert Job.objects.get().custom_answers["q1"]["value"] == answer.replace("\r\n", "\n")
+
+
+def test_refusal_names_a_choice_that_is_gone_and_carries_removed_answers():
+    body = _html(public_views.anfrage(_req(_full_tenant(), {**FULL, "q1": "Flur", "q9": "x"})))
+    assert "„Flur“" in body and 'aria-invalid="true"' in _tag(body, "q1", "select")
+    assert 'type="hidden"' in _tag(body, "q9") and 'value="x"' in _tag(body, "q9")
+
+
+def test_photos_of_a_switched_off_field_are_not_silent():
+    request, response = _send(_full_tenant(photos="off"), [_jpg()])
+    assert response.status_code == 302 and not Job.objects.get().photos.exists()
+    assert "0 von 1" in _messages(request)
+
+
+def test_failed_owner_mail_does_not_double_the_request(monkeypatch):
+    def _boom(*_args):
+        raise RuntimeError("mail")
+
+    monkeypatch.setattr(public_views, "enqueue_job_email", _boom)
+    _request, response = _send(_full_tenant(), [])
+    assert response.status_code == 302 and Job.objects.count() == 1
+
+
+def test_honeypot_leaves_a_trace(caplog):
+    with caplog.at_level("INFO", logger="apps.jobs.public_views"):
+        public_views.anfrage(_req(_full_tenant(), _ok(website="http://x")))
+    assert "honeypot" in caplog.text and "http://x" not in caplog.text
+
+
+def test_new_phone_of_a_known_customer_reaches_the_owner():
+    """Карточку по анонимному вводу не меняем, но новый телефон мастер видит; клиентские
+    поверхности (PDF, ЛК) эту строку не показывают."""
+    from apps.core import form_answers
+
+    first = services.create_job(title="A", name="Alt", email="k@example.com", phone="111")
+    job = services.create_job(title="B", name="Neu", email="k@example.com", phone="222-neu")
+    assert job.customer_id == first.customer_id
+    first.customer.refresh_from_db()
+    assert (first.customer.name, first.customer.phone) == ("Alt", "111")
+    assert form_answers.rows(job.custom_answers)[-1][1] == "Neu, 222-neu"
+    assert not form_answers.rows(job.custom_answers, inside=False)
+    same = services.create_job(title="C", name=" alt ", email="k@example.com", phone="1 11")
+    assert not same.custom_answers
+
+
+def test_jpeg_comment_is_not_kept():
+    out = io.BytesIO()
+    Image.new("RGB", (20, 20), "red").save(out, format="JPEG", comment=b"GEHEIM")
+    photo = SimpleUploadedFile("a.jpg", out.getvalue(), content_type="image/jpeg")
+    (_name, clean), *_rest = services.prepare_photos([photo])[0]
+    assert b"GEHEIM" in out.getvalue() and b"GEHEIM" not in clean.read()
+
+
+# --- кабинет ------------------------------------------------------------------------
+
+
+@pytest.fixture
+def owner(django_user_model):
+    return django_user_model.objects.create_user(username="o", email="o@example.com", password="x")
+
+
+def _detail(job, owner, **data):
+    from apps.jobs import views
+
+    request = _req(_full_tenant(), data, path="/x/")
+    request.user = owner
+    views.job_detail.__wrapped__(request, pk=job.pk)
+    job.refresh_from_db()
+    return _messages(request)
+
+
+@pytest.mark.parametrize("broken", [{"title": " "}, {"phone": "1" * 41}, {"event_date": "morgen"}])
+def test_manual_request_keeps_the_input(owner, broken):
+    from apps.jobs import views
+
+    tenant = _full_tenant()
+    tenant.site_config["anfrage"] = {"fields": ["date"]}
+    request = _req(tenant, {**FULL, "source": "manual-visit", **broken}, path="/x/")
+    request.user = owner
+    response = views.job_new.__wrapped__(request)
+    body = _html(response)
+    assert response.status_code == 422 and not Job.objects.exists()
+    assert "Zeile 2 &amp; mehr</textarea>" in body and 'value="manual-visit" selected' in body
+    assert 'aria-invalid="true"' in _tag(body, next(iter(broken)))
+
+
+def test_cabinet_names_the_real_reason_of_a_lost_photo(owner, monkeypatch):
+    def _boom(**_kwargs):
+        raise OSError("storage down")
+
+    job = _job("new")
+    with monkeypatch.context() as patch:
+        patch.setattr(JobPhoto.objects, "create", _boom)
+        text = _detail(job, owner, action="photos", photos=[_jpg()])
+    assert "konnte gerade nicht gespeichert werden" in text
+
+
+def test_cabinet_names_the_whole_photo_limit(owner):
+    job = _job("new")
+    services.add_job_photos(job, [_jpg() for _ in range(4)])
+    text = _detail(job, owner, action="photos", photos=[_jpg(), _jpg("zwei.jpg")])
+    assert "Höchstens 5 Fotos" in text and job.photos.count() == 5
+
+
+def test_unreadable_deposit_and_dates_keep_the_old_value(owner):
+    from datetime import date
+
+    job = _job("new")
+    due = date(2027, 5, 1)
+    Job.objects.filter(pk=job.pk).update(deposit_cents=5000, valid_until=due)
+    assert "gültigen Betrag" in _detail(job, owner, action="deposit", deposit_eur="abc")
+    assert job.deposit_cents == 5000
+    _detail(job, owner, action="valid_until", valid_until="31.12.2026")
+    assert job.valid_until == due
+    _detail(job, owner, action="deposit", deposit_eur="")
+    _detail(job, owner, action="valid_until", valid_until="")
+    assert job.deposit_cents == 0 and job.valid_until is None
+
+
+def test_saving_contacts_keeps_a_long_address(owner):
+    job, address = _job("new"), "Weg " * 300
+    _detail(job, owner, action="customer", cust_name="Kunde", site_address=address)
+    assert job.site_address == address.strip()

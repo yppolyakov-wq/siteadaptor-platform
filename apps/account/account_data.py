@@ -220,7 +220,7 @@ def _jobs(customer):
                 # публичная ссылка jobs — по public_token (адаптер знает это)
                 "url": tx.detail_url_customer,
                 # FB-33 M2i-2 (решение владельца): свои ответы клиент видит и в ЛК
-                "answers": form_answers.rows(j.custom_answers),
+                "answers": form_answers.rows(j.custom_answers, inside=False),
             }
         )
     return {"key": "jobs", "title": _("Angebote & Aufträge"), "icon": "🧾", "items": items}

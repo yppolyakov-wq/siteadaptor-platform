@@ -43204,28 +43204,59 @@ msgstr "Önerilerimiz"
 msgid "Passt zu:"
 msgstr "Şu yanıta uyuyor:"
 
-#. FB-34.70.1: фото заявки
+#. FB-34.80.1: фото заявки
 #, python-format
 msgid "%(ok)s von %(total)s Fotos gespeichert. Nicht dabei: %(list)s."
 msgstr "%(total)s fotoğraftan %(ok)s tanesi kaydedildi. Eksik olanlar: %(list)s."
 
-#. FB-34.70.1: фото заявки
+#. FB-34.80.1: фото заявки
 #, python-format
 msgid "Höchstens %(n)s Fotos sind möglich."
 msgstr "En fazla %(n)s fotoğraf yüklenebilir."
 
-#. FB-34.70.1: фото заявки
+#. FB-34.80.1: фото заявки
 msgid "Das Foto konnte gerade nicht gespeichert werden."
 msgstr "Fotoğraf şu anda kaydedilemedi."
 
-#. FB-34.70.1: фото заявки
+#. FB-34.80.1: фото заявки
 msgid "Die fehlenden Fotos können Sie uns nachreichen, wenn wir uns melden."
 msgstr "Size ulaştığımızda eksik fotoğrafları bize gönderebilirsiniz."
 
-#. FB-34.70.1: фото заявки
+#. FB-34.80.1: фото заявки
 #, python-format
 msgid "Bitte wählen Sie Ihre Fotos noch einmal aus: höchstens %(n)s, je bis %(mb)s MB."
 msgstr "Lütfen fotoğraflarınızı yeniden seçin: en fazla %(n)s adet, her biri en çok %(mb)s MB."
+
+#. FB-34.80.1: ввод заявки
+#, python-format
+msgid "Zu lang: %(got)s Zeichen, möglich sind %(max)s. Bitte kürzen."
+msgstr "Çok uzun: %(got)s karakter, en fazla %(max)s olabilir. Lütfen kısaltın."
+
+#. FB-34.80.1: ввод заявки
+#, python-format
+msgid "„%(value)s“ können wir hier nicht übernehmen. Bitte geben Sie es noch einmal an."
+msgstr "“%(value)s” burada kabul edilemiyor. Lütfen yeniden girin."
+
+#. FB-34.80.1: ввод заявки
+#, python-format
+msgid "Bitte prüfen Sie: %(fields)s."
+msgstr "Lütfen kontrol edin: %(fields)s."
+
+#. FB-34.80.1: ввод заявки
+msgid "Fotos nimmt dieses Formular gerade nicht an."
+msgstr "Bu form şu anda fotoğraf kabul etmiyor."
+
+#. FB-34.80.1: ввод заявки
+msgid "Dieses Foto konnten wir nicht verarbeiten."
+msgstr "Bu fotoğrafı işleyemedik."
+
+#. FB-34.80.1: ввод заявки
+msgid "Ungültiger Wert."
+msgstr "Geçersiz değer."
+
+#. FB-34.80.1: ввод заявки
+msgid "Ihre Anfrage ist noch nicht gesendet."
+msgstr "Talebiniz henüz gönderilmedi."
 
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"

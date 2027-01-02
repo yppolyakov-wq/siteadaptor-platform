@@ -103,42 +103,96 @@ def job_new(request):
     from .public_views import _anfrage_config
 
     if request.method == "POST":  # ручная заявка (телефон/личный контакт)
-        name = request.POST.get("name", "").strip()
-        title = request.POST.get("title", "").strip()
-        if not (name and title):
-            messages.error(request, _("Please enter a name and a short title."))
-            return redirect("jobs:new")
+        post = services.clean_post(request.POST)
+        name = post.get("name", "").strip()
+        title = post.get("title", "").strip()
+        wrong = services.too_long(post, services.INPUT_LIMITS)
+        events = _cabinet_event_fields(post, _anfrage_config(request.tenant))
+        for key in ("event_date", "guest_count"):
+            if (post.get(key) or "").strip() and events[key] is None:
+                wrong[key] = _("Ungültiger Wert.")
+        if not (name and title) or wrong:
+            # FB-34.80.1: отказ возвращает введённое, а не чистую форму
+            if not (name and title):
+                messages.error(request, _("Please enter a name and a short title."))
+            for text in dict.fromkeys(wrong.values()):
+                messages.error(request, text)
+            return _request_form(request, back=_request_back(request, post, wrong), status=422)
         source = request.POST.get("source", "manual")
         if source not in dict(MANUAL_SOURCES):
             source = "manual"
         vehicle = {}
         if _vehicle_tenant(request.tenant):
             vehicle = {
-                k: request.POST.get(k, "").strip()
-                for k in ("vehicle_plate", "vehicle_hsn", "vehicle_tsn")
+                k: post.get(k, "").strip() for k in ("vehicle_plate", "vehicle_hsn", "vehicle_tsn")
             }
         job = services.create_job(
             title=title,
             name=name,
-            email=request.POST.get("email", "").strip(),
-            phone=request.POST.get("phone", "").strip(),
-            description=request.POST.get("description", "").strip(),
-            site_address=request.POST.get("site_address", "").strip(),
-            site_plz=request.POST.get("site_plz", "").strip(),
+            email=post.get("email", "").strip(),
+            phone=post.get("phone", "").strip(),
+            description=post.get("description", "").strip(),
+            site_address=post.get("site_address", "").strip(),
+            site_plz=post.get("site_plz", "").strip(),
             source_channel=source,
-            vehicle=request.POST.get("vehicle", "").strip(),
+            vehicle=post.get("vehicle", "").strip(),
             **vehicle,
-            **_cabinet_event_fields(request.POST, _anfrage_config(request.tenant)),
+            **events,
         )
         photos, lost = request.FILES.getlist("photos"), []
         services.add_job_photos(job, photos, rejected=lost)
         messages.success(request, _("Request created."))
-        if lost:  # FB-34.70.1: непринятое фото не пропадает молча
+        if lost:  # FB-34.80.1: непринятое фото не пропадает молча
             messages.warning(request, services.photo_note(len(photos), lost))
         return redirect("jobs:detail", pk=job.pk)
-    return render(
-        request, "jobs/new.html", {"nav": "jobs", **_request_form_context(request.tenant)}
-    )
+    return _request_form(request)
+
+
+def _request_back(request, post, wrong) -> dict:
+    """Введённое ручной заявки для формы (`form_back`, теги `back_attrs`/`back_error`)."""
+    from apps.catalog.images import MAX_IMAGE_BYTES
+
+    keys = ("title", "name", *(k for k in services.INPUT_LIMITS if k not in ("title", "name")))
+    keys += ("event_date", "guest_count", "event_type", "source")
+    values = {k: post.get(k) or "" for k in keys}
+    errors = dict(wrong)
+    for key in ("title", "name"):
+        if not values[key].strip():
+            errors[key] = _("Please enter a name and a short title.")
+    return {
+        "values": values,
+        "errors": errors,
+        "gone": [],
+        "focus": next((k for k in keys if k in errors), ""),
+        "photos_again": bool(request.FILES.getlist("photos")),
+        "max_photos": services.MAX_PHOTOS,
+        "max_mb": MAX_IMAGE_BYTES // (1024 * 1024),
+    }
+
+
+def _request_form(request, *, back=None, status=200):
+    context = {"nav": "jobs", "form_back": back, **_request_form_context(request.tenant)}
+    return render(request, "jobs/new.html", context, status=status)
+
+
+def _kept_date(request, key, old):
+    """Дата из формы кабинета: пусто — убрать, нечитаемая — прежняя и сказать (FB-34.80.1)."""
+    raw = (request.POST.get(key) or "").strip()
+    new = _parse_date(raw)
+    if raw and new is None:
+        messages.warning(request, _("Ungültiger Wert — der bisherige wurde beibehalten."))
+        return old
+    return new
+
+
+def _kept_deposit(request, job) -> int:
+    """Anzahlung из формы (€ → центы): пусто — «без депозита», мусор — прежняя сумма и ошибка."""
+    try:
+        amount = parse_amount(request.POST.get("deposit_eur"))
+    except ValueError:
+        messages.error(request, FORM_ERROR)
+        return job.deposit_cents
+    return int((amount or 0) * 100)
 
 
 @login_required
@@ -228,13 +282,6 @@ def _safe_next(request) -> str:
     return safe_next(request, request.POST.get("next", ""), reverse("ablaeufe"))
 
 
-def _parse_deposit_cents(raw) -> int:
-    """Anzahlung из формы (€ → центы). Пусто/мусор/минус → 0 («без депозита»)."""
-    from apps.core.money import lenient_cents
-
-    return lenient_cents(raw)  # UX-D D6.0b: «1.234,50» больше не 0
-
-
 @login_required
 def job_detail(request, pk):
     job = get_object_or_404(Job.objects.select_related("customer"), pk=pk)
@@ -283,7 +330,9 @@ def job_detail(request, pk):
                 request.user, customer, "phone", (request.POST.get("cust_phone") or "").strip()[:40]
             )
             customer.save(update_fields=["name", "email", "phone", "updated_at"])
-            job.site_address = (request.POST.get("site_address") or "").strip()[:300]
+            job.site_address = (request.POST.get("site_address") or "").strip()[
+                : services.INPUT_LIMITS["site_address"]
+            ]
             job.save(update_fields=["site_address", "updated_at"])
             messages.success(request, _("Kundendaten gespeichert."))
             return redirect("jobs:detail", pk=job.pk)
@@ -313,7 +362,7 @@ def job_detail(request, pk):
                     ),
                 )
                 return redirect("jobs:detail", pk=job.pk)
-            job.deposit_cents = _parse_deposit_cents(request.POST.get("deposit_eur"))
+            job.deposit_cents = _kept_deposit(request, job)
             job.save(update_fields=["deposit_cents", "updated_at"])
             messages.success(request, _("Saved."))
             return redirect("jobs:detail", pk=job.pk)
@@ -324,7 +373,7 @@ def job_detail(request, pk):
             if job.lines_locked:  # KA-H10: срок принятой сметы — часть договора
                 messages.error(request, LOCK_MSG)
                 return redirect("jobs:detail", pk=job.pk)
-            job.valid_until = _parse_date(request.POST.get("valid_until"))
+            job.valid_until = _kept_date(request, "valid_until", job.valid_until)
             job.save(update_fields=["valid_until", "updated_at"])
             messages.success(request, _("Saved."))
             return redirect("jobs:detail", pk=job.pk)
@@ -369,6 +418,7 @@ def job_detail(request, pk):
                         photos,
                         rejected=lost,
                         max_count=room,
+                        limit=limit,
                         kind=kind,
                         uploaded_by=request.user,
                     )
@@ -377,8 +427,10 @@ def job_detail(request, pk):
                 )
             if added:
                 messages.success(request, _("Fotos hinzugefügt."))
-                if lost:  # FB-34.70.1: часть фото не принята — назвать какие и почему
+                if lost:  # FB-34.80.1: часть фото не принята — назвать какие и почему
                     messages.warning(request, services.photo_note(len(photos), lost))
+            elif lost:  # настоящая причина (формат, размер, хранилище), а не догадка
+                messages.error(request, services.photo_note(len(photos), lost))
             elif not room:
                 messages.error(request, _("Die maximale Anzahl Fotos ist erreicht."))
             else:
@@ -832,7 +884,7 @@ def _save_locked(request, job):
     job.vehicle = request.POST.get("vehicle", job.vehicle).strip()[:120]
     fields = ["vehicle", "updated_at"]
     if "service_due_date" in request.POST:
-        new_due = _parse_date(request.POST.get("service_due_date"))
+        new_due = _kept_date(request, "service_due_date", job.service_due_date)
         if new_due != job.service_due_date:
             job.service_due_date = new_due
             job.service_reminder_sent_at = None
@@ -939,13 +991,13 @@ def _save_lines(request, job):
     # Без presence-guard сохранение сметы стирало бы его при каждом Save — ровно
     # класс дефекта W0 («форма настроек теряла поля, которых нет в шаблоне»).
     if "valid_until" in request.POST:
-        job.valid_until = _parse_date(request.POST.get("valid_until"))
+        job.valid_until = _kept_date(request, "valid_until", job.valid_until)
     job.vehicle = request.POST.get("vehicle", job.vehicle).strip()[:120]  # A9 Werkstatt
     # A9: следующий TÜV/Service. Смена даты «перезаряжает» напоминание (sent_at → null).
     # QF-2: поле есть в форме не у всех архетипов — БЕЗ presence-guard сохранение
     # сметы у кейтеринга стирало бы дату мастерской (класс W0).
     if "service_due_date" in request.POST:
-        new_due = _parse_date(request.POST.get("service_due_date"))
+        new_due = _kept_date(request, "service_due_date", job.service_due_date)
         if new_due != job.service_due_date:
             job.service_due_date = new_due
             job.service_reminder_sent_at = None
@@ -955,7 +1007,7 @@ def _save_lines(request, job):
     # KA-12 E1.9: оплаченную Anzahlung меняет только сам владелец формой «Zahlung»
     # с явным отказом — сохранение состава её не трогает.
     if "deposit_eur" in request.POST and job.payment_state != "paid":
-        job.deposit_cents = _parse_deposit_cents(request.POST.get("deposit_eur"))
+        job.deposit_cents = _kept_deposit(request, job)
     job.save(
         update_fields=[
             "valid_until",

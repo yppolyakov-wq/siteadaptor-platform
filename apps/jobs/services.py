@@ -6,11 +6,12 @@ create_job — заявка (Anfrage) с переиспользованием Cu
 """
 
 import logging
+import re
 import secrets
 import string
 from decimal import Decimal
 
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils.translation import gettext as _
 
 from apps.core.sale_locks import lock_for_sale
@@ -29,6 +30,69 @@ def _unique_job_code() -> str:
         if not Job.objects.filter(reference_code=code).exists():
             return code
     raise RuntimeError("could not generate unique job reference code")
+
+
+#: FB-34.80.1: сколько знаков хранит заявка. Длиннее — отказ с введённым (`too_long`), а не 500
+#: базы и не молчаливая обрезка; обрезка в `create_job` — последняя страховка.
+INPUT_LIMITS = {
+    "title": 200,
+    "name": Customer._meta.get_field("name").max_length,
+    "email": Customer._meta.get_field("email").max_length,
+    "phone": Customer._meta.get_field("phone").max_length,
+    "description": 5000,
+    "site_address": 2000,
+    "site_plz": 10,
+    "vehicle": 120,
+    "vehicle_plate": 15,
+    "vehicle_hsn": 4,
+    "vehicle_tsn": 3,
+}
+
+
+def clean_post(post):
+    """Ввод формы без NUL (база его не хранит: 500) и с одним знаком на перевод строки —
+    как считает поле браузера."""
+    out = post.copy()
+    for key in out:
+        out.setlist(key, [v.replace("\x00", "").replace("\r\n", "\n") for v in out.getlist(key)])
+    return out
+
+
+def too_long_text(size: int, limit: int) -> str:
+    return _("Zu lang: %(got)s Zeichen, möglich sind %(max)s. Bitte kürzen.") % {
+        "got": size,
+        "max": limit,
+    }
+
+
+def too_long(post, keys) -> dict[str, str]:
+    """{поле: текст ошибки} для ввода длиннее, чем хранит заявка."""
+    sizes = {k: len((post.get(k) or "").strip()) for k in keys}
+    return {k: too_long_text(n, INPUT_LIMITS[k]) for k, n in sizes.items() if n > INPUT_LIMITS[k]}
+
+
+def _contact_answer(customer, *, name, phone) -> dict:
+    """FB-34.80.1: постоянный клиент прислал другое имя или телефон. Карточку по анонимному
+    вводу не меняем (чужой e-mail подменил бы контакты), но и не теряем: строка для бизнеса в
+    ответах заявки (`inside` — в PDF и ЛК её нет)."""
+    same_name = (name or "").strip().casefold() == (customer.name or "").strip().casefold()
+    same_phone = re.sub(r"\D", "", phone or "") == re.sub(r"\D", "", customer.phone or "")
+    parts = [name.strip()] if name and not same_name else []
+    parts += [phone.strip()] if phone and not same_phone else []
+    if not parts:
+        return {}
+    return {
+        "contact": {
+            "label": CONTACT_LABEL,
+            "value": ", ".join(parts),
+            "type": "text",
+            "inside": True,
+        }
+    }
+
+
+#: подпись хранится в заявке (как подписи вопросов) — на языке базы
+CONTACT_LABEL = "Kontakt in dieser Anfrage"
 
 
 def _get_or_create_customer(*, name, email, phone) -> Customer:
@@ -87,7 +151,10 @@ def create_job(
         event_type=(event_type or "").strip()[:100],
         # SH-24: способ получения (пусто = вопрос не задавался).
         fulfillment=fulfillment if fulfillment in ("pickup", "delivery") else "",
-        custom_answers=custom_answers if isinstance(custom_answers, dict) else {},
+        custom_answers={
+            **(custom_answers if isinstance(custom_answers, dict) else {}),
+            **_contact_answer(customer, name=name, phone=phone),
+        },
     )
     if job.vehicle_plate:
         from .vehicles import ensure_vehicle
@@ -344,12 +411,14 @@ PHOTO_NAME_MAX = 40
 _PHOTO_EXT = {"JPEG": "jpg", "PNG": "png", "WEBP": "webp"}
 
 
-def prepare_photos(files, *, max_count=MAX_PHOTOS) -> tuple[list, list[tuple[str, str]]]:
+def prepare_photos(
+    files, *, max_count=MAX_PHOTOS, limit=None
+) -> tuple[list, list[tuple[str, str]]]:
     """A7b: проверить и очистить фото ДО записи заявки → (готовые, [(имя, причина)]).
 
     Форма ПУБЛИЧНАЯ (без логина), поэтому реальный формат проверяем Pillow'ом (не доверяем
     клиентскому content_type/расширению), а имя перезаписываем на uuid.ext — иначе аноним мог
-    залить .html/.svg и получить stored-XSS на домене бизнеса. FB-34.70.1: непринятое фото не
+    залить .html/.svg и получить stored-XSS на домене бизнеса. FB-34.80.1: непринятое фото не
     пропадает молча — причину называет вызывающий (`photo_note`)."""
     import uuid
 
@@ -370,12 +439,14 @@ def prepare_photos(files, *, max_count=MAX_PHOTOS) -> tuple[list, list[tuple[str
         try:
             clean = strip_metadata(f, fmt)
         except Exception:  # noqa: BLE001 — не удалось перекодировать: не сохраняем как есть
-            logger.info("job photo: не перекодировано", exc_info=True)
-            rejected.append((name, _("Not a valid image file.")))
+            logger.warning(
+                "job photo: not re-encoded (schema %s)", connection.schema_name, exc_info=True
+            )
+            rejected.append((name, _("Dieses Foto konnten wir nicht verarbeiten.")))
             continue
         clean.name = f"{uuid.uuid4().hex}.{_PHOTO_EXT.get(fmt, 'jpg')}"
         ready.append((name, clean))
-    over = _("Höchstens %(n)s Fotos sind möglich.") % {"n": max_count}
+    over = _("Höchstens %(n)s Fotos sind möglich.") % {"n": limit or max_count}
     rejected += [(getattr(f, "name", "") or "", over) for f in files[max_count:]]
     return ready, rejected
 
@@ -416,11 +487,19 @@ def photo_note(total: int, rejected) -> str:
 
 
 def add_job_photos(
-    job, files, *, max_count=MAX_PHOTOS, kind="customer", uploaded_by=None, rejected=None
+    job,
+    files,
+    *,
+    max_count=MAX_PHOTOS,
+    limit=None,
+    kind="customer",
+    uploaded_by=None,
+    rejected=None,
 ) -> int:
     """Проверить и записать фото к заявке → сколько сохранено. Список `rejected` пополняется
-    непринятыми [(имя, причина)] — вызывающий говорит о них человеку (`photo_note`)."""
-    ready, bad = prepare_photos(files, max_count=max_count)
+    непринятыми [(имя, причина)] — вызывающий говорит о них человеку (`photo_note`). `max_count` —
+    сколько ещё можно сейчас, `limit` — весь предел (его называет причина)."""
+    ready, bad = prepare_photos(files, max_count=max_count, limit=limit)
     failed = save_photos(job, ready, kind=kind, uploaded_by=uploaded_by)
     if rejected is not None:
         rejected += bad + failed

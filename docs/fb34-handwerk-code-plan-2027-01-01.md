@@ -1,4 +1,4 @@
-# FB-34.70 · Ремесло и мастерская: перенос макетов в код (план, 2027-01-01)
+# FB-34.80 · Ремесло и мастерская: перенос макетов в код (план, 2027-01-01)
 
 **Статус: НА УТВЕРЖДЕНИИ у владельца.** Код — только после его «да»; новые правила и таблицы (§6) — каждое своим «да».
 Макеты утверждены 2026-12-24 (ветка `claude/fb34-handwerk`, `3de627fe7`): `docs/design/fb34-handwerk/`, сводка — раздел «B6» в
@@ -37,6 +37,7 @@ E «Wo hakt’s?», F «Nach Maß»; тема «Сад и участок» — �
 | Отрицательная строка сметы | `jobs/views.py` (`allow_negative=True`) | вычет замера вручную (F) |
 
 ### 2.1. Найдено при сверке — ошибки, которые видит клиент уже сейчас
+> Исправлено 2027-01-02 (FB-34.80.1). Номер линии был FB-34.70 — он отдан событиям.
 1. **Ход ремонта пуст на рабочих шагах.** `_STATUS_FLOW` знает пять встроенных статусов. Мастерская ставит «In Arbeit», «Teile bestellt»,
    «Abholbereit» — на странице `/auftrag/…` не отмечен ни один шаг, будто работа не начиналась. Письмо «можно забирать» ведёт именно туда.
    На странице сметы в тех же статусах видно имя кода (`in_arbeit`) и пропадает «Вы приняли смету», а с ней и кнопка отказа от договора (сейчас она выключена).
@@ -134,7 +135,7 @@ E «Wo hakt’s?», F «Nach Maß»; тема «Сад и участок» — �
 12. **Выключено у бизнеса** (запись, сообщения, магазин) — кнопки нет, путь ведёт в заявку.
 
 ## 5. Шаги
-Каждый: замки → код → ревью → стенд 1440, 390 и 844 × 390, de и ru → показ владельцу. ID — `FB-34.70.N`. «Да» — что нужно сверх утверждения плана.
+Каждый: замки → код → ревью → стенд 1440, 390 и 844 × 390, de и ru → показ владельцу. ID — `FB-34.80.N`. «Да» — что нужно сверх утверждения плана.
 
 | ID | Что увидит владелец | Из §3 | Замки | «Да» и зависимость |
 |---|---|---|---|---|
@@ -240,10 +241,10 @@ E «Wo hakt’s?», F «Nach Maß»; тема «Сад и участок» — �
 
 | Срез | Зависит от | Свои файлы | Общие файлы | Эталоны | Ветка |
 |---|---|---|---|---|---|
-| FB-34.70.1 | — | `+apps/jobs/progress.py`, `apps/jobs/public_views.py`, `apps/jobs/services.py`, `templates/storefront/auftrag_status.html`, `templates/storefront/angebot.html`, `templates/storefront/anfrage.html`, `templates/storefront/_anfrage_form.html`, `templates/storefront/_form_questions.html` | `locale/*` | 0 | |
-| FB-34.70.2 | FB-34.70.1 | `apps/jobs/public_views.py`, `apps/tenants/sitetemplates.py`, `+templates/storefront/_angebot_aktionen.html`, `templates/storefront/angebot.html`, `+templates/storefront/werk/danke.html`, `+templates/storefront/werk/angebot.html`, `+templates/storefront/werk/stand.html` | `static/css/app.css`, `locale/*` | 0 | |
-| FB-34.70.3 | FB-34.70.2 | `apps/jobs/public_views.py`, `apps/tenants/sitetemplates.py`, `templates/storefront/sections/_hero.html`, `templates/storefront/_anfrage_form.html`, `+templates/storefront/werk_foto/_start.html`, `+templates/storefront/werk_foto/anfrage.html`, `+templates/storefront/werk_foto/_script.html` | `static/css/app.css`, `locale/*` | 0 | |
-| FB-34.70.4 | FB-34.70.3 | `+templates/storefront/werk_foto/_arbeiten.html`, `+templates/storefront/werk_foto/_menue.html`, `templates/storefront/menu/_drawer.html`, `apps/tenants/templatetags/siteui.py`, `apps/tenants/demo_kits.py`, `+apps/tenants/demo_elektro.py`, `static/demo/photos/SOURCES.md` | `static/css/app.css`, `locale/*` | 0 | |
+| FB-34.80.1 | — | `+apps/jobs/progress.py`, `apps/jobs/public_views.py`, `apps/jobs/services.py`, `templates/storefront/auftrag_status.html`, `templates/storefront/angebot.html`, `templates/storefront/anfrage.html`, `templates/storefront/_anfrage_form.html`, `templates/storefront/_form_questions.html` | `locale/*` | 0 | |
+| FB-34.80.2 | FB-34.80.1 | `apps/jobs/public_views.py`, `apps/tenants/sitetemplates.py`, `+templates/storefront/_angebot_aktionen.html`, `templates/storefront/angebot.html`, `+templates/storefront/werk/danke.html`, `+templates/storefront/werk/angebot.html`, `+templates/storefront/werk/stand.html` | `static/css/app.css`, `locale/*` | 0 | |
+| FB-34.80.3 | FB-34.80.2 | `apps/jobs/public_views.py`, `apps/tenants/sitetemplates.py`, `templates/storefront/sections/_hero.html`, `templates/storefront/_anfrage_form.html`, `+templates/storefront/werk_foto/_start.html`, `+templates/storefront/werk_foto/anfrage.html`, `+templates/storefront/werk_foto/_script.html` | `static/css/app.css`, `locale/*` | 0 | |
+| FB-34.80.4 | FB-34.80.3 | `+templates/storefront/werk_foto/_arbeiten.html`, `+templates/storefront/werk_foto/_menue.html`, `templates/storefront/menu/_drawer.html`, `apps/tenants/templatetags/siteui.py`, `apps/tenants/demo_kits.py`, `+apps/tenants/demo_elektro.py`, `static/demo/photos/SOURCES.md` | `static/css/app.css`, `locale/*` | 0 | |
 
 `_form_questions.html` общий с корзиной, `_anfrage_form.html` — с окном и полосой на главной: без ошибок их разметка остаётся прежней.
 

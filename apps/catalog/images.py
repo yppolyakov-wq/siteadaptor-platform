@@ -399,6 +399,8 @@ def strip_metadata(uploaded, fmt: str):
         if width * height > MAX_STRIP_PIXELS:
             raise ValueError("image too large to re-encode")
         icc = img.info.get("icc_profile")
+        # FB-34.80.1: комментарий JPEG Pillow переносит в новый файл сам — там тоже личное
+        img.info.pop("comment", None)
         img = ImageOps.exif_transpose(img)
         if fmt == "JPEG" and img.mode not in ("RGB", "L"):
             img = img.convert("RGB")

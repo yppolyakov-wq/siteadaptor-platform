@@ -7,7 +7,7 @@ from django import template
 from django.db import transaction
 from django.template.loader import render_to_string
 from django.urls import NoReverseMatch, reverse
-from django.utils.html import format_html
+from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 from django.utils.translation import get_language
 from django.utils.translation import gettext as _
@@ -897,17 +897,17 @@ def form_field_modes(context, form):
         return form_spec.view({}, form)
     shown = form_spec.view(_form_site(request, tenant), form)
     back = context.get("form_back")
-    if back and form == "anfrage":  # FB-34.70.1: ответы на свои вопросы после отказа
+    if back and form == "anfrage":  # FB-34.80.1: ответы на свои вопросы после отказа
         for q in shown["custom"]:
             q["value"] = back["values"].get(q["id"], "")
-            q["err"] = q["id"] in back["errors"]
+            q["err"] = back["errors"].get(q["id"], "")
             q["focus"] = q["id"] == back["focus"]
     return shown
 
 
 @register.simple_tag(takes_context=True)
 def back_attrs(context, key, only=""):
-    """FB-34.70.1: поле заявки после отказа — введённое значение и пометка ошибки (`form_back`
+    """FB-34.80.1: поле заявки после отказа — введённое значение и пометка ошибки (`form_back`
     вьюхи `jobs.public_views.anfrage`). `only="error"` — значение рисует сам шаблон. Без отказа —
     пусто: разметка чистой формы прежняя."""
     back = context.get("form_back")
@@ -922,6 +922,15 @@ def back_attrs(context, key, only=""):
         if key == back["focus"]:
             out += mark_safe(" autofocus")
     return out
+
+
+@register.simple_tag(takes_context=True)
+def back_hidden(context):
+    """Ответы на вопросы, которые владелец удалил, пока форма была открыта."""
+    back = context.get("form_back")
+    if not back:
+        return ""
+    return format_html_join("", '<input type="hidden" name="{}" value="{}">', back["gone"])
 
 
 @register.simple_tag(takes_context=True)

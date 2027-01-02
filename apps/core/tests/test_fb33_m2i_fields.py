@@ -168,7 +168,7 @@ def test_odd_digits_in_guests_do_not_crash_the_check():
     cfg = {**EVENT_CFG, **_ff(guest_count="req")}
     for value in ("²", "①", "٣", "1e3", "-4"):
         resp = _post_anfrage({"title": "F", "name": "A", "phone": "1", "guest_count": value}, cfg)
-        assert resp.status_code == 422  # FB-34.70.1: та же страница с введённым
+        assert resp.status_code == 422  # FB-34.80.1: та же страница с введённым
     assert not Job.objects.exists()
 
 

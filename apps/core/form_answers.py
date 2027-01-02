@@ -148,7 +148,7 @@ def _value(question: dict, raw: str):
     raw = (
         clean_text(raw, 10_000)
         if question["type"] != "textarea"
-        else _INVISIBLE.sub("", raw or "").strip()
+        else _INVISIBLE.sub("", raw or "").replace("\r\n", "\n").strip()
     )
     kind = question["type"]
     if kind == "bool":
@@ -182,6 +182,15 @@ def collect(questions: list[dict], post, prefix: str = "") -> dict:
         if value is not None:
             out[question["id"]] = value
     return out
+
+
+def too_long(question: dict, raw) -> int:
+    """FB-34.80.1: предел ответа, если ввод длиннее него (иначе 0). Перевод строки — один знак,
+    как считает поле браузера."""
+    if question["type"] not in ("text", "textarea") or not isinstance(raw, str):
+        return 0
+    limit = ANSWER_MAX if question["type"] == "textarea" else LABEL_MAX * 2
+    return limit if len(raw.replace("\r\n", "\n").strip()) > limit else 0
 
 
 def validate(questions: list[dict], answers: dict) -> list[str]:
@@ -295,10 +304,11 @@ def answers_for_deal(questions: list[dict], post, *, kind: str, next_id, prefix:
     return out
 
 
-def rows(stored) -> list[tuple[str, str]]:
+def rows(stored, *, inside: bool = True) -> list[tuple[str, str]]:
     """Что показывают карточка сделки, письмо владельцу и PDF: [(подпись, значение)] из
     сохранённого снимка (порядок вопросов на момент ответа). Пусто/мусор — [] (старые сделки
-    ничего не рисуют). Поиска по ответам нет: поле зашифровано (решение M2i)."""
+    ничего не рисуют). `inside=False` — поверхности клиента (PDF, ЛК): строки «для бизнеса»
+    (`"inside": True`, FB-34.80.1) пропускаются. Поиска по ответам нет: поле зашифровано (решение M2i)."""
     from datetime import date as _date
 
     from django.utils.formats import date_format
@@ -306,7 +316,7 @@ def rows(stored) -> list[tuple[str, str]]:
 
     out = []
     for item in (stored or {}).values() if isinstance(stored, dict) else ():
-        if not isinstance(item, dict):
+        if not isinstance(item, dict) or (item.get("inside") and not inside):
             continue
         stale = item.get("stale")
         # FB-33 D1 (ревью M1): строка удалённого вопроса — с пустой подписью; признак раньше
