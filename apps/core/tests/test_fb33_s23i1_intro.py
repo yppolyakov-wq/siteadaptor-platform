@@ -179,8 +179,8 @@ INTRO_EDIT = re.compile(r'data-edit="page_titles\.\w+\.intro"')
 PT_INTRO = re.compile(r"\{\{\s*pt\.intro\b")
 CLASS_ATTR = re.compile(r'class="((?:\{%.*?%\}|[^"])*)"')
 PRE_LINE = re.compile(r"(^|\s)whitespace-pre-line(\s|\{|$)")
-#: абзацев вступления в `templates/storefront/**`: 20 шаблонов, у `booking_index` — два
-INTRO_PARAGRAPHS = 21
+#: абзацев вступления в `templates/storefront/**`: 21 шаблон, у `booking_index` — два
+INTRO_PARAGRAPHS = 22
 
 
 def _intro_paragraphs(source):

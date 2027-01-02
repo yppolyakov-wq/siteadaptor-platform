@@ -8,7 +8,7 @@
 {% page_flow "anfrage" as pf %}{% for it in pf.page_flow %}{% if it.part %}{% page_blocks "anfrage" it.part %}{% endif %}{% endfor %}
 <div class="wk" data-wk-page>
   <h1{% if is_preview %} data-edit="page_titles.anfrage.title"{% endif %}>{% if pt.title %}{{ pt.title }}{% else %}{% trans "Worum geht es?" %}{% endif %}</h1>
-  {% if pt.intro or is_preview %}<p class="wk-lead whitespace-pre-line mb-6"{% if is_preview %} data-edit="page_titles.anfrage.intro"{% endif %}>{% if pt.intro %}{{ pt.intro }}{% else %}{% trans "Tell us what you need — we'll send you a quote." %}{% endif %}</p>{% endif %}
+  {% if pt.intro or is_preview %}<p class="wk-lead text-gray-600 whitespace-pre-line mb-6"{% if is_preview %} data-edit="page_titles.anfrage.intro"{% endif %}>{% if pt.intro %}{{ pt.intro }}{% else %}{% trans "Tell us what you need — we'll send you a quote." %}{% endif %}</p>{% endif %}
   {% include "storefront/werk/_meldungen.html" %}
   <div class="wk-two">
   <form method="post" action="{% url 'storefront-anfrage' %}" enctype="multipart/form-data" class="wk-chat" data-wk-ask{% if form_back %} data-wk-back{% endif %}>

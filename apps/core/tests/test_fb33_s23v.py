@@ -43,7 +43,7 @@ def test_no_intro_is_faint_grey():
 def test_light_intros_are_gray_600():
     """Все вступления на фоне страницы — `text-gray-600`; шапка акций (белый на фото) — своя."""
     light = [(n, c) for n, c in _intro_classes() if n != "promo_page/_head.html"]
-    assert len(light) == 20
+    assert len(light) == 21
     for name, cls in light:
         assert re.search(r"(^|\s)text-gray-600(\s|\{|$)", cls), (name, cls)
 
