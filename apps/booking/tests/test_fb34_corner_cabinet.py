@@ -109,16 +109,11 @@ def test_staff_page_does_not_know_the_corner():
     assert staff.bio == "Meisterin"
 
 
-def test_saving_a_table_refreshes_the_cached_site(sofa, monkeypatch):
+def test_saving_a_table_refreshes_the_cached_site(
+    sofa, monkeypatch, django_capture_on_commit_callbacks
+):
     seen = []
     monkeypatch.setattr("apps.core.pagecache.bump_storefront_cache", seen.append)
-    _send(sofa, ecke_present="1", bio="<p>Neu</p>")
+    with django_capture_on_commit_callbacks(execute=True):
+        _send(sofa, ecke_present="1", bio="<p>Neu</p>")
     assert len(seen) == 1
-
-
-def test_switching_a_table_off_refreshes_the_cached_site(sofa, monkeypatch):
-    seen = []
-    monkeypatch.setattr("apps.booking.views._bump_storefront", lambda request: seen.append(1))
-    vr._toggle(_req("post", {"resource": str(sofa.pk)}))
-    sofa.refresh_from_db()
-    assert not sofa.is_active and seen

@@ -56,7 +56,7 @@ def _iter_gallery_fields():
 
 def _iter_single_fields():
     """(queryset, поле-ОДИНОЧНЫЙ FileRef-dict)."""
-    from apps.booking.models import Resource
+    from apps.booking.models import Resource, Work
     from apps.catalog.models import ModifierOption
     from apps.core.models import Banner, Extra
     from apps.events.models import BlogPost
@@ -67,6 +67,7 @@ def _iter_single_fields():
     yield Extra.objects.all(), "image"
     yield Banner.objects.all(), "image"  # FB-29.2: фото баннеров из библиотеки
     yield Resource.objects.all(), "photo"
+    yield Work.objects.all(), "photo"  # FB-34.50.31
     yield ModifierOption.objects.all(), "image"  # O-2: фото опции (папка `variants`)
 
 

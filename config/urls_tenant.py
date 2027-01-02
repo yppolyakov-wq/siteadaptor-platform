@@ -677,6 +677,9 @@ urlpatterns = [
         name="storefront-speisekarte-pdf",
     ),
     path("team/", public_views.team_page, name="storefront-team"),
+    path("team/<uuid:pk>/", booking_public.team_member, name="storefront-team-member"),
+    path("arbeiten/", booking_public.arbeiten, name="storefront-arbeiten"),  # FB-34.50.13
+    path("arbeiten/<uuid:pk>/", booking_public.arbeit, name="storefront-arbeit"),
     path("bewertungen/", public_views.reviews_page, name="storefront-reviews"),
     # FD-1: Finder «вопросы → 3 предложения» (опция; 404 пока не включён).
     path("finder/", public_views.finder_page, name="storefront-finder"),
@@ -786,6 +789,8 @@ urlpatterns = [
     # Запись по времени (Track D / D3b): ресурс → день → слот → форма.
     path("termin/", booking_public.termin_index, name="storefront-termin"),
     path("termin/tisch/", booking_public.tisch_slots, name="storefront-tisch"),
+    path("termin/frei/", booking_public.wer_frei, name="storefront-wer-frei"),
+    path("termin/heute/", booking_public.heute_frei, name="storefront-heute-frei"),
     path("termin/tisch/heute/", booking_public.tisch_heute, name="storefront-tisch-heute"),
     path("termin/tisch/buchen/", booking_public.tisch_book, name="storefront-tisch-book"),
     path("termin/<uuid:pk>/", booking_public.termin_slots, name="storefront-termin-slots"),
@@ -808,6 +813,7 @@ urlpatterns = [
         name="storefront-service-review",
     ),
     path("t/<str:code>/", booking_public.termin_confirmation, name="storefront-termin-ok"),
+    path("t/<str:code>/termin.ics", booking_public.termin_ics, name="storefront-termin-ics"),
     # KA-12 B6: гостевая ссылка «Termin verwalten» (подписанный токен) — отмена/перенос.
     path(
         "termin/verwalten/<str:token>/",

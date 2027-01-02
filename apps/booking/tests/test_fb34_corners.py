@@ -523,11 +523,11 @@ def test_another_corner_sent_while_the_first_still_runs_is_not_swallowed(monkeyp
     first, second = _form(tenant, ecke=str(one.pk)), _form(tenant, ecke=str(two.pk))
     real, ran = public_views._once, []
 
-    def once(*args):
+    def once(*args, **kw):
         if not ran:
             ran.append(1)
             _post(tenant, first)
-        return real(*args)
+        return real(*args, **kw)
 
     monkeypatch.setattr(public_views, "_once", once)
     _response, said = _post(tenant, second)

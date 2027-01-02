@@ -1,0 +1,14 @@
+{% if price_menu.zeit %}{% include "storefront/salon_auszeit/_menue.html" %}{% elif price_menu.arbeiten %}{% include "storefront/salon_arbeiten/_menue.html" %}{% elif price_menu.people %}{% include "storefront/salon_team/_menue.html" %}{% else %}{% load i18n %}{% comment %}FB-34.50.3: раздел меню «Preise» — разделы прайса с ценами; на телефоне — строки «сколько услуг,
+от какой цены». Свободные времена на сегодня приходят при открытии панели.{% endcomment %}
+{% url 'storefront-termin' as prices_url %}
+<div class="sp-menu">
+  {% if storefront_layout == "salon_heute" %}<div class="sh-menu-free" data-frei="menu"></div>{% endif %}
+  <div class="sp-block-head"><p class="sp-h2 max-md:hidden">{{ s.label }}</p><a href="{{ prices_url }}" class="sp-remove max-md:hidden">{% trans "Alle Leistungen" %}</a></div>
+  <ul role="list" class="sp-menu-grid">{% for c in price_menu.sections %}<li>
+    <a href="{{ prices_url }}{% if storefront_layout != "salon_heute" %}#{{ c.anchor }}{% elif c.slug %}?kollektion={{ c.slug|urlencode }}{% endif %}" class="sp-menu-head">{% if c.photo %}<img src="{{ c.photo }}" alt="" width="104" height="104" loading="lazy">{% endif %}<span class="min-w-0"><span class="sp-menu-name"{% if c.name_lang %} lang="{{ c.name_lang }}"{% endif %}>{{ c.name }}</span><span class="sp-muted md:hidden">{% blocktrans count n=c.count %}{{ n }} Leistung{% plural %}{{ n }} Leistungen{% endblocktrans %}{% if c.low %}, {% if c.low_from %}{% trans "from" %} {% endif %}{{ c.low|floatformat:"-2" }} €{% endif %}</span></span></a>
+    <ul role="list" class="max-md:hidden">{% for r in c.rows %}<li><a href="{% url 'storefront-service-detail' r.service.pk %}" class="sp-menu-row"><span{% if r.name_lang %} lang="{{ r.name_lang }}"{% endif %}>{{ r.name }}</span>{% if r.low %}<span class="sp-line-price">{% if r.low_from %}{% trans "from" %} {% endif %}{{ r.low|floatformat:"-2" }} €</span>{% endif %}</a></li>{% endfor %}</ul>
+  </li>{% endfor %}</ul>
+  <a href="{{ prices_url }}" class="sp-button md:hidden">{% trans "Alle Preise ansehen" %}</a>
+  {% if storefront_layout == "salon_preise" %}<div class="sp-menu-free" data-frei="menu"></div>{% endif %}
+</div>
+{% include "storefront/salon_preise/_frei_script.html" %}{% endif %}

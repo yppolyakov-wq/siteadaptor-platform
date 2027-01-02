@@ -1,0 +1,4 @@
+{% load i18n %}{% comment %}FB-34.50.11: «Zum Verschenken» — сумма выбранной длины; вне границ сертификата её выбирает гость.{% endcomment %}<h2 class="sp-visit-title" id="sa-present-h">{% trans "Zum Verschenken" %}</h2>
+<p>{% if gift_eur %}{% trans "Als Gutschein über den Betrag, mit Ihrem Gruß. Er kommt per E-Mail zu Ihnen." %}{% else %}{% trans "Sie wählen den Betrag und schreiben den Gruß. Der Gutschein kommt per E-Mail zu Ihnen." %}{% endif %}</p>
+{% include "storefront/salon_auszeit/_karte_geschenk.html" %}
+<a href="{% url 'storefront-gutschein' %}{% if gift_eur %}?betrag={{ gift_eur }}{% endif %}" class="sp-button">{% trans "Verschenken" %}</a>

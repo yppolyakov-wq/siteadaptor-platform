@@ -1,0 +1,13 @@
+{% load i18n %}{% comment %}FB-34.50.7: запись одной фразой. Каждое жёлтое слово раскрывает свой список; всё — ссылки, выбор
+живёт в адресе. Порядок слов задаёт перевод фразы (`today_free.sentence`).{% endcomment %}
+{% with w=visit.when %}{% if w and not w.slot and not typed %}<p class="sp-alert" role="alert">{% trans "Diese Uhrzeit ist nicht mehr frei" %}. {% trans "Bitte wählen Sie eine andere Uhrzeit." %}</p>{% endif %}
+<h2 class="sr-only" id="sh-satz">{% trans "Ihr Termin" %}</h2>
+<div class="sh-sentence" role="group" aria-labelledby="sh-satz">{% for p in satz.parts %}{% if p.text %}<span class="sh-word">{{ p.text }}</span>
+  {% elif p.key == "service" and not satz.services %}<span class="sh-word"{% if visit.name_lang %} lang="{{ visit.name_lang }}"{% endif %}>{{ p.word }}</span>
+  {% else %}<details class="sh-choice" name="sh-satz"{% if p.key == "time" and not w.slot %} open{% endif %}><summary id="sh-w-{{ p.key }}"><span class="sr-only"{% if p.key == "day" %} id="sp-tag"{% endif %}>{% if p.key == "service" %}{% trans "Leistung ändern" %}{% elif p.key == "day" %}{% trans "Welcher Tag?" %}{% elif p.key == "time" %}{% trans "Welche Uhrzeit?" %}{% else %}{% trans "Bei wem?" %}{% endif %} </span><span{% if p.key == "service" and visit.name_lang %} lang="{{ visit.name_lang }}"{% endif %}>{{ p.word }}</span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+    <div class="sh-panel">{% if p.key == "service" %}<ul role="list" class="sh-services" aria-labelledby="sh-w-service">{% for s in satz.services %}<li><a href="{{ s.href }}" class="sh-service" data-sp-go data-sp-whole rel="nofollow"><span class="sh-service-name"{% if s.lang %} lang="{{ s.lang }}"{% endif %}>{{ s.name }}</span><span>{{ s.minutes }} {% trans "Min." %}{% if w.slot %}, {% if s.same %}{% blocktrans with t=w.slot|date:"H:i" %}auch um {{ t }}{% endblocktrans %}{% else %}{% trans "andere Zeit" %}{% endif %}{% endif %}{% if s.without %}, {% blocktrans with name=s.without %}nicht bei {{ name }}{% endblocktrans %}{% endif %}</span></a></li>{% endfor %}</ul>
+    {% elif p.key == "day" %}{% include "storefront/salon_preise/_wahl_tage.html" %}
+    {% elif p.key == "time" %}{% include "storefront/salon_preise/_wahl_zeiten.html" %}
+    {% else %}{% include "storefront/salon_preise/_wahl_leute.html" %}{% endif %}</div></details>{% endif %}
+{% endfor %}</div>
+{% if w.slot %}<p class="sh-hint">{% blocktrans with t=w.end|date:"H:i" %}Fertig um {{ t }} Uhr. Antippen, was anders sein soll.{% endblocktrans %}</p>{% endif %}{% endwith %}

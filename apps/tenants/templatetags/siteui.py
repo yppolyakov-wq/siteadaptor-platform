@@ -891,6 +891,282 @@ def _drop_empty_faq(blocks: list, page_key, site, context=None, raw=None) -> lis
     ]
 
 
+def _salon_tail(request) -> str:
+    """Метка портала для ссылок главной. Адрес без параметров лежит в кэше страниц: метка из
+    Referer одного гостя ушла бы в ссылки всем."""
+    from apps.booking.public_views import _flow_qs
+
+    return _flow_qs(request, False) if request.GET else ""
+
+
+def _salon_layout(context, *only) -> bool:
+    from apps.tenants.sitetemplates import SALON_LAYOUTS
+
+    layouts = only or SALON_LAYOUTS
+    return context.get("storefront_layout") in layouts and context.get("request") is not None
+
+
+@register.simple_tag(takes_context=True)
+def salon_prices(context, site):
+    """FB-34.50.3: прайс главной для первого экрана и блока услуг — один расчёт на страницу.
+    None — другое устройство, записи или услуг нет: блоки рисуются как обычно."""
+    from apps.booking import salon_start
+    from apps.core.storefront_state import booking_active
+
+    if not _salon_layout(context, "salon_preise"):
+        return None
+    request = context["request"]
+    if not hasattr(request, "_salon_prices"):
+        hero = any(s.get("key") == "hero" and s.get("enabled") for s in site.get("sections") or [])
+        with_start = hero and site.get("hero_style") == "split"
+        active = booking_active(request.tenant)
+        data = None
+        if active:
+            data = salon_start.context(request, tail=_salon_tail(request), with_start=with_start)
+        request._salon_prices = data
+    return request._salon_prices
+
+
+@register.simple_tag(takes_context=True)
+def salon_menu(context, item):
+    """FB-34.50.3: содержимое раздела меню, который ведёт на прайс; у других разделов — None."""
+    from django.urls import reverse
+
+    if not _salon_layout(context):
+        return None
+    if item.get("url") == reverse("storefront-team"):
+        return _salon_menu_team(context, item)
+    if item.get("url") == reverse("storefront-arbeiten"):
+        return _salon_menu_works(context, item)
+    if item.get("url") != reverse("storefront-termin"):
+        return None
+    # свои подпункты владельца важнее; второй такой же пункт — обычная ссылка
+    if item.get("children") or getattr(context["request"], "_salon_menu_shown", False):
+        return None
+    from apps.booking import salon_start
+    from apps.core.storefront_state import booking_active
+
+    tenant = context["request"].tenant
+    found = None
+    if booking_active(tenant):
+        if _salon_layout(context, "salon_auszeit"):
+            from apps.booking import salon_time
+
+            found = salon_time.menu(tenant)
+        else:
+            found = salon_start.menu(tenant)
+    context["request"]._salon_menu_shown = found is not None
+    return found
+
+
+def _salon_menu_team(context, item):
+    """FB-34.50.9: раздел «Team» в панели — люди и «кто что умеет»; только в устройстве «Team»."""
+    request = context["request"]
+    if not _salon_layout(context, "salon_team") or item.get("children"):
+        return None
+    if getattr(request, "_salon_menu_team_shown", False):
+        return None
+    from django.utils.translation import get_language
+
+    from apps.booking import salon_team as engine
+    from apps.core.storefront_state import booking_active
+    from apps.tenants import siteconfig
+
+    if not booking_active(request.tenant):
+        return None
+    site = siteconfig.localize(siteconfig.normalize(_shown_raw(request)), get_language())
+    found = engine.menu(site.get("team"), request.tenant)
+    request._salon_menu_team_shown = found is not None
+    return found
+
+
+def _salon_menu_works(context, item):
+    """FB-34.50.13: раздел «Arbeiten» в панели — сами работы по видам."""
+    from apps.booking import salon_works
+    from apps.core.storefront_state import booking_active
+
+    request = context["request"]
+    shown = getattr(request, "_salon_menu_works_shown", False)
+    if shown or item.get("children") or not _salon_layout(context, "salon_arbeiten"):
+        return None
+    found = salon_works.menu(request.tenant) if booking_active(request.tenant) else None
+    request._salon_menu_works_shown = found is not None
+    return found
+
+
+def _salon_heute(context, site) -> list:
+    """Услуги под доской — один расчёт на страницу; пусто — доски на этой главной нет."""
+    from apps.booking import today_free
+    from apps.core.storefront_state import booking_active
+
+    if not _salon_layout(context, "salon_heute") or not today_free.on_home(site):
+        return []
+    request = context["request"]
+    if not hasattr(request, "_salon_heute"):
+        active = booking_active(request.tenant)
+        request._salon_heute = today_free.features(request.tenant) if active else []
+    return request._salon_heute
+
+
+@register.simple_tag(takes_context=True)
+def salon_heute(context, site):
+    """FB-34.50.6: первый экран «Heute frei»: {"heute": доска или None, "tail": метка портала}.
+    Доска — только для адреса с выбором: он обходит кэш. None — другое устройство или записывать
+    не на что."""
+    if not _salon_heute(context, site):
+        return None
+    from apps.booking import today_free
+
+    request = context["request"]
+    tail = _salon_tail(request)
+    asked = any(request.GET.get(name) for name in ("tag", "slot", "zeiten"))
+    return {"heute": today_free.page(request, tail=tail) if asked else None, "tail": tail}
+
+
+@register.simple_tag(takes_context=True)
+def salon_team(context, site):
+    """FB-34.50.8: люди и «кто что умеет» для главной «Team» — без времени, один расчёт на
+    страницу. None — другое устройство или записаться не к кому: блоки рисуются как обычно."""
+    if not _salon_layout(context, "salon_team"):
+        return None
+    from apps.booking import salon_team as engine
+    from apps.core.storefront_state import booking_active
+
+    request = context["request"]
+    if not hasattr(request, "_salon_team"):
+        active = booking_active(request.tenant)
+        request._salon_team = engine.home(site.get("team"), request.tenant) if active else None
+    return request._salon_team
+
+
+@register.simple_tag(takes_context=True)
+def salon_auszeit(context, site):
+    """FB-34.50.10: ступени времени и что в них помещается — без свободных часов, один расчёт на
+    страницу. None — другое устройство или записаться не на что."""
+    if not _salon_layout(context, "salon_auszeit"):
+        return None
+    from apps.booking import salon_time
+    from apps.core.storefront_state import booking_active
+
+    request = context["request"]
+    if not hasattr(request, "_salon_auszeit"):
+        asked, tail = request.GET.get("zeit", ""), _salon_tail(request)
+        active = booking_active(request.tenant)
+        data = salon_time.home(request.tenant, asked, tail=tail) if active else None
+        if data:  # блока услуг в нашем виде нет — ступени ведут на страницу услуг
+            data["inline"] = any(
+                s.get("key") == "services" and s.get("enabled") and not s.get("style")
+                for s in site.get("sections") or []
+            )
+        request._salon_auszeit = data
+    return request._salon_auszeit
+
+
+@register.simple_tag(takes_context=True)
+def salon_arbeiten(context, site):
+    """FB-34.50.13: работы для главной — без времени, один расчёт на страницу. None — другое
+    устройство или показать нечего: блоки рисуются как обычно."""
+    if not _salon_layout(context, "salon_arbeiten"):
+        return None
+    from apps.booking import salon_works
+    from apps.core.storefront_state import booking_active
+
+    request = context["request"]
+    if not hasattr(request, "_salon_arbeiten"):
+        tenant, data = request.tenant, None
+        if booking_active(tenant):
+            data = salon_works.home(tenant, tail=_salon_tail(request))
+        if data:  # «прислать своё фото» — обычная заявка, если владелец принимает в ней снимки
+            from apps.core import form_spec
+
+            photos = form_spec.mode_of(site, "anfrage", "photos") != form_spec.OFF
+            data["own_photo"] = photos and tenant.is_module_active("jobs")
+        request._salon_arbeiten = data
+    return request._salon_arbeiten
+
+
+@register.simple_tag(takes_context=True)
+def salon_team_page(context, site):
+    """FB-34.50.8: страница команды «Team»; вид, который выбрал владелец, сильнее."""
+    if not _salon_layout(context, "salon_team") or (context.get("section_row") or {}).get("style"):
+        return None
+    from apps.booking import salon_start
+    from apps.booking import salon_team as engine
+    from apps.core.storefront_state import booking_active
+
+    request = context["request"]
+    if not booking_active(request.tenant):
+        return None
+    known = salon_start.times_allowed(request, picked=True)
+    data = engine.page(
+        site.get("team"), request.tenant, request.GET.get("kann", ""), with_times=known
+    )
+    return {**data, "times_known": known} if data["bookable"] else None
+
+
+@register.simple_tag
+def lang_span(text, lang=""):
+    """Имя внутри переведённой фразы с пометкой языка: в `blocktrans` разметку не вложить."""
+    from django.utils.html import format_html
+
+    return format_html('<span lang="{}">{}</span>', lang, text) if lang else text
+
+
+@register.simple_tag
+def salon_dial(times):
+    """FB-34.50.7: циферблат рядом со временем — только рисунок: выбирают в списке."""
+    from apps.booking import today_free
+
+    return today_free.dial(times)
+
+
+@register.simple_tag(takes_context=True)
+def salon_features(context, site):
+    """FB-34.50.6: услуги под доской; пусто — другое устройство."""
+    return _salon_heute(context, site)
+
+
+@register.simple_tag(takes_context=True)
+def salon_people(context, team):
+    """FB-34.50.3: люди команды с записью — без времён: страница уходит в кэш."""
+    from apps.booking import salon_start
+
+    if not _salon_layout(context):
+        return None
+    return salon_start.people(team, context["request"].tenant, with_free=False)
+
+
+@register.simple_tag(takes_context=True)
+def salon_cards(context):
+    """FB-34.50.3: карточки «штампы» и «сертификат» — только то, что у бизнеса включено."""
+    if not _salon_layout(context):
+        return None
+    from apps.core import modules
+    from apps.loyalty import gift
+    from apps.loyalty.models import LoyaltyProgram
+    from apps.loyalty.public_views import gift_purchase_active
+
+    tenant = context["request"].tenant
+    program = None
+    if modules.is_module_active(tenant, "loyalty"):
+        program = LoyaltyProgram.objects.filter(is_active=True).order_by("label").first()
+    gift_from = gift.MIN_CENTS // 100 if gift_purchase_active(tenant) else 0
+    if program is None and not gift_from:
+        return None
+    from apps.booking.price_menu import lang_of
+
+    return {
+        "program": program,
+        "label_lang": lang_of(program, "label") if program is not None else "",
+        "reward_lang": lang_of(program, "reward_label") if program is not None else "",
+        # больше дюжины клеток не рисуем — число стоит в тексте
+        "cells": range(1, program.stamps_required + 1)
+        if program is not None and program.stamps_required <= 12
+        else [],
+        "gift_from": gift_from,
+    }
+
+
 @register.simple_tag(takes_context=True)
 def team_members(context, team):
     """FB-34.11: люди блока «Команда»; у связанного с мастером записи — `booking`
@@ -2611,3 +2887,11 @@ def wordmark_width(name) -> int:
     narrow, wide = set("iIjlt.,'’ -|1"), set("MWmwШЩЖМЮшщжмю&@")
     total = sum(30 if c in narrow else 92 if c in wide else 68 if c.isupper() else 58 for c in name)
     return max(total - 5 * len(name), 1)
+
+
+@register.filter
+def any_priced(items) -> bool:
+    """FB-34.70.0: § 312j BGB — есть ли платное среди того, что гость может выбрать."""
+    from apps.core import legal_buttons
+
+    return legal_buttons.any_priced(items)

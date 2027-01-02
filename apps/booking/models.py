@@ -712,6 +712,66 @@ class ServiceVariant(I18nMixin, TimestampedModel):
         return self.price_delta_cents / 100
 
 
+class Work(I18nMixin, TimestampedModel):
+    """FB-34.50.31: «Arbeit» — снимок результата вместе с услугой, длиной и мастером: гость показывает
+    на фото «So möchte ich es auch» и сразу видит минуты и цену.
+
+    Снимок человека — только с его письменного согласия (KUG § 22): запись без отметки не создаётся,
+    отозвали — запись удаляется вместе с файлом. Что видно на сайте, решает `works.visible`."""
+
+    CONSENT_WRITTEN = "written"
+    CONSENT_NO_PERSON = "no_person"
+    CONSENTS = [
+        (CONSENT_WRITTEN, _("Die Person hat schriftlich zugestimmt")),
+        (CONSENT_NO_PERSON, _("Auf dem Bild ist kein Mensch zu erkennen")),
+    ]
+
+    title = models.CharField(max_length=120)
+    title_i18n = models.JSONField(default=dict, blank=True)
+    text = models.TextField(blank=True)
+    text_i18n = models.JSONField(default=dict, blank=True)
+    photo = models.JSONField(
+        default=dict, blank=True
+    )  # FileRef; снимок не заменяется (согласие — на него)
+    service = models.ForeignKey(Service, on_delete=models.SET_NULL, null=True, related_name="works")
+    variant = models.ForeignKey(
+        ServiceVariant, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    # Вариант удалили — цена услуги без него была бы не той, что на фото: такую работу прячем.
+    with_variant = models.BooleanField(default=False)
+    resource = models.ForeignKey(
+        Resource, on_delete=models.SET_NULL, null=True, blank=True, related_name="works"
+    )
+    consent = models.CharField(max_length=12, choices=CONSENTS)
+    consent_on = models.DateField(null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "-created_at"]
+        constraints = [
+            # согласие человека — всегда с датой
+            models.CheckConstraint(
+                condition=models.Q(consent="no_person")
+                | models.Q(consent="written", consent_on__isnull=False),
+                name="booking_work_consent",
+            )
+        ]
+
+    def __str__(self):
+        return self.title
+
+    def title_localized(self, locale: str | None = None) -> str:
+        return self.get_overlay("title", "title_i18n", locale)
+
+    def text_localized(self, locale: str | None = None) -> str:
+        return self.get_overlay("text", "text_i18n", locale)
+
+    @property
+    def photo_url(self) -> str:
+        return self.photo.get("url", "") if isinstance(self.photo, dict) else ""
+
+
 class ServiceSeasonRate(TimestampedModel):
     """HF-5 (фидбэк владельца 2026-07-31, п. 2): цена услуги на диапазон дат.
 

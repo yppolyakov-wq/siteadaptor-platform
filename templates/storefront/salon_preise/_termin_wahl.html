@@ -1,0 +1,33 @@
+{% load i18n %}{% comment %}FB-34.50.4: у кого, в какой день, в какое время. Всё — ссылки: выбор живёт в адресе, набранные
+контакты при замене куска остаются.{% endcomment %}
+{% if lost_master and not typed %}<p class="sp-alert" role="status">{% trans "Die gewünschte Person ist online nicht buchbar. Bitte wählen Sie neu." %}</p>{% endif %}
+{% if zeit %}{% include "storefront/salon_auszeit/_was.html" %}
+{% elif satz %}{% include "storefront/salon_heute/_satz.html" %}
+{% elif bei %}{% include "storefront/salon_team/_wahl.html" %}
+{% elif people %}
+<section class="sp-step" aria-labelledby="sp-wer">
+  <h2 class="sp-h3" id="sp-wer">{% trans "Bei wem?" %}</h2>
+  {% include "storefront/salon_preise/_wahl_leute.html" %}
+</section>
+{% endif %}
+{% if visit.per_person %}
+<section class="sp-step" aria-labelledby="sp-leute">
+  <h2 class="sp-h3" id="sp-leute">{% trans "Wie viele Personen?" %}</h2>
+  <p class="sp-count">{% if visit.fewer %}<a href="{{ visit.fewer }}" data-sp-go rel="nofollow" id="sp-minus" class="sp-add"><span aria-hidden="true">−</span><span class="sr-only">{% trans "Eine Person weniger" %}</span></a>{% endif %}<strong>{{ visit.persons }}</strong>{% if visit.more %}<a href="{{ visit.more }}" data-sp-go rel="nofollow" id="sp-plus" class="sp-add"><span aria-hidden="true">+</span><span class="sr-only">{% trans "Eine Person mehr" %}</span></a>{% endif %}</p>
+</section>
+{% endif %}
+{% if arbeit %}{% include "storefront/salon_arbeiten/_luecken.html" %}{% endif %}
+{% if visit.when and satz %}{% elif visit.when and zeit %}{% include "storefront/salon_auszeit/_achse.html" with w=visit.when achse=zeit.axis %}{% elif visit.when %}{% with w=visit.when %}
+<section class="sp-step" aria-labelledby="sp-tag">
+  <h2 class="sp-h3" id="sp-tag">{% trans "Welcher Tag?" %}</h2>
+  {% include "storefront/salon_preise/_wahl_tage.html" %}
+</section>
+<section class="sp-step" aria-labelledby="sp-zeit">
+  <h2 class="sp-h3" id="sp-zeit">{% trans "Welche Uhrzeit?" %}</h2>
+  {% if not w.slot %}<p class="sp-alert">{% trans "Diese Uhrzeit ist nicht mehr frei" %}. {% trans "Bitte wählen Sie eine andere Uhrzeit." %}</p>{% endif %}
+  {% include "storefront/salon_preise/_wahl_zeiten.html" %}
+</section>
+{% endwith %}{% else %}
+<div class="sp-step sp-visit sp-none"><p data-besuch-when>{% if busy %}{% trans "Gerade fragen sehr viele nach Zeiten. Bitte laden Sie die Seite in einer Minute neu." %}{% elif visit.nobody_online %}{% trans "Online ist diese Leistung gerade nicht buchbar. Bitte rufen Sie uns an." %}{% elif chosen_resource %}{% trans "Hier ist online gerade nichts frei. Wählen Sie jemand anderen oder rufen Sie uns an." %}{% else %}{% trans "Online ist gerade kein Termin frei. Rufen Sie uns gern an." %}{% endif %}</p>{% if request.tenant.public_phone %}<p><a href="tel:{{ request.tenant.public_phone }}" class="sp-remove">{{ request.tenant.public_phone }}</a></p>{% endif %}</div>
+{% endif %}
+{% if bei.others and not satz or bei.anyone and not satz %}{% include "storefront/salon_team/_lieber.html" %}{% endif %}

@@ -2,7 +2,8 @@
 
 Без внешних зависимостей: строим VCALENDAR вручную (CRLF, экранирование текста,
 UTC-таймстемпы). Используется витриной (`/veranstaltung/<pk>/ical`,
-`/veranstaltung/feed.ics`) — «Zum Kalender hinzufügen» / подписка на ретриты.
+`/veranstaltung/feed.ics`) — «Zum Kalender hinzufügen» / подписка на ретриты, и подтверждением записи
+(`/t/<код>/termin.ics`, FB-34.50.4 — поэтому модуль переехал из events в core).
 """
 
 from datetime import UTC
@@ -41,6 +42,8 @@ def _vevent(event, *, url, dtstamp, host) -> list[str]:
         f"DTSTAMP:{_utc(dtstamp)}",
         f"DTSTART:{_utc(event.starts_at)}",
     ]
+    if getattr(event, "tentative", False):  # ещё не подтверждено
+        lines.append("STATUS:TENTATIVE")
     if event.ends_at:
         lines.append(f"DTEND:{_utc(event.ends_at)}")
     lines.append(f"SUMMARY:{_esc(event.title)}")

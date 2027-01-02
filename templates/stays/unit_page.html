@@ -113,15 +113,15 @@ CSS. Фото, сезоны, блокировки, комнаты, iCal — св
       <legend class="sr-only">{% trans "Prices" %}</legend>
       <div>
         <label class="block"><span class="block text-xs font-medium text-gray-500 mb-1">{% trans "Price / night (€)" %}</span>
-        <input name="price_eur" type="text" inputmode="decimal" value="{{ u.price_eur|stringformat:'.2f' }}" class="ui-input"></label>
+        <input name="price_eur" type="text" inputmode="decimal" value="{% if "price_eur" in am.bad %}{{ am.typed.price_eur }}{% else %}{{ u.price_eur|stringformat:'.2f' }}{% endif %}"{% if "price_eur" in am.bad %} aria-invalid="true" aria-describedby="unit-price-err"{% endif %} class="ui-input"></label>{% if "price_eur" in am.bad %}<p id="unit-price-err" class="mt-1 text-xs text-red-700"><span aria-hidden="true">⚠ </span>{% trans "Bitte einen Betrag wie 25,00 angeben." %}</p>{% endif %}
       </div>
       <div>
         <label class="block"><span class="block text-xs font-medium text-gray-500 mb-1">{% trans "Weekend / night (€, Fr+Sa; 0 = same)" %}</span>
-        <input name="weekend_price_eur" type="text" inputmode="decimal" value="{{ u.weekend_price_eur|stringformat:'.2f' }}" class="ui-input"></label>
+        <input name="weekend_price_eur" type="text" inputmode="decimal" value="{% if "weekend_price_eur" in am.bad %}{{ am.typed.weekend_price_eur }}{% else %}{{ u.weekend_price_eur|stringformat:'.2f' }}{% endif %}"{% if "weekend_price_eur" in am.bad %} aria-invalid="true" aria-describedby="unit-weekend-err"{% endif %} class="ui-input"></label>{% if "weekend_price_eur" in am.bad %}<p id="unit-weekend-err" class="mt-1 text-xs text-red-700"><span aria-hidden="true">⚠ </span>{% trans "Bitte einen Betrag wie 25,00 angeben." %}</p>{% endif %}
       </div>
       <div>
         <label class="block"><span class="block text-xs font-medium text-gray-500 mb-1">{% trans "Deposit (€)" %}</span>
-        <input name="deposit_eur" type="text" inputmode="decimal" value="{{ u.deposit_eur|stringformat:'.2f' }}" class="ui-input"></label>
+        <input name="deposit_eur" type="text" inputmode="decimal" value="{% if "deposit_eur" in am.bad %}{{ am.typed.deposit_eur }}{% else %}{{ u.deposit_eur|stringformat:'.2f' }}{% endif %}"{% if "deposit_eur" in am.bad %} aria-invalid="true" aria-describedby="unit-deposit-err"{% endif %} class="ui-input"></label>{% if "deposit_eur" in am.bad %}<p id="unit-deposit-err" class="mt-1 text-xs text-red-700"><span aria-hidden="true">⚠ </span>{% trans "Bitte einen Betrag wie 25,00 angeben." %}</p>{% endif %}
       </div>
       {# «%» в _() аргумента тега Django ищет как «%%» — trans … as возвращает «%» #}
       {% trans "Übernachtung 7 %, sonstige Leistungen 19 %." as vat_hint %}
@@ -213,11 +213,12 @@ CSS. Фото, сезоны, блокировки, комнаты, iCal — св
     {% csrf_token %}
     <input type="hidden" name="action" value="rate"><input type="hidden" name="unit" value="{{ u.pk }}">
     <input type="hidden" name="tab" value="preise">
-    <label class="block"><span class="block text-xs font-medium text-gray-600 mb-1">{% trans "From" %}</span><input type="date" name="start_date" required class="ui-input w-auto"></label>
-    <label class="block"><span class="block text-xs font-medium text-gray-600 mb-1">{% trans "To" %}</span><input type="date" name="end_date" required class="ui-input w-auto"></label>
-    <label class="block"><span class="block text-xs font-medium text-gray-600 mb-1">{% trans "€/Nacht" %}</span><input type="text" name="price_eur" inputmode="decimal" required placeholder="{% trans "€/Nacht" %}" class="ui-input w-28"></label>
-    <label class="block"><span class="block text-xs font-medium text-gray-600 mb-1">{% trans 'Label' %}</span><input type="text" name="label" placeholder="{% trans 'Label' %}" class="ui-input w-auto"></label>
+    <label class="block"><span class="block text-xs font-medium text-gray-600 mb-1">{% trans "From" %}</span><input type="date" name="start_date" required{% if se.typed.start_date %} value="{{ se.typed.start_date }}"{% endif %} class="ui-input w-auto"></label>
+    <label class="block"><span class="block text-xs font-medium text-gray-600 mb-1">{% trans "To" %}</span><input type="date" name="end_date" required{% if se.typed.end_date %} value="{{ se.typed.end_date }}"{% endif %} class="ui-input w-auto"></label>
+    <label class="block"><span class="block text-xs font-medium text-gray-600 mb-1">{% trans "€/Nacht" %}</span><input type="text" name="price_eur" inputmode="decimal" required{% if se.bad %} value="{{ se.typed.price_eur }}" aria-invalid="true" aria-describedby="season-price-err"{% endif %} placeholder="{% trans "€/Nacht" %}" class="ui-input w-28"></label>
+    <label class="block"><span class="block text-xs font-medium text-gray-600 mb-1">{% trans 'Label' %}</span><input type="text" name="label"{% if se.typed.label %} value="{{ se.typed.label }}"{% endif %} placeholder="{% trans 'Label' %}" class="ui-input w-auto"></label>
     <button class="ui-btn ui-btn-secondary ui-btn-sm">{% trans "Add rate" %}</button>
+    {% if se.bad %}<p id="season-price-err" class="basis-full text-xs text-red-700"><span aria-hidden="true">⚠ </span>{% trans "Bitte einen Betrag wie 25,00 angeben." %}</p>{% endif %}
   </form>
   {% endif %}
 </div>

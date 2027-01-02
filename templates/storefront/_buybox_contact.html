@@ -5,7 +5,8 @@
 
 Приём тот же, что у детали акции (2026-07-29): поля остаются В DOM внутри скрытого
 диалога, поэтому паритет-замки на состав формы целы; при ошибках POST-рендера
-диалог открывается сам. Страница просит попап флагом `buybox_in_modal`; прочие
+диалог открывается сам — кроме отказа, который поменял цену или выбор
+(`typed.choose_again`): его видно на странице рядом с тарифами. Страница просит попап флагом `buybox_in_modal`; прочие
 поверхности (товар, акция, заявка) рендерят поля как раньше.
 
 Параметры include: submit_label (подпись кнопки), deposit_note (опц.),
@@ -26,7 +27,7 @@ modal_cta (опц. подпись кнопки, открывающей диал�
   #buybox-modal .absolute{position:static!important}
   #buybox-modal .max-h-\[88vh\]{max-height:none!important}
 </style></noscript>
-<div id="buybox-modal" class="fixed inset-0 z-50 {% if not messages %}hidden{% endif %}" role="dialog" aria-modal="true" aria-label="{% trans 'Booking' %}">
+<div id="buybox-modal" class="fixed inset-0 z-50 {% if not messages or typed.choose_again %}hidden{% endif %}" role="dialog" aria-modal="true" aria-label="{% trans 'Booking' %}">
   <div class="absolute inset-0 bg-black/45" data-modal-close></div>
   <div class="absolute inset-x-0 bottom-0 md:inset-0 md:flex md:items-center md:justify-center p-0 md:p-4 pointer-events-none">
     <div class="pointer-events-auto bg-gray-50 md:rounded-2xl rounded-t-2xl shadow-xl w-full md:max-w-md max-h-[88vh] overflow-y-auto relative">

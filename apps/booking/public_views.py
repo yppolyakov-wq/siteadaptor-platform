@@ -8,8 +8,6 @@
 
 import hashlib
 import logging
-import re
-import time
 import uuid
 from datetime import date, datetime, timedelta
 from types import SimpleNamespace
@@ -17,7 +15,8 @@ from types import SimpleNamespace
 import stripe
 from django.contrib import messages
 from django.core.cache import cache
-from django.http import Http404, HttpResponse
+from django.core.exceptions import ValidationError
+from django.http import Http404, HttpResponse, QueryDict
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -33,6 +32,7 @@ from apps.core import (
     page_settings,
     ratelimit,
     readiness,
+    submit_once,
 )
 from apps.core.fsm import IllegalTransition
 from apps.promotions.services import OutOfStock as PromoSoldOut
@@ -463,14 +463,91 @@ def termin_index(request):
                 )
             return out
 
+        # FB-34.50.2: у устройства «Preisliste» услуги — прайс с «Ihr Besuch». Другой вид списка,
+        # выбранный владельцем в Студии, остаётся прежней страницей. Подборки у прайса — разделы:
+        # вкладки, полки и указатель их бы повторили, остаётся только обложка.
+        from apps.tenants import sitetemplates
+
+        shown_cfg = sitetemplates.layout_config(request, siteconfig.normalize(raw_cfg))
+        view = (shown_cfg.get("service_index_layout") or {}).get("preset", "preisliste")
+        layout = sitetemplates.layout_of(shown_cfg) if view.startswith("preisliste") else ""
+        as_price_list = layout in sitetemplates.SALON_LAYOUTS
+
         comp = listing_composition.context(
             raw_cfg,
             "services",
-            entries=_entries,
-            shelves=_shelves,
+            entries=None if as_price_list else _entries,
+            shelves=None if as_price_list else _shelves,
             hero=lambda: listing_composition.hero_from_tenant(request.tenant, raw_cfg),
             kind="service",
         )
+        if as_price_list:
+            from . import price_menu, salon_start
+
+            # FB-34.50.7, .10: услуги по минутам — выбора на месте нет
+            by_time = layout in ("salon_heute", "salon_auszeit")
+            part = request.GET.get("box") == "1" and not by_time
+            if part and request.GET.get("start") == "1":  # кусок главной (FB-34.50.3)
+                data = salon_start.context(request, tail=_flow_qs(request, embed))
+                if data is None:
+                    raise Http404
+                return _render_embed(
+                    request, "storefront/salon_preise/_start_teile.html", {"sp": data}, embed
+                )
+            name = "_teil" if part else "preise"
+            tail = _flow_qs(request, embed)
+            # касса записи закрыта — времени не обещаем
+            with_times = salon_start.times_allowed(request, picked=by_time or None)
+            params = request.GET
+            if by_time:  # выбора на месте нет: у карточки обычная длина, поиск и хвост остаются
+                params = request.GET.copy()
+                for name_ in ("leistung", "variante", "laenge", "tag", "slot"):
+                    params.pop(name_, None)
+            prices = price_menu.context(
+                services_qs,
+                services_base,
+                request.tenant,
+                params,
+                tail=tail,
+                only=kollektion,
+                default_order=not sort,
+                with_times=with_times,
+            )
+            page_name = f"storefront/salon_preise/{name}.html"
+            if layout == "salon_auszeit":
+                from . import salon_time
+
+                page_name = "storefront/salon_auszeit/leistungen.html"
+                prices["zeit"] = salon_time.page(
+                    prices["price_sections"],
+                    request.tenant,
+                    params,
+                    tail=tail,
+                    with_times=with_times,
+                )
+            elif by_time:
+                from . import today_free
+
+                page_name = "storefront/salon_heute/leistungen.html"
+
+                prices["minuten"] = today_free.by_minutes(
+                    prices["price_sections"], request.tenant, tail=tail, with_times=with_times
+                )
+            return _render_embed(
+                request,
+                page_name,
+                {
+                    **prices,
+                    "has_pass_plans": has_pass_plans,
+                    "q": q,
+                    "collection_chips": collection_chips,
+                    "active_kollektion": kollektion,
+                    "video_available": presented["video_available"],
+                    "active_video": selected["video"],
+                    **comp,
+                },
+                embed,
+            )
         return _render_embed(
             request,
             "storefront/service_index.html",
@@ -599,10 +676,10 @@ def service_detail(request, pk):
             "storefront/service_detail.html",
             _service_rich_context(request, service, tenant),
         )
-    return service_slots(request, pk)
+    return service_slots(request, pk, detail=True)
 
 
-def service_slots(request, pk):
+def service_slots(request, pk, detail=False):
     """G10: свободные старты под услугу (по всем ресурсам), форма брони."""
     _require_booking_active(request)
     service = get_object_or_404(Service, pk=pk, is_active=True)
@@ -623,6 +700,11 @@ def service_slots(request, pk):
     variants = pricing.active_variants(service)
     raw_variant = request.GET.get("variante")
     variant, variant_ok = pricing.resolve_variant(service, raw_variant)
+    salon = _salon_pages(request, _is_embed(request))
+    if salon and not variant_ok and pricing.is_stale_variant(service, raw_variant):
+        # остальной выбор гостя остаётся, вариант — основной, и об этом сказано
+        messages.info(request, _("This option is no longer available. Please pick another."))
+        variant, variant_ok = None, True
     if not variant_ok:
         if pricing.is_stale_variant(service, raw_variant):
             messages.info(request, _("This option is no longer available. Please pick another."))
@@ -630,6 +712,10 @@ def service_slots(request, pk):
                 "storefront-service-slots", _is_embed(request), request=request, pk=service.pk
             )
         raise Http404
+    if salon:
+        return _salon_service(
+            request, service, variant=variant, resources=resources, chosen=chosen, detail=detail
+        )
     variant_pairs = [("variante", str(variant.pk))] if variant is not None else []
     variant_qs = "".join(f"&{k}={v}" for k, v in variant_pairs)
     tail = attribution.query_tail(request) + variant_pairs
@@ -715,6 +801,8 @@ def service_slots(request, pk):
         "sellable": sellable_for("service", service, buybox_ready=bool(booking_slots)),
         "day": day,
         "starts": starts,
+        # FB-34.50.40: услугу оказывают, но записаться можно только у нас
+        "nobody_online": not resources and bool(availability.providers(service)),
         "next_free": next_free,  # R3: ближайший свободный старт (empty-state)
         "selected": selected,
         # HF-6c: мультивыбор — список выбранных стартов этого дня + с других дней.
@@ -872,6 +960,97 @@ def service_slots(request, pk):
     return _render_embed(request, "storefront/service_slots.html", ctx, embed)
 
 
+def _salon_pages(request, embed) -> str:
+    """Устройство салона, видом которого показать страницы услуги; "" — обычные страницы.
+    Встройка на чужой сайт — прежняя форма."""
+    from apps.tenants import siteconfig, sitetemplates
+
+    if embed:
+        return ""
+    cfg = siteconfig.normalize(page_settings.raw_config(request))
+    layout = sitetemplates.layout_of(sitetemplates.layout_config(request, cfg))
+    return layout if layout in sitetemplates.SALON_LAYOUTS else ""
+
+
+def _salon_service(
+    request, service, *, variant, resources, chosen, detail, params=None, typed=None
+):
+    """FB-34.50.4: страница услуги и страница записи устройства «Preisliste»; `?box=1` — только
+    куски, которые меняет выбор. `typed` — форма после отказа: контакты возвращаются гостю."""
+    from . import salon_start, salon_termin, salon_time
+
+    tenant = request.tenant
+    till_open = readiness.sell_allowed(tenant, "termine")
+    # сверх предела страница остаётся — без времён и с честным объяснением
+    busy = till_open and not salon_start.times_allowed(request, picked=True)
+    layout = _salon_pages(request, False)
+    by_time = layout == "salon_auszeit"
+    data = salon_termin.context(
+        service,
+        tenant,
+        request.GET if params is None else params,
+        variant=variant,
+        resources=resources,
+        chosen=chosen,
+        detail=detail,
+        with_times=till_open and not busy,
+        **({"days": salon_time.AXIS_DAYS} if by_time else {}),
+    )
+    data["busy"] = busy
+    if by_time and detail:  # FB-34.50.11: процедура — «для себя» и «в подарок» рядом
+        data["fuer_mich"] = salon_time.for_me(data)
+        # длины 30 / 60 / 90 стоят в «Für mich»; имена вариантов — прежним списком ниже
+        same = {d["variant"]: d for d in salon_time.durations(service, data["visit"]["day"])}
+        data["dauer"] = [{**o, **same[o["variant"]]} for o in data["lengths"] if same]
+        # сертификат — на целые евро в своих границах; иначе сумму выбирает гость
+        from apps.loyalty.public_views import GIFT_MAX_EUR, GIFT_MIN_EUR
+
+        euros, rest = divmod(data["visit"]["cents"], 100)
+        data["gift_eur"] = euros if not rest and GIFT_MIN_EUR <= euros <= GIFT_MAX_EUR else 0
+    elif by_time:
+        data["zeit"] = salon_time.booking(data, tenant, tail=_flow_qs(request, False))
+    data["visit"]["nobody_online"] = not resources
+    if not detail and layout == "salon_heute":  # FB-34.50.7: запись фразой
+        from . import today_free
+
+        data["satz"] = today_free.sentence(
+            data["visit"],
+            tenant,
+            people=bool(data["people"]),
+            chosen=chosen,
+            tail=_flow_qs(request, False),
+            with_times=till_open and not busy,
+        )
+    if not detail and layout == "salon_team":  # FB-34.50.9: мастер выбран
+        from . import salon_team
+
+        data["bei"] = salon_team.visit(data, _shown_team(request), tenant, chosen)
+    if not detail and layout == "salon_arbeiten":  # FB-34.50.13: работа приехала с гостем
+        from . import salon_works
+
+        data["arbeit"] = salon_works.booking(data["choice"].get("arbeit"), data, tenant)
+    name = ("leistung" if detail else "termin") + (
+        "_teile" if request.GET.get("box") == "1" and typed is None else ""
+    )
+    if detail and not name.endswith("_teile"):
+        data = {**_service_rich_context(request, service, tenant), **data}
+    data.update(
+        {
+            "typed": typed,
+            "till_open": till_open,
+            "passes_enabled": _passes_enabled(),
+            "no_show_terms": _no_show_terms(request),
+            "deposit_required": data["deposit"] > 0 and getattr(tenant, "payments_enabled", False),
+            **_payment_ctx(tenant, "booking"),
+        }
+    )
+    design = "salon_auszeit" if by_time and name == "leistung" else "salon_preise"
+    response = _render_embed(request, f"storefront/{design}/{name}.html", data, False)
+    if typed is not None:  # на странице — личные данные гостя
+        response["Cache-Control"] = "no-store"
+    return response
+
+
 def _service_rich_context(request, service, tenant) -> dict:
     """Богатый контент услуги: галерея-контракт, секции тела, отзывы, апселл.
 
@@ -879,8 +1058,8 @@ def _service_rich_context(request, service, tenant) -> dict:
     одну и ту же услугу, и расхождение содержимого между ними было бы багом по
     построению. Выбор слота сюда НЕ входит — он остаётся частью слот-страницы.
     """
-    # KA-12 E4.2a: «Team» услуги — её мастера (навыки), иначе все.
-    resources = availability.service_pool(service)
+    # KA-12 E4.2a: «Team» услуги — её мастера (навыки), иначе все; и те, к кому только в салоне.
+    resources = availability.providers(service)
     from apps.core import archetypes, detail_parts, detail_sections
     from apps.core.sellable import sellable_for
     from apps.reviews import services as review_services
@@ -1162,7 +1341,51 @@ def service_book(request, pk):
     service = get_object_or_404(Service, pk=pk, is_active=True)
     if request.POST.get("website"):  # honeypot
         return _embed_redirect("storefront-service-slots", embed, request=request, pk=pk)
+    chosen = variant = None
+    back = []
+    salon = _salon_pages(request, embed)
+
+    def refuse(without=""):
+        """Отказ: на прежней странице — возврат к выбору; у «Preisliste» — та же страница с
+        набранным (FB-34.50.4). `without` — доплата, которой больше нет: снимаем её с выбора."""
+        if not salon:
+            return _embed_redirect(
+                "storefront-service-slots", embed, request=request, extra=back, pk=pk
+            )
+        from . import salon_termin
+
+        params = salon_termin.params_from_post(request)
+        if without:
+            from apps.core import extras as extras_engine
+
+            gone = {
+                str(e.pk)
+                for e in extras_engine.active_for(
+                    "booking", entity_kind="service", entity_id=str(service.pk)
+                )
+                if e.label == without
+            }
+            params.setlist("extra", [x for x in params.getlist("extra") if x not in gone])
+        return _salon_service(
+            request,
+            service,
+            variant=variant,
+            resources=availability.service_pool(service),
+            chosen=chosen,
+            detail=False,
+            params=params,
+            typed=request.POST,
+        )
+
     if ratelimit.hit("termin", ratelimit.client_ip(request), limit=RL_LIMIT, window=RL_WINDOW):
+        if salon:
+            messages.error(
+                request,
+                _("Zu viele Versuche. Bitte warten Sie einige Minuten oder rufen Sie uns an."),
+            )
+            response = refuse()
+            response.status_code = 429
+            return response
         return HttpResponse(status=429)
     # HF-6c: гость мог отметить НЕСКОЛЬКО времён — приходит список `start`.
     # Разбираем все, порядок сохраняем; кривой формат = 404 (как было).
@@ -1177,7 +1400,15 @@ def service_book(request, pk):
     picked_starts = picked_starts[: services.MAX_GROUP_SLOTS]
     # #4: выбранный мастер/ресурс (если был) — бронируем именно его.
     rid = request.POST.get("resource", "")
-    chosen = Resource.objects.filter(pk=rid, is_active=True).first() if rid else None
+    try:
+        chosen = Resource.objects.filter(pk=rid, is_active=True).first() if rid else None
+    except (ValidationError, ValueError):
+        raise Http404 from None
+    if salon and rid and (chosen is None or not chosen.bookable_online):
+        # мастера выключили, пока форма была открыта: к другому молча не записываем
+        chosen = None
+        messages.error(request, _("Hier ist online nichts mehr frei. Bitte wählen Sie neu."))
+        return refuse()
     # KA-12 E4.2a: подмена формы чужим мастером (не оказывает услугу) — не принимаем.
     if chosen is not None and not availability.has_skill(service, chosen):
         raise Http404
@@ -1191,7 +1422,7 @@ def service_book(request, pk):
     if not variant_ok:
         if pricing.is_stale_variant(service, raw_variant):
             messages.error(request, _("This option is no longer available. Please pick another."))
-            return _embed_redirect("storefront-service-slots", embed, request=request, pk=pk)
+            return refuse()
         raise Http404
     total_minutes = units * pricing.effective_minutes(service, variant)
     # Ревью S2: после ошибки гость возвращается к СВОЕМУ выбору (вариант/мастер/
@@ -1212,28 +1443,45 @@ def service_book(request, pk):
             persons = 1
     # Каждое время ре-валидируем по живой сетке и назначаем ему свой ресурс:
     # разные периоды может обслуживать разный мастер.
+    from apps.core import extras as extras_engine
+
+    # MX-2: тот же фильтр адресности, что в GET — чужую опцию не подсунуть формой.
+    extras_snap = extras_engine.snapshot(
+        request.POST.getlist("extra"), "booking", entity_kind="service", entity_id=str(service.pk)
+    )
+    too_short = _(
+        "Mit der Zusatzleistung dauert der Termin länger — dafür reicht diese Uhrzeit nicht. "
+        "Bitte wählen Sie eine andere."
+    )
     slot_plan = []
     for one in picked_starts:
+        # доплаты набора несёт первая запись — ей и их минуты (FB-34.50.33)
+        added = 0 if slot_plan else extras_engine.total_minutes(extras_snap)
+        length = total_minutes + added
         if one not in availability.service_slots(
-            service, one.date(), resource=chosen, duration_minutes=total_minutes
+            service, one.date(), resource=chosen, duration_minutes=length
         ):
-            messages.error(request, _("This time is no longer available. Please pick another."))
-            return _embed_redirect(
-                "storefront-service-slots", embed, request=request, extra=back, pk=pk
+            fits_without = added and one in availability.service_slots(
+                service, one.date(), resource=chosen, duration_minutes=total_minutes
             )
+            messages.error(
+                request,
+                too_short
+                if fits_without
+                else _("This time is no longer available. Please pick another."),
+            )
+            return refuse()
         one_resource = availability.assign_resource(
-            service, one, resource=chosen, duration_minutes=total_minutes
+            service, one, resource=chosen, duration_minutes=length
         )
         if one_resource is None:
             messages.error(request, _("This time is no longer available. Please pick another."))
-            return _embed_redirect(
-                "storefront-service-slots", embed, request=request, extra=back, pk=pk
-            )
+            return refuse()
         slot_plan.append(
             (
                 one_resource,
                 one,
-                one + timedelta(minutes=total_minutes),
+                one + timedelta(minutes=length),
                 pricing.variant_price_cents(service, one.date(), variant, seasons)
                 * units
                 * persons,
@@ -1248,9 +1496,7 @@ def service_book(request, pk):
             if resource is None
             else _("Please tell us your name."),
         )
-        return _embed_redirect(
-            "storefront-service-slots", embed, request=request, extra=back, pk=pk
-        )
+        return refuse()
     tenant = getattr(request, "tenant", None)
     no_show, email, early = _no_show_gate(
         request,
@@ -1262,17 +1508,9 @@ def service_book(request, pk):
         service=service,
     )
     if early == "back":
-        return _embed_redirect(
-            "storefront-service-slots", embed, request=request, extra=back, pk=pk
-        )
+        return refuse()
     if early is not None:
         return early
-    from apps.core import extras as extras_engine
-
-    # MX-2: тот же фильтр адресности, что в GET — чужую опцию не подсунуть формой.
-    extras_snap = extras_engine.snapshot(
-        request.POST.getlist("extra"), "booking", entity_kind="service", entity_id=str(service.pk)
-    )
     # P5 «ценовой слой»: акция услуги применяется АВТОМАТИЧЕСКИ в штатной записи
     # (как авто-скидки stays) — одиночная бронь; для группы (HF-6c) v1 без промо.
     promo = None
@@ -1315,42 +1553,35 @@ def service_book(request, pk):
         booking = created[0]
     except readiness.SellBlocked:
         messages.error(request, readiness.NEUTRAL_MESSAGE)
-        return _embed_redirect(
-            "storefront-service-slots", embed, request=request, extra=back, pk=pk
-        )
+        return refuse()
     except services.PromoInvalid:
         # B1.2: невалидный промокод/Gutschein — бронь не создаём, слот не занят.
         messages.error(request, _("This voucher code is not valid."))
-        return _embed_redirect(
-            "storefront-service-slots", embed, request=request, extra=back, pk=pk
-        )
+        return refuse()
     except (services.SlotTaken, services.ResourceClosed):
-        messages.error(request, _("This time is no longer available. Please pick another."))
-        return _embed_redirect(
-            "storefront-service-slots", embed, request=request, extra=back, pk=pk
+        # времена подряд: доплата удлинила первую запись, и вторая на неё наехала
+        packed = len(slot_plan) > 1 and extras_engine.total_minutes(extras_snap)
+        messages.error(
+            request,
+            too_short if packed else _("This time is no longer available. Please pick another."),
         )
+        return refuse()
     except option_trackers.PoolFull as exc:
         messages.error(
             request,
             _("„%(label)s“ ist im gewählten Zeitraum leider ausgebucht.") % {"label": exc.label},
         )
-        return _embed_redirect(
-            "storefront-service-slots", embed, request=request, extra=back, pk=pk
-        )
+        return refuse(without=exc.label)
     except option_trackers.OptionOutOfStock as exc:
         messages.error(
             request,
             _("„%(label)s“ ist leider nicht mehr verfügbar.") % {"label": exc.label},
         )
-        return _embed_redirect(
-            "storefront-service-slots", embed, request=request, extra=back, pk=pk
-        )
+        return refuse(without=exc.label)
     except PromoSoldOut:
         # P5: лимит акции исчерпан между показом и отправкой — бронь откатилась.
         messages.error(request, _("Diese Aktion ist leider ausverkauft."))
-        return _embed_redirect(
-            "storefront-service-slots", embed, request=request, extra=back, pk=pk
-        )
+        return refuse()
 
     def after_deal():
         # В5 V5-5b: группа периодов = одна сделка
@@ -1406,9 +1637,7 @@ def service_book(request, pk):
             + ("?embed=1" if embed else ""),
         )
         if forced == "back":
-            return _embed_redirect(
-                "storefront-service-slots", embed, request=request, extra=back, pk=pk
-            )
+            return refuse()
         after_deal()
         if forced is not None:
             return forced
@@ -1437,6 +1666,10 @@ def service_book(request, pk):
         cancel_url = request.build_absolute_uri(
             reverse("storefront-service-slots", args=[service.pk])
         ) + ("?embed=1" if embed else "")
+        if salon:  # запись уже есть и ждёт оплаты — назад к ней, а не к новому выбору времени
+            cancel_url = request.build_absolute_uri(
+                reverse("storefront-termin-ok", args=[booking.reference_code])
+            )
         try:
             return redirect(
                 payments.deposit_checkout_url(
@@ -1530,6 +1763,164 @@ def _party_from(raw, default=2) -> int:
         return max(1, min(int(raw), 50))
     except (TypeError, ValueError):
         return default
+
+
+def wer_frei(request):
+    """FB-34.50.3: кусок «кто свободен» для главной и панели меню — мимо кэша страниц."""
+    from django.utils.translation import get_language
+
+    from apps.core import page_settings
+    from apps.tenants import siteconfig, sitetemplates
+
+    from . import salon_start, salon_team, salon_time, today_free
+
+    _require_booking_active(request)
+    if ratelimit.hit("wer_frei", ratelimit.client_net(request), limit=60, window=60):
+        return HttpResponse(status=429)
+    site = siteconfig.localize(
+        siteconfig.normalize(page_settings.raw_config(request)), get_language()
+    )
+    # касса записи закрыта — людей показываем, времени не обещаем
+    allowed = readiness.sell_allowed(request.tenant, "termine")
+    people = salon_start.people(site.get("team"), request.tenant, with_free=allowed)
+    menu_board = None
+    shown = sitetemplates.layout_config(request, site)
+    board = None
+    if sitetemplates.layout_of(shown) == "salon_team":
+        board = salon_team.fresh(site.get("team"), request.tenant, with_times=allowed)
+    cards = []
+    if sitetemplates.layout_of(shown) == "salon_auszeit":
+        cards = salon_time.fresh(request.tenant, with_times=allowed, tail=_flow_qs(request, False))
+    free_works = []
+    if allowed and sitetemplates.layout_of(shown) == "salon_arbeiten":
+        from . import salon_works
+
+        free_works = salon_works.fresh(request.tenant)
+    if allowed and sitetemplates.layout_of(shown) == "salon_heute" and today_free.on_home(shown):
+        menu_board = today_free.board(request.tenant, QueryDict())
+    today = timezone.localdate()
+    response = render(
+        request,
+        "storefront/salon_preise/_wer_frei.html",
+        {
+            "people": people,
+            "menu_board": menu_board,
+            "st": board,
+            "zeit_cards": cards,
+            "free_works": free_works,
+            "zeit_next": salon_time.earliest(cards),
+            "fresh": allowed,
+            "today": today,
+            "tomorrow": today + timedelta(days=1),
+            "today_people": [
+                m
+                for m in people
+                if m["booking"]["free"] and timezone.localtime(m["booking"]["free"]).date() == today
+            ],
+        },
+    )
+    response["Cache-Control"] = "private, no-store"
+    response["X-Robots-Tag"] = "noindex"
+    return response
+
+
+def _shown_team(request) -> list:
+    """Команда сайта на языке показа — те же места (и цвета людей), что на главной и в меню."""
+    from django.utils.translation import get_language
+
+    from apps.tenants import siteconfig
+
+    config = siteconfig.normalize(page_settings.raw_config(request))
+    return siteconfig.localize(config, get_language()).get("team")
+
+
+def team_member(request, pk):
+    """FB-34.50.8: страница мастера. 404 — сразу, как только человек снят с команды, выключен,
+    «только в салоне» или это не человек: страница не кэшируется, запасного показа нет."""
+    from urllib.parse import urlencode
+
+    from . import salon_start, salon_team
+
+    _require_booking_active(request)
+    if _salon_pages(request, False) != "salon_team":
+        raise Http404
+    tenant = request.tenant
+    shown = salon_team.people(_shown_team(request), tenant)
+    person = next((p for p in shown if p["resource"].pk == pk), None)
+    if person is None:
+        raise Http404
+    till_open = readiness.sell_allowed(tenant, "termine")
+    busy = till_open and not salon_start.times_allowed(request, picked=True)
+    data = salon_team.member(person, shown, tenant, request.GET, with_times=till_open and not busy)
+    tail = _flow_qs(request, False)
+
+    def query(day, start=None):
+        own = {"resource": str(pk), "tag": day.isoformat()}
+        if start is not None:
+            own["slot"] = start.isoformat()
+        return "?" + urlencode(own) + tail
+
+    for d in (data["calendar"] or {}).get("days", ()):
+        d["query"] = query(d["day"])
+        d["times"] = [{"start": s, "query": query(d["day"], s)} for s in d["times"]]
+    if data["slot"]:
+        data["slot"]["query"] = query(data["slot"]["date"], data["slot"]["start"])
+    if data["picked"]:
+        data["book_url"] = reverse("storefront-service-slots", args=[data["picked"]["service"].pk])
+    return render(
+        request,
+        "storefront/salon_team/person.html",
+        {**data, "busy": busy, "till_open": till_open, "tail": tail},
+    )
+
+
+def _works_page(request):
+    """Работы показывает только своё устройство; у других сайтов страницы нет (кабинет так и говорит)."""
+    from . import salon_start
+
+    _require_booking_active(request)
+    if _salon_pages(request, False) != "salon_arbeiten":
+        raise Http404
+    return _flow_qs(request, False), salon_start.times_allowed(request, picked=True)
+
+
+def arbeiten(request):
+    """FB-34.50.13: все работы по видам. Не кэшируется: снятая работа уходит с сайта сразу."""
+    from . import salon_works
+
+    tail, with_times = _works_page(request)
+    asked = request.GET.get("art", "")
+    data = salon_works.page(request.tenant, asked, tail=tail, with_times=with_times)
+    if data is None:
+        raise Http404
+    return render(request, "storefront/salon_arbeiten/arbeiten.html", {"sw": data})
+
+
+def arbeit(request, pk):
+    """FB-34.50.13: страница одной работы; 404 — сразу, как только работа снята или скрыта."""
+    from . import salon_works
+
+    tail, with_times = _works_page(request)
+    data = salon_works.detail(request.tenant, pk, tail=tail, with_times=with_times)
+    if data is None:
+        raise Http404
+    data["jobs_active"] = request.tenant.is_module_active("jobs")
+    return render(request, "storefront/salon_arbeiten/arbeit.html", data)
+
+
+def heute_frei(request):
+    """FB-34.50.6: доска «Heute frei» для главной — мимо кэша страниц."""
+    from . import today_free
+
+    _require_booking_active(request)
+    response = render(
+        request,
+        "storefront/salon_heute/_heute.html",
+        {"heute": today_free.page(request, tail=_flow_qs(request, False))},
+    )
+    response["Cache-Control"] = "private, no-store"
+    response["X-Robots-Tag"] = "noindex"
+    return response
 
 
 def tisch_slots(request):
@@ -1932,13 +2323,12 @@ def tisch_book(request, here=None):
             request, candidates, back=back, cancel_url=cancel_url, embed=embed, note=note
         )
 
-    if laid:  # метку ставим в миг создания брони: дальше Stripe и письма, гость мог не дождаться
-        request.on_booked = lambda code: _keep_laid(request, code)
     response = _once(
         request,
         embed,
         back,
         (lambda: _one_form_at_a_time(request, embed, back, attempt)) if laid else attempt,
+        laid=laid,
     )
     if here and response.status_code == 429:  # пустая белая страница стёрла бы набранное
         messages.error(request, _("Zu viele Versuche. Bitte später erneut."))
@@ -1947,14 +2337,14 @@ def tisch_book(request, here=None):
 
 
 def _has_token(request) -> bool:
-    return bool(re.fullmatch(r"[0-9a-f]{32}", request.POST.get("form_token", "")))
+    return submit_once.valid(request.POST.get(submit_once.FIELD, ""))
 
 
 def _keep_laid(request, code) -> None:
     if not _has_token(request):
         return
     try:
-        cache.set(_laid_key(request), (code, _laid_print(request)), ONCE_TTL)
+        cache.set(_laid_key(request), (code, _laid_print(request)), submit_once.TTL)
     except Exception:  # бронь уже в базе: сбой кэша не должен оборвать Stripe, письма и ответ гостю
         logger.exception("tisch: метка брони %s не записана", code)
 
@@ -1970,7 +2360,12 @@ def _one_form_at_a_time(request, embed, back, attempt):
         return attempt()
     key = f"{_laid_key(request)}:busy"
     mine = uuid.uuid4().hex
-    if not cache.add(key, mine, BUSY_TTL):
+    try:
+        free = cache.add(key, mine, BUSY_TTL)
+    except Exception:  # кэш недоступен: занятость держит база
+        logger.exception("tisch: метка «форма занята» не поставлена")
+        free = True
+    if not free:
         messages.info(request, _("Ihre Reservierung wird gerade gespeichert. Einen Moment."))
         return back()
     try:
@@ -2005,11 +2400,20 @@ def _laid_print(request) -> str:
     return hashlib.sha256(repr(rows).encode()).hexdigest()
 
 
+def _laid_mark(request) -> tuple:
+    """(код брони, отпечаток формы); кэш недоступен — без этой защиты, как в `submit_once`."""
+    try:
+        return cache.get(_laid_key(request)) or ("", "")
+    except Exception:
+        logger.exception("tisch: метка брони не прочитана")
+        return ("", "")
+
+
 def _laid_code(request) -> str:
     """Код брони, которой уже стала эта форма; отменённая не в счёт."""
     if not _has_token(request):
         return ""
-    code = (cache.get(_laid_key(request)) or ("", ""))[0]
+    code = _laid_mark(request)[0]
     live = Booking.objects.filter(reference_code=code).exclude(status="cancelled")
     return code if code and live.exists() else ""
 
@@ -2020,12 +2424,9 @@ def _already_booked(request, embed):
     if not _has_token(request):
         return None
     code = _laid_code(request)
-    seen = (cache.get(_laid_key(request)) or ("", ""))[1]
     if not code:
-        if seen and _once_key(request):
-            cache.delete(_once_key(request))  # иначе `_once` увёл бы к отменённой брони
         return None
-    if seen != _laid_print(request):
+    if _laid_mark(request)[1] != _laid_print(request):
         messages.warning(
             request,
             _(
@@ -2036,47 +2437,43 @@ def _already_booked(request, embed):
     return _embed_redirect("storefront-termin-ok", embed, request=request, code=code)
 
 
-#: Повторная отправка формы стола: сколько помнить бронь и сколько ждать первую отправку.
-ONCE_TTL = 3600
-ONCE_WAITS, ONCE_PAUSE = 10, 0.2
-
-
-def _once_key(request) -> str:
-    """Ключ отправленной формы; "" — токена нет."""
-    token = request.POST.get("form_token", "")
-    if not re.fullmatch(r"[0-9a-f]{32}", token):
-        return ""
-    fields = ("start", "party_size", "name", "phone", "email", "ecke")
-    data = "\n".join(request.POST.get(key, "") for key in fields)
-    return f"tisch_once:{token}:{hashlib.sha256(data.encode()).hexdigest()}"
-
-
-def _once(request, embed, back, attempt):
+def _once(request, embed, back, attempt, laid=False):
     """Одна форма — одна бронь: автоподбор на двойное нажатие отдал бы второй стол. Ключ —
-    токен показа и сами данные: поправленная форма (другое время, имя) — новая бронь."""
-    key = _once_key(request)
-    if not key:
-        return attempt()
-    for wait in range(ONCE_WAITS + 1):
-        if cache.add(key, "", ONCE_TTL):
-            break
-        code = cache.get(key)
-        if code:
-            return _embed_redirect("storefront-termin-ok", embed, request=request, code=code)
-        if wait == ONCE_WAITS:
-            messages.info(request, _("Ihre Reservierung wird gerade gespeichert. Einen Moment."))
-            return back()
-        time.sleep(ONCE_PAUSE)
-    code = ""
-    try:
-        response = attempt()
-        code = getattr(request, "booked_code", "")
-    finally:
-        if code:
-            cache.set(key, code, ONCE_TTL)
-        else:
-            cache.delete(key)  # отказ или сбой: ту же форму можно отправить снова
-    return response
+    токен показа и сами данные: поправленная форма (другое время, имя, уголок) — новая бронь.
+    `laid` — накрытый стол или уголок: метка брони ставится вместе с ключом, отменённая бронь форму
+    не держит."""
+
+    def first(settle):
+        def told(code):
+            settle(code)
+            if laid:
+                _keep_laid(request, code)
+
+        request.on_booked = told
+        try:
+            return attempt()
+        finally:
+            if getattr(request, "booked_code", ""):
+                told(request.booked_code)
+
+    def repeat(code):
+        if laid and Booking.objects.filter(reference_code=code, status="cancelled").exists():
+            return None
+        return _embed_redirect("storefront-termin-ok", embed, request=request, code=code)
+
+    def busy():
+        messages.info(request, _("Ihre Reservierung wird gerade gespeichert. Einen Moment."))
+        return back()
+
+    fields = ("start", "party_size", "name", "phone", "email", "ecke")
+    return submit_once.run(
+        "tisch_once",
+        request.POST.get(submit_once.FIELD, ""),
+        [request.POST.get(key, "") for key in fields],
+        attempt=first,
+        repeat=repeat,
+        busy=busy,
+    )
 
 
 def _guest_error(request) -> tuple[str, str]:
@@ -2260,8 +2657,8 @@ def _termin_book_core(request, candidates, *, back, cancel_url, embed, note=None
         return back()
 
     request.booked_code = booking.reference_code  # `_once`: повтор ведёт к этой брони
-    if hasattr(request, "on_booked"):
-        request.on_booked(booking.reference_code)
+    if not no_show.forced:  # обязательный депозит ещё может снять бронь — код позже, с исходом
+        getattr(request, "on_booked", str)(booking.reference_code)
     if callable(cancel_url):
         cancel_url = cancel_url(booking)
     resource = booking.resource  # GA-4: депозит/возврат — по назначенному столу
@@ -2309,6 +2706,7 @@ def _termin_book_core(request, candidates, *, back, cancel_url, embed, note=None
             cancel_url=cancel_url,
         )
         if forced == "back":
+            request.booked_code = ""  # бронь снята: повтор формы — новая попытка, а не она
             return back()
         after_deal()
         if forced is not None:
@@ -2421,9 +2819,14 @@ def termin_confirmation(request, code):
         # ОДИН период. Считаем итог по всей группе (Extras/скидка — на первой брони).
         if group:
             group_total_eur = sum(b.total_cents for b in group) / 100
+    from . import salon_termin
+
+    salon = _salon_pages(request, _is_embed(request))
     return _render_embed(
         request,
-        "storefront/booking_confirmation.html",
+        "storefront/salon_preise/bestaetigung.html"
+        if salon
+        else "storefront/booking_confirmation.html",
         {
             "booking": booking,
             "group_bookings": group,
@@ -2434,9 +2837,29 @@ def termin_confirmation(request, code):
             # черновик стола во вкладке больше не нужен — с тарелками или без
             "fr_done": booking.resource.type == Resource.TYPE_TABLE
             and breakfast_page.is_on(request),
+            "visit": salon_termin.confirmation(booking) if salon else None,
         },
         _is_embed(request),
     )
+
+
+def termin_ics(request, code):
+    """FB-34.50.4: «In den Kalender» — время, услуга и адрес, без имени и контактов гостя."""
+    _require_booking_active(request)
+    if ratelimit.hit("termin_confirm", ratelimit.client_ip(request), limit=60, window=RL_WINDOW):
+        return HttpResponse(status=429)
+    booking = get_object_or_404(
+        Booking.objects.select_related("resource", "service").exclude(status="cancelled"),
+        reference_code=code,
+    )
+    from . import salon_termin
+
+    body = salon_termin.ics(booking, request.tenant, host=request.get_host().split(":")[0])
+    response = HttpResponse(body, content_type="text/calendar; charset=utf-8")
+    response["Content-Disposition"] = 'attachment; filename="termin.ics"'
+    response["Cache-Control"] = "no-store"
+    response["X-Robots-Tag"] = "noindex"
+    return response
 
 
 def _payment_ctx(tenant, kind):
@@ -2571,7 +2994,11 @@ def termin_manage(request, token):
         slots = [
             s
             for s in availability.service_slots(
-                booking.service, day, duration_minutes=minutes, exclude=booking.pk
+                booking.service,
+                day,
+                duration_minutes=minutes,
+                base_pool=availability.service_pool(booking.service, own=booking.resource),
+                exclude=booking.pk,
             )
             if s != booking.start
         ]

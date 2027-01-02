@@ -63,9 +63,8 @@ def test_a_theme_is_only_colours_on_the_same_layout():
         assert bundle["config"] == base["config"] and bundle["config"] is not base["config"]
         assert bundle["look"] == theme and bundle["composition"] == base["composition"]
     keys = [f["key"] for f in sitetemplates.LOOK_FAMILIES]
-    at = keys.index(THEMES[0])  # за ними встают темы следующих дизайнов
-    assert keys[at : at + 3] == list(THEMES), "новые темы — только в конец списка"
-    assert keys[at - 1] == "lieferung"
+    # место в списке — навсегда (палитра читается по позиции); новые темы встают только после них
+    assert keys[26:29] == list(THEMES), "новые темы — только в конец списка"
 
 
 def test_no_template_asks_for_a_theme_by_name():

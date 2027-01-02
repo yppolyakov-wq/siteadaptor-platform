@@ -667,6 +667,16 @@ ENTRIES: tuple[NavEntry, ...] = (
         search="10er-karte abo pass mitgliedschaft",
         palette_only=True,
     ),
+    # FB-34.50.31: фото работ — вход со страницы «Leistungen» и из Ctrl+K, состав подменю прежний.
+    _e(
+        "sellables",
+        "booking:works",
+        _("Arbeiten"),
+        "works",
+        "booking",
+        search="arbeiten fotos galerie frisuren bilder vorher nachher einwilligung",
+        palette_only=True,
+    ),
     _e(
         "sellables",
         "events:teacher-list",

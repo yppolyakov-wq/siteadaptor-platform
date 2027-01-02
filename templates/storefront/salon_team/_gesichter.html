@@ -1,0 +1,11 @@
+{% load i18n %}{% comment %}FB-34.50.8: портреты первого экрана. Без времени (страница из кэша) — порядок владельца и ссылка
+на человека; со временем — первым тот, кто раньше свободен.{% endcomment %}
+<ul role="list" class="st-faces">{% for p in people %}{% url 'storefront-team-member' p.resource.pk as url %}<li class="st-face st-tone-{{ p.tone }}{% if forloop.first and p.free %} st-face-first{% endif %}">
+  {% if forloop.first and p.free %}<p class="st-next">{% trans "Als Nächstes frei" %}</p>{% endif %}
+  <div class="st-face-photo">{% include "storefront/salon_team/_bild.html" with size=480 eager=True %}</div>
+  <div class="st-face-body">
+    <h2 class="st-name"><a href="{{ url }}" class="st-cover">{{ p.name }}</a></h2>
+    {% include "storefront/salon_team/_rolle.html" %}
+    <div class="st-times">{% if p.free %}{% for t in p.times %}{% if forloop.first or forloop.parentloop.first %}<a href="{{ url }}?leistung={{ t.service }}&amp;slot={{ t.start.isoformat|urlencode:'' }}#zeiten" rel="nofollow" class="st-time{% if forloop.first and forloop.parentloop.first %} st-time-on{% endif %}"><small>{% if forloop.parentloop.first %}{{ t.day }}</small> {{ t.time }}{% else %}{% trans "frei ab" %}</small> {{ t.day }} {{ t.time }}{% endif %}<span class="sr-only">, {{ p.name }}</span></a>{% endif %}{% endfor %}{% elif fresh %}<span class="st-time st-time-none">{% trans "gerade nichts frei" %}</span>{% else %}<span class="st-time" aria-hidden="true">{% trans "Zeiten" %}</span>{% endif %}</div>
+  </div>
+</li>{% endfor %}</ul>

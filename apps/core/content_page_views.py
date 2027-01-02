@@ -386,7 +386,11 @@ def page_media_list(request):
         media_registry.backfill(getattr(request, "tenant", None))
     media = (getattr(settings, "MEDIA_URL", "") or "/media/").strip()
     items = []
-    assets = MediaAsset.objects.filter(mime_type__startswith="image/").order_by("-created_at")
+    assets = (
+        MediaAsset.objects.filter(mime_type__startswith="image/")
+        .exclude(folder="works")  # FB-34.50.31: согласие человека — только на показ работы
+        .order_by("-created_at")
+    )
     for a in assets[:120]:
         url = a.url or ""
         if not url.startswith(media) or media in ("", "/"):

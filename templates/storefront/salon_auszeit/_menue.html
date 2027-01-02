@@ -1,0 +1,14 @@
+{% load i18n seo %}{% comment %}FB-34.50.11: раздел меню «Wie viel Zeit haben Sie?» — столбцы по минутам; время приходит при
+открытии панели.{% endcomment %}{% url 'storefront-termin' as list_url %}{% gift_link_active as gift %}
+<div class="sp-menu sa-menu">
+  <div class="sp-block-head max-md:hidden"><p class="sp-h2">{% trans "Wie viel Zeit haben Sie?" %}</p><a href="{{ list_url }}" class="sp-remove">{% blocktrans count n=price_menu.total %}{{ n }} Behandlung ansehen{% plural %}Alle {{ n }} Behandlungen{% endblocktrans %}</a></div>
+  <ul role="list" class="sa-menu-steps">{% for s in price_menu.zeit %}<li class="sa-menu-step">
+    <a href="{{ list_url }}?zeit={{ s.key }}" rel="nofollow" class="sa-menu-head">{% include "storefront/salon_auszeit/_minuten.html" with r=s %}</a>
+    <ul role="list">{% for r in s.rows %}<li><a href="{% url 'storefront-service-detail' r.service.pk %}{{ r.query }}" class="sa-row">{% if r.photo %}<img src="{{ r.photo }}" alt="" width="64" height="64" loading="lazy">{% endif %}<strong{% if r.name_lang %} lang="{{ r.name_lang }}"{% endif %}>{{ r.name }}</strong><span class="sa-row-price">{% include "storefront/salon_auszeit/_preis.html" %}</span></a></li>{% endfor %}</ul>
+    {% if s.more > 0 %}<a href="{{ list_url }}?zeit={{ s.key }}" rel="nofollow" class="sp-remove">{% blocktrans count n=s.more %}{{ n }} weitere Behandlung{% plural %}{{ n }} weitere Behandlungen{% endblocktrans %}</a>{% endif %}
+  </li>{% endfor %}</ul>
+  <div class="sa-menu-next" data-frei="menu-next"></div>
+  {% if gift %}<p class="sa-menu-gift"><strong>{% trans "Zeit kann man verschenken" %}</strong><a href="{% url 'storefront-gutschein' %}" class="sp-button">{% trans "Gutschein gestalten" %}</a></p>{% endif %}
+  <a href="{{ list_url }}" class="sp-button md:hidden">{% blocktrans count n=price_menu.total %}{{ n }} Behandlung ansehen{% plural %}Alle {{ n }} Behandlungen{% endblocktrans %}</a>
+</div>
+{% include "storefront/salon_preise/_frei_script.html" %}

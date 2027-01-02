@@ -257,6 +257,7 @@ def guest_reschedule(booking, *, start, tenant=None, now=None):
         timezone.localtime(start).date(),
         resource=current,
         duration_minutes=minutes,
+        base_pool=availability.service_pool(service, own=current),
         exclude=booking.pk,
     ):
         target = current
@@ -298,8 +299,10 @@ def guest_reschedule(booking, *, start, tenant=None, now=None):
             booking.resource_id,
         ):
             raise RescheduleRefused("closed")
-        target.refresh_from_db(fields=["is_active"])
-        if not target.is_active or availability.is_closed(target, new_day):
+        target.refresh_from_db(fields=["is_active", "bookable_online"])
+        # к другому мастеру сайт переносит, только если к нему записывают онлайн
+        shut = target.pk != fresh.resource_id and not target.bookable_online
+        if shut or not target.is_active or availability.is_closed(target, new_day):
             raise svc_mod.SlotTaken()
         busy_until = svc_mod.occupied_end(service, end, fresh=True)
         overlaps = svc_mod.overlapping(target, start, busy_until or end).exclude(pk=fresh.pk)

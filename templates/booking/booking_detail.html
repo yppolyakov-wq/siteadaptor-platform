@@ -72,7 +72,7 @@
           {% for e in edit_extras %}
             <label class="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs cursor-pointer hover:border-indigo-300">
               <input type="checkbox" name="extra" value="{{ e.pk }}" {% if e.pk|stringformat:"s" in chosen_extra_ids %}checked{% endif %} class="rounded border-gray-300">
-              {{ e.label }} <span class="text-gray-400">+{{ e.price_eur|floatformat:2 }} €</span>
+              {{ e.label }} <span class="text-gray-400">{% if b.service_id and e.minutes %}+{{ e.minutes }} {% trans "Min." %} {% endif %}+{{ e.price_eur|floatformat:2 }} €</span>
             </label>
           {% endfor %}
         </div>

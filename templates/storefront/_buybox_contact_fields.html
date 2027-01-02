@@ -11,25 +11,25 @@
 <div class="grid sm:grid-cols-2 gap-4">
   <div>
     <label class="block text-sm font-medium mb-1" for="id_name">{% trans "Name" %} {% include "storefront/_required_mark.html" %}</label>
-    <input id="id_name" name="name" type="text" required class="w-full rounded-lg border border-gray-300 px-3 py-2" form="buybox-form">
+    <input autocomplete="name" id="id_name" name="name" type="text" required{% if typed.name %} value="{{ typed.name }}"{% endif %} class="w-full rounded-lg border border-gray-300 px-3 py-2" form="buybox-form">
   </div>
   <div>
     <label class="block text-sm font-medium mb-1" for="id_email">{% trans "Email" %}{% if no_show_terms %} {% include "storefront/_required_mark.html" %}{% endif %}</label>
-    <input autocomplete="email" id="id_email" name="email" type="email"{% if no_show_terms %} required{% endif %} class="w-full rounded-lg border border-gray-300 px-3 py-2" form="buybox-form">
+    <input autocomplete="email" id="id_email" name="email" type="email"{% if no_show_terms %} required{% endif %}{% if typed.email %} value="{{ typed.email }}"{% endif %} class="w-full rounded-lg border border-gray-300 px-3 py-2" form="buybox-form">
   </div>
 </div>
 <div>
   <label class="block text-sm font-medium mb-1" for="id_phone">{% trans "Phone" %}</label>
-  <input autocomplete="tel" id="id_phone" name="phone" type="tel" class="w-full rounded-lg border border-gray-300 px-3 py-2" form="buybox-form">
+  <input autocomplete="tel" id="id_phone" name="phone" type="tel"{% if typed.phone %} value="{{ typed.phone }}"{% endif %} class="w-full rounded-lg border border-gray-300 px-3 py-2" form="buybox-form">
 </div>
 <div>
-  <label class="block text-sm font-medium mb-1" for="id_note">{% trans "Note (optional)" %}</label>
-  <textarea id="id_note" name="note" rows="2" class="w-full rounded-lg border border-gray-300 px-3 py-2" form="buybox-form"></textarea>
+  <label class="block text-sm font-medium mb-1" for="id_note">{% if arbeit %}{% trans "Was soll anders sein als im Bild? (optional)" %}{% else %}{% trans "Note (optional)" %}{% endif %}</label>
+  <textarea id="id_note" name="note" rows="2" class="w-full rounded-lg border border-gray-300 px-3 py-2" form="buybox-form">{% if arbeit and not typed %}{% blocktrans with name=arbeit.work.title %}Wie im Bild „{{ name }}“.{% endblocktrans %} {% else %}{{ typed.note }}{% endif %}</textarea>
 </div>
 {% comment %}PMS-B1 (UWG §7): согласие на рассылки — НЕ предотмечено;
 подтверждается Double-Opt-In письмом.{% endcomment %}
 <label class="flex items-start gap-2 text-xs text-gray-500">
-  <input type="checkbox" name="marketing" value="on" class="mt-0.5 rounded border-gray-300" form="buybox-form">
+  <input type="checkbox" name="marketing" value="on" class="mt-0.5 rounded border-gray-300"{% if typed.marketing == "on" %} checked{% endif %} form="buybox-form">
   <span>{% trans "Email me news and offers (optional) — a confirmation email follows, unsubscribe anytime." %}</span>
 </label>
 {% if deposit_note %}<p class="text-sm text-amber-700 bg-amber-50 rounded-lg px-3 py-2">{{ deposit_note }}</p>{% endif %}
@@ -41,7 +41,7 @@
     <p class="text-sm font-medium mb-1">{% trans "Wie möchten Sie bezahlen?" %}</p>
     <div class="grid gap-2">
       {% for m in payment_methods %}
-        <label class="flex items-center gap-2 text-sm rounded-lg border border-gray-200 px-3 py-2 cursor-pointer"><input type="radio" name="payment" value="{{ m.code }}" {% if forloop.first %}checked{% endif %} form="buybox-form"> {{ m.label }}</label>
+        <label class="flex items-center gap-2 text-sm rounded-lg border border-gray-200 px-3 py-2 cursor-pointer"><input type="radio" name="payment" value="{{ m.code }}" {% if typed.payment == m.code or not typed.payment and forloop.first %}checked{% endif %} form="buybox-form"> {{ m.label }}</label>
       {% endfor %}
     </div>
   </div>
@@ -50,18 +50,18 @@
   <div class="border-t border-gray-100 pt-3" data-billing-party>
     <p class="text-sm font-medium mb-1">{% trans "Who is buying?" %}</p>
     <div class="grid grid-cols-2 gap-2">
-      <label class="sf-seg flex items-center justify-center gap-2 text-sm font-medium rounded-lg border border-gray-200 px-3 py-2.5 cursor-pointer"><input type="radio" name="customer_type" value="private" class="sr-only" checked form="buybox-form"> {% trans "Private" %}</label>
-      <label class="sf-seg flex items-center justify-center gap-2 text-sm font-medium rounded-lg border border-gray-200 px-3 py-2.5 cursor-pointer"><input type="radio" name="customer_type" value="company" class="sr-only" form="buybox-form"> {% trans "Company" %}</label>
+      <label class="sf-seg flex items-center justify-center gap-2 text-sm font-medium rounded-lg border border-gray-200 px-3 py-2.5 cursor-pointer"><input type="radio" name="customer_type" value="private" class="sr-only"{% if typed.customer_type != "company" %} checked{% endif %} form="buybox-form"> {% trans "Private" %}</label>
+      <label class="sf-seg flex items-center justify-center gap-2 text-sm font-medium rounded-lg border border-gray-200 px-3 py-2.5 cursor-pointer"><input type="radio" name="customer_type" value="company" class="sr-only"{% if typed.customer_type == "company" %} checked{% endif %} form="buybox-form"> {% trans "Company" %}</label>
     </div>
-    <div id="billing-company" class="hidden grid gap-3 mt-3">
+    <div id="billing-company" class="{% if typed.customer_type != "company" %}hidden {% endif %}grid gap-3 mt-3">
       <label class="text-sm">{% trans "Company name" %}
-        <input name="billing_company" type="text" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2" form="buybox-form">
+        <input name="billing_company" type="text"{% if typed.billing_company %} value="{{ typed.billing_company }}"{% endif %} class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2" form="buybox-form">
       </label>
       <label class="text-sm">{% trans "VAT ID (optional)" %}
-        <input name="billing_vat_id" type="text" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2" form="buybox-form">
+        <input name="billing_vat_id" type="text"{% if typed.billing_vat_id %} value="{{ typed.billing_vat_id }}"{% endif %} class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2" form="buybox-form">
       </label>
       <label class="text-sm">{% trans "Rechnungsadresse" %}
-        <textarea name="billing_address" rows="2" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2" form="buybox-form"></textarea>
+        <textarea name="billing_address" rows="2" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2" form="buybox-form">{{ typed.billing_address }}</textarea>
       </label>
     </div>
   </div>
@@ -87,5 +87,5 @@
     })();
   </script>
 {% endif %}
-<button type="submit" class="w-full bg-indigo-600 text-white rounded-lg px-4 py-3 font-medium hover:bg-indigo-700" form="buybox-form">{{ submit_label }}</button>
-{% include "storefront/_privacy_note.html" %}
+{% if not submit_elsewhere %}<button type="submit" class="w-full bg-indigo-600 text-white rounded-lg px-4 py-3 font-medium hover:bg-indigo-700" form="buybox-form">{{ submit_label }}</button>
+{% endif %}{% include "storefront/_privacy_note.html" %}

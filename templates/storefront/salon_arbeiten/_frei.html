@@ -1,0 +1,1 @@
+{% load i18n %}{% if c.free %}<p class="sw-free">{% trans "frei ab" %} {% if c.today %}{% trans "heute" %}{% elif c.tomorrow %}{% trans "morgen" %}{% else %}{{ c.free|date:"D j.n." }}{% endif %} {{ c.free|date:"H:i" }}</p>{% endif %}

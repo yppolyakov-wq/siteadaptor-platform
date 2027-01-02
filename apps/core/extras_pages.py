@@ -40,7 +40,9 @@ PAGE_FIELDS = (
     "supplier",
     "stock_product",
     "consume_qty",
+    "minutes",
 )
+MAX_MINUTES = 240
 
 
 def _int(raw, lo: int, hi: int, default: int):
@@ -89,6 +91,14 @@ def parse(post, *, full: bool, current=None) -> tuple[dict, dict]:
         return out, errors
 
     out["vat_rate"] = vat.parse_rate_optional(post.get("vat_rate"))
+    if "minutes" in post:  # форма, открытая до появления поля, его не стирает
+        minutes = _int(post.get("minutes"), 0, MAX_MINUTES, 0)
+        if minutes is None:
+            errors["minutes"] = _("Bitte eine Zahl von %(lo)s bis %(hi)s angeben.") % {
+                "lo": 0,
+                "hi": MAX_MINUTES,
+            }
+        out["minutes"] = minutes or 0
     out["entity_kind"], out["entity_id"] = "", ""
     kind, _sep, eid = (post.get("entity") or "").partition(":")
     if kind in _extra_entity_kinds() and eid:
@@ -160,6 +170,7 @@ def _values_from_extra(extra) -> dict:
         "supplier": str(extra.supplier_id or ""),
         "stock_product": str(extra.product_id or ""),
         "consume_qty": str(extra.consume_qty or 1),
+        "minutes": str(extra.minutes or ""),
     }
 
 
@@ -237,6 +248,8 @@ def extra_edit(request, pk):
             return redirect(page_url(extra))
         # Ошибка — у поля (aria-invalid + фокус); flash дублировал бы её на странице.
         values = _values_from_post(request.POST)
+        if "minutes" not in request.POST:  # старая форма поля не знала — показываем сохранённое
+            values["minutes"] = str(extra.minutes or "")
 
     entity_choices = core_views._extra_entity_choices(request)
     current = f"{extra.entity_kind}:{extra.entity_id}" if extra.entity_kind else ""

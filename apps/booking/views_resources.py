@@ -159,16 +159,12 @@ def _closed(request):
 
 
 def _toggle(request):
-    from apps.booking import views
-
     with transaction.atomic():  # ревью D3.1: двойной клик не переключает «мимо»
         resource = get_object_or_404(
             Resource.objects.select_for_update(), pk=request.POST.get("resource")
         )
         resource.is_active = not resource.is_active
         resource.save(update_fields=["is_active", "updated_at"])
-    if resource.type == Resource.TYPE_TABLE:
-        views._bump_storefront(request)  # выключенный уголок уходит с главной сразу
     return None
 
 
@@ -302,7 +298,17 @@ ACTION_TAB = {
 def dispatch(request, action: str):
     """Выполнить действие; ответ — только если обработчик сам решил, куда вести."""
     handler = HANDLERS.get(action)
-    return handler(request) if handler else None
+    response = handler(request) if handler else None
+    _refresh_site(request)
+    return response
+
+
+def _refresh_site(request):
+    """Мастера выключили, переименовали или сняли с онлайн-записи — главная из кэша обновляется
+    сразу (FB-34.50.8: человек на ней со ссылкой на свою страницу)."""
+    from . import views
+
+    transaction.on_commit(lambda: views._bump_storefront(request))
 
 
 # --- UX-D D3.1: страница ресурса ----------------------------------------------------
@@ -493,8 +499,7 @@ def _update(request, resource):
             team_link.link(tenant, resource, member)
         except team_link.TeamChanged:  # команду изменили в ту же секунду
             raise _Invalid("profil", team_link.changed_note()) from None
-    if resource.type == Resource.TYPE_TABLE:
-        views._bump_storefront(request)  # уголки стоят на главной
+    _refresh_site(request)
     messages.success(request, _("Saved."))
     if getattr(request, "corner_photo_problem", ""):
         messages.error(request, request.corner_photo_problem)

@@ -1,0 +1,1 @@
+{% if till_open and storefront_layout == "salon_auszeit" %}{% include "storefront/salon_auszeit/_fuer_mich.html" %}{% elif till_open %}{% if storefront_layout == "salon_heute" %}{% include "storefront/salon_heute/_uhr.html" %}{% endif %}{% include "storefront/salon_preise/_besuch.html" %}{% else %}{% include "storefront/_sell_closed.html" %}{% endif %}

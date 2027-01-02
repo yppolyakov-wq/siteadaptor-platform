@@ -1,4 +1,4 @@
-{% load i18n attribution %}
+{% load i18n attribution siteui %}
 {% comment %}UA3-2 (A+): ШАГ SUBMIT buy-box номера — POST-форма брони. Разметка 1:1 из
 stay_detail.html; action — из контракта (sellable.submit_url = storefront-unterkunft-book,
 паритет-замок test_buybox_parity). Включается ТОЛЬКО через storefront/_buybox.html при
@@ -16,7 +16,7 @@ sellable.buybox_ready (= quote.available); сервер ре-валидируе�
       {% for ro in rate_options %}
         <label class="flex items-start justify-between gap-3 border border-gray-200 rounded-xl p-3 cursor-pointer hover:border-indigo-400 has-[:checked]:border-indigo-500 has-[:checked]:bg-indigo-50/40">
           <span class="flex items-start gap-2">
-            <input type="radio" name="rate_plan" value="{{ ro.rate.pk }}" {% if forloop.first %}checked{% endif %} class="mt-1 border-gray-300">
+            <input type="radio" name="rate_plan" value="{{ ro.rate.pk }}" {% if ro.checked %}checked{% elif rate_gone %}required{% endif %} class="mt-1 border-gray-300">
             <span>
               <span class="font-medium">{{ ro.rate.name_localized }}</span>
               {% comment %}Батч B (B-2): «Bestpreis» на самом дешёвом тарифе.{% endcomment %}
@@ -40,6 +40,13 @@ sellable.buybox_ready (= quote.available); сервер ре-валидируе�
       {% endfor %}
       {% if extras %}<p class="text-xs text-gray-500">{% trans "+ extras below" %}</p>{% endif %}
     </fieldset>
+    {% if rate_gone %}{% comment %}FB-34.90.0: тариф сняли с продажи — выбор здесь, на странице; под открытым
+    окном браузер свою подсказку «выберите» не показал бы.{% endcomment %}<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
+      document.addEventListener("click", function (e) {
+        var need = e.target.closest("[data-modal-open]") && document.querySelector('#buybox-form input[name="rate_plan"]:invalid');
+        if (need) { e.stopPropagation(); need.reportValidity(); }
+      }, true);
+    </script>{% endif %}
   {% else %}
     <p class="text-2xl font-bold">{{ quote.total_eur|floatformat:2 }} €
       {% if extras %}<span class="text-sm font-normal text-gray-500">{% trans "+ extras below" %}</span>{% endif %}</p>
@@ -55,6 +62,7 @@ sellable.buybox_ready (= quote.available); сервер ре-валидируе�
   <input type="hidden" name="erw" value="{{ adults }}">
   <input type="hidden" name="kinder" value="{{ children }}">
   <input type="hidden" name="rooms" value="{{ rooms }}">
+  {% if form_token %}<input type="hidden" name="form_token" value="{{ form_token }}">{% endif %}
   {% if embed %}<input type="hidden" name="embed" value="1">{% endif %}
   {% if extras %}
   <fieldset class="space-y-2 border-t border-gray-100 pt-3">
@@ -62,7 +70,7 @@ sellable.buybox_ready (= quote.available); сервер ре-валидируе�
     {% for e in extras %}
       <label class="flex items-center justify-between gap-3 text-sm">
         <span class="flex items-center gap-2">
-          <input type="checkbox" name="extra" value="{{ e.pk }}" class="rounded border-gray-300">
+          <input type="checkbox" name="extra" value="{{ e.pk }}"{% if e.pk|stringformat:"s" in typed.extra %} checked{% endif %} class="rounded border-gray-300">
           {% if e.image_url %}<img src="{{ e.image_url }}" alt="{{ e.label_localized }}" class="w-8 h-8 rounded object-cover">{% endif %}
           {{ e.label_localized }}</span>
         <span class="text-gray-600 whitespace-nowrap">+ {{ e.price_eur|floatformat:2 }} €{% if e.per_night %} / {% trans "night" %}{% endif %}</span>
@@ -72,11 +80,11 @@ sellable.buybox_ready (= quote.available); сервер ре-валидируе�
   {% endif %}
   <div class="border-t border-gray-100 pt-3">
     <label class="block text-sm font-medium mb-1" for="id_voucher">{% trans "Promo code (optional)" %}</label>
-    <input id="id_voucher" name="voucher_code" type="text" autocapitalize="characters" placeholder="{% trans 'e.g. SOMMER10' %}" class="w-full rounded-lg border border-gray-300 px-3 py-2 uppercase">
+    <input id="id_voucher" name="voucher_code" type="text" autocapitalize="characters" placeholder="{% trans 'e.g. SOMMER10' %}"{% if typed.voucher_code %} value="{{ typed.voucher_code }}"{% endif %} class="w-full rounded-lg border border-gray-300 px-3 py-2 uppercase">
   </div>
   {% comment %}Личные данные — общий хвост (в попапе или инлайном, см.
   _buybox_contact.html). Всё, что влияет на цену и выбор — выше, на странице.{% endcomment %}
   {% if deposit_required %}{% trans "A payment is required for this booking — you'll pay securely in the next step (amount depends on the chosen rate)." as dep_note %}{% endif %}
-  {% if quote.total_eur or deposit_required %}{% trans "Zahlungspflichtig buchen" as sub_label %}{% else %}{% trans "Book now" as sub_label %}{% endif %}
+  {% if quote.total_eur or deposit_required or rate_options|any_priced or extras|any_priced %}{% trans "Zahlungspflichtig buchen" as sub_label %}{% else %}{% trans "Book now" as sub_label %}{% endif %}
   {% include "storefront/_buybox_contact.html" with submit_label=sub_label deposit_note=dep_note %}
 </form>

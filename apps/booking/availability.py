@@ -267,21 +267,33 @@ def service_slots(
     return sorted(starts)
 
 
-def service_pool(service, resource=None, base=None) -> list:
-    """KA-12 E4.2a: ресурсы, которые оказывают услугу.
+def service_pool(service, resource=None, base=None, own=None) -> list:
+    """KA-12 E4.2a: ресурсы, которые оказывают услугу и доступны для записи НА САЙТЕ.
 
     Навыков не задано — все активные (паритет со старыми услугами). Заданы — только
     активные из них; все выключены → пусто (fail-closed: владелец явно ограничил
     услугу, отпуск мастера не открывает её мастерам без квалификации).
     `resource` задан — только он, и только если он в пуле (чужой мастер → пусто).
-    `base` — уже посчитанный пул (страница слотов зовёт по дню месяца — без N+1)."""
-    pool = base if base is not None else _skill_pool(service)
+    `base` — уже посчитанный пул (страница слотов зовёт по дню месяца — без N+1).
+    FB-34.50.40 (владелец, 2026-12-25): без отметки «Online buchbar» на сайте не записывают;
+    кабинет спрашивает `has_skill` и её не смотрит. `own` — мастер уже сделанной записи: гость
+    переносит время у него же."""
+    if base is not None:
+        pool = base
+    else:
+        pool = [
+            r
+            for r in providers(service)
+            if r.bookable_online or (own is not None and r.pk == own.pk)
+        ]
     if resource is not None:
         return [r for r in pool if r.pk == resource.pk]
     return pool
 
 
-def _skill_pool(service) -> list:
+def providers(service) -> list:
+    """Все, кто оказывает услугу, — и те, к кому записывают только в салоне. Для показа людей
+    и для кабинета; что предложить для записи на сайте — `service_pool`."""
     from .models import Resource
 
     if service is not None and getattr(service, "pk", None):
@@ -292,10 +304,10 @@ def _skill_pool(service) -> list:
 
 
 def has_skill(service, resource) -> bool:
-    """Ресурс оказывает услугу — по тому же пулу, что предлагает витрина."""
+    """Ресурс оказывает услугу; запись через сайт у него может быть выключена (`service_pool`)."""
     if service is None or resource is None or not getattr(service, "pk", None):
         return True
-    return any(r.pk == resource.pk for r in _skill_pool(service))
+    return any(r.pk == resource.pk for r in providers(service))
 
 
 def next_free_slot(service, from_day=None, max_days=60, resource=None, duration_minutes=None):
@@ -312,6 +324,50 @@ def next_free_slot(service, from_day=None, max_days=60, resource=None, duration_
 
 #: Первая порция скана: почти у всех свободное время есть уже на этой неделе.
 _FIRST_CHUNK_DAYS = 7
+
+
+def service_days(
+    service, first, last, *, duration_minutes=None, tenant=None, resource=None
+) -> dict:
+    """FB-34.50.3: {день: {"starts": […], "state": …}} на период — то же, что `service_slots` по
+    каждому дню (замок `test_fb34_50_free_days.py`), но одним чтением на весь период.
+
+    `starts` — разные времена, а не сумма по мастерам. `state`: `free` · `closed` — никто не
+    работает · `early` — записаться можно было раньше (срок записи) · `over` — рабочее время
+    на сегодня прошло · `short` — визит длиннее окна · `full` — всё занято."""
+    from .occupancy import scope_map
+
+    pool = service_pool(service, resource)
+    days = [first + timedelta(days=n) for n in range((last - first).days + 1)]
+    if not pool:
+        return {day: {"starts": [], "state": "closed"} for day in days}
+    rules = {r.pk: [] for r in pool}
+    for rule in AvailabilityRule.objects.filter(resource_id__in=rules):
+        rules[rule.resource_id].append(rule)
+    hours = _business_hours(tenant) if any(not r for r in rules.values()) else {}
+    resources = {r.pk: r for r in pool}
+    board = _Board(resources, rules, hours, scope_map(pool), first, last)
+    window = booking_window(service)
+    jobs = [_job(service, r, duration_minutes, window) for r in pool]
+    out = {}
+    for day in days:
+        starts = sorted({s for job in jobs for s in board.starts(job, day)})
+        out[day] = {"starts": starts, "state": "free" if starts else _why_not(board, jobs, day)}
+    return out
+
+
+def _why_not(board, jobs, day) -> str:
+    """Почему в дне нет времени — чтобы «voll» значило «занято», а не «закрыто»."""
+    windows = [w for job in jobs for w in board._day_windows(job.resource, day)]
+    if not windows or day > jobs[0].last_day:
+        return "closed"
+    long_ago = datetime.min.replace(tzinfo=timezone.get_current_timezone())
+    grid = [start for start, _stop in _day_grid(windows, day, jobs[0].length, long_ago)]
+    if not grid:
+        return "short"
+    if max(grid) <= timezone.now():
+        return "over"
+    return "early" if max(grid) <= _cutoff(jobs[0].earliest) else "full"
 
 
 @dataclass(frozen=True)
@@ -344,12 +400,55 @@ def next_free_map(services, *, from_day=None, max_days=NEXT_FREE_SCAN_DAYS, tena
 
     То же, что `next_free_slot(service, resource=…)` для каждой пары, но число запросов не
     зависит от числа услуг, мастеров и дней. Подсказка для показа: запись проверяет заново."""
+    return _first_free(_online_jobs(services), from_day, max_days, tenant=tenant)
+
+
+def day_starts(services, first, last, *, minutes=None, tenant=None, limit=None) -> dict:
+    """FB-34.50.6: {день: {(service_pk, resource_pk): [старты]}} — все времена всех услуг у всех
+    мастеров одним чтением; то же, что `service_slots(…, resource=…)` для каждой тройки. Дня или
+    пары без времени в ответе нет. `minutes` — {service_pk: длина визита}, `limit` — хватит
+    стольких дней со временем. Услуги одной длины и условий считаются один раз на мастера."""
+    from .occupancy import scope_map
+
+    jobs = _online_jobs(services, minutes)
+    if not jobs:
+        return {}
+    resources = {j.resource.pk: j.resource for j in jobs}
+    rules = {pk: [] for pk in resources}
+    for rule in AvailabilityRule.objects.filter(resource_id__in=resources):
+        rules[rule.resource_id].append(rule)
+    hours = _business_hours(tenant) if any(not r for r in rules.values()) else {}
+    board = _Board(resources, rules, hours, scope_map(resources.values()), first, last)
+    same = {}
+    for job in jobs:
+        # старты стоят на целых минутах: срок с точностью до минуты даёт тот же ответ
+        since = job.earliest and job.earliest.replace(second=0, microsecond=0)
+        same.setdefault((job.resource.pk, job.length, job.buffer, since, job.last_day), []).append(
+            job
+        )
+    out = {}
+    for n in range((last - first).days + 1):
+        day = first + timedelta(days=n)
+        found = {}
+        for group in same.values():
+            starts = sorted(set(board.starts(group[0], day)))
+            if starts:
+                found.update((job.key, starts) for job in group)
+        if found:
+            out[day] = found
+            if limit and len(out) >= limit:
+                break
+    return out
+
+
+def _online_jobs(services, minutes=None) -> list:
+    """Пары «услуга — мастер, к которому записывают на сайте» с условиями записи услуги."""
     from .models import Resource
 
     services = list(services)
     if not services:
-        return {}
-    active = {r.pk: r for r in Resource.objects.filter(is_active=True)}
+        return []
+    active = {r.pk: r for r in Resource.objects.filter(is_active=True, bookable_online=True)}
     skills = {}
     for service_pk, resource_pk in Service.resources.through.objects.filter(
         service_id__in=[s.pk for s in services]
@@ -360,13 +459,13 @@ def next_free_map(services, *, from_day=None, max_days=NEXT_FREE_SCAN_DAYS, tena
         # одинаковый срок записи — одна и та же граница: такие услуги `_Board` считает разом
         terms = (service.min_lead_minutes, service.max_days_ahead)
         window = limits.setdefault(terms, booking_window(service))
-        only = skills.get(service.pk)  # не заданы — любой активный (как `_skill_pool`)
+        only = skills.get(service.pk)  # не заданы — любой активный (как `service_pool`)
         jobs += [
-            _job(service, r, window=window)
+            _job(service, r, (minutes or {}).get(service.pk), window)
             for pk, r in active.items()
             if only is None or pk in only
         ]
-    return _first_free(jobs, from_day, max_days, tenant=tenant)
+    return jobs
 
 
 def earliest_by_service(found: dict) -> dict:
@@ -376,6 +475,14 @@ def earliest_by_service(found: dict) -> dict:
         if service_pk not in out or start < out[service_pk]:
             out[service_pk] = start
     return out
+
+
+def first_free(service, resources, *, duration_minutes=None, tenant=None) -> dict:
+    """{resource_pk: ближайший старт} для визита этой длины — одним чтением на всех."""
+    window = booking_window(service)
+    jobs = [_job(service, r, duration_minutes, window) for r in resources]
+    found = _first_free(jobs, None, NEXT_FREE_SCAN_DAYS, tenant=tenant)
+    return {resource_pk: start for (_service, resource_pk), start in found.items()}
 
 
 def earliest_by_resource(found: dict) -> dict:
@@ -484,6 +591,18 @@ class _Board:
                 near.update(self.busy.get((pk, day + timedelta(days=1)), {}))
             self.near[key] = list(near.values())
         return self.near[key]
+
+    def starts(self, job, day) -> list:
+        """Все свободные старты задания в этот день — то же правило, что у `_search`."""
+        if day > job.last_day:
+            return []
+        near, now = self._near(job.resource, day), _cutoff(job.earliest)
+        grid = _day_grid(self._day_windows(job.resource, day), day, job.length, now)
+        return [
+            start
+            for start, stop in grid
+            if _spots_left(job.resource, near, start, stop + job.buffer) > 0
+        ]
 
     def first(self, job):
         """Первый свободный старт задания в периоде доски.

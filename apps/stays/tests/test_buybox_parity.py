@@ -68,6 +68,7 @@ def test_book_form_base_exact_fields():
         "erw",
         "kinder",
         "rooms",
+        "form_token",  # FB-34.90.0: повтор формы — та же бронь
         "voucher_code",
         "website",  # honeypot
         "marketing",  # PMS-B1: opt-in чекбокс (UWG, не предотмечен)
@@ -92,6 +93,7 @@ def test_book_form_with_rate_extra_embed_fields():
         "erw",
         "kinder",
         "rooms",
+        "form_token",  # FB-34.90.0: повтор формы — та же бронь
         "embed",  # G10 iframe-carry
         "extra",  # чекбоксы доп-услуг
         "voucher_code",

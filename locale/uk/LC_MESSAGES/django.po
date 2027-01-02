@@ -43392,10 +43392,6 @@ msgid "Das Foto wurde nicht gespeichert: Bitte ein Bild (JPG, PNG, WebP) hochlad
 msgstr "Фото не збережено: завантажте зображення (JPG, PNG, WebP)."
 
 #: templates/storefront/wohnzimmer/_abend_gross.html
-msgid "Ausgebucht"
-msgstr "Місць немає"
-
-#: templates/storefront/wohnzimmer/_abend_gross.html
 msgid "dieser Termin"
 msgstr "на цю дату"
 
@@ -43502,10 +43498,6 @@ msgid "Nach Bereichen geordnet, keine maßstäbliche Zeichnung."
 msgstr "За зонами, а не креслення в масштабі."
 
 #: templates/storefront/wohnzimmer/_wahl.html
-msgid "Wie viele Personen?"
-msgstr "Скільки осіб?"
-
-#: templates/storefront/wohnzimmer/_wahl.html
 msgid "kein Tag frei"
 msgstr "вільних днів немає"
 
@@ -43536,18 +43528,8 @@ msgstr "О котрій: %(day)s?"
 
 #: templates/storefront/wohnzimmer/_wahl.html
 #, python-format
-msgid "%(a)s bis %(b)s Uhr"
-msgstr "з %(a)s до %(b)s"
-
-#: templates/storefront/wohnzimmer/_wahl.html
-#, python-format
 msgid "Anzahlung %(p)s €"
 msgstr "Передоплата %(p)s €"
-
-#: templates/storefront/wohnzimmer/_wahl.html
-#, python-format
-msgid "bis %(t)s"
-msgstr "до %(t)s"
 
 #: templates/storefront/wohnzimmer/abende.html
 msgid "Und danach"
@@ -44376,6 +44358,951 @@ msgstr "Сире"
 
 msgid "Gegart"
 msgstr "Приготовано"
+
+msgid "Weiß und Kornblau, Gewähltes in Aprikose, kräftige runde Schrift."
+msgstr "Білий і волошковий, вибране — абрикосове, великий округлий шрифт."
+
+msgid "Preise → Termin → Team → Anfahrt"
+msgstr "Ціни → Запис → Команда → Як дістатися"
+
+msgid "Die Preisliste ist die Startseite: Leistung antippen, Preis und Dauer sehen, Termin buchen."
+msgstr "Прайс і є головна: вибрати послугу, побачити ціну й час, записатися."
+
+msgid "Leistungen und Preise"
+msgstr "Послуги та ціни"
+
+#, python-format
+msgid "Alle Leistungen von %(name)s mit Preis und Dauer. Termin online buchen."
+msgstr "Усі послуги %(name)s з ціною та тривалістю. Запис онлайн."
+
+msgid "Alle Preise"
+msgstr "Усі ціни"
+
+msgid "Leistung antippen, Preis und Dauer sehen, Termin wählen."
+msgstr "Оберіть послугу, перегляньте ціну й тривалість, оберіть час."
+
+msgid "Preise anzeigen für"
+msgstr "Показати ціни для"
+
+msgid "Ihr Besuch"
+msgstr "Ваш візит"
+
+msgid "Variante wählen"
+msgstr "Оберіть варіант"
+
+msgid "Wie viele Personen kommen, geben Sie bei der Buchung an."
+msgstr "Скільки людей прийде, ви вкажете під час запису."
+
+msgid "Tippen Sie auf das Plus neben einer Leistung. Preis und Dauer stehen dann hier."
+msgstr "Натисніть плюс біля послуги. Ціна й тривалість з'являться тут."
+
+msgid "Weitere Leistungen"
+msgstr "Інші послуги"
+
+msgid "Aus dem Besuch nehmen"
+msgstr "Прибрати з візиту"
+
+msgid "Zum Besuch hinzufügen"
+msgstr "Додати до візиту"
+
+msgid "Preis für heute"
+msgstr "Ціна на сьогодні"
+
+msgid "Statt"
+msgstr "Замість"
+
+msgid "Wann passt es?"
+msgstr "Коли зручно?"
+
+msgid "zu früh"
+msgstr "зарано"
+
+msgid "zu kurz"
+msgstr "замало часу"
+
+msgid "Zum nächsten freien Tag"
+msgstr "До найближчого вільного дня"
+
+msgid "Alle Uhrzeiten"
+msgstr "Увесь час на цей день"
+
+msgid "Online ist gerade kein Termin frei. Rufen Sie uns gern an."
+msgstr "Зараз онлайн немає вільного часу. Зателефонуйте нам."
+
+#, python-format
+msgid "Heute um %(t)s Uhr buchen"
+msgstr "Записатися сьогодні на %(t)s"
+
+#, python-format
+msgid "%(d)s um %(t)s Uhr buchen"
+msgstr "Записатися: %(d)s, %(t)s"
+
+#, python-format
+msgid "Fertig um %(t)s Uhr."
+msgstr "Закінчимо о %(t)s."
+
+#, python-format
+msgid "Preis für den %(d)s"
+msgstr "Ціна на %(d)s"
+
+msgid "Wer als Nächstes frei ist"
+msgstr "Хто звільниться раніше"
+
+msgid "Zeiten"
+msgstr "Час запису"
+
+#, python-format
+msgid "heute %(t)s"
+msgstr "сьогодні %(t)s"
+
+#, python-format
+msgid "morgen %(t)s"
+msgstr "завтра %(t)s"
+
+msgid "Heute noch frei"
+msgstr "Сьогодні ще вільно"
+
+msgid "Alle Preise ansehen"
+msgstr "Переглянути всі ціни"
+
+msgid "So geht die Stempelkarte"
+msgstr "Як працює картка"
+
+msgid "Einen Besuch verschenken"
+msgstr "Подарувати візит"
+
+msgid "Als Betrag, den Sie selbst wählen. Der Gutschein kommt per E-Mail."
+msgstr "Суму ви обираєте самі. Сертифікат надійде на пошту."
+
+#, python-format
+msgid "Gutschein ab %(n)s €"
+msgstr "Сертифікат від %(n)s €"
+
+msgid "Weg zum Salon"
+msgstr "Як дістатися"
+
+#, python-format
+msgid "%(n)s Leistung mit Preis"
+msgid_plural "Alle %(n)s Leistungen mit Preis"
+msgstr[0] "%(n)s послуга з ціною"
+msgstr[1] "Усі %(n)s послуги з цінами"
+msgstr[2] "Усі %(n)s послуг з цінами"
+msgstr[3] "Усі послуги з цінами: %(n)s"
+
+#, python-format
+msgid "Nach %(n)s Stempel:"
+msgid_plural "Nach %(n)s Stempeln:"
+msgstr[0] "Після %(n)s позначки:"
+msgstr[1] "Після %(n)s позначок:"
+msgstr[2] "Після %(n)s позначок:"
+msgstr[3] "Після %(n)s позначок:"
+
+#, python-format
+msgid "„%(name)s“: niemand, der sie anbietet, ist online buchbar."
+msgstr "«%(name)s»: до жодного, хто надає послугу, не можна записатися онлайн."
+
+msgid "Online ist diese Leistung gerade nicht buchbar. Bitte rufen Sie uns an."
+msgstr "На цю послугу зараз не можна записатися онлайн. Будь ласка, зателефонуйте нам."
+
+#, python-format
+msgid "%(a)s bis %(b)s Uhr"
+msgstr "%(a)s – %(b)s"
+
+#, python-format
+msgid "%(d)s um %(t)s"
+msgstr "%(d)s, %(t)s"
+
+#, python-format
+msgid "%(name)s dazunehmen"
+msgstr "Додати: %(name)s"
+
+msgid "Abend"
+msgstr "Вечір"
+
+#, python-format
+msgid "Anzahlung jetzt online: %(d)s €. Den Rest zahlen Sie im Salon."
+msgstr "Передоплата зараз онлайн: %(d)s €. Решту — у салоні."
+
+msgid "Bei wem?"
+msgstr "До кого?"
+
+#, python-format
+msgid "Bis %(d)s um %(t)s Uhr"
+msgstr "Чекаємо на вас: %(d)s, %(t)s"
+
+#, python-format
+msgid "Bis %(w)s um %(t)s Uhr"
+msgstr "Чекаємо на вас %(w)s о %(t)s"
+
+msgid "Bitte wählen Sie eine andere Uhrzeit."
+msgstr "Виберіть, будь ласка, інший час."
+
+msgid "Danke für Ihren Besuch"
+msgstr "Дякуємо за візит"
+
+msgid "Der Code wird beim Buchen geprüft und abgezogen."
+msgstr "Код перевіряється та віднімається під час запису."
+
+msgid "Der Platz ist für Sie vorgemerkt."
+msgstr "Місце за вами закріплено."
+
+msgid "Der Preis gilt pro Person."
+msgstr "Ціна за одну особу."
+
+msgid "Die Bestätigung kommt per E-Mail. Über den Link darin können Sie verschieben oder absagen."
+msgstr "Підтвердження надійде поштою. За посиланням у листі можна перенести або скасувати запис."
+
+msgid "Diese Uhrzeit ist nicht mehr frei"
+msgstr "Цей час уже зайнято"
+
+msgid "Dieser Termin ist abgesagt"
+msgstr "Цей запис скасовано"
+
+msgid "Ein Konto brauchen Sie nicht."
+msgstr "Акаунт не потрібен."
+
+msgid "Gleich dazunehmen"
+msgstr "Додати до візиту"
+
+msgid "Gutschein oder Mehrfachkarte einlösen"
+msgstr "Використати сертифікат або абонемент"
+
+msgid "Hier ist online gerade nichts frei. Wählen Sie jemand anderen oder rufen Sie uns an."
+msgstr "Тут онлайн зараз нічого вільного. Виберіть іншого майстра або зателефонуйте нам."
+
+msgid "Ihre Anfrage ist da"
+msgstr "Вашу заявку отримано"
+
+msgid "Ihr Termin steht."
+msgstr "Вас записано."
+
+msgid "In den Kalender"
+msgstr "До календаря"
+
+msgid "Leistung ändern"
+msgstr "Змінити послугу"
+
+msgid "Leistung ändern oder etwas dazunehmen"
+msgstr "Змінити послугу або щось додати"
+
+msgid "Nachmittag"
+msgstr "День"
+
+msgid "Vormittag"
+msgstr "Ранок"
+
+msgid "Nichts frei."
+msgstr "Нічого вільного."
+
+msgid "Sie zahlen im Salon."
+msgstr "Оплата в салоні."
+
+msgid "Wann möchten Sie kommen?"
+msgstr "Коли вам зручно прийти?"
+
+msgid "Welche Uhrzeit?"
+msgstr "О котрій?"
+
+msgid "Wie erreichen wir Sie?"
+msgstr "Як з вами зв'язатися?"
+
+msgid "gerade nichts frei"
+msgstr "зараз нічого вільного"
+
+msgid "morgen"
+msgstr "завтра"
+
+msgid "wer zuerst frei ist"
+msgstr "хто раніше звільниться"
+
+msgid "zuerst frei"
+msgstr "вільний раніше за всіх"
+
+msgid "Zusammen"
+msgstr "Разом"
+
+msgid "Das hat gerade nicht geklappt. Bitte tippen Sie noch einmal."
+msgstr "Зараз не вийшло. Натисніть ще раз."
+
+msgid "Die gewünschte Person ist online nicht buchbar. Bitte wählen Sie neu."
+msgstr "До цього майстра не можна записатися онлайн. Виберіть знову."
+
+msgid "Eine Person mehr"
+msgstr "На одну особу більше"
+
+msgid "Eine Person weniger"
+msgstr "На одну особу менше"
+
+msgid "Gerade fragen sehr viele nach Zeiten. Bitte laden Sie die Seite in einer Minute neu."
+msgstr "Зараз дуже багато запитів. Оновіть сторінку за хвилину."
+
+msgid "Hier ist online nichts mehr frei. Bitte wählen Sie neu."
+msgstr "Тут онлайн більше нічого вільного. Виберіть знову."
+
+msgid "Ihr Termin"
+msgstr "Ваш запис"
+
+msgid "Wie viele Personen?"
+msgstr "Скільки осіб?"
+
+msgid "Zu viele Versuche. Bitte warten Sie einige Minuten oder rufen Sie uns an."
+msgstr "Забагато спроб. Зачекайте кілька хвилин або зателефонуйте нам."
+
+msgid "Zusätzliche Minuten"
+msgstr "Додаткові хвилини"
+
+msgid "Nur bei Leistungen mit Termin: So viel länger dauert er."
+msgstr "Лише для послуг за записом: на стільки довше триває візит."
+
+msgid "Mit der Zusatzleistung dauert der Termin länger — dafür reicht diese Uhrzeit nicht. Bitte wählen Sie eine andere."
+msgstr "З додатковою послугою запис триває довше — цього часу замало. Виберіть інший."
+
+msgid "Mit dieser Zusatzleistung dauert der Termin länger — danach ist nicht genug frei. Verschieben Sie ihn zuerst."
+msgstr "З цією доплатою запис триває довше — після нього замало вільного часу. Спершу перенесіть його."
+
+msgid "Hinweis: Der Termin endet jetzt außerhalb der Arbeitszeit."
+msgstr "Увага: запис тепер закінчується поза робочим часом."
+
+#, python-format
+msgid "Der Termin endet jetzt um %(t)s Uhr."
+msgstr "Запис тепер закінчується о %(t)s."
+
+msgid "Preise"
+msgstr "Ціни"
+
+msgid "Stempelkarte"
+msgstr "Штамп-картка"
+
+msgid "Heute frei"
+msgstr "Вільно сьогодні"
+
+msgid "Tippen Sie auf Ihre Zeit. Je länger das Feld, desto mehr passt hinein."
+msgstr "Натисніть на свій час. Що довше поле, то більше вміститься."
+
+msgid "Freie Zeiten ansehen"
+msgstr "Переглянути вільний час"
+
+msgid "Ihre Zeit"
+msgstr "Ваш час"
+
+msgid "alles möglich"
+msgstr "підійде будь-яка послуга"
+
+msgid "auch"
+msgstr "також"
+
+#, python-format
+msgid "Um %(t)s Uhr bei %(name)s. Was darf es sein?"
+msgstr "%(t)s, %(name)s. Що робитимемо?"
+
+#, python-format
+msgid "Um %(t)s Uhr. Was darf es sein?"
+msgstr "%(t)s. Що робитимемо?"
+
+msgid "Heute klappt es nicht?"
+msgstr "Сьогодні не виходить?"
+
+msgid "Lieber an einem anderen Tag?"
+msgstr "Краще іншого дня?"
+
+msgid "Hier sehen Sie, ab wann wir an anderen Tagen Platz haben."
+msgstr "Тут видно, з якої години вільно в інші дні."
+
+msgid "als Erstes frei"
+msgstr "перший вільний час"
+
+msgid "Online ist gerade nichts frei."
+msgstr "Зараз онлайн вільного часу немає."
+
+msgid "Rufen Sie uns an, wir finden eine Zeit."
+msgstr "Зателефонуйте нам, знайдемо час."
+
+msgid "Weiß, Sonnengelb und Tomatenrot, runde freundliche Schrift."
+msgstr "Білий, сонячно-жовтий і томатний, круглий привітний шрифт."
+
+msgid "Freie Zeiten → Leistung → Team → Anfahrt"
+msgstr "Вільний час → послуга → команда → як дістатися"
+
+msgid "Die freien Zeiten sind die Startseite: Zeit antippen, Leistung wählen, Termin buchen."
+msgstr "Головна — це вільний час: натиснути на час, вибрати послугу, записатися."
+
+#, python-format
+msgctxt "Mitarbeiter"
+msgid "bei %(name)s"
+msgstr "%(name)s"
+
+msgid "Als Nächstes frei"
+msgstr "Найближчий вільний час"
+
+#, python-format
+msgid "bis %(n)s Min."
+msgstr "до %(n)s хв"
+
+msgid "Oder an einem anderen Tag"
+msgstr "Або іншого дня"
+
+#, python-format
+msgid "ab %(t)s"
+msgstr "з %(t)s"
+
+msgid "Das ist der nächste freie Tag."
+msgstr "Це найближчий вільний день."
+
+msgid "Weitere Zeiten stehen bei jeder Leistung"
+msgstr "Решта часу вказана біля кожної послуги"
+
+#, python-format
+msgid "%(service)s %(day)s um %(time)s bei %(master)s"
+msgstr "%(service)s %(day)s о %(time)s у майстра %(master)s"
+
+#, python-format
+msgid "%(service)s %(day)s um %(time)s"
+msgstr "%(service)s %(day)s о %(time)s"
+
+#, python-format
+msgid "auch um %(t)s"
+msgstr "можна й о %(t)s"
+
+msgid "andere Zeit"
+msgstr "інший час"
+
+#, python-format
+msgid "Fertig um %(t)s Uhr. Antippen, was anders sein soll."
+msgstr "Закінчимо о %(t)s. Натисніть на те, що хочете змінити."
+
+msgid "Was machen wir heute?"
+msgstr "Що робимо сьогодні?"
+
+msgid "Nach Minuten sortiert."
+msgstr "За тривалістю."
+
+msgid "Darunter steht, wann es heute noch geht."
+msgstr "Нижче — коли ще можна сьогодні."
+
+#, python-format
+msgid "Darunter stehen freie Zeiten für %(d)s"
+msgstr "Нижче — вільний час на %(d)s"
+
+msgid "Auf Anfrage"
+msgstr "За запитом"
+
+#, python-format
+msgctxt "Tag im Satz"
+msgid "am %(d)s"
+msgstr "%(d)s"
+
+#, python-format
+msgid "<strong>%(n)s</strong> Minute"
+msgid_plural "<strong>%(n)s</strong> Minuten"
+msgstr[0] "<strong>%(n)s</strong> хвилина"
+msgstr[1] "<strong>%(n)s</strong> хвилини"
+msgstr[2] "<strong>%(n)s</strong> хвилин"
+msgstr[3] "<strong>%(n)s</strong> хвилини"
+
+#, python-format
+msgid "%(n)s weitere Zeit"
+msgid_plural "%(n)s weitere Zeiten"
+msgstr[0] "ще %(n)s вікно"
+msgstr[1] "ще %(n)s вікна"
+msgstr[2] "ще %(n)s вікон"
+msgstr[3] "ще %(n)s вікна"
+
+#, python-format
+msgid "nicht bei %(name)s"
+msgstr "не в майстра %(name)s"
+
+msgid "Team im Mittelpunkt"
+msgstr "Головне — команда"
+
+msgid "Weiß und Tannengrün, jede Person in ihrer eigenen Pastellfarbe."
+msgstr "Білий і темно-зелений, у кожної людини свій пастельний колір."
+
+msgid "Team → Leistung → Termin → Anfahrt"
+msgstr "Команда → Послуга → Запис → Як дістатися"
+
+msgid "Das Team ist die Startseite: Person wählen, freie Zeit sehen, Termin buchen."
+msgstr "Головна сторінка — команда: вибрати людину, побачити вільний час, записатися."
+
+msgid "Zu wem möchten Sie?"
+msgstr "До кого ви хочете?"
+
+msgid "Unter jedem Gesicht steht der nächste freie Termin."
+msgstr "Під кожним портретом — найближчий вільний час."
+
+msgid "Sie wissen nur, was?"
+msgstr "Знаєте лише, що потрібно?"
+
+msgid "Dann sehen Sie hier, wer es kann. Vorn steht, wer zuerst Zeit hat."
+msgstr "Тут видно, хто це робить. Першим стоїть той, хто раніше вільний."
+
+msgid "frei ab"
+msgstr "вільно з"
+
+msgid "Frei ab"
+msgstr "Вільно"
+
+#, python-format
+msgid "+ %(n)s weitere"
+msgstr "ще %(n)s"
+
+#, python-format
+msgid "Zu %(name)s"
+msgstr "Перейти: %(name)s"
+
+#, python-format
+msgid "Mehr über %(name)s"
+msgstr "Докладніше: %(name)s"
+
+msgid "Wer kann was?"
+msgstr "Хто що вміє?"
+
+msgid "Wer ist wann da?"
+msgstr "Хто коли працює?"
+
+msgid "So arbeiten wir in einer gewöhnlichen Woche. Freie Zeiten stehen bei jeder Person."
+msgstr "Так ми працюємо у звичайний тиждень. Вільний час указано біля кожного."
+
+msgid "da"
+msgstr "працює"
+
+msgid "nicht da"
+msgstr "не працює"
+
+msgid "Wer was macht, was es kostet und wann Platz ist."
+msgstr "Хто що робить, скільки це коштує і коли є місце."
+
+msgid "Das ganze Team"
+msgstr "Уся команда"
+
+msgid "Im Salon"
+msgstr "У салоні"
+
+#, python-format
+msgid "%(d)s, %(t)s Uhr buchen"
+msgstr "Записатися: %(d)s, %(t)s"
+
+msgid "Andere Zeiten"
+msgstr "Інший час"
+
+msgid "Tippen Sie eine Leistung an, dann passen sich die freien Zeiten an ihre Dauer an."
+msgstr "Натисніть на послугу — вільний час підлаштується під її тривалість."
+
+msgid "Ausgebucht"
+msgstr "Усе зайнято"
+
+msgid "Zeit zu kurz"
+msgstr "Бракує часу"
+
+#, python-format
+msgid "Freie Zeiten für „%(name)s“, %(m)s Minuten."
+msgstr "Вільний час для «%(name)s», %(m)s хв."
+
+#, python-format
+msgid "Bei %(name)s ist online gerade nichts frei."
+msgstr "Онлайн зараз немає вільного часу: %(name)s."
+
+msgid "Geht es auch früher?"
+msgstr "Чи можна раніше?"
+
+#, python-format
+msgid "„%(name)s“ bekommen Sie auch hier."
+msgstr "«%(name)s» роблять і тут."
+
+#, python-format
+msgid "Termin bei %(name)s, %(salon)s: Leistungen, Preise und freie Zeiten."
+msgstr "Запис до майстра %(name)s, %(salon)s: послуги, ціни та вільний час."
+
+msgid "Freie Zeiten stehen auf der Seite der Person."
+msgstr "Вільний час — на сторінці людини."
+
+msgid "Zu wem?"
+msgstr "До кого?"
+
+msgid "Oder nach Wunsch"
+msgstr "Або за бажанням"
+
+msgid "Was machen wir?"
+msgstr "Що робимо?"
+
+msgid "Lieber jemand anderes?"
+msgstr "Краще хтось інший?"
+
+msgid "Egal, wer zuerst frei ist"
+msgstr "Байдуже, хто раніше вільний"
+
+msgid "Ihr Termin bei"
+msgstr "Ваш запис до майстра"
+
+#, python-format
+msgid "Zu %(name)s wechseln"
+msgstr "Обрати: %(name)s"
+
+msgid "Auszeit"
+msgstr "Перепочинок"
+
+msgid "Weiß und Aqua mit weichen Formen, Geschenke in Pfirsich."
+msgstr "Білий і аква з м'якими формами, подарунки персикові."
+
+msgid "Zeit → Behandlung → Team → Anfahrt"
+msgstr "Час → процедура → команда → як дістатися"
+
+msgid "Der Gast sagt, wie viel Zeit er hat, und sieht, was hineinpasst."
+msgstr "Гість обирає, скільки має часу, і бачить, що в нього вміщується."
+
+msgid "Für mich"
+msgstr "Для себе"
+
+msgid "Zum Verschenken"
+msgstr "У подарунок"
+
+msgid "Zeit nur für Sie"
+msgstr "Час лише для вас"
+
+msgid "Wie viel Zeit haben Sie? Wir zeigen Ihnen, was hineinpasst."
+msgstr "Скільки у вас часу? Покажемо, що в нього вміщується."
+
+msgid "Wie viel Zeit haben Sie?"
+msgstr "Скільки у вас часу?"
+
+#, python-format
+msgid "Das passt in %(a)s bis %(b)s Minuten"
+msgstr "Що вміститься в %(a)s–%(b)s хвилин"
+
+#, python-format
+msgid "Das passt in %(n)s Minuten"
+msgstr "Що вміститься в %(n)s хвилин"
+
+msgid "Das passt in eine Stunde"
+msgstr "Що вміститься в годину"
+
+msgid "Weniger Zeit?"
+msgstr "Менше часу?"
+
+msgid "Lieber länger?"
+msgstr "Хочеться довше?"
+
+msgid "Zeit kann man verschenken"
+msgstr "Час можна подарувати"
+
+msgid "Sie wählen den Betrag und schreiben den Gruß. Der Gutschein kommt per E-Mail zu Ihnen."
+msgstr "Ви обираєте суму й пишете привітання. Сертифікат прийде вам на пошту."
+
+msgid "Gutschein gestalten"
+msgstr "Оформити сертифікат"
+
+msgid "Zeit für dich"
+msgstr "Час для тебе"
+
+msgid "Suchen Sie sich aus, was in Ihre Zeit passt."
+msgstr "Оберіть те, що вміститься у ваш час."
+
+msgid "Nach Dauer"
+msgstr "За тривалістю"
+
+msgid "Behandlungen"
+msgstr "Процедури"
+
+msgid "Verschenken"
+msgstr "Подарувати"
+
+#, python-format
+msgid "%(n)s Behandlung ansehen"
+msgid_plural "Alle %(n)s Behandlungen"
+msgstr[0] "Усі процедури: %(n)s"
+msgstr[1] "Усі процедури: %(n)s"
+msgstr[2] "Усі процедури: %(n)s"
+msgstr[3] "Усі процедури: %(n)s"
+
+#, python-format
+msgid "%(n)s weitere Behandlung"
+msgid_plural "%(n)s weitere Behandlungen"
+msgstr[0] "Ще %(n)s процедура"
+msgstr[1] "Ще %(n)s процедури"
+msgstr[2] "Ще %(n)s процедур"
+msgstr[3] "Ще %(n)s процедури"
+
+msgctxt "salon"
+msgid "Was darf es sein?"
+msgstr "Що робитимемо?"
+
+msgid "Alle Behandlungen"
+msgstr "Усі процедури"
+
+#, python-format
+msgid "Alle Zeiten am %(d)s"
+msgstr "Увесь час на день: %(d)s"
+
+msgid "Als Gutschein über den Betrag, mit Ihrem Gruß. Er kommt per E-Mail zu Ihnen."
+msgstr "Сертифікатом на цю суму, з вашими словами. Він прийде вам на пошту."
+
+msgid "Andere Zeit"
+msgstr "Інший час"
+
+msgid "Die nächsten freien Zeiten:"
+msgstr "Найближчий вільний час:"
+
+msgid "Egal, bei wem"
+msgstr "Неважливо, до кого"
+
+msgid "Freie Stunden"
+msgstr "Вільні години"
+
+msgid "Wem schenken Sie Zeit?"
+msgstr "Кому ви даруєте час?"
+
+msgid "Flieder und Violett, Geschenke in Lindgrün, kräftige Überschriften."
+msgstr "Бузковий і фіолетовий, подарунки світло-зелені, великі заголовки."
+
+msgid "Massagen"
+msgstr "Масажі"
+
+msgid "Die Person hat schriftlich zugestimmt"
+msgstr "Людина дала письмову згоду"
+
+msgid "Auf dem Bild ist kein Mensch zu erkennen"
+msgstr "На фото неможливо впізнати людину"
+
+msgid "Leistung fehlt"
+msgstr "немає послуги"
+
+msgid "Leistung ist nicht aktiv"
+msgstr "послугу вимкнено"
+
+msgid "Variante fehlt"
+msgstr "немає варіанта"
+
+msgid "Bild fehlt"
+msgstr "немає фото"
+
+msgid "Höchstens 120 Zeichen."
+msgstr "Не більше 120 знаків."
+
+msgid "Bitte die Leistung wählen, die auf dem Bild zu sehen ist."
+msgstr "Виберіть послугу, яку видно на фото."
+
+msgid "Diese Person gibt es nicht mehr."
+msgstr "Цього працівника більше немає."
+
+msgid "Ohne diese Angabe zeigen wir das Bild nicht."
+msgstr "Без цієї відповіді ми не покажемо фото."
+
+msgid "Bitte das Datum der Einwilligung angeben."
+msgstr "Вкажіть дату згоди."
+
+msgid "Das Datum liegt in der Zukunft."
+msgstr "Ця дата ще не настала."
+
+msgid "Bitte eine ganze Zahl von 0 bis 999."
+msgstr "Введіть ціле число від 0 до 999."
+
+msgid "Dieses Bild konnten wir nicht lesen. Bitte ein anderes wählen."
+msgstr "Не вдалося прочитати це фото. Виберіть інше."
+
+msgid "Arbeit gespeichert."
+msgstr "Роботу збережено."
+
+msgid "Arbeit und Bild sind gelöscht."
+msgstr "Роботу та фото видалено."
+
+msgid "Die Arbeit ist gelöscht, die Bilddatei aber noch da: Sie wird an anderer Stelle benutzt oder ließ sich nicht löschen. Bitte sehen Sie unter „Medien“ nach."
+msgstr "Роботу видалено, але файл фото залишився: він використовується в іншому місці або його не вдалося видалити. Перевірте розділ «Медіа»."
+
+msgid "Arbeiten"
+msgstr "Роботи"
+
+msgid "Neue Arbeit"
+msgstr "Нова робота"
+
+msgid "Darf auf die Website"
+msgstr "Можна показувати на сайті"
+
+msgid "Noch keine Arbeiten."
+msgstr "Робіт поки немає."
+
+msgid "Bitte prüfen Sie die markierten Felder."
+msgstr "Перевірте позначені поля."
+
+msgid "Das Bild müssen Sie noch einmal wählen."
+msgstr "Фото потрібно вибрати ще раз."
+
+msgid "Für ein anderes Bild legen Sie bitte eine neue Arbeit an: Die Einwilligung gilt für dieses Bild."
+msgstr "Для іншого фото створіть нову роботу: згоду дано на це фото."
+
+msgid "Darf das Bild auf Ihre Website?"
+msgstr "Чи можна показати фото на сайті?"
+
+msgid "Zugestimmt am"
+msgstr "Дата згоди"
+
+msgid "Auch von hinten ist ein Mensch oft zu erkennen. Bei Kindern stimmen die Eltern zu. Heben Sie die Einwilligung auf."
+msgstr "Людину часто можна впізнати й зі спини. За дітей згоду дають батьки. Збережіть письмову згоду."
+
+msgid "z. B. Kupfer im Verlauf"
+msgstr "напр. мідний градієнт"
+
+msgid "Was wurde gemacht?"
+msgstr "Що зроблено?"
+
+msgid "Preis und Dauer kommen von hier."
+msgstr "Ціна та час беруться звідси."
+
+msgid "Gemacht von"
+msgstr "Хто зробив"
+
+msgid "Auf der Website zeigen"
+msgstr "Показувати на сайті"
+
+msgid "Auch wenn die Person ihre Einwilligung zurückzieht. Das Bild verschwindet sofort von der Website."
+msgstr "Також якщо людина відкликала згоду. Фото одразу зникне з сайту."
+
+msgid "Arbeit und Bild löschen"
+msgstr "Видалити роботу та фото"
+
+#, python-format
+msgid "Nicht sichtbar: %(why)s"
+msgstr "Не видно: %(why)s"
+
+msgid "Ein Bild, dazu die Leistung und wer es gemacht hat. Auf der Website erscheinen die Arbeiten im Design „Arbeiten“."
+msgstr "Фото, послуга та хто її зробив. На сайті роботи видно в дизайні «Arbeiten»."
+
+msgid "Ausblenden nimmt die Arbeit von der Seite. Zieht jemand die Einwilligung zurück, löschen Sie die Arbeit: Nur so verschwindet auch die Bilddatei."
+msgstr "Приховування прибирає роботу зі сторінки. Якщо згоду відкликали, видаліть роботу: лише так зникне й файл фото."
+
+msgid "Höchstens 500 Zeichen."
+msgstr "Не більше 500 знаків."
+
+msgid "Eine Übersetzung ist zu lang."
+msgstr "Один із перекладів задовгий."
+
+msgid "Variante ist nicht aktiv"
+msgstr "варіант вимкнено"
+
+msgid "Das Bild ließ sich gerade nicht speichern. Bitte noch einmal."
+msgstr "Фото зараз не збереглося. Спробуйте ще раз."
+
+msgid "Nötig, wenn die Person schriftlich zugestimmt hat."
+msgstr "Потрібна, якщо людина дала письмову згоду."
+
+msgid "Alle Arbeiten"
+msgstr "Усі роботи"
+
+msgid "Alles davon können Sie auch einzeln buchen."
+msgstr "Усе це можна замовити й окремо."
+
+msgid "Arbeiten nach Art"
+msgstr "Роботи за видами"
+
+#, python-format
+msgid "Arbeiten von %(salon)s: auf jedem Bild stehen Leistung, Dauer und Preis."
+msgstr "Роботи %(salon)s: біля кожного фото послуга, час і ціна."
+
+msgid "Arbeiten → Art → Salon → Anfahrt"
+msgstr "Роботи → вид → салон → як дістатися"
+
+msgid "Dafür gibt es kein Bild"
+msgstr "Для цього фото немає"
+
+msgid "Der Gast zeigt auf ein Bild und sieht Leistung, Dauer und Preis."
+msgstr "Гість показує на фото й бачить послугу, час і ціну."
+
+msgid "Foto schicken"
+msgstr "Надіслати фото"
+
+msgid "Große Bilder mit weichen Kanten, Beere auf Weiß und blassem Flieder."
+msgstr "Великі фото з м'якими краями, ягідний на білому та блідо-бузковому."
+
+msgid "Ich möchte"
+msgstr "Я хочу"
+
+msgid "Ihr Bild ist nicht dabei?"
+msgstr "Вашого фото тут немає?"
+
+msgid "Ihre Notiz nennt das Bild, so weiß das Team beim Termin, was Sie sich wünschen."
+msgstr "У вашій нотатці названо це фото, і майстри під час візиту знають, чого ви хочете."
+
+msgid "Mehr zur Leistung"
+msgstr "Докладніше про послугу"
+
+msgid "Schicken Sie uns eins, dazu ein Foto, wie es heute aussieht. Wir antworten, ob es geht, wie lange es dauert und was es kostet."
+msgstr "Надішліть нам фото та знімок, як це виглядає сьогодні. Ми відповімо, чи вийде, скільки це триватиме й скільки коштує."
+
+msgid "So möchte ich es auch"
+msgstr "Я теж так хочу"
+
+msgid "So soll es werden"
+msgstr "Ось так має вийти"
+
+msgid "Tippen Sie auf ein Bild, dann sehen Sie Zeit und Preis."
+msgstr "Торкніться фото й побачите час і ціну."
+
+#, python-format
+msgid "Wann haben Sie %(n)s Minuten?"
+msgstr "Коли у вас є %(n)s хвилин?"
+
+msgid "Zeigen Sie auf ein Bild. Was dazugehört, wie lange es dauert und was es kostet, steht direkt daneben."
+msgstr "Покажіть на фото. Що входить, скільки триває й скільки коштує, написано поруч."
+
+msgid "Zeigen Sie einfach drauf"
+msgstr "Просто покажіть"
+
+msgid "Zur Arbeit"
+msgstr "До роботи"
+
+#, python-format
+msgid "bis %(t)s"
+msgstr "до %(t)s"
+
+#, python-format
+msgid "von %(name)s gemacht"
+msgstr "майстер: %(name)s"
+
+msgid "wie im Bild"
+msgstr "як на фото"
+
+msgid "Ähnliche Arbeiten"
+msgstr "Схожі роботи"
+
+#, python-format
+msgid "Wie im Bild „%(name)s“."
+msgstr "Як на фото «%(name)s»."
+
+#, python-format
+msgid "%(n)s Arbeit ansehen"
+msgid_plural "Alle %(n)s Arbeiten"
+msgstr[0] "Дивитися %(n)s роботу"
+msgstr[1] "Дивитися %(n)s роботи"
+msgstr[2] "Дивитися %(n)s робіт"
+msgstr[3] "Дивитися %(n)s роботи"
+
+#, python-format
+msgid "%(n)s Arbeit"
+msgid_plural "%(n)s Arbeiten"
+msgstr[0] "%(n)s робота"
+msgstr[1] "%(n)s роботи"
+msgstr[2] "%(n)s робіт"
+msgstr[3] "%(n)s роботи"
+
+msgid "Was soll anders sein als im Bild? (optional)"
+msgstr "Що зробити інакше, ніж на фото? (необов'язково)"
+
+msgid "Nichts Passendes dabei? Darunter stehen alle Tage."
+msgstr "Нічого не підійшло? Нижче всі дні."
+
+#, python-format
+msgid "Die Website zeigt die ersten %(n)s Arbeiten nach Ihrer Reihenfolge."
+msgstr "Сайт показує перші %(n)s робіт у вашому порядку."
+
+msgid "Brautfrisuren"
+msgstr "Весільні зачіски"
+
+msgid "Weiß und zarter Salbei, Knöpfe in Koralle."
+msgstr "Білий колір і ніжна шавлія, кнопки коралові."
+
+msgid "Weiß und helles Blau, Knöpfe in Kirsche."
+msgstr "Білий і світло-блакитний, кнопки вишневі."
+
+msgid "Diese Buchung ist schon bei uns. Haben Sie im Formular noch etwas geändert, ist das nicht übernommen: Bitte schreiben Sie uns."
+msgstr "Це бронювання у нас уже є. Якщо ви щось змінили у формі, це не збережено: напишіть нам."
 
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"

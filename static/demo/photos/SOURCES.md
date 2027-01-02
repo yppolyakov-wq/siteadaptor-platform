@@ -752,6 +752,10 @@ Slots ohne ehrliches Foto behalten den thematischen SVG-Platzhalter.
 - `ol-cat-haushalt.webp` — https://commons.wikimedia.org/w/index.php?curid=94226242 — CC0 1.0 (Yapparina)
 - `ol-sub-damen-oberteile.webp` — https://stocksnap.io/photo/clothes-sweaters-OA0AFM3HYZ — CC0 1.0 (Michal Kulesza)
 - `ol-sub-pflege.webp` — https://www.rawpixel.com/image/5902320/photo-image-background-public-domain-free — CC0 1.0
+
+FB-34.50.7 (2026-12-26, демо «Kurz & Gut»): кадрировано до головы, 600×600.
+- `fade-profil.webp` — https://commons.wikimedia.org/wiki/File:Mid-fade_07.jpg — CC0 1.0 (wikimedia, автор: Classic Barbers)
+- `fade-herz.webp` — https://commons.wikimedia.org/wiki/File:Mid-fade_01.jpg — CC0 1.0 (wikimedia, автор: Classic Barbers)
 - `haus-bag-shopper.webp` — https://www.rawpixel.com/image/5921479/photo-image-public-domain-shadow-black — CC0 1.0 — свой кадр (обрезка) демо `fashion_house`
 - `haus-herren.webp` — https://www.rawpixel.com/image/5925818/photo-image-public-domain-fashion-free — CC0 1.0 — свой кадр (обрезка) демо `fashion_house`
 - `haus-m-shirt-linen.webp` — https://www.rawpixel.com/image/6029979/white-tome-shirts-free-public-domain-cc0-photo — CC0 1.0 — свой кадр (обрезка) демо `fashion_house`
@@ -828,6 +832,25 @@ Slots ohne ehrliches Foto behalten den thematischen SVG-Platzhalter.
 - `burger-rosa-zwiebel.webp` — https://commons.wikimedia.org/wiki/File:Gourmet_Hamburger_(Unsplash).jpg — CC0 1.0 — фон вырезан, сам бургер не менялся
 - `falafel-teller.webp` — https://commons.wikimedia.org/wiki/File:Falafel_-_Sheppy's_2025-07-27.jpg — CC0 1.0 — обрезка по тарелке
 - `sushi-lachs-dreierlei.webp` — https://commons.wikimedia.org/wiki/File:%E7%84%BC%E3%81%8D%E3%82%B5%E3%83%BC%E3%83%A2%E3%83%B3%E3%80%81%E3%82%B5%E3%83%BC%E3%83%A2%E3%83%B3%E3%80%81%E3%81%A8%E3%82%8D%E3%82%B5%E3%83%BC%E3%83%A2%E3%83%B3.jpg — CC0 1.0 — тарелка вырезана, нигири расставлены шире, сами не менялись
+- `massage-schultern.webp` — https://stocksnap.io/photo/woman-massage-ZTASYNHMPV — CC0 1.0 (stocksnap, автор: Authentic Stock)
+- `massage-arm.webp` — https://stocksnap.io/photo/woman-massage-XVEZDYZASS — CC0 1.0 (stocksnap, автор: Authentic Stock)
+- `massage-kopf.webp` — https://stocksnap.io/photo/woman-massage-I6JSEMNOBS — CC0 1.0 (stocksnap, автор: Authentic Stock)
+- `massage-ruhe.webp` — https://stocksnap.io/photo/woman-massage-6GEXW8YLKF — CC0 1.0 (stocksnap, автор: Authentic Stock)
+- `steine-kerzen.webp` — https://stocksnap.io/photo/spa-wellness-PL9R5H2KKH — CC0 1.0 (stocksnap, автор: Healthy Living)
+- `ombre-ruecken.webp` — https://commons.wikimedia.org/wiki/File%3AOmbre_Hair_%28Unsplash%29.jpg — CC0 1.0 — обрезка по волосам
+- `bob-kupfer.webp` — https://commons.wikimedia.org/wiki/File%3AMan_with_brown_bob_haircut_from_behind.jpg — CC0 1.0 — обрезка: чужая надпись срезана
+- `zoepfe-rosa.webp` — https://commons.wikimedia.org/wiki/File%3ABraided_Pigtails_%28Unsplash%29.jpg — CC0 1.0 — обрезка
+- `wellen-braun.webp` — https://commons.wikimedia.org/wiki/File%3ASplayed_Out_Hair_%28Unsplash%29.jpg — CC0 1.0 — обрезка: только волосы, лица нет
+- `seitenzopf.webp` — https://commons.wikimedia.org/wiki/File%3ABraided_Hair_%28Unsplash%29.jpg — CC0 1.0 — без обрезки
+- `flechtkranz.webp` — https://commons.wikimedia.org/wiki/File%3AWoman_with_braid_%28Unsplash%29.jpg — CC0 1.0 — обрезка
+- `braut-bluetenkranz.webp` — https://commons.wikimedia.org/wiki/File%3AAlvin_Mahmudov_2016-12-06_%28Unsplash%29.jpg — CC0 1.0 — обрезка: только причёска, лица нет
+- `naegel-kirsche.webp` — https://commons.wikimedia.org/wiki/File%3AGetting_her_nails_painted_%28Unsplash%29.jpg — CC0 1.0 — обрезка, цвет лака сдвинут к вишнёвому
+- `naegel-hell.webp` — https://stocksnap.io/photo/female-nails-CDE7ZLPS70 — CC0 1.0 (stocksnap, автор: Matt Moloney) — обрезка: чужой рисунок срезан
+- `naegel-weiss-blueten.webp` — https://stocksnap.io/photo/people-woman-EYUL67K1U8 — CC0 1.0 (stocksnap, автор: Tiko Giorgadze)
+- `naegel-malerei.webp` — https://commons.wikimedia.org/wiki/File%3ANail-art-in-progress-by-diamond-nails.jpg — CC0 1.0
+- `naegel-rot-haende.webp` — https://commons.wikimedia.org/wiki/File%3ACrossed_hands_%28Unsplash%29.jpg — CC0 1.0
+- `naegel-natur-bluete.webp` — https://commons.wikimedia.org/wiki/File%3AFlowers_on_Fingers_%28Unsplash%29.jpg — CC0 1.0
+- `naegel-feile-hell.webp` — https://stocksnap.io/photo/beauty-woman-OCZSBORYR9 — CC0 1.0 (stocksnap, автор: Beauty and Fashion)
 - `torte-blutorange.webp` — https://commons.wikimedia.org/wiki/File:Blood_Orange_Chiffon_Cake_with_Mango_Curd_%28Unsplash%29.jpg — CC0 1.0 — обрезка
 - `torte-erdbeer.webp` — https://commons.wikimedia.org/wiki/File:Strawberry_layer_cake.jpg — CC0 1.0 — обрезка
 - `torte-prinzessin.webp` — https://commons.wikimedia.org/wiki/File:Princess_Cake_2025-Oct-02.jpg — CC0 1.0 — обрезка

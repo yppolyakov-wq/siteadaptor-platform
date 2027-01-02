@@ -1,0 +1,13 @@
+{% load i18n %}{% comment %}FB-34.50.11: «Für mich» — первое время ближайших дней; каждая кнопка ведёт ровно на своё.{% endcomment %}
+<section class="sa-me" aria-labelledby="besuch" data-besuch>
+  <h2 id="besuch" class="sp-visit-title">{% trans "Für mich" %}</h2>
+  {% if dauer %}{% include "storefront/salon_auszeit/_dauer.html" with rows=dauer go=True %}{% endif %}
+  {% if fuer_mich %}<p>{% trans "Die nächsten freien Zeiten:" %}</p>
+  <ul role="list" class="sa-times">{% for r in fuer_mich %}<li><a href="{{ r.href }}" rel="nofollow" class="sa-time"><span{% if r.picked %} data-besuch-when{% endif %}>{% if r.today %}{% trans "heute" %}{% elif r.tomorrow %}{% trans "morgen" %}{% else %}{{ r.start|date:"D j.n." }}{% endif %} {{ r.start|date:"H:i" }}</span>{% if r.price %} <small>{{ r.price|floatformat:"-2" }} €</small>{% endif %}</a></li>{% endfor %}</ul>
+  <p class="sp-more"><a href="{% url 'storefront-service-slots' visit.service.pk %}{{ visit.book }}">{% trans "Andere Zeit" %}</a></p>
+  {% elif visit.asked_times %}<p data-besuch-when>{% if visit.nobody_online %}{% trans "Online ist diese Leistung gerade nicht buchbar. Bitte rufen Sie uns an." %}{% else %}{% trans "Online ist gerade kein Termin frei. Rufen Sie uns gern an." %}{% endif %}</p>{% if request.tenant.public_phone %}<p><a href="tel:{{ request.tenant.public_phone }}" class="sp-remove">{{ request.tenant.public_phone }}</a></p>{% endif %}{% endif %}
+  {% include "storefront/salon_preise/_dazu.html" %}
+  {% if visit.season or visit.promo or visit.variant_name and not dauer %}<p class="sp-muted">{% if visit.variant_name and not dauer %}<span{% if visit.variant_lang %} lang="{{ visit.variant_lang }}"{% endif %}>{{ visit.variant_name }}</span>{% endif %}{% if visit.season %} <span{% if visit.season_lang %} lang="{{ visit.season_lang }}"{% endif %}>{{ visit.season }}</span>{% endif %}{% if visit.promo %} {{ visit.promo }}{% endif %}</p>{% endif %}
+  <div class="sa-foot"><p class="sa-price" data-besuch-status>{% if visit.total %}{% if visit.old_price %}<s><span class="sr-only">{% trans "Statt" %} </span>{{ visit.old_price|floatformat:"-2" }} €</s> {% endif %}{{ visit.total|floatformat:"-2" }} €{% if visit.per_person and visit.persons == 1 %} <small>{% trans "pro Person" %}</small>{% endif %}{% endif %} <small>{{ visit.minutes }} {% trans "Min." %}</small></p>
+  {% if fuer_mich or not visit.asked_times %}<a href="{% url 'storefront-service-slots' visit.service.pk %}{{ visit.book }}" class="sp-button">{% if fuer_mich %}{% trans "Termin buchen" %}{% else %}{% trans "Termin wählen" %}{% endif %}</a>{% endif %}</div>
+</section>

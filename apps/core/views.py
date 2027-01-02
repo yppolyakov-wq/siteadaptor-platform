@@ -5038,6 +5038,7 @@ def menu_builder_view(request):
         media = list(
             MediaAsset.objects.filter(mime_type__startswith="image/")
             .exclude(url="")
+            .exclude(folder="works")  # FB-34.50.31: согласие — только на показ работы
             .order_by("-pk")
             .values_list("url", flat=True)[:60]
         )

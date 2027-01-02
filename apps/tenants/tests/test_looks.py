@@ -21,8 +21,9 @@ def test_registry_shape_ten_looks_per_archetype():
     # DS-1: +Fein/Natur; DL-2 (2026-09-01): +5 «акционных» семейств —
     # 10 семейств × 15 типов = 150 Look'ов.
     # DL-13: +6; +atelier; +lager; +katalog, klassik, lookbook, marke, theke, outlet, speisekarte, lieferung (FB-34);
-    # +burger, sushi, falafel (FB-34.60.8); +backplan (FB-34.30)
-    assert len(sitetemplates.LOOK_FAMILIES) == 33
+    # +burger, sushi, falafel (FB-34.60.8); +salon_preise, salon_heute, salon_team, salon_auszeit, salon_massage,
+    # salon_arbeiten, salon_braut, salon_naegel (FB-34.50); +backplan, vitrine, fruehstueck, wohnzimmer (FB-34.30–34.47)
+    assert len(sitetemplates.LOOK_FAMILIES) == 41
     keys = [f["key"] for f in sitetemplates.LOOK_FAMILIES]
     assert keys == [
         "klar",
@@ -64,13 +65,22 @@ def test_registry_shape_ten_looks_per_archetype():
         "burger",
         "sushi",
         "falafel",
-        # FB-34.30: пекарня «Backplan» — под своим устройством.
+        # FB-34.50: темы устройств салона — тоже только под своими.
+        "salon_preise",
+        "salon_heute",
+        "salon_team",
+        "salon_auszeit",
+        # FB-34.50.12: тема «Massage» — на устройстве «Auszeit».
+        "salon_massage",
+        # FB-34.50.13: тема устройства «Arbeiten».
+        "salon_arbeiten",
+        # FB-34.50.14: темы на устройстве «Arbeiten».
+        "salon_braut",
+        "salon_naegel",
+        # FB-34.30–34.47: пекарня «Backplan», кондитерская «Tortenvitrine», кафе «Frühstückstisch» и «Wohnzimmer».
         "backplan",
-        # FB-34.40: кондитерская «Tortenvitrine» — под своим устройством.
         "vitrine",
-        # FB-34.46.1: кафе «Frühstückstisch» — под своим устройством.
         "fruehstueck",
-        # FB-34.47.1: кафе «Wohnzimmer» — под своим устройством.
         "wohnzimmer",
     ]
     assert len(ARCHETYPES) == 15
@@ -79,18 +89,9 @@ def test_registry_shape_ten_looks_per_archetype():
         assert [lk["key"] for lk in looks] == [
             k
             for k in keys
-            if k
-            not in (
-                "speisekarte",
-                "lieferung",
-                "burger",
-                "sushi",
-                "falafel",
-                "backplan",
-                "vitrine",
-                "fruehstueck",
-                "wohnzimmer",
-            )
+            if k not in ("speisekarte", "lieferung", "burger", "sushi", "falafel")
+            and k not in ("backplan", "vitrine", "fruehstueck", "wohnzimmer")
+            and not k.startswith("salon_")
         ]
         for lk in looks:
             assert lk["accent"].startswith("#")

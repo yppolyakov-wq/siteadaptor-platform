@@ -1,0 +1,1 @@
+{% load i18n %}{% get_current_language as lang %}{% if lang == "de" %}{{ d|date:"l, j. F" }}{% else %}{{ d|date:"l, j E" }}{% endif %}

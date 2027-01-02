@@ -12,7 +12,7 @@
 | `admin.py` | Чистка платформенной админки (public-схема). | 1 | 0 |  |
 | `admin_dashboard.py` | KPI-дашборд платформенной админки (unfold DASHBOARD_CALLBACK). | 0 | 0 |  |
 | `apps.py` | — описания нет | 0 | 0 |  |
-| `archetypes.py` | M20U: «главный товар» по архетипу — primary_item registry. | 27 | 6 | aggregator, booking, catalog, inventory, promotions, tenants |
+| `archetypes.py` | M20U: «главный товар» по архетипу — primary_item registry. | 30 | 6 | aggregator, booking, catalog, inventory, promotions, tenants |
 | `assistant.py` | AIS-A A-0: ядро шторки «✨ Assistent» — без ИИ, только чтение. | 6 | 0 |  |
 | `assistant_actions.py` | AIS A-4a: «KI-Aktionen» — пакет «создать» из помощника с предпросмотром и откатом. | 7 | 0 |  |
 | `assistant_ai.py` | AIS A-2: ИИ-ответ на свободный вопрос в шторке «✨ Assistent». | 8 | 1 | scripts |
@@ -30,7 +30,7 @@
 | `assistant_router.py` | AIS A-5a: один «мозг» помощника — реестр обработчиков фразы вместо цепочки if/elif во вьюхе. | 3 | 0 |  |
 | `assistant_stats.py` | AIS A-6b: счётчики исходов помощника по дням — только КОДЫ, без текста фраз. | 4 | 0 |  |
 | `assistant_views.py` | AIS-A A-0: шторка «✨ Assistent» (GET, без ИИ, ничего не пишет). | 1 | 1 | config |
-| `attribution.py` | В5 V5-5: откуда пришла сделка — канал (`ch`) и карточка каталога города (`cl`). | 10 | 8 | aggregator, booking, events, inbox, jobs, orders |
+| `attribution.py` | В5 V5-5: откуда пришла сделка — канал (`ch`) и карточка каталога города (`cl`). | 11 | 8 | aggregator, booking, events, inbox, jobs, orders |
 | `audit.py` | Совместимость: FSM (apps/core/fsm.py) импортирует audit_event отсюда. | 13 | 5 | events, jobs, promotions, publishing, stays |
 | `aufbau_draft.py` | FB-27 R2: черновик экрана «Seitenaufbau» — правки копятся и попадают на сайт | 16 | 2 | promotions, tenants |
 | `balance_pay.py` | KA-12 B2-5 (E1.11): онлайн-оплата ОСТАТКА после Anzahlung. | 8 | 4 | billing, booking, events, stays |
@@ -85,7 +85,7 @@
 | `districts.py` | T-8.17: реестр районов городов (план docs/t8-15-districts-portal-plan-2026-10-09.md). | 26 | 3 | aggregator, platform_bot, tenants |
 | `documents.py` | I18N-7b: общий слой печатных документов (PDF) — язык, шрифт, форматы. | 21 | 8 | catalog, events, finance, inventory, jobs, orders |
 | `drawer.py` | UX-D D1: шторка кабинета — серверная половина. | 16 | 8 | booking, collections, finance, inventory, orders, promotions |
-| `extras.py` | Универсальный движок Extras (#7): доп-услуги к брони на все архетипы. | 11 | 5 | booking, events, finance, stays, tenants |
+| `extras.py` | Универсальный движок Extras (#7): доп-услуги к брони на все архетипы. | 15 | 5 | booking, events, finance, stays, tenants |
 | `extras_pages.py` | UX-D D6.1: «Zusatzleistungen» — список строками, «＋ Zusatzleistung» шторкой и страница | 2 | 1 | config |
 | `facets.py` | UB2-1: протокол `FacetProvider` — единый интерфейс фасетов листингов витрины. | 17 | 6 | booking, catalog, events, promotions, stays, tenants |
 | `faq_content.py` | FB-33 M3-5b: вопросы FAQ сайта — один писатель (`site_config["faq"]` и его переводы). | 7 | 1 | tenants |
@@ -104,11 +104,12 @@
 | `hero_tiles.py` | Первый экран «ловит направления» (фидбэк владельца 2026-07-30): плитки-входы | 8 | 1 | tenants |
 | `home_texts.py` | FB-33 стопка 15 M5e-1a: тексты секций главной — один писатель. | 6 | 1 | tenants |
 | `i18n_cabinet.py` | T1 (FB-12): язык КАБИНЕТА (админ-панели) — отдельно от языка витрины. | 7 | 2 | platform_bot, tenants |
-| `i18n_input.py` | L3d: per-locale ввод для моделей с overlay-семантикой i18n. | 25 | 6 | booking, catalog, collections, events, promotions, stays |
+| `i18n_input.py` | L3d: per-locale ввод для моделей с overlay-семантикой i18n. | 26 | 6 | booking, catalog, collections, events, promotions, stays |
 | `i18n_json.py` | Overlay-переводы для ВЛОЖЕННОГО JSON (аудит переводов демо 2026-08-13). | 3 | 2 | events, tenants |
 | `i18n_seq.py` | Overlay-переводы для СПИСОЧНЫХ полей (план i18n-owner-content-2026-08-01). | 3 | 2 | booking, events |
 | `i18n_translate.py` | AIS-5: «🌐 Übersetzen» — перевод базового текста в ПУСТЫЕ поля языка ввода. | 4 | 0 |  |
 | `iban.py` | KA-H2: проверка и маскирование IBAN (ISO 13616, контрольная сумма mod-97). | 3 | 1 | orders |
+| `ical.py` | R3b: iCal (RFC 5545) экспорт событий — один .ics на событие и фид-подписка. | 2 | 2 | booking, events |
 | `inline_edit.py` | UC2-4: единый диспетчер инлайн-правки канвы витрины. | 5 | 5 | booking, catalog, events, promotions, stays |
 | `integration_status.py` | Статусы подключений (read-only) — общие для «Integrationen» и «Sichtbarkeit» (T-8.31c). | 2 | 0 |  |
 | `jobs.py` | Идемпотентные Celery-задачи. Спецификация: docs/references/patterns/notification-dedupe.md. | 15 | 14 | account, aggregator, ai, audit, billing, crm |
@@ -116,7 +117,7 @@
 | `langs.py` | Короткие ярлыки локалей для пилюль переключателей языка. | 4 | 1 | tenants |
 | `legacy_redirects.py` | M21.1: переадресации со старых адресов (переезд с другой платформы). | 3 | 1 | imports |
 | `legal.py` | L5/E-2: резолвер правовых текстов витрины. | 3 | 2 | promotions, tenants |
-| `legal_buttons.py` | FB-33 M3-6 (макет M0-10): закреплённые правовые строки «Seitenaufbau» и подписи их кнопок. | 2 | 0 |  |
+| `legal_buttons.py` | FB-33 M3-6 (макет M0-10): закреплённые правовые строки «Seitenaufbau» и подписи их кнопок. | 3 | 1 | tenants |
 | `list_blocks.py` | LB-1: блок «Liste» — выборка источника и действующий вид. | 12 | 2 | promotions, tenants |
 | `list_filters.py` | FLT-4b: строка фильтров списка кабинета — поиск, «Filter · N», сортировка, пилюли, шторка. | 4 | 2 | finance, promotions |
 | `list_panel.py` | FB-27 R3b-2: настройки блока «Liste» в панели «Seitenaufbau» — | 4 | 0 |  |
@@ -128,6 +129,7 @@
 | `management/commands/assistant_eval.py` | AIS A-6a: точность помощника на эталонных фразах (5 языков × каждый обработчик). | 0 | 0 |  |
 | `management/commands/assistant_report.py` | AIS A-6b: отчёт качества помощника по бизнесам — только коды и числа. | 0 | 0 |  |
 | `management/commands/backfill_media_registry.py` | CM-4: идемпотентный засев реестра MediaAsset из существующих FileRef-копий. | 0 | 0 |  |
+| `management/commands/booking_online_report.py` | FB-34.50.40: где после обновления закроется запись через сайт — ТОЛЬКО ЧТЕНИЕ. | 0 | 0 |  |
 | `management/commands/deploy_migrate.py` | FB-33 O1 (7.4): отрезок миграций деплоя под ОДНОЙ блокировкой операций над схемами. | 0 | 0 |  |
 | `management/commands/detach_quick_links.py` | FB-33 M2c-2: «Быстрые ссылки» из баннера главной — в отдельный блок (шаг `deploy.sh`). | 0 | 0 |  |
 | `management/commands/drop_legacy_page_keys.py` | FB-31.7 B4 (FB-33 стопка 20 M7e): снять старые коды шаблонов страниц из настроек сайтов. | 0 | 0 |  |
@@ -148,8 +150,8 @@
 | `models.py` | Базовые абстрактные модели и миксины для всех TENANT-приложений. | 92 | 26 | aggregator, booking, catalog, collections, community, crm |
 | `module_presets.py` | AIS-M M-1: замороженные исторические пресеты модулей по типу бизнеса. | 1 | 0 |  |
 | `module_report.py` | AIS-M M-1e: какие живые бизнесы держат исторический пресет модулей. | 1 | 1 | tenants |
-| `modules.py` | Реестр модулей кабинета (Track D / D0a) — только код, без таблиц. | 39 | 8 | catalog, crm, imports, jobs, orders, promotions |
-| `money.py` | KA-M2: разбор суммы, введённой человеком, независимо от языка интерфейса. | 33 | 11 | booking, catalog, collections, events, finance, imports |
+| `modules.py` | Реестр модулей кабинета (Track D / D0a) — только код, без таблиц. | 42 | 10 | booking, catalog, crm, events, imports, jobs |
+| `money.py` | KA-M2: разбор суммы, введённой человеком, независимо от языка интерфейса. | 31 | 11 | booking, catalog, collections, events, finance, imports |
 | `money_contract.py` | KA-MC: денежный контракт сделки — единое чтение «сколько стоит / оплачено / | 27 | 7 | booking, events, finance, jobs, orders, stays |
 | `nav_registry.py` | W8: ЕДИНЫЙ реестр навигации кабинета (план w8-nav-registry-plan-2026-08-05.md). | 12 | 2 | orders, tenants |
 | `next_steps.py` | AIS W4-5c: карточки «Nächster Schritt» на главной кабинета (мастер v4). | 1 | 0 |  |
@@ -179,7 +181,7 @@
 | `page_templates.py` | «Seitenvorlagen» (STU-19b) — экран снесён в FB-27 R4 (решение владельца 2026-11-11: | 6 | 1 | config |
 | `page_title.py` | FB-33 M2d: «Seitentitel» — свой заголовок и вступление страниц-списков и форм. | 10 | 2 | promotions, tenants |
 | `page_window.py` | FB-33 M3-6 (макет M0-11): «Einstellungen der Seite» окном с вкладкой «Seite». | 4 | 0 |  |
-| `pagecache.py` | Кэш публичных анонимных страниц (P2.2b) — выдача агрегатора/порталов. | 25 | 10 | aggregator, booking, catalog, events, orders, promotions |
+| `pagecache.py` | Кэш публичных анонимных страниц (P2.2b) — выдача агрегатора/порталов. | 26 | 10 | aggregator, booking, catalog, events, orders, promotions |
 | `pagination.py` | Keyset (cursor) пагинация. Спецификация: docs/references/patterns/cursor-pagination.md. | 18 | 9 | aggregator, crm, events, finance, inbox, orders |
 | `palette_search.py` | X8: поиск по ДАННЫМ для палитры Ctrl+K (план x8-palette-data-plan-2026-08-19). | 3 | 1 | finance |
 | `payment_cards.py` | FB-30.12b: вкладка «Zahlung» карточками (макет 7, `docs/fb30-plan-2026-11-15.md` §12b). | 1 | 0 |  |
@@ -188,7 +190,7 @@
 | `payments_page.py` | R7-3: «Zahlungen» — отдельная поверхность оплат (фидбэк владельца 2026-08-24 | 1 | 0 |  |
 | `perm_grants.py` | KA-12 E6.7c-2: единственный писатель прав и ролей команды. | 2 | 0 |  |
 | `perm_ui.py` | KA-12 E6.7d: экран выдачи прав — подписи и построение формы (только чтение). | 1 | 0 |  |
-| `permissions.py` | KA-12 E6.7: права сотрудников — единый реестр и проверка. | 43 | 8 | aggregator, booking, events, finance, orders, promotions |
+| `permissions.py` | KA-12 E6.7: права сотрудников — единый реестр и проверка. | 44 | 8 | aggregator, booking, events, finance, orders, promotions |
 | `personal_channels.py` | Личные каналы связи с клиентом (фидбэк владельца 2026-08-25). | 1 | 1 | publishing |
 | `personal_pages.py` | FB-33 D8: личные страницы витрины — вне индекса и без утечки адреса в Referer. | 2 | 0 |  |
 | `pii.py` | Минимизация персональных данных в свободном тексте (DSGVO). | 7 | 2 | aggregator, ai |
@@ -196,11 +198,11 @@
 | `presence.py` | LS-2 «Jetzt erreichbar»: живое присутствие бизнеса для мгновенного видео-звонка. | 2 | 1 | tenants |
 | `price_conditions.py` | В2: условие цены акции — «2. Stück −50 %», «2 für 1», «ab 3 Stück −20 %». | 6 | 3 | aggregator, promotions, tenants |
 | `quick_links_migration.py` | FB-33 M2c-2: перенос «Быстрых ссылок» из баннера главной в отдельный блок. | 3 | 1 | tenants |
-| `ratelimit.py` | Rate-limit публичных эндпоинтов (Hardening H8). | 60 | 17 | account, aggregator, booking, community, events, finance |
-| `readiness.py` | AIS-W W4-0: единый реестр готовности — «что обязательно и что желательно заполнить». | 18 | 7 | booking, events, loyalty, orders, promotions, stays |
+| `ratelimit.py` | Rate-limit публичных эндпоинтов (Hardening H8). | 61 | 17 | account, aggregator, booking, community, events, finance |
+| `readiness.py` | AIS-W W4-0: единый реестр готовности — «что обязательно и что желательно заполнить». | 21 | 7 | booking, events, loyalty, orders, promotions, stays |
 | `redirects_views.py` | M21.1: экран «Weiterleitungen» (Website → старые адреса после переезда). | 1 | 1 | config |
 | `refunds.py` | KA-H4 (2026-10-23): возврат оплаты при отмене — одна точка для всех поверхностей. | 20 | 6 | booking, events, finance, jobs, orders, stays |
-| `richtext.py` | SR-3: ограниченный rich-text для описаний (визуальный редактор кабинета). | 20 | 7 | aggregator, booking, catalog, events, imports, publishing |
+| `richtext.py` | SR-3: ограниченный rich-text для описаний (визуальный редактор кабинета). | 21 | 8 | aggregator, booking, catalog, events, imports, publishing |
 | `role_templates.py` | KA-12 E6.7f: шаблоны ролей (Rollenvorlagen) — именованные наборы прав по архетипу. | 3 | 0 |  |
 | `roles.py` | Роли пользователя в тенанте (M6 / master-plan §7, шов multi-user). | 18 | 9 | catalog, community, crm, documents, events, finance |
 | `sale_locks.py` | FB-33 34d1: один порядок блокировок при продаже — акции → товары → варианты (→ партии). | 11 | 5 | catalog, imports, inventory, jobs, orders |
@@ -227,9 +229,10 @@
 | `status_labels.py` | FB-4a/FB-4b: свои имена статусов (кабинет-отображение) — generic по kind. | 7 | 1 | crm |
 | `status_registry.py` | FB-3 Вариант B, Phase 0: реестр дескрипторов статусов (роль + флаги). | 64 | 13 | account, booking, catalog, community, crm, documents |
 | `storefront_profile.py` | T-8.1: профиль витрины «Nur Aktionen» (план docs/t8-1-aktion-demos-plan-2026-10-09.md). | 17 | 5 | aggregator, config, imports, promotions, tenants |
-| `storefront_state.py` | Почему витрина бизнеса сейчас закрыта для гостя («bald online», AIS-A A-0). | 16 | 6 | aggregator, booking, catalog, orders, promotions, stays |
+| `storefront_state.py` | Почему витрина бизнеса сейчас закрыта для гостя («bald online», AIS-A A-0). | 17 | 7 | aggregator, booking, catalog, orders, promotions, stays |
 | `structure_migration.py` | FB-33 M6b3: перенос старых данных страниц объектов в свою структуру — ядро команды | 3 | 1 | tenants |
 | `studio_pages.py` | STU-1: единый реестр «тип страницы витрины → её настройки» для Studio. | 9 | 0 |  |
+| `submit_once.py` | Одна отправленная форма — одна сделка: двойное нажатие, «Назад» и повтор ведут к той же. | 2 | 2 | booking, stays |
 | `tasks.py` | C1: beat-задача утреннего дайджеста владельцу. | 8 | 1 | scripts |
 | `team.py` | W9-10 (Р-7, аудит 2026-08-05): «Team & Zugriff» — членства/роли + инвайт. | 1 | 1 | config |
 | `templatetags/attribution.py` | В5 V5-5: `{% portal_attribution_fields %}` — канал и карточку каталога города несут | 0 | 0 |  |

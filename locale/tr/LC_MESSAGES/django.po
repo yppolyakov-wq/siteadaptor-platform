@@ -43116,10 +43116,6 @@ msgid "Das Foto wurde nicht gespeichert: Bitte ein Bild (JPG, PNG, WebP) hochlad
 msgstr "Fotoğraf kaydedilmedi: lütfen bir resim (JPG, PNG, WebP) yükleyin."
 
 #: templates/storefront/wohnzimmer/_abend_gross.html
-msgid "Ausgebucht"
-msgstr "Yer kalmadı"
-
-#: templates/storefront/wohnzimmer/_abend_gross.html
 msgid "dieser Termin"
 msgstr "bu tarih"
 
@@ -43224,10 +43220,6 @@ msgid "Nach Bereichen geordnet, keine maßstäbliche Zeichnung."
 msgstr "Bölümlere göre sıralı, ölçekli çizim değildir."
 
 #: templates/storefront/wohnzimmer/_wahl.html
-msgid "Wie viele Personen?"
-msgstr "Kaç kişi?"
-
-#: templates/storefront/wohnzimmer/_wahl.html
 msgid "kein Tag frei"
 msgstr "boş gün yok"
 
@@ -43258,18 +43250,8 @@ msgstr "%(day)s günü saat kaçta?"
 
 #: templates/storefront/wohnzimmer/_wahl.html
 #, python-format
-msgid "%(a)s bis %(b)s Uhr"
-msgstr "%(a)s–%(b)s"
-
-#: templates/storefront/wohnzimmer/_wahl.html
-#, python-format
 msgid "Anzahlung %(p)s €"
 msgstr "Ön ödeme %(p)s €"
-
-#: templates/storefront/wohnzimmer/_wahl.html
-#, python-format
-msgid "bis %(t)s"
-msgstr "%(t)s'e kadar"
 
 #: templates/storefront/wohnzimmer/abende.html
 msgid "Und danach"
@@ -44084,6 +44066,935 @@ msgstr "Çiğ"
 
 msgid "Gegart"
 msgstr "Pişmiş"
+
+msgid "Weiß und Kornblau, Gewähltes in Aprikose, kräftige runde Schrift."
+msgstr "Beyaz ve peygamber çiçeği mavisi, seçilenler kayısı renginde, güçlü yuvarlak yazı."
+
+msgid "Preise → Termin → Team → Anfahrt"
+msgstr "Fiyatlar → Randevu → Ekip → Yol tarifi"
+
+msgid "Die Preisliste ist die Startseite: Leistung antippen, Preis und Dauer sehen, Termin buchen."
+msgstr "Fiyat listesi ana sayfadır: hizmete dokunun, fiyatı ve süreyi görün, randevu alın."
+
+msgid "Leistungen und Preise"
+msgstr "Hizmetler ve fiyatlar"
+
+#, python-format
+msgid "Alle Leistungen von %(name)s mit Preis und Dauer. Termin online buchen."
+msgstr "%(name)s: tüm hizmetler, fiyatları ve süreleri. Randevunuzu çevrimiçi alın."
+
+msgid "Alle Preise"
+msgstr "Tüm fiyatlar"
+
+msgid "Leistung antippen, Preis und Dauer sehen, Termin wählen."
+msgstr "Hizmete dokunun, fiyatı ve süreyi görün, saati seçin."
+
+msgid "Preise anzeigen für"
+msgstr "Fiyatları şuna göre göster"
+
+msgid "Ihr Besuch"
+msgstr "Ziyaretiniz"
+
+msgid "Variante wählen"
+msgstr "Seçenek belirleyin"
+
+msgid "Wie viele Personen kommen, geben Sie bei der Buchung an."
+msgstr "Kaç kişi geleceğinizi rezervasyon sırasında belirtirsiniz."
+
+msgid "Tippen Sie auf das Plus neben einer Leistung. Preis und Dauer stehen dann hier."
+msgstr "Bir hizmetin yanındaki artıya dokunun. Fiyat ve süre burada görünür."
+
+msgid "Weitere Leistungen"
+msgstr "Diğer hizmetler"
+
+msgid "Aus dem Besuch nehmen"
+msgstr "Ziyaretten çıkar"
+
+msgid "Zum Besuch hinzufügen"
+msgstr "Ziyarete ekle"
+
+msgid "Preis für heute"
+msgstr "Bugünün fiyatı"
+
+msgid "Statt"
+msgstr "Yerine"
+
+msgid "Wann passt es?"
+msgstr "Ne zaman uygun?"
+
+msgid "zu früh"
+msgstr "çok erken"
+
+msgid "zu kurz"
+msgstr "süre yetmiyor"
+
+msgid "Zum nächsten freien Tag"
+msgstr "Bir sonraki boş güne"
+
+msgid "Alle Uhrzeiten"
+msgstr "Tüm saatler"
+
+msgid "Online ist gerade kein Termin frei. Rufen Sie uns gern an."
+msgstr "Şu anda çevrimiçi boş randevu yok. Bizi arayabilirsiniz."
+
+#, python-format
+msgid "Heute um %(t)s Uhr buchen"
+msgstr "Bugün saat %(t)s için ayırt"
+
+#, python-format
+msgid "%(d)s um %(t)s Uhr buchen"
+msgstr "%(d)s saat %(t)s için ayırt"
+
+#, python-format
+msgid "Fertig um %(t)s Uhr."
+msgstr "Bitiş: %(t)s."
+
+#, python-format
+msgid "Preis für den %(d)s"
+msgstr "%(d)s için fiyat"
+
+msgid "Wer als Nächstes frei ist"
+msgstr "Sırada kim boş"
+
+msgid "Zeiten"
+msgstr "Saatler"
+
+#, python-format
+msgid "heute %(t)s"
+msgstr "bugün %(t)s"
+
+#, python-format
+msgid "morgen %(t)s"
+msgstr "yarın %(t)s"
+
+msgid "Heute noch frei"
+msgstr "Bugün hâlâ boş"
+
+msgid "Alle Preise ansehen"
+msgstr "Tüm fiyatları gör"
+
+msgid "So geht die Stempelkarte"
+msgstr "Damga kartı nasıl işler"
+
+msgid "Einen Besuch verschenken"
+msgstr "Bir ziyaret hediye edin"
+
+msgid "Als Betrag, den Sie selbst wählen. Der Gutschein kommt per E-Mail."
+msgstr "Tutarı siz seçersiniz. Kupon e-postayla gelir."
+
+#, python-format
+msgid "Gutschein ab %(n)s €"
+msgstr "%(n)s € ve üzeri kupon"
+
+msgid "Weg zum Salon"
+msgstr "Yol tarifi"
+
+#, python-format
+msgid "%(n)s Leistung mit Preis"
+msgid_plural "Alle %(n)s Leistungen mit Preis"
+msgstr[0] "%(n)s hizmet ve fiyatı"
+msgstr[1] "%(n)s hizmetin tümü, fiyatlarıyla"
+
+#, python-format
+msgid "Nach %(n)s Stempel:"
+msgid_plural "Nach %(n)s Stempeln:"
+msgstr[0] "%(n)s damgadan sonra:"
+msgstr[1] "%(n)s damgadan sonra:"
+
+#, python-format
+msgid "„%(name)s“: niemand, der sie anbietet, ist online buchbar."
+msgstr "“%(name)s”: bunu sunan hiç kimse çevrimiçi rezervasyona açık değil."
+
+msgid "Online ist diese Leistung gerade nicht buchbar. Bitte rufen Sie uns an."
+msgstr "Bu hizmet şu anda çevrimiçi rezerve edilemiyor. Lütfen bizi arayın."
+
+#, python-format
+msgid "%(a)s bis %(b)s Uhr"
+msgstr "%(a)s – %(b)s"
+
+#, python-format
+msgid "%(d)s um %(t)s"
+msgstr "%(d)s, %(t)s"
+
+#, python-format
+msgid "%(name)s dazunehmen"
+msgstr "%(name)s ekle"
+
+msgid "Abend"
+msgstr "Akşam"
+
+#, python-format
+msgid "Anzahlung jetzt online: %(d)s €. Den Rest zahlen Sie im Salon."
+msgstr "Şimdi çevrimiçi ön ödeme: %(d)s €. Kalanı salonda ödersiniz."
+
+msgid "Bei wem?"
+msgstr "Kiminle?"
+
+#, python-format
+msgid "Bis %(d)s um %(t)s Uhr"
+msgstr "Görüşmek üzere: %(d)s, %(t)s"
+
+#, python-format
+msgid "Bis %(w)s um %(t)s Uhr"
+msgstr "Görüşmek üzere: %(w)s, %(t)s"
+
+msgid "Bitte wählen Sie eine andere Uhrzeit."
+msgstr "Lütfen başka bir saat seçin."
+
+msgid "Danke für Ihren Besuch"
+msgstr "Ziyaretiniz için teşekkürler"
+
+msgid "Der Code wird beim Buchen geprüft und abgezogen."
+msgstr "Kod, rezervasyon sırasında kontrol edilir ve düşülür."
+
+msgid "Der Platz ist für Sie vorgemerkt."
+msgstr "Yeriniz sizin için ayrıldı."
+
+msgid "Der Preis gilt pro Person."
+msgstr "Fiyat kişi başınadır."
+
+msgid "Die Bestätigung kommt per E-Mail. Über den Link darin können Sie verschieben oder absagen."
+msgstr "Onay e-posta ile gelir. İçindeki bağlantıyla erteleyebilir veya iptal edebilirsiniz."
+
+msgid "Diese Uhrzeit ist nicht mehr frei"
+msgstr "Bu saat artık boş değil"
+
+msgid "Dieser Termin ist abgesagt"
+msgstr "Bu randevu iptal edildi"
+
+msgid "Ein Konto brauchen Sie nicht."
+msgstr "Hesap açmanız gerekmez."
+
+msgid "Gleich dazunehmen"
+msgstr "Ziyaretinize ekleyin"
+
+msgid "Gutschein oder Mehrfachkarte einlösen"
+msgstr "Hediye çeki veya çoklu kart kullan"
+
+msgid "Hier ist online gerade nichts frei. Wählen Sie jemand anderen oder rufen Sie uns an."
+msgstr "Burada şu anda çevrimiçi boş yer yok. Başka birini seçin veya bizi arayın."
+
+msgid "Ihre Anfrage ist da"
+msgstr "Talebiniz bize ulaştı"
+
+msgid "Ihr Termin steht."
+msgstr "Randevunuz kesinleşti."
+
+msgid "In den Kalender"
+msgstr "Takvime ekle"
+
+msgid "Leistung ändern"
+msgstr "Hizmeti değiştir"
+
+msgid "Leistung ändern oder etwas dazunehmen"
+msgstr "Hizmeti değiştir veya ekleme yap"
+
+msgid "Nachmittag"
+msgstr "Öğleden sonra"
+
+msgid "Vormittag"
+msgstr "Sabah"
+
+msgid "Nichts frei."
+msgstr "Boş yer yok."
+
+msgid "Sie zahlen im Salon."
+msgstr "Ödemeyi salonda yaparsınız."
+
+msgid "Wann möchten Sie kommen?"
+msgstr "Ne zaman gelmek istersiniz?"
+
+msgid "Welche Uhrzeit?"
+msgstr "Saat kaçta?"
+
+msgid "Wie erreichen wir Sie?"
+msgstr "Size nasıl ulaşabiliriz?"
+
+msgid "gerade nichts frei"
+msgstr "şu anda boş yer yok"
+
+msgid "morgen"
+msgstr "yarın"
+
+msgid "wer zuerst frei ist"
+msgstr "ilk boş olan"
+
+msgid "zuerst frei"
+msgstr "ilk boş olan"
+
+msgid "Zusammen"
+msgstr "Toplam"
+
+msgid "Das hat gerade nicht geklappt. Bitte tippen Sie noch einmal."
+msgstr "Şu anda olmadı. Lütfen tekrar dokunun."
+
+msgid "Die gewünschte Person ist online nicht buchbar. Bitte wählen Sie neu."
+msgstr "İstediğiniz kişi çevrimiçi rezerve edilemiyor. Lütfen yeniden seçin."
+
+msgid "Eine Person mehr"
+msgstr "Bir kişi fazla"
+
+msgid "Eine Person weniger"
+msgstr "Bir kişi az"
+
+msgid "Gerade fragen sehr viele nach Zeiten. Bitte laden Sie die Seite in einer Minute neu."
+msgstr "Şu anda çok kişi saat soruyor. Lütfen sayfayı bir dakika sonra yenileyin."
+
+msgid "Hier ist online nichts mehr frei. Bitte wählen Sie neu."
+msgstr "Burada artık çevrimiçi boş yer yok. Lütfen yeniden seçin."
+
+msgid "Ihr Termin"
+msgstr "Randevunuz"
+
+msgid "Wie viele Personen?"
+msgstr "Kaç kişi?"
+
+msgid "Zu viele Versuche. Bitte warten Sie einige Minuten oder rufen Sie uns an."
+msgstr "Çok fazla deneme. Lütfen birkaç dakika bekleyin veya bizi arayın."
+
+msgid "Zusätzliche Minuten"
+msgstr "Ek dakika"
+
+msgid "Nur bei Leistungen mit Termin: So viel länger dauert er."
+msgstr "Yalnızca randevulu hizmetlerde: randevu bu kadar uzun sürer."
+
+msgid "Mit der Zusatzleistung dauert der Termin länger — dafür reicht diese Uhrzeit nicht. Bitte wählen Sie eine andere."
+msgstr "Ek hizmetle randevu daha uzun sürüyor — bu saat yetmiyor. Lütfen başka bir saat seçin."
+
+msgid "Mit dieser Zusatzleistung dauert der Termin länger — danach ist nicht genug frei. Verschieben Sie ihn zuerst."
+msgstr "Bu ek hizmetle randevu daha uzun sürer — sonrasında yeterli boşluk yok. Önce randevuyu taşıyın."
+
+msgid "Hinweis: Der Termin endet jetzt außerhalb der Arbeitszeit."
+msgstr "Not: Randevu artık çalışma saatleri dışında bitiyor."
+
+#, python-format
+msgid "Der Termin endet jetzt um %(t)s Uhr."
+msgstr "Randevu artık saat %(t)s'de bitiyor."
+
+msgid "Preise"
+msgstr "Fiyatlar"
+
+msgid "Stempelkarte"
+msgstr "Damga kartı"
+
+msgid "Heute frei"
+msgstr "Bugün boş"
+
+msgid "Tippen Sie auf Ihre Zeit. Je länger das Feld, desto mehr passt hinein."
+msgstr "Saatinize dokunun. Alan ne kadar uzunsa o kadar çok şey sığar."
+
+msgid "Freie Zeiten ansehen"
+msgstr "Boş saatleri gör"
+
+msgid "Ihre Zeit"
+msgstr "Sizin saatiniz"
+
+msgid "alles möglich"
+msgstr "hepsi mümkün"
+
+msgid "auch"
+msgstr "ayrıca"
+
+#, python-format
+msgid "Um %(t)s Uhr bei %(name)s. Was darf es sein?"
+msgstr "%(t)s, %(name)s. Ne istersiniz?"
+
+#, python-format
+msgid "Um %(t)s Uhr. Was darf es sein?"
+msgstr "%(t)s. Ne istersiniz?"
+
+msgid "Heute klappt es nicht?"
+msgstr "Bugün olmuyor mu?"
+
+msgid "Lieber an einem anderen Tag?"
+msgstr "Başka bir gün mü?"
+
+msgid "Hier sehen Sie, ab wann wir an anderen Tagen Platz haben."
+msgstr "Diğer günlerde ne zaman yerimiz olduğunu burada görebilirsiniz."
+
+msgid "als Erstes frei"
+msgstr "ilk boş saat"
+
+msgid "Online ist gerade nichts frei."
+msgstr "Şu anda çevrimiçi boş saat yok."
+
+msgid "Rufen Sie uns an, wir finden eine Zeit."
+msgstr "Bizi arayın, bir saat buluruz."
+
+msgid "Weiß, Sonnengelb und Tomatenrot, runde freundliche Schrift."
+msgstr "Beyaz, güneş sarısı ve domates kırmızısı, yuvarlak sıcak yazı."
+
+msgid "Freie Zeiten → Leistung → Team → Anfahrt"
+msgstr "Boş saatler → hizmet → ekip → yol tarifi"
+
+msgid "Die freien Zeiten sind die Startseite: Zeit antippen, Leistung wählen, Termin buchen."
+msgstr "Ana sayfa boş saatlerdir: saate dokunun, hizmet seçin, randevu alın."
+
+#, python-format
+msgctxt "Mitarbeiter"
+msgid "bei %(name)s"
+msgstr "%(name)s"
+
+msgid "Als Nächstes frei"
+msgstr "Sıradaki boş saatler"
+
+#, python-format
+msgid "bis %(n)s Min."
+msgstr "%(n)s dk'ya kadar"
+
+msgid "Oder an einem anderen Tag"
+msgstr "Ya da başka bir gün"
+
+#, python-format
+msgid "ab %(t)s"
+msgstr "%(t)s itibarıyla"
+
+msgid "Das ist der nächste freie Tag."
+msgstr "Sıradaki boş gün bu."
+
+msgid "Weitere Zeiten stehen bei jeder Leistung"
+msgstr "Diğer saatler her hizmette yazıyor"
+
+#, python-format
+msgid "%(service)s %(day)s um %(time)s bei %(master)s"
+msgstr "%(service)s %(day)s saat %(time)s %(master)s ile"
+
+#, python-format
+msgid "%(service)s %(day)s um %(time)s"
+msgstr "%(service)s %(day)s saat %(time)s"
+
+#, python-format
+msgid "auch um %(t)s"
+msgstr "%(t)s da uygun"
+
+msgid "andere Zeit"
+msgstr "başka saat"
+
+#, python-format
+msgid "Fertig um %(t)s Uhr. Antippen, was anders sein soll."
+msgstr "Bitiş: %(t)s. Değiştirmek istediğinize dokunun."
+
+msgid "Was machen wir heute?"
+msgstr "Bugün ne yapalım?"
+
+msgid "Nach Minuten sortiert."
+msgstr "Dakikaya göre sıralı."
+
+msgid "Darunter steht, wann es heute noch geht."
+msgstr "Altında bugün hâlâ uygun saatler yazıyor."
+
+#, python-format
+msgid "Darunter stehen freie Zeiten für %(d)s"
+msgstr "Altında %(d)s için boş saatler var"
+
+msgid "Auf Anfrage"
+msgstr "Talep üzerine"
+
+#, python-format
+msgctxt "Tag im Satz"
+msgid "am %(d)s"
+msgstr "%(d)s"
+
+#, python-format
+msgid "<strong>%(n)s</strong> Minute"
+msgid_plural "<strong>%(n)s</strong> Minuten"
+msgstr[0] "<strong>%(n)s</strong> dakika"
+msgstr[1] "<strong>%(n)s</strong> dakika"
+
+#, python-format
+msgid "%(n)s weitere Zeit"
+msgid_plural "%(n)s weitere Zeiten"
+msgstr[0] "%(n)s saat daha"
+msgstr[1] "%(n)s saat daha"
+
+#, python-format
+msgid "nicht bei %(name)s"
+msgstr "%(name)s ile değil"
+
+msgid "Team im Mittelpunkt"
+msgstr "Önce ekip"
+
+msgid "Weiß und Tannengrün, jede Person in ihrer eigenen Pastellfarbe."
+msgstr "Beyaz ve çam yeşili, her kişi kendi pastel renginde."
+
+msgid "Team → Leistung → Termin → Anfahrt"
+msgstr "Ekip → Hizmet → Randevu → Yol tarifi"
+
+msgid "Das Team ist die Startseite: Person wählen, freie Zeit sehen, Termin buchen."
+msgstr "Ana sayfa ekiptir: kişiyi seçin, boş saati görün, randevu alın."
+
+msgid "Zu wem möchten Sie?"
+msgstr "Kime gelmek istersiniz?"
+
+msgid "Unter jedem Gesicht steht der nächste freie Termin."
+msgstr "Her yüzün altında ilk boş randevu yazar."
+
+msgid "Sie wissen nur, was?"
+msgstr "Yalnızca ne istediğinizi mi biliyorsunuz?"
+
+msgid "Dann sehen Sie hier, wer es kann. Vorn steht, wer zuerst Zeit hat."
+msgstr "Kimin yaptığını burada görün. Önce boş olan başta yer alır."
+
+msgid "frei ab"
+msgstr "ilk boş"
+
+msgid "Frei ab"
+msgstr "İlk boş saatler"
+
+#, python-format
+msgid "+ %(n)s weitere"
+msgstr "+ %(n)s diğer"
+
+#, python-format
+msgid "Zu %(name)s"
+msgstr "%(name)s sayfasına"
+
+#, python-format
+msgid "Mehr über %(name)s"
+msgstr "%(name)s hakkında"
+
+msgid "Wer kann was?"
+msgstr "Kim ne yapıyor?"
+
+msgid "Wer ist wann da?"
+msgstr "Kim ne zaman burada?"
+
+msgid "So arbeiten wir in einer gewöhnlichen Woche. Freie Zeiten stehen bei jeder Person."
+msgstr "Olağan bir haftada böyle çalışırız. Boş saatler her kişinin yanında yazar."
+
+msgid "da"
+msgstr "burada"
+
+msgid "nicht da"
+msgstr "burada değil"
+
+msgid "Wer was macht, was es kostet und wann Platz ist."
+msgstr "Kim ne yapar, ne kadar tutar ve ne zaman yer var."
+
+msgid "Das ganze Team"
+msgstr "Tüm ekip"
+
+msgid "Im Salon"
+msgstr "Salonda"
+
+#, python-format
+msgid "%(d)s, %(t)s Uhr buchen"
+msgstr "%(d)s, %(t)s için randevu al"
+
+msgid "Andere Zeiten"
+msgstr "Diğer saatler"
+
+msgid "Tippen Sie eine Leistung an, dann passen sich die freien Zeiten an ihre Dauer an."
+msgstr "Bir hizmete dokunun, boş saatler süresine göre değişir."
+
+msgid "Ausgebucht"
+msgstr "Dolu"
+
+msgid "Zeit zu kurz"
+msgstr "Süre yetmiyor"
+
+#, python-format
+msgid "Freie Zeiten für „%(name)s“, %(m)s Minuten."
+msgstr "“%(name)s” için boş saatler, %(m)s dakika."
+
+#, python-format
+msgid "Bei %(name)s ist online gerade nichts frei."
+msgstr "%(name)s için şu anda çevrim içi boş saat yok."
+
+msgid "Geht es auch früher?"
+msgstr "Daha erken olur mu?"
+
+#, python-format
+msgid "„%(name)s“ bekommen Sie auch hier."
+msgstr "“%(name)s” hizmetini burada da alabilirsiniz."
+
+#, python-format
+msgid "Termin bei %(name)s, %(salon)s: Leistungen, Preise und freie Zeiten."
+msgstr "%(name)s ile randevu, %(salon)s: hizmetler, fiyatlar ve boş saatler."
+
+msgid "Freie Zeiten stehen auf der Seite der Person."
+msgstr "Boş saatler kişinin sayfasında yazar."
+
+msgid "Zu wem?"
+msgstr "Kime?"
+
+msgid "Oder nach Wunsch"
+msgstr "Ya da isteğinize göre"
+
+msgid "Was machen wir?"
+msgstr "Ne yapıyoruz?"
+
+msgid "Lieber jemand anderes?"
+msgstr "Başka birini mi istersiniz?"
+
+msgid "Egal, wer zuerst frei ist"
+msgstr "Fark etmez, ilk boş olan"
+
+msgid "Ihr Termin bei"
+msgstr "Randevunuz:"
+
+#, python-format
+msgid "Zu %(name)s wechseln"
+msgstr "%(name)s ile devam et"
+
+msgid "Auszeit"
+msgstr "Mola"
+
+msgid "Weiß und Aqua mit weichen Formen, Geschenke in Pfirsich."
+msgstr "Yumuşak hatlarla beyaz ve su yeşili, hediyeler şeftali rengi."
+
+msgid "Zeit → Behandlung → Team → Anfahrt"
+msgstr "Süre → bakım → ekip → yol tarifi"
+
+msgid "Der Gast sagt, wie viel Zeit er hat, und sieht, was hineinpasst."
+msgstr "Misafir ne kadar vakti olduğunu seçer ve neyin sığdığını görür."
+
+msgid "Für mich"
+msgstr "Benim için"
+
+msgid "Zum Verschenken"
+msgstr "Hediye olarak"
+
+msgid "Zeit nur für Sie"
+msgstr "Sadece size ait zaman"
+
+msgid "Wie viel Zeit haben Sie? Wir zeigen Ihnen, was hineinpasst."
+msgstr "Ne kadar vaktiniz var? Neyin sığdığını gösterelim."
+
+msgid "Wie viel Zeit haben Sie?"
+msgstr "Ne kadar vaktiniz var?"
+
+#, python-format
+msgid "Das passt in %(a)s bis %(b)s Minuten"
+msgstr "%(a)s–%(b)s dakikaya sığanlar"
+
+#, python-format
+msgid "Das passt in %(n)s Minuten"
+msgstr "%(n)s dakikaya sığanlar"
+
+msgid "Das passt in eine Stunde"
+msgstr "Bir saate sığanlar"
+
+msgid "Weniger Zeit?"
+msgstr "Daha az vaktiniz mi var?"
+
+msgid "Lieber länger?"
+msgstr "Daha uzun mu olsun?"
+
+msgid "Zeit kann man verschenken"
+msgstr "Zaman hediye edilebilir"
+
+msgid "Sie wählen den Betrag und schreiben den Gruß. Der Gutschein kommt per E-Mail zu Ihnen."
+msgstr "Tutarı seçer, mesajı yazarsınız. Hediye çeki size e-postayla gelir."
+
+msgid "Gutschein gestalten"
+msgstr "Hediye çeki hazırla"
+
+msgid "Zeit für dich"
+msgstr "Sana zaman"
+
+msgid "Suchen Sie sich aus, was in Ihre Zeit passt."
+msgstr "Vaktinize uyanı seçin."
+
+msgid "Nach Dauer"
+msgstr "Süreye göre"
+
+msgid "Behandlungen"
+msgstr "Bakımlar"
+
+msgid "Verschenken"
+msgstr "Hediye et"
+
+#, python-format
+msgid "%(n)s Behandlung ansehen"
+msgid_plural "Alle %(n)s Behandlungen"
+msgstr[0] "%(n)s bakımı gör"
+msgstr[1] "%(n)s bakımın tümü"
+
+#, python-format
+msgid "%(n)s weitere Behandlung"
+msgid_plural "%(n)s weitere Behandlungen"
+msgstr[0] "%(n)s bakım daha"
+msgstr[1] "%(n)s bakım daha"
+
+msgctxt "salon"
+msgid "Was darf es sein?"
+msgstr "Ne istersiniz?"
+
+msgid "Alle Behandlungen"
+msgstr "Tüm bakımlar"
+
+#, python-format
+msgid "Alle Zeiten am %(d)s"
+msgstr "%(d)s günü tüm saatler"
+
+msgid "Als Gutschein über den Betrag, mit Ihrem Gruß. Er kommt per E-Mail zu Ihnen."
+msgstr "Bu tutarda, mesajınızla birlikte hediye çeki olarak. Size e-postayla gelir."
+
+msgid "Andere Zeit"
+msgstr "Başka bir saat"
+
+msgid "Die nächsten freien Zeiten:"
+msgstr "En yakın boş saatler:"
+
+msgid "Egal, bei wem"
+msgstr "Kim olursa olsun"
+
+msgid "Freie Stunden"
+msgstr "Boş saatler"
+
+msgid "Wem schenken Sie Zeit?"
+msgstr "Kime zaman hediye ediyorsunuz?"
+
+msgid "Flieder und Violett, Geschenke in Lindgrün, kräftige Überschriften."
+msgstr "Leylak ve mor, hediyeler açık yeşil, güçlü başlıklar."
+
+msgid "Massagen"
+msgstr "Masajlar"
+
+msgid "Die Person hat schriftlich zugestimmt"
+msgstr "Kişi yazılı olarak onay verdi"
+
+msgid "Auf dem Bild ist kein Mensch zu erkennen"
+msgstr "Resimde kimse tanınmıyor"
+
+msgid "Leistung fehlt"
+msgstr "hizmet eksik"
+
+msgid "Leistung ist nicht aktiv"
+msgstr "hizmet etkin değil"
+
+msgid "Variante fehlt"
+msgstr "seçenek eksik"
+
+msgid "Bild fehlt"
+msgstr "resim eksik"
+
+msgid "Höchstens 120 Zeichen."
+msgstr "En fazla 120 karakter."
+
+msgid "Bitte die Leistung wählen, die auf dem Bild zu sehen ist."
+msgstr "Lütfen resimde görülen hizmeti seçin."
+
+msgid "Diese Person gibt es nicht mehr."
+msgstr "Bu kişi artık yok."
+
+msgid "Ohne diese Angabe zeigen wir das Bild nicht."
+msgstr "Bu bilgi olmadan resmi göstermiyoruz."
+
+msgid "Bitte das Datum der Einwilligung angeben."
+msgstr "Lütfen onay tarihini girin."
+
+msgid "Das Datum liegt in der Zukunft."
+msgstr "Bu tarih gelecekte."
+
+msgid "Bitte eine ganze Zahl von 0 bis 999."
+msgstr "Lütfen 0 ile 999 arasında bir tam sayı girin."
+
+msgid "Dieses Bild konnten wir nicht lesen. Bitte ein anderes wählen."
+msgstr "Bu resmi okuyamadık. Lütfen başka birini seçin."
+
+msgid "Arbeit gespeichert."
+msgstr "Çalışma kaydedildi."
+
+msgid "Arbeit und Bild sind gelöscht."
+msgstr "Çalışma ve resmi silindi."
+
+msgid "Die Arbeit ist gelöscht, die Bilddatei aber noch da: Sie wird an anderer Stelle benutzt oder ließ sich nicht löschen. Bitte sehen Sie unter „Medien“ nach."
+msgstr "Çalışma silindi, ancak resim dosyası hâlâ duruyor: başka bir yerde kullanılıyor ya da silinemedi. Lütfen “Medya” bölümüne bakın."
+
+msgid "Arbeiten"
+msgstr "Çalışmalar"
+
+msgid "Neue Arbeit"
+msgstr "Yeni çalışma"
+
+msgid "Darf auf die Website"
+msgstr "Web sitesinde gösterilebilir"
+
+msgid "Noch keine Arbeiten."
+msgstr "Henüz çalışma yok."
+
+msgid "Bitte prüfen Sie die markierten Felder."
+msgstr "Lütfen işaretli alanları kontrol edin."
+
+msgid "Das Bild müssen Sie noch einmal wählen."
+msgstr "Resmi yeniden seçmeniz gerekiyor."
+
+msgid "Für ein anderes Bild legen Sie bitte eine neue Arbeit an: Die Einwilligung gilt für dieses Bild."
+msgstr "Başka bir resim için lütfen yeni bir çalışma ekleyin: onay bu resim için geçerli."
+
+msgid "Darf das Bild auf Ihre Website?"
+msgstr "Resim web sitenizde gösterilebilir mi?"
+
+msgid "Zugestimmt am"
+msgstr "Onay tarihi"
+
+msgid "Auch von hinten ist ein Mensch oft zu erkennen. Bei Kindern stimmen die Eltern zu. Heben Sie die Einwilligung auf."
+msgstr "Bir kişi çoğu zaman arkadan da tanınabilir. Çocuklar için ebeveynler onay verir. Yazılı onayı saklayın."
+
+msgid "z. B. Kupfer im Verlauf"
+msgstr "örn. bakır geçişli"
+
+msgid "Was wurde gemacht?"
+msgstr "Ne yapıldı?"
+
+msgid "Preis und Dauer kommen von hier."
+msgstr "Fiyat ve süre buradan alınır."
+
+msgid "Gemacht von"
+msgstr "Yapan"
+
+msgid "Auf der Website zeigen"
+msgstr "Web sitesinde göster"
+
+msgid "Auch wenn die Person ihre Einwilligung zurückzieht. Das Bild verschwindet sofort von der Website."
+msgstr "Kişi onayını geri çektiğinde de. Resim web sitesinden hemen kalkar."
+
+msgid "Arbeit und Bild löschen"
+msgstr "Çalışmayı ve resmi sil"
+
+#, python-format
+msgid "Nicht sichtbar: %(why)s"
+msgstr "Görünmüyor: %(why)s"
+
+msgid "Ein Bild, dazu die Leistung und wer es gemacht hat. Auf der Website erscheinen die Arbeiten im Design „Arbeiten“."
+msgstr "Bir resim, hizmet ve kimin yaptığı. Çalışmalar web sitesinde “Arbeiten” tasarımında görünür."
+
+msgid "Ausblenden nimmt die Arbeit von der Seite. Zieht jemand die Einwilligung zurück, löschen Sie die Arbeit: Nur so verschwindet auch die Bilddatei."
+msgstr "Gizlemek çalışmayı sayfadan kaldırır. Biri onayını geri çekerse çalışmayı silin: resim dosyası ancak böyle kalkar."
+
+msgid "Höchstens 500 Zeichen."
+msgstr "En fazla 500 karakter."
+
+msgid "Eine Übersetzung ist zu lang."
+msgstr "Bir çeviri çok uzun."
+
+msgid "Variante ist nicht aktiv"
+msgstr "seçenek etkin değil"
+
+msgid "Das Bild ließ sich gerade nicht speichern. Bitte noch einmal."
+msgstr "Resim şu anda kaydedilemedi. Lütfen tekrar deneyin."
+
+msgid "Nötig, wenn die Person schriftlich zugestimmt hat."
+msgstr "Kişi yazılı onay verdiyse gerekli."
+
+msgid "Alle Arbeiten"
+msgstr "Tüm çalışmalar"
+
+msgid "Alles davon können Sie auch einzeln buchen."
+msgstr "Bunların hepsini tek başına da randevu alabilirsiniz."
+
+msgid "Arbeiten nach Art"
+msgstr "Türe göre çalışmalar"
+
+#, python-format
+msgid "Arbeiten von %(salon)s: auf jedem Bild stehen Leistung, Dauer und Preis."
+msgstr "%(salon)s çalışmaları: her resimde hizmet, süre ve fiyat yazar."
+
+msgid "Arbeiten → Art → Salon → Anfahrt"
+msgstr "Çalışmalar → tür → salon → yol tarifi"
+
+msgid "Dafür gibt es kein Bild"
+msgstr "Bunların resmi yok"
+
+msgid "Der Gast zeigt auf ein Bild und sieht Leistung, Dauer und Preis."
+msgstr "Misafir bir resmi gösterir ve hizmeti, süreyi ve fiyatı görür."
+
+msgid "Foto schicken"
+msgstr "Fotoğraf gönder"
+
+msgid "Große Bilder mit weichen Kanten, Beere auf Weiß und blassem Flieder."
+msgstr "Yumuşak kenarlı büyük resimler, beyaz ve soluk leylak üzerinde böğürtlen rengi."
+
+msgid "Ich möchte"
+msgstr "İstediğim"
+
+msgid "Ihr Bild ist nicht dabei?"
+msgstr "Resminiz burada yok mu?"
+
+msgid "Ihre Notiz nennt das Bild, so weiß das Team beim Termin, was Sie sich wünschen."
+msgstr "Notunuzda resmin adı yazar, böylece ekip randevuda ne istediğinizi bilir."
+
+msgid "Mehr zur Leistung"
+msgstr "Hizmet hakkında daha fazla"
+
+msgid "Schicken Sie uns eins, dazu ein Foto, wie es heute aussieht. Wir antworten, ob es geht, wie lange es dauert und was es kostet."
+msgstr "Bize bir resim ve bugünkü hâlini gösteren bir fotoğraf gönderin. Olup olmayacağını, ne kadar süreceğini ve fiyatını yazarız."
+
+msgid "So möchte ich es auch"
+msgstr "Ben de böyle istiyorum"
+
+msgid "So soll es werden"
+msgstr "Böyle olacak"
+
+msgid "Tippen Sie auf ein Bild, dann sehen Sie Zeit und Preis."
+msgstr "Bir resme dokunun, süreyi ve fiyatı görün."
+
+#, python-format
+msgid "Wann haben Sie %(n)s Minuten?"
+msgstr "%(n)s dakikanız ne zaman var?"
+
+msgid "Zeigen Sie auf ein Bild. Was dazugehört, wie lange es dauert und was es kostet, steht direkt daneben."
+msgstr "Bir resmi gösterin. Neler dahil, ne kadar sürer ve ne tutar, hemen yanında yazar."
+
+msgid "Zeigen Sie einfach drauf"
+msgstr "Sadece gösterin"
+
+msgid "Zur Arbeit"
+msgstr "Çalışmaya git"
+
+#, python-format
+msgid "bis %(t)s"
+msgstr "%(t)s saatine kadar"
+
+#, python-format
+msgid "von %(name)s gemacht"
+msgstr "yapan: %(name)s"
+
+msgid "wie im Bild"
+msgstr "resimdeki gibi"
+
+msgid "Ähnliche Arbeiten"
+msgstr "Benzer çalışmalar"
+
+#, python-format
+msgid "Wie im Bild „%(name)s“."
+msgstr "“%(name)s” resmindeki gibi."
+
+#, python-format
+msgid "%(n)s Arbeit ansehen"
+msgid_plural "Alle %(n)s Arbeiten"
+msgstr[0] "%(n)s çalışmayı gör"
+msgstr[1] "Tüm %(n)s çalışma"
+
+#, python-format
+msgid "%(n)s Arbeit"
+msgid_plural "%(n)s Arbeiten"
+msgstr[0] "%(n)s çalışma"
+msgstr[1] "%(n)s çalışma"
+
+msgid "Was soll anders sein als im Bild? (optional)"
+msgstr "Resimden farklı ne olsun? (isteğe bağlı)"
+
+msgid "Nichts Passendes dabei? Darunter stehen alle Tage."
+msgstr "Uygun bir şey yok mu? Tüm günler aşağıda."
+
+#, python-format
+msgid "Die Website zeigt die ersten %(n)s Arbeiten nach Ihrer Reihenfolge."
+msgstr "Web sitesi sizin sıranıza göre ilk %(n)s çalışmayı gösterir."
+
+msgid "Brautfrisuren"
+msgstr "Gelin saçı"
+
+msgid "Weiß und zarter Salbei, Knöpfe in Koralle."
+msgstr "Beyaz ve açık adaçayı, mercan düğmeler."
+
+msgid "Weiß und helles Blau, Knöpfe in Kirsche."
+msgstr "Beyaz ve açık mavi, vişne düğmeler."
+
+msgid "Diese Buchung ist schon bei uns. Haben Sie im Formular noch etwas geändert, ist das nicht übernommen: Bitte schreiben Sie uns."
+msgstr "Bu rezervasyon zaten bizde. Formda bir şeyi değiştirdiyseniz bu kaydedilmedi: lütfen bize yazın."
 
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"

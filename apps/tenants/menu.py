@@ -26,6 +26,7 @@ _PAGE_URL_NAMES = {
     # на неё вести не должен.
     "gallery": "storefront-gallery",
     "team": "storefront-team",
+    "works": "storefront-arbeiten",  # FB-34.50.13: только в устройстве «Arbeiten»
     "reviews": "storefront-reviews",
     # 2026-08-06 (аудит демо): существующие страницы витрины, до которых не было
     # НИ ОДНОГО пути из меню — посетитель мог попасть только по прямой ссылке.
@@ -56,6 +57,7 @@ PAGE_TARGET_LABELS = {
     "about": _("Über uns"),
     "gallery": _("Galerie"),
     "team": _("Unser Team"),
+    "works": _("Arbeiten"),
     "reviews": _("Bewertungen"),
     "loyalty": _("Treue"),
     "gift": _("Geschenkgutschein"),
@@ -70,6 +72,22 @@ PAGE_TARGET_LABELS = {
     "withdrawal": _("Widerruf"),
     "agb": _("AGB"),
 }
+
+
+def _offers_works(tenant) -> bool:
+    """FB-34.50.13: «Arbeiten» есть только в своём устройстве страниц; стоящий пункт не теряем."""
+    from apps.tenants import sitetemplates
+
+    config = siteconfig.normalize(tenant.site_config)
+    items = [
+        row
+        for part in (config.get("menus") or {}).values()
+        if isinstance(part, dict)
+        for item in part.get("items") or []
+        for row in (item, *(item.get("children") or []))
+    ]
+    placed = any(r.get("type") == "page" and r.get("target") == "works" for r in items)
+    return placed or sitetemplates.layout_of(config) == "salon_arbeiten"
 
 
 def page_target_choices() -> list[dict]:
@@ -99,7 +117,7 @@ _PAGE_MODULE_GATES = {
 }
 
 # ST-8: чем «наполнена» страница (ключ site_config или запрос) — гейт пункта меню.
-_PAGE_CONTENT_GATES = ("gallery", "team", "reviews", "combos", "agb")
+_PAGE_CONTENT_GATES = ("gallery", "team", "works", "reviews", "combos", "agb")
 
 
 def _content_probe(tenant, target: str) -> bool:
@@ -111,6 +129,19 @@ def _content_probe(tenant, target: str) -> bool:
             from apps.core.legal import legal_text
 
             return bool((legal_text(tenant, "agb") or "").strip())
+        except Exception:  # noqa: BLE001 — гейт пункта меню не роняет страницу
+            return False
+    if target == "works":  # те же условия, что у страницы `/arbeiten/`
+        try:
+            from apps.booking import works
+            from apps.tenants import sitetemplates
+
+            design = sitetemplates.layout_of(siteconfig.normalize(tenant.site_config))
+            return (
+                design == "salon_arbeiten"
+                and tenant.is_module_active("booking")
+                and works.visible().exists()
+            )
         except Exception:  # noqa: BLE001 — гейт пункта меню не роняет страницу
             return False
     if target != "combos":
@@ -597,6 +628,10 @@ _MENU_LABEL_ANCHORS = (
     _("Wochenangebote"),
     _("Hausmacher-Wochen"),
     _("Dauertiefpreis"),
+    # FB-34.50.5: меню демо «Preisliste»
+    _("Preise"),
+    _("Stempelkarte"),
+    _("Pflegeprodukte"),
     _("Anti-Food-Waste"),
     _("Räumung"),
     # Аудит 2026-08-06: размещение ретрита в меню (номера/места в общей комнате).
@@ -1012,6 +1047,8 @@ def target_sets(tenant) -> dict:
     # селекте, браузер выбирал первый пункт, и после Save пункт вёл на главную.
     # Источник — реестр страниц меню: новая страница появляется здесь сама.
     page_targets = page_target_choices()
+    if not _offers_works(tenant):
+        page_targets = [p for p in page_targets if p["value"] != "works"]
     promo_group_targets = []
     if modules.is_module_active(tenant, "promotions"):
         from apps.promotions.models import Promotion

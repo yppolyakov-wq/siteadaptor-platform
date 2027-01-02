@@ -189,6 +189,10 @@ RULES: dict[str, Rule] = {
     "booking:service-inline-edit": _r(S, SE),
     "booking:service-photo-edit": _r(S, SE),
     "booking:passes": _r(S, SE),
+    "booking:works": _r(S, SE),  # FB-34.50.31: «Arbeiten»
+    "booking:work-new": _r(S, SE),
+    "booking:work-edit": _r(S, SE),
+    "booking:work-delete": _r(S, "sortiment.delete"),
     "stays:units": _r(S, SE),
     "stays:unit-edit": _r(S, SE),
     "stays:stay-inline-edit": _r(S, SE),

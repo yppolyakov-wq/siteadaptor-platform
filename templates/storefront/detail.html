@@ -26,13 +26,13 @@ AggregateRating из отзывов — из контракта sellable, на �
   {% block detail_back %}{% endblock %}
 
   {# Первый экран: галерея слева + sticky-карточка справа #}
-  <div class="grid lg:grid-cols-2 gap-6 lg:gap-8 items-start mt-3">
+  {% block detail_first %}<div class="grid lg:grid-cols-2 gap-6 lg:gap-8 items-start mt-3">
     {% comment %}SP-2: липкой становится КОРОТКАЯ колонка — раньше только карточка справа,
     и при длинной карточке под фото оставалась пустота ~570 px; теперь фото едет
     рядом, пока читается правая колонка (у более длинной sticky просто не срабатывает).{% endcomment %}
     <div class="lg:sticky lg:top-20">{% block detail_gallery %}{% endblock %}</div>
     <div class="lg:sticky lg:top-20">{% block detail_aside %}{% endblock %}</div>
-  </div>
+  </div>{% endblock %}
 
   {% comment %}FB-34: тело и каркас — в ширину сайта, края по шапке. Прежде: тело ВЫРОВНЕНО по левому краю галереи.
   Фидбэк владельца 2026-07-31 («описание съехало»): `mx-auto` центрировал блок

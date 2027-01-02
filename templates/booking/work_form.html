@@ -1,0 +1,50 @@
+{% extends "tenant/_base_dashboard.html" %}
+{% load i18n cabinet %}
+{% block dash_title %}{% if errors %}{% trans "Fehler" %}: {% endif %}{% if work %}{{ work.title }}{% else %}{% trans "Neue Arbeit" %}{% endif %}{% endblock %}
+
+{% block dash_content %}{% i18n_base_locale as base_loc %}
+{% comment %}FB-34.50.31: снимок и согласие неразделимы: новый снимок — новая работа.{% endcomment %}
+<a href="{% url 'booking:works' %}" class="text-sm text-gray-600 hover:underline"><span aria-hidden="true">← </span>{% trans "Arbeiten" %}</a>
+<div class="flex items-center gap-3 flex-wrap mt-1 mb-4"><h1 class="ui-h1 break-words min-w-0">{% if work %}{{ work.title }}{% else %}{% trans "Neue Arbeit" %}{% endif %}</h1>{% lang_switch %}</div>
+{% if errors %}<div role="alert" class="mb-4 rounded-lg px-4 py-2 text-sm bg-red-50 text-red-700 max-w-2xl">{% trans "Bitte prüfen Sie die markierten Felder." %}{% if not work %} {% trans "Das Bild müssen Sie noch einmal wählen." %}{% endif %}</div>{% endif %}
+<form method="post"{% if not work %} enctype="multipart/form-data"{% endif %} class="ui-card p-6 max-w-2xl space-y-5 [&_:is(input,select,textarea)]:scroll-mb-32">
+  {% csrf_token %}
+  {% if work %}{% if work.photo_url %}<img src="{{ work.photo_url }}" alt="" width="320" height="240" class="w-full max-w-xs rounded-xl object-cover">{% endif %}<p class="text-sm text-gray-600">{% trans "Für ein anderes Bild legen Sie bitte eine neue Arbeit an: Die Einwilligung gilt für dieses Bild." %}</p>
+  {% else %}<div><label for="work-photo" class="block text-sm font-medium mb-1">{% trans "Bild" %} <span aria-hidden="true" class="text-red-700">*</span></label>
+    <div class="relative inline-block rounded-lg focus-within:ring-2 focus-within:ring-indigo-600">{% include "catalog/_photo_add_tile.html" with target="photo" %}
+      <input id="work-photo"{% if first_error == "photo" %} autofocus{% endif %} name="photo" type="file" accept="image/*" required tabindex="-1"{% if errors.photo %} aria-invalid="true" aria-describedby="work-photo-err"{% endif %} class="sr-only"></div>
+    {% if errors.photo %}<p id="work-photo-err" data-field-error class="mt-1 text-sm text-red-700">{{ errors.photo }}</p>{% endif %}</div>{% endif %}
+
+  <fieldset role="radiogroup" aria-required="true" aria-describedby="work-consent-hint{% if errors.consent %} work-consent-err{% endif %}"{% if errors.consent %} aria-invalid="true"{% endif %}><legend class="text-sm font-medium mb-1">{% trans "Darf das Bild auf Ihre Website?" %} <span aria-hidden="true" class="text-red-700">*</span></legend>
+    <p id="work-consent-hint" class="mb-1 text-sm text-gray-600">{% trans "Auch von hinten ist ein Mensch oft zu erkennen. Bei Kindern stimmen die Eltern zu. Heben Sie die Einwilligung auf." %}</p>
+    {% for value, label in consents %}<label class="flex items-start gap-2 py-1.5 text-sm"><input type="radio" name="consent" value="{{ value }}" required{% if v.consent == value %} checked{% endif %}{% if first_error == "consent" and forloop.first %} autofocus{% endif %} class="mt-0.5"> <span>{{ label }}</span></label>{% endfor %}
+    {% if errors.consent %}<p id="work-consent-err" data-field-error class="mt-1 text-sm text-red-700">{{ errors.consent }}</p>{% endif %}
+  </fieldset>
+  <div><label for="work-consent-on" class="block text-sm font-medium mb-1">{% trans "Zugestimmt am" %}</label>
+    <input id="work-consent-on"{% if first_error == "consent_on" %} autofocus{% endif %} name="consent_on" type="date" max="{% now "Y-m-d" %}" value="{{ v.consent_on|date:'Y-m-d' }}" aria-describedby="work-consent-on-hint{% if errors.consent_on %} work-consent_on-err{% endif %}"{% if errors.consent_on %} aria-invalid="true"{% endif %} class="ui-input max-w-[12rem]">
+    <p id="work-consent-on-hint" class="mt-1 text-sm text-gray-600">{% trans "Nötig, wenn die Person schriftlich zugestimmt hat." %}</p>{% if errors.consent_on %}<p id="work-consent_on-err" data-field-error class="mt-1 text-sm text-red-700">{{ errors.consent_on }}</p>{% endif %}</div>
+
+  <div data-i18n-loc="{{ base_loc }}"><label for="work-title" class="block text-sm font-medium mb-1">{% trans "Name" %} <span aria-hidden="true" class="text-red-700">*</span></label>
+    <input id="work-title"{% if first_error == "title" %} autofocus{% endif %} name="title" type="text" required maxlength="120" value="{{ v.title|default:'' }}" placeholder="{% trans "z. B. Kupfer im Verlauf" %}" lang="{{ base_loc }}"{% if errors.title %} aria-invalid="true" aria-describedby="work-title-err"{% endif %} class="ui-input">{% if errors.title %}<p id="work-title-err" data-field-error class="mt-1 text-sm text-red-700">{{ errors.title }}</p>{% endif %}</div>
+  <div data-i18n-loc="{{ base_loc }}"><label for="work-text" class="block text-sm font-medium mb-1">{% trans "Was wurde gemacht?" %}</label>
+    <textarea id="work-text"{% if first_error == "text" %} autofocus{% endif %} name="text" rows="3" maxlength="500" lang="{{ base_loc }}"{% if errors.text %} aria-invalid="true" aria-describedby="work-text-err"{% endif %} class="ui-input">{{ v.text|default:'' }}</textarea>{% if errors.text %}<p id="work-text-err" data-field-error class="mt-1 text-sm text-red-700">{{ errors.text }}</p>{% endif %}</div>
+  {% if errors.i18n %}<p id="work-i18n-err" data-field-error class="text-sm text-red-700">{{ errors.i18n }}</p>{% endif %}
+  {% for inp in i18n_inputs %}<div data-i18n-loc="{{ inp.locale }}" class="hidden"><label class="block"><span class="block text-sm font-medium mb-1">{% if inp.field == "title" %}{% trans "Name" %}{% else %}{% trans "Was wurde gemacht?" %}{% endif %} ({{ inp.locale|upper }})</span>{% if inp.field == "title" %}<input name="{{ inp.input_name }}" type="text" maxlength="120" value="{{ inp.value }}" lang="{{ inp.locale }}" class="ui-input">{% else %}<textarea name="{{ inp.input_name }}" rows="3" maxlength="500" lang="{{ inp.locale }}" class="ui-input">{{ inp.value }}</textarea>{% endif %}</label></div>{% endfor %}
+
+  <div><label for="work-offer" class="block text-sm font-medium mb-1">{% trans "Leistung" %} <span aria-hidden="true" class="text-red-700">*</span></label>
+    <select id="work-offer"{% if first_error == "offer" %} autofocus{% endif %} name="offer" required aria-describedby="work-offer-hint{% if errors.offer %} work-offer-err{% endif %}"{% if errors.offer %} aria-invalid="true"{% endif %} class="ui-input"><option value="">{% trans "Bitte wählen" %}</option>{% for o in offers %}<option value="{{ o.service.pk }}"{% if offer == o.service.pk|stringformat:"s" %} selected{% endif %}>{{ o.service.name }}</option>{% for var in o.variants %}{% with key=o.service.pk|stringformat:"s"|add:":" %}{% with full=var.pk|stringformat:"s" %}<option value="{{ key }}{{ full }}"{% if offer == key|add:full %} selected{% endif %}>{{ o.service.name }}, {{ var.name }}</option>{% endwith %}{% endwith %}{% endfor %}{% endfor %}</select>
+    <p id="work-offer-hint" class="mt-1 text-sm text-gray-600">{% trans "Preis und Dauer kommen von hier." %}</p>{% if errors.offer %}<p id="work-offer-err" data-field-error class="mt-1 text-sm text-red-700">{{ errors.offer }}</p>{% endif %}</div>
+  {% if masters or errors.resource %}<div><label for="work-resource" class="block text-sm font-medium mb-1">{% trans "Gemacht von" %}</label>
+    <select id="work-resource"{% if first_error == "resource" %} autofocus{% endif %} name="resource"{% if errors.resource %} aria-invalid="true" aria-describedby="work-resource-err"{% endif %} class="ui-input"><option value="">–</option>{% for m in masters %}<option value="{{ m.pk }}"{% if v.resource.pk == m.pk %} selected{% endif %}>{{ m.name }}</option>{% endfor %}</select>{% if errors.resource %}<p id="work-resource-err" data-field-error class="mt-1 text-sm text-red-700">{{ errors.resource }}</p>{% endif %}</div>{% endif %}
+  <div><label for="work-order" class="block text-sm font-medium mb-1">{% trans "Reihenfolge" %}</label>
+    <input id="work-order"{% if first_error == "sort_order" %} autofocus{% endif %} name="sort_order" type="text" inputmode="numeric" value="{{ v.sort_order|default:0 }}"{% if errors.sort_order %} aria-invalid="true" aria-describedby="work-sort_order-err"{% endif %} class="ui-input max-w-[8rem]">{% if errors.sort_order %}<p id="work-sort_order-err" data-field-error class="mt-1 text-sm text-red-700">{{ errors.sort_order }}</p>{% endif %}</div>
+  <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="is_active" value="1"{% if v.is_active %} checked{% endif %}> {% trans "Auf der Website zeigen" %}</label>
+  <p class="text-sm text-gray-600">{% trans "Ausblenden nimmt die Arbeit von der Seite. Zieht jemand die Einwilligung zurück, löschen Sie die Arbeit: Nur so verschwindet auch die Bilddatei." %}</p>
+  <button class="ui-btn ui-btn-primary">{% trans "Save" %}</button>
+</form>
+{% if work and can_delete %}<details class="ui-card p-6 max-w-2xl mt-6"><summary class="ui-h2 cursor-pointer">{% trans "Löschen" %}</summary>
+  <form method="post" action="{% url 'booking:work-delete' work.pk %}" class="mt-3">{% csrf_token %}
+    <p class="text-sm text-gray-700 mb-3">{% trans "Auch wenn die Person ihre Einwilligung zurückzieht. Das Bild verschwindet sofort von der Website." %}</p>
+    <button type="submit" data-danger="1" class="ui-btn ui-btn-danger">{% trans "Arbeit und Bild löschen" %}</button></form>
+</details>{% endif %}
+{% endblock %}

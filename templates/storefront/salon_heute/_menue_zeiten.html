@@ -1,0 +1,8 @@
+{% load i18n %}{% comment %}FB-34.50.6: время в панели меню — та же доска, что на главной, ссылки ведут на неё с выбором.{% endcomment %}
+{% url 'storefront-home' as home %}
+<p class="sp-h3">{% if menu_board.today %}{% trans "Heute frei" %}{% else %}{% trans "Als Nächstes frei" %}{% endif %}</p>
+<p class="sp-muted">{% include "storefront/salon_heute/_tag.html" with d=menu_board.day %}</p>
+{% for p in menu_board.parts %}<p class="sp-menu-title sh-menu-part" id="sh-m-{{ p.key }}">{{ p.name }}</p>
+<ul role="list" class="sh-menu-times" aria-labelledby="sh-m-{{ p.key }}">{% for t in p.times %}<li><a href="{{ home }}{{ t.href }}#sh-wahl" class="sh-chip" rel="nofollow"><span>{{ t.start|date:"H:i" }}</span> <small>{% blocktrans with n=t.minutes %}bis {{ n }} Min.{% endblocktrans %}</small></a></li>{% endfor %}</ul>{% endfor %}
+{% if menu_board.others %}<p class="sp-menu-title sh-menu-part" id="sh-m-tage">{% trans "Oder an einem anderen Tag" %}</p>
+<ul role="list" class="sh-menu-times" aria-labelledby="sh-m-tage">{% for d in menu_board.others %}<li><a href="{{ home }}{{ d.href }}#sh-tag" class="sh-chip sh-chip-day" rel="nofollow"><span>{{ d.day|date:"D j.n." }}</span> <small>{% blocktrans with t=d.start|date:"H:i" %}ab {{ t }}{% endblocktrans %}</small></a></li>{% endfor %}</ul>{% endif %}

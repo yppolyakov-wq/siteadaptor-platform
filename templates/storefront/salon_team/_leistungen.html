@@ -1,0 +1,12 @@
+{% load i18n siteui %}{% comment %}FB-34.50.8: «Sie wissen nur, was?» — услуга и кто её умеет; время досылает `wer_frei`.{% endcomment %}
+{% section_title site "services" as title %}{% section_intro site "services" as intro %}
+<section data-reveal class="sp-block st-what{% if not st.photo %} st-what-plain{% endif %}" aria-labelledby="st-was">
+  <div class="min-w-0">
+    <h2 class="sp-h2" id="st-was" data-edit="section_titles.services">{% if title %}{{ title }}{% else %}{% trans "Sie wissen nur, was?" %}{% endif %}</h2>
+    <p class="sp-lead whitespace-pre-line" data-edit="section_intros.services">{% if intro %}{{ intro }}{% else %}{% trans "Dann sehen Sie hier, wer es kann. Vorn steht, wer zuerst Zeit hat." %}{% endif %}</p>
+    <div data-frei="koennen">{% include "storefront/salon_team/_koennen.html" with services=st.services %}</div>
+    <a href="{% url 'storefront-termin' %}" class="st-soft">{% blocktrans count n=st.total %}{{ n }} Leistung mit Preis{% plural %}Alle {{ n }} Leistungen mit Preis{% endblocktrans %}</a>
+  </div>
+  {% if st.photo %}<img src="{{ st.photo }}" alt="" width="480" height="600" loading="lazy" class="st-what-photo">{% endif %}
+</section>
+{% include "storefront/salon_preise/_frei_script.html" %}

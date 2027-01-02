@@ -43056,10 +43056,6 @@ msgid "Das Foto wurde nicht gespeichert: Bitte ein Bild (JPG, PNG, WebP) hochlad
 msgstr "Das Foto wurde nicht gespeichert: Bitte ein Bild (JPG, PNG, WebP) hochladen."
 
 #: templates/storefront/wohnzimmer/_abend_gross.html
-msgid "Ausgebucht"
-msgstr "Ausgebucht"
-
-#: templates/storefront/wohnzimmer/_abend_gross.html
 msgid "dieser Termin"
 msgstr "dieser Termin"
 
@@ -43164,10 +43160,6 @@ msgid "Nach Bereichen geordnet, keine maßstäbliche Zeichnung."
 msgstr "Nach Bereichen geordnet, keine maßstäbliche Zeichnung."
 
 #: templates/storefront/wohnzimmer/_wahl.html
-msgid "Wie viele Personen?"
-msgstr "Wie viele Personen?"
-
-#: templates/storefront/wohnzimmer/_wahl.html
 msgid "kein Tag frei"
 msgstr "kein Tag frei"
 
@@ -43198,18 +43190,8 @@ msgstr "Um wie viel Uhr am %(day)s?"
 
 #: templates/storefront/wohnzimmer/_wahl.html
 #, python-format
-msgid "%(a)s bis %(b)s Uhr"
-msgstr "%(a)s bis %(b)s Uhr"
-
-#: templates/storefront/wohnzimmer/_wahl.html
-#, python-format
 msgid "Anzahlung %(p)s €"
 msgstr "Anzahlung %(p)s €"
-
-#: templates/storefront/wohnzimmer/_wahl.html
-#, python-format
-msgid "bis %(t)s"
-msgstr "bis %(t)s"
 
 #: templates/storefront/wohnzimmer/abende.html
 msgid "Und danach"
@@ -44024,6 +44006,935 @@ msgstr "Roh"
 
 msgid "Gegart"
 msgstr "Gegart"
+
+msgid "Weiß und Kornblau, Gewähltes in Aprikose, kräftige runde Schrift."
+msgstr "Weiß und Kornblau, Gewähltes in Aprikose, kräftige runde Schrift."
+
+msgid "Preise → Termin → Team → Anfahrt"
+msgstr "Preise → Termin → Team → Anfahrt"
+
+msgid "Die Preisliste ist die Startseite: Leistung antippen, Preis und Dauer sehen, Termin buchen."
+msgstr "Die Preisliste ist die Startseite: Leistung antippen, Preis und Dauer sehen, Termin buchen."
+
+msgid "Leistungen und Preise"
+msgstr ""
+
+#, python-format
+msgid "Alle Leistungen von %(name)s mit Preis und Dauer. Termin online buchen."
+msgstr ""
+
+msgid "Alle Preise"
+msgstr ""
+
+msgid "Leistung antippen, Preis und Dauer sehen, Termin wählen."
+msgstr ""
+
+msgid "Preise anzeigen für"
+msgstr ""
+
+msgid "Ihr Besuch"
+msgstr ""
+
+msgid "Variante wählen"
+msgstr ""
+
+msgid "Wie viele Personen kommen, geben Sie bei der Buchung an."
+msgstr ""
+
+msgid "Tippen Sie auf das Plus neben einer Leistung. Preis und Dauer stehen dann hier."
+msgstr ""
+
+msgid "Weitere Leistungen"
+msgstr ""
+
+msgid "Aus dem Besuch nehmen"
+msgstr ""
+
+msgid "Zum Besuch hinzufügen"
+msgstr ""
+
+msgid "Preis für heute"
+msgstr ""
+
+msgid "Statt"
+msgstr "Statt"
+
+msgid "Wann passt es?"
+msgstr "Wann passt es?"
+
+msgid "zu früh"
+msgstr "zu früh"
+
+msgid "zu kurz"
+msgstr "zu kurz"
+
+msgid "Zum nächsten freien Tag"
+msgstr "Zum nächsten freien Tag"
+
+msgid "Alle Uhrzeiten"
+msgstr "Alle Uhrzeiten"
+
+msgid "Online ist gerade kein Termin frei. Rufen Sie uns gern an."
+msgstr "Online ist gerade kein Termin frei. Rufen Sie uns gern an."
+
+#, python-format
+msgid "Heute um %(t)s Uhr buchen"
+msgstr "Heute um %(t)s Uhr buchen"
+
+#, python-format
+msgid "%(d)s um %(t)s Uhr buchen"
+msgstr "%(d)s um %(t)s Uhr buchen"
+
+#, python-format
+msgid "Fertig um %(t)s Uhr."
+msgstr "Fertig um %(t)s Uhr."
+
+#, python-format
+msgid "Preis für den %(d)s"
+msgstr "Preis für den %(d)s"
+
+msgid "Wer als Nächstes frei ist"
+msgstr "Wer als Nächstes frei ist"
+
+msgid "Zeiten"
+msgstr "Zeiten"
+
+#, python-format
+msgid "heute %(t)s"
+msgstr "heute %(t)s"
+
+#, python-format
+msgid "morgen %(t)s"
+msgstr "morgen %(t)s"
+
+msgid "Heute noch frei"
+msgstr "Heute noch frei"
+
+msgid "Alle Preise ansehen"
+msgstr "Alle Preise ansehen"
+
+msgid "So geht die Stempelkarte"
+msgstr "So geht die Stempelkarte"
+
+msgid "Einen Besuch verschenken"
+msgstr "Einen Besuch verschenken"
+
+msgid "Als Betrag, den Sie selbst wählen. Der Gutschein kommt per E-Mail."
+msgstr "Als Betrag, den Sie selbst wählen. Der Gutschein kommt per E-Mail."
+
+#, python-format
+msgid "Gutschein ab %(n)s €"
+msgstr "Gutschein ab %(n)s €"
+
+msgid "Weg zum Salon"
+msgstr "Weg zum Salon"
+
+#, python-format
+msgid "%(n)s Leistung mit Preis"
+msgid_plural "Alle %(n)s Leistungen mit Preis"
+msgstr[0] "%(n)s Leistung mit Preis"
+msgstr[1] "Alle %(n)s Leistungen mit Preis"
+
+#, python-format
+msgid "Nach %(n)s Stempel:"
+msgid_plural "Nach %(n)s Stempeln:"
+msgstr[0] "Nach %(n)s Stempel:"
+msgstr[1] "Nach %(n)s Stempeln:"
+
+#, python-format
+msgid "„%(name)s“: niemand, der sie anbietet, ist online buchbar."
+msgstr "„%(name)s“: niemand, der sie anbietet, ist online buchbar."
+
+msgid "Online ist diese Leistung gerade nicht buchbar. Bitte rufen Sie uns an."
+msgstr "Online ist diese Leistung gerade nicht buchbar. Bitte rufen Sie uns an."
+
+#, python-format
+msgid "%(a)s bis %(b)s Uhr"
+msgstr "%(a)s bis %(b)s Uhr"
+
+#, python-format
+msgid "%(d)s um %(t)s"
+msgstr "%(d)s um %(t)s"
+
+#, python-format
+msgid "%(name)s dazunehmen"
+msgstr "%(name)s dazunehmen"
+
+msgid "Abend"
+msgstr "Abend"
+
+#, python-format
+msgid "Anzahlung jetzt online: %(d)s €. Den Rest zahlen Sie im Salon."
+msgstr "Anzahlung jetzt online: %(d)s €. Den Rest zahlen Sie im Salon."
+
+msgid "Bei wem?"
+msgstr "Bei wem?"
+
+#, python-format
+msgid "Bis %(d)s um %(t)s Uhr"
+msgstr "Bis %(d)s um %(t)s Uhr"
+
+#, python-format
+msgid "Bis %(w)s um %(t)s Uhr"
+msgstr "Bis %(w)s um %(t)s Uhr"
+
+msgid "Bitte wählen Sie eine andere Uhrzeit."
+msgstr "Bitte wählen Sie eine andere Uhrzeit."
+
+msgid "Danke für Ihren Besuch"
+msgstr "Danke für Ihren Besuch"
+
+msgid "Der Code wird beim Buchen geprüft und abgezogen."
+msgstr "Der Code wird beim Buchen geprüft und abgezogen."
+
+msgid "Der Platz ist für Sie vorgemerkt."
+msgstr "Der Platz ist für Sie vorgemerkt."
+
+msgid "Der Preis gilt pro Person."
+msgstr "Der Preis gilt pro Person."
+
+msgid "Die Bestätigung kommt per E-Mail. Über den Link darin können Sie verschieben oder absagen."
+msgstr "Die Bestätigung kommt per E-Mail. Über den Link darin können Sie verschieben oder absagen."
+
+msgid "Diese Uhrzeit ist nicht mehr frei"
+msgstr "Diese Uhrzeit ist nicht mehr frei"
+
+msgid "Dieser Termin ist abgesagt"
+msgstr "Dieser Termin ist abgesagt"
+
+msgid "Ein Konto brauchen Sie nicht."
+msgstr "Ein Konto brauchen Sie nicht."
+
+msgid "Gleich dazunehmen"
+msgstr "Gleich dazunehmen"
+
+msgid "Gutschein oder Mehrfachkarte einlösen"
+msgstr "Gutschein oder Mehrfachkarte einlösen"
+
+msgid "Hier ist online gerade nichts frei. Wählen Sie jemand anderen oder rufen Sie uns an."
+msgstr "Hier ist online gerade nichts frei. Wählen Sie jemand anderen oder rufen Sie uns an."
+
+msgid "Ihre Anfrage ist da"
+msgstr "Ihre Anfrage ist da"
+
+msgid "Ihr Termin steht."
+msgstr "Ihr Termin steht."
+
+msgid "In den Kalender"
+msgstr "In den Kalender"
+
+msgid "Leistung ändern"
+msgstr "Leistung ändern"
+
+msgid "Leistung ändern oder etwas dazunehmen"
+msgstr "Leistung ändern oder etwas dazunehmen"
+
+msgid "Nachmittag"
+msgstr "Nachmittag"
+
+msgid "Vormittag"
+msgstr "Vormittag"
+
+msgid "Nichts frei."
+msgstr "Nichts frei."
+
+msgid "Sie zahlen im Salon."
+msgstr "Sie zahlen im Salon."
+
+msgid "Wann möchten Sie kommen?"
+msgstr "Wann möchten Sie kommen?"
+
+msgid "Welche Uhrzeit?"
+msgstr "Welche Uhrzeit?"
+
+msgid "Wie erreichen wir Sie?"
+msgstr "Wie erreichen wir Sie?"
+
+msgid "gerade nichts frei"
+msgstr "gerade nichts frei"
+
+msgid "morgen"
+msgstr "morgen"
+
+msgid "wer zuerst frei ist"
+msgstr "wer zuerst frei ist"
+
+msgid "zuerst frei"
+msgstr "zuerst frei"
+
+msgid "Zusammen"
+msgstr "Zusammen"
+
+msgid "Das hat gerade nicht geklappt. Bitte tippen Sie noch einmal."
+msgstr "Das hat gerade nicht geklappt. Bitte tippen Sie noch einmal."
+
+msgid "Die gewünschte Person ist online nicht buchbar. Bitte wählen Sie neu."
+msgstr "Die gewünschte Person ist online nicht buchbar. Bitte wählen Sie neu."
+
+msgid "Eine Person mehr"
+msgstr "Eine Person mehr"
+
+msgid "Eine Person weniger"
+msgstr "Eine Person weniger"
+
+msgid "Gerade fragen sehr viele nach Zeiten. Bitte laden Sie die Seite in einer Minute neu."
+msgstr "Gerade fragen sehr viele nach Zeiten. Bitte laden Sie die Seite in einer Minute neu."
+
+msgid "Hier ist online nichts mehr frei. Bitte wählen Sie neu."
+msgstr "Hier ist online nichts mehr frei. Bitte wählen Sie neu."
+
+msgid "Ihr Termin"
+msgstr "Ihr Termin"
+
+msgid "Wie viele Personen?"
+msgstr "Wie viele Personen?"
+
+msgid "Zu viele Versuche. Bitte warten Sie einige Minuten oder rufen Sie uns an."
+msgstr "Zu viele Versuche. Bitte warten Sie einige Minuten oder rufen Sie uns an."
+
+msgid "Zusätzliche Minuten"
+msgstr "Zusätzliche Minuten"
+
+msgid "Nur bei Leistungen mit Termin: So viel länger dauert er."
+msgstr "Nur bei Leistungen mit Termin: So viel länger dauert er."
+
+msgid "Mit der Zusatzleistung dauert der Termin länger — dafür reicht diese Uhrzeit nicht. Bitte wählen Sie eine andere."
+msgstr "Mit der Zusatzleistung dauert der Termin länger — dafür reicht diese Uhrzeit nicht. Bitte wählen Sie eine andere."
+
+msgid "Mit dieser Zusatzleistung dauert der Termin länger — danach ist nicht genug frei. Verschieben Sie ihn zuerst."
+msgstr "Mit dieser Zusatzleistung dauert der Termin länger — danach ist nicht genug frei. Verschieben Sie ihn zuerst."
+
+msgid "Hinweis: Der Termin endet jetzt außerhalb der Arbeitszeit."
+msgstr "Hinweis: Der Termin endet jetzt außerhalb der Arbeitszeit."
+
+#, python-format
+msgid "Der Termin endet jetzt um %(t)s Uhr."
+msgstr "Der Termin endet jetzt um %(t)s Uhr."
+
+msgid "Preise"
+msgstr "Preise"
+
+msgid "Stempelkarte"
+msgstr "Stempelkarte"
+
+msgid "Heute frei"
+msgstr "Heute frei"
+
+msgid "Tippen Sie auf Ihre Zeit. Je länger das Feld, desto mehr passt hinein."
+msgstr "Tippen Sie auf Ihre Zeit. Je länger das Feld, desto mehr passt hinein."
+
+msgid "Freie Zeiten ansehen"
+msgstr "Freie Zeiten ansehen"
+
+msgid "Ihre Zeit"
+msgstr "Ihre Zeit"
+
+msgid "alles möglich"
+msgstr "alles möglich"
+
+msgid "auch"
+msgstr "auch"
+
+#, python-format
+msgid "Um %(t)s Uhr bei %(name)s. Was darf es sein?"
+msgstr "Um %(t)s Uhr bei %(name)s. Was darf es sein?"
+
+#, python-format
+msgid "Um %(t)s Uhr. Was darf es sein?"
+msgstr "Um %(t)s Uhr. Was darf es sein?"
+
+msgid "Heute klappt es nicht?"
+msgstr "Heute klappt es nicht?"
+
+msgid "Lieber an einem anderen Tag?"
+msgstr "Lieber an einem anderen Tag?"
+
+msgid "Hier sehen Sie, ab wann wir an anderen Tagen Platz haben."
+msgstr "Hier sehen Sie, ab wann wir an anderen Tagen Platz haben."
+
+msgid "als Erstes frei"
+msgstr "als Erstes frei"
+
+msgid "Online ist gerade nichts frei."
+msgstr "Online ist gerade nichts frei."
+
+msgid "Rufen Sie uns an, wir finden eine Zeit."
+msgstr "Rufen Sie uns an, wir finden eine Zeit."
+
+msgid "Weiß, Sonnengelb und Tomatenrot, runde freundliche Schrift."
+msgstr "Weiß, Sonnengelb und Tomatenrot, runde freundliche Schrift."
+
+msgid "Freie Zeiten → Leistung → Team → Anfahrt"
+msgstr "Freie Zeiten → Leistung → Team → Anfahrt"
+
+msgid "Die freien Zeiten sind die Startseite: Zeit antippen, Leistung wählen, Termin buchen."
+msgstr "Die freien Zeiten sind die Startseite: Zeit antippen, Leistung wählen, Termin buchen."
+
+#, python-format
+msgctxt "Mitarbeiter"
+msgid "bei %(name)s"
+msgstr "bei %(name)s"
+
+msgid "Als Nächstes frei"
+msgstr "Als Nächstes frei"
+
+#, python-format
+msgid "bis %(n)s Min."
+msgstr "bis %(n)s Min."
+
+msgid "Oder an einem anderen Tag"
+msgstr "Oder an einem anderen Tag"
+
+#, python-format
+msgid "ab %(t)s"
+msgstr "ab %(t)s"
+
+msgid "Das ist der nächste freie Tag."
+msgstr "Das ist der nächste freie Tag."
+
+msgid "Weitere Zeiten stehen bei jeder Leistung"
+msgstr "Weitere Zeiten stehen bei jeder Leistung"
+
+#, python-format
+msgid "%(service)s %(day)s um %(time)s bei %(master)s"
+msgstr "%(service)s %(day)s um %(time)s bei %(master)s"
+
+#, python-format
+msgid "%(service)s %(day)s um %(time)s"
+msgstr "%(service)s %(day)s um %(time)s"
+
+#, python-format
+msgid "auch um %(t)s"
+msgstr "auch um %(t)s"
+
+msgid "andere Zeit"
+msgstr "andere Zeit"
+
+#, python-format
+msgid "Fertig um %(t)s Uhr. Antippen, was anders sein soll."
+msgstr "Fertig um %(t)s Uhr. Antippen, was anders sein soll."
+
+msgid "Was machen wir heute?"
+msgstr "Was machen wir heute?"
+
+msgid "Nach Minuten sortiert."
+msgstr "Nach Minuten sortiert."
+
+msgid "Darunter steht, wann es heute noch geht."
+msgstr "Darunter steht, wann es heute noch geht."
+
+#, python-format
+msgid "Darunter stehen freie Zeiten für %(d)s"
+msgstr "Darunter stehen freie Zeiten für %(d)s"
+
+msgid "Auf Anfrage"
+msgstr "Auf Anfrage"
+
+#, python-format
+msgctxt "Tag im Satz"
+msgid "am %(d)s"
+msgstr "am %(d)s"
+
+#, python-format
+msgid "<strong>%(n)s</strong> Minute"
+msgid_plural "<strong>%(n)s</strong> Minuten"
+msgstr[0] "<strong>%(n)s</strong> Minute"
+msgstr[1] "<strong>%(n)s</strong> Minuten"
+
+#, python-format
+msgid "%(n)s weitere Zeit"
+msgid_plural "%(n)s weitere Zeiten"
+msgstr[0] "%(n)s weitere Zeit"
+msgstr[1] "%(n)s weitere Zeiten"
+
+#, python-format
+msgid "nicht bei %(name)s"
+msgstr "nicht bei %(name)s"
+
+msgid "Team im Mittelpunkt"
+msgstr "Team im Mittelpunkt"
+
+msgid "Weiß und Tannengrün, jede Person in ihrer eigenen Pastellfarbe."
+msgstr "Weiß und Tannengrün, jede Person in ihrer eigenen Pastellfarbe."
+
+msgid "Team → Leistung → Termin → Anfahrt"
+msgstr "Team → Leistung → Termin → Anfahrt"
+
+msgid "Das Team ist die Startseite: Person wählen, freie Zeit sehen, Termin buchen."
+msgstr "Das Team ist die Startseite: Person wählen, freie Zeit sehen, Termin buchen."
+
+msgid "Zu wem möchten Sie?"
+msgstr "Zu wem möchten Sie?"
+
+msgid "Unter jedem Gesicht steht der nächste freie Termin."
+msgstr "Unter jedem Gesicht steht der nächste freie Termin."
+
+msgid "Sie wissen nur, was?"
+msgstr "Sie wissen nur, was?"
+
+msgid "Dann sehen Sie hier, wer es kann. Vorn steht, wer zuerst Zeit hat."
+msgstr "Dann sehen Sie hier, wer es kann. Vorn steht, wer zuerst Zeit hat."
+
+msgid "frei ab"
+msgstr "frei ab"
+
+msgid "Frei ab"
+msgstr "Frei ab"
+
+#, python-format
+msgid "+ %(n)s weitere"
+msgstr "+ %(n)s weitere"
+
+#, python-format
+msgid "Zu %(name)s"
+msgstr "Zu %(name)s"
+
+#, python-format
+msgid "Mehr über %(name)s"
+msgstr "Mehr über %(name)s"
+
+msgid "Wer kann was?"
+msgstr "Wer kann was?"
+
+msgid "Wer ist wann da?"
+msgstr "Wer ist wann da?"
+
+msgid "So arbeiten wir in einer gewöhnlichen Woche. Freie Zeiten stehen bei jeder Person."
+msgstr "So arbeiten wir in einer gewöhnlichen Woche. Freie Zeiten stehen bei jeder Person."
+
+msgid "da"
+msgstr "da"
+
+msgid "nicht da"
+msgstr "nicht da"
+
+msgid "Wer was macht, was es kostet und wann Platz ist."
+msgstr "Wer was macht, was es kostet und wann Platz ist."
+
+msgid "Das ganze Team"
+msgstr "Das ganze Team"
+
+msgid "Im Salon"
+msgstr "Im Salon"
+
+#, python-format
+msgid "%(d)s, %(t)s Uhr buchen"
+msgstr "%(d)s, %(t)s Uhr buchen"
+
+msgid "Andere Zeiten"
+msgstr "Andere Zeiten"
+
+msgid "Tippen Sie eine Leistung an, dann passen sich die freien Zeiten an ihre Dauer an."
+msgstr "Tippen Sie eine Leistung an, dann passen sich die freien Zeiten an ihre Dauer an."
+
+msgid "Ausgebucht"
+msgstr "Ausgebucht"
+
+msgid "Zeit zu kurz"
+msgstr "Zeit zu kurz"
+
+#, python-format
+msgid "Freie Zeiten für „%(name)s“, %(m)s Minuten."
+msgstr "Freie Zeiten für „%(name)s“, %(m)s Minuten."
+
+#, python-format
+msgid "Bei %(name)s ist online gerade nichts frei."
+msgstr "Bei %(name)s ist online gerade nichts frei."
+
+msgid "Geht es auch früher?"
+msgstr "Geht es auch früher?"
+
+#, python-format
+msgid "„%(name)s“ bekommen Sie auch hier."
+msgstr "„%(name)s“ bekommen Sie auch hier."
+
+#, python-format
+msgid "Termin bei %(name)s, %(salon)s: Leistungen, Preise und freie Zeiten."
+msgstr "Termin bei %(name)s, %(salon)s: Leistungen, Preise und freie Zeiten."
+
+msgid "Freie Zeiten stehen auf der Seite der Person."
+msgstr "Freie Zeiten stehen auf der Seite der Person."
+
+msgid "Zu wem?"
+msgstr "Zu wem?"
+
+msgid "Oder nach Wunsch"
+msgstr "Oder nach Wunsch"
+
+msgid "Was machen wir?"
+msgstr "Was machen wir?"
+
+msgid "Lieber jemand anderes?"
+msgstr "Lieber jemand anderes?"
+
+msgid "Egal, wer zuerst frei ist"
+msgstr "Egal, wer zuerst frei ist"
+
+msgid "Ihr Termin bei"
+msgstr "Ihr Termin bei"
+
+#, python-format
+msgid "Zu %(name)s wechseln"
+msgstr "Zu %(name)s wechseln"
+
+msgid "Auszeit"
+msgstr "Auszeit"
+
+msgid "Weiß und Aqua mit weichen Formen, Geschenke in Pfirsich."
+msgstr "Weiß und Aqua mit weichen Formen, Geschenke in Pfirsich."
+
+msgid "Zeit → Behandlung → Team → Anfahrt"
+msgstr "Zeit → Behandlung → Team → Anfahrt"
+
+msgid "Der Gast sagt, wie viel Zeit er hat, und sieht, was hineinpasst."
+msgstr "Der Gast sagt, wie viel Zeit er hat, und sieht, was hineinpasst."
+
+msgid "Für mich"
+msgstr "Für mich"
+
+msgid "Zum Verschenken"
+msgstr "Zum Verschenken"
+
+msgid "Zeit nur für Sie"
+msgstr "Zeit nur für Sie"
+
+msgid "Wie viel Zeit haben Sie? Wir zeigen Ihnen, was hineinpasst."
+msgstr "Wie viel Zeit haben Sie? Wir zeigen Ihnen, was hineinpasst."
+
+msgid "Wie viel Zeit haben Sie?"
+msgstr "Wie viel Zeit haben Sie?"
+
+#, python-format
+msgid "Das passt in %(a)s bis %(b)s Minuten"
+msgstr "Das passt in %(a)s bis %(b)s Minuten"
+
+#, python-format
+msgid "Das passt in %(n)s Minuten"
+msgstr "Das passt in %(n)s Minuten"
+
+msgid "Das passt in eine Stunde"
+msgstr "Das passt in eine Stunde"
+
+msgid "Weniger Zeit?"
+msgstr "Weniger Zeit?"
+
+msgid "Lieber länger?"
+msgstr "Lieber länger?"
+
+msgid "Zeit kann man verschenken"
+msgstr "Zeit kann man verschenken"
+
+msgid "Sie wählen den Betrag und schreiben den Gruß. Der Gutschein kommt per E-Mail zu Ihnen."
+msgstr "Sie wählen den Betrag und schreiben den Gruß. Der Gutschein kommt per E-Mail zu Ihnen."
+
+msgid "Gutschein gestalten"
+msgstr "Gutschein gestalten"
+
+msgid "Zeit für dich"
+msgstr "Zeit für dich"
+
+msgid "Suchen Sie sich aus, was in Ihre Zeit passt."
+msgstr "Suchen Sie sich aus, was in Ihre Zeit passt."
+
+msgid "Nach Dauer"
+msgstr "Nach Dauer"
+
+msgid "Behandlungen"
+msgstr "Behandlungen"
+
+msgid "Verschenken"
+msgstr "Verschenken"
+
+#, python-format
+msgid "%(n)s Behandlung ansehen"
+msgid_plural "Alle %(n)s Behandlungen"
+msgstr[0] "%(n)s Behandlung ansehen"
+msgstr[1] "Alle %(n)s Behandlungen"
+
+#, python-format
+msgid "%(n)s weitere Behandlung"
+msgid_plural "%(n)s weitere Behandlungen"
+msgstr[0] "%(n)s weitere Behandlung"
+msgstr[1] "%(n)s weitere Behandlungen"
+
+msgctxt "salon"
+msgid "Was darf es sein?"
+msgstr "Was darf es sein?"
+
+msgid "Alle Behandlungen"
+msgstr "Alle Behandlungen"
+
+#, python-format
+msgid "Alle Zeiten am %(d)s"
+msgstr "Alle Zeiten am %(d)s"
+
+msgid "Als Gutschein über den Betrag, mit Ihrem Gruß. Er kommt per E-Mail zu Ihnen."
+msgstr "Als Gutschein über den Betrag, mit Ihrem Gruß. Er kommt per E-Mail zu Ihnen."
+
+msgid "Andere Zeit"
+msgstr "Andere Zeit"
+
+msgid "Die nächsten freien Zeiten:"
+msgstr "Die nächsten freien Zeiten:"
+
+msgid "Egal, bei wem"
+msgstr "Egal, bei wem"
+
+msgid "Freie Stunden"
+msgstr "Freie Stunden"
+
+msgid "Wem schenken Sie Zeit?"
+msgstr "Wem schenken Sie Zeit?"
+
+msgid "Flieder und Violett, Geschenke in Lindgrün, kräftige Überschriften."
+msgstr "Flieder und Violett, Geschenke in Lindgrün, kräftige Überschriften."
+
+msgid "Massagen"
+msgstr "Massagen"
+
+msgid "Die Person hat schriftlich zugestimmt"
+msgstr "Die Person hat schriftlich zugestimmt"
+
+msgid "Auf dem Bild ist kein Mensch zu erkennen"
+msgstr "Auf dem Bild ist kein Mensch zu erkennen"
+
+msgid "Leistung fehlt"
+msgstr "Leistung fehlt"
+
+msgid "Leistung ist nicht aktiv"
+msgstr "Leistung ist nicht aktiv"
+
+msgid "Variante fehlt"
+msgstr "Variante fehlt"
+
+msgid "Bild fehlt"
+msgstr "Bild fehlt"
+
+msgid "Höchstens 120 Zeichen."
+msgstr "Höchstens 120 Zeichen."
+
+msgid "Bitte die Leistung wählen, die auf dem Bild zu sehen ist."
+msgstr "Bitte die Leistung wählen, die auf dem Bild zu sehen ist."
+
+msgid "Diese Person gibt es nicht mehr."
+msgstr "Diese Person gibt es nicht mehr."
+
+msgid "Ohne diese Angabe zeigen wir das Bild nicht."
+msgstr "Ohne diese Angabe zeigen wir das Bild nicht."
+
+msgid "Bitte das Datum der Einwilligung angeben."
+msgstr "Bitte das Datum der Einwilligung angeben."
+
+msgid "Das Datum liegt in der Zukunft."
+msgstr "Das Datum liegt in der Zukunft."
+
+msgid "Bitte eine ganze Zahl von 0 bis 999."
+msgstr "Bitte eine ganze Zahl von 0 bis 999."
+
+msgid "Dieses Bild konnten wir nicht lesen. Bitte ein anderes wählen."
+msgstr "Dieses Bild konnten wir nicht lesen. Bitte ein anderes wählen."
+
+msgid "Arbeit gespeichert."
+msgstr "Arbeit gespeichert."
+
+msgid "Arbeit und Bild sind gelöscht."
+msgstr "Arbeit und Bild sind gelöscht."
+
+msgid "Die Arbeit ist gelöscht, die Bilddatei aber noch da: Sie wird an anderer Stelle benutzt oder ließ sich nicht löschen. Bitte sehen Sie unter „Medien“ nach."
+msgstr "Die Arbeit ist gelöscht, die Bilddatei aber noch da: Sie wird an anderer Stelle benutzt oder ließ sich nicht löschen. Bitte sehen Sie unter „Medien“ nach."
+
+msgid "Arbeiten"
+msgstr "Arbeiten"
+
+msgid "Neue Arbeit"
+msgstr "Neue Arbeit"
+
+msgid "Darf auf die Website"
+msgstr "Darf auf die Website"
+
+msgid "Noch keine Arbeiten."
+msgstr "Noch keine Arbeiten."
+
+msgid "Bitte prüfen Sie die markierten Felder."
+msgstr "Bitte prüfen Sie die markierten Felder."
+
+msgid "Das Bild müssen Sie noch einmal wählen."
+msgstr "Das Bild müssen Sie noch einmal wählen."
+
+msgid "Für ein anderes Bild legen Sie bitte eine neue Arbeit an: Die Einwilligung gilt für dieses Bild."
+msgstr "Für ein anderes Bild legen Sie bitte eine neue Arbeit an: Die Einwilligung gilt für dieses Bild."
+
+msgid "Darf das Bild auf Ihre Website?"
+msgstr "Darf das Bild auf Ihre Website?"
+
+msgid "Zugestimmt am"
+msgstr "Zugestimmt am"
+
+msgid "Auch von hinten ist ein Mensch oft zu erkennen. Bei Kindern stimmen die Eltern zu. Heben Sie die Einwilligung auf."
+msgstr "Auch von hinten ist ein Mensch oft zu erkennen. Bei Kindern stimmen die Eltern zu. Heben Sie die Einwilligung auf."
+
+msgid "z. B. Kupfer im Verlauf"
+msgstr "z. B. Kupfer im Verlauf"
+
+msgid "Was wurde gemacht?"
+msgstr "Was wurde gemacht?"
+
+msgid "Preis und Dauer kommen von hier."
+msgstr "Preis und Dauer kommen von hier."
+
+msgid "Gemacht von"
+msgstr "Gemacht von"
+
+msgid "Auf der Website zeigen"
+msgstr "Auf der Website zeigen"
+
+msgid "Auch wenn die Person ihre Einwilligung zurückzieht. Das Bild verschwindet sofort von der Website."
+msgstr "Auch wenn die Person ihre Einwilligung zurückzieht. Das Bild verschwindet sofort von der Website."
+
+msgid "Arbeit und Bild löschen"
+msgstr "Arbeit und Bild löschen"
+
+#, python-format
+msgid "Nicht sichtbar: %(why)s"
+msgstr "Nicht sichtbar: %(why)s"
+
+msgid "Ein Bild, dazu die Leistung und wer es gemacht hat. Auf der Website erscheinen die Arbeiten im Design „Arbeiten“."
+msgstr "Ein Bild, dazu die Leistung und wer es gemacht hat. Auf der Website erscheinen die Arbeiten im Design „Arbeiten“."
+
+msgid "Ausblenden nimmt die Arbeit von der Seite. Zieht jemand die Einwilligung zurück, löschen Sie die Arbeit: Nur so verschwindet auch die Bilddatei."
+msgstr "Ausblenden nimmt die Arbeit von der Seite. Zieht jemand die Einwilligung zurück, löschen Sie die Arbeit: Nur so verschwindet auch die Bilddatei."
+
+msgid "Höchstens 500 Zeichen."
+msgstr "Höchstens 500 Zeichen."
+
+msgid "Eine Übersetzung ist zu lang."
+msgstr "Eine Übersetzung ist zu lang."
+
+msgid "Variante ist nicht aktiv"
+msgstr "Variante ist nicht aktiv"
+
+msgid "Das Bild ließ sich gerade nicht speichern. Bitte noch einmal."
+msgstr "Das Bild ließ sich gerade nicht speichern. Bitte noch einmal."
+
+msgid "Nötig, wenn die Person schriftlich zugestimmt hat."
+msgstr "Nötig, wenn die Person schriftlich zugestimmt hat."
+
+msgid "Alle Arbeiten"
+msgstr "Alle Arbeiten"
+
+msgid "Alles davon können Sie auch einzeln buchen."
+msgstr "Alles davon können Sie auch einzeln buchen."
+
+msgid "Arbeiten nach Art"
+msgstr "Arbeiten nach Art"
+
+#, python-format
+msgid "Arbeiten von %(salon)s: auf jedem Bild stehen Leistung, Dauer und Preis."
+msgstr "Arbeiten von %(salon)s: auf jedem Bild stehen Leistung, Dauer und Preis."
+
+msgid "Arbeiten → Art → Salon → Anfahrt"
+msgstr "Arbeiten → Art → Salon → Anfahrt"
+
+msgid "Dafür gibt es kein Bild"
+msgstr "Dafür gibt es kein Bild"
+
+msgid "Der Gast zeigt auf ein Bild und sieht Leistung, Dauer und Preis."
+msgstr "Der Gast zeigt auf ein Bild und sieht Leistung, Dauer und Preis."
+
+msgid "Foto schicken"
+msgstr "Foto schicken"
+
+msgid "Große Bilder mit weichen Kanten, Beere auf Weiß und blassem Flieder."
+msgstr "Große Bilder mit weichen Kanten, Beere auf Weiß und blassem Flieder."
+
+msgid "Ich möchte"
+msgstr "Ich möchte"
+
+msgid "Ihr Bild ist nicht dabei?"
+msgstr "Ihr Bild ist nicht dabei?"
+
+msgid "Ihre Notiz nennt das Bild, so weiß das Team beim Termin, was Sie sich wünschen."
+msgstr "Ihre Notiz nennt das Bild, so weiß das Team beim Termin, was Sie sich wünschen."
+
+msgid "Mehr zur Leistung"
+msgstr "Mehr zur Leistung"
+
+msgid "Schicken Sie uns eins, dazu ein Foto, wie es heute aussieht. Wir antworten, ob es geht, wie lange es dauert und was es kostet."
+msgstr "Schicken Sie uns eins, dazu ein Foto, wie es heute aussieht. Wir antworten, ob es geht, wie lange es dauert und was es kostet."
+
+msgid "So möchte ich es auch"
+msgstr "So möchte ich es auch"
+
+msgid "So soll es werden"
+msgstr "So soll es werden"
+
+msgid "Tippen Sie auf ein Bild, dann sehen Sie Zeit und Preis."
+msgstr "Tippen Sie auf ein Bild, dann sehen Sie Zeit und Preis."
+
+#, python-format
+msgid "Wann haben Sie %(n)s Minuten?"
+msgstr "Wann haben Sie %(n)s Minuten?"
+
+msgid "Zeigen Sie auf ein Bild. Was dazugehört, wie lange es dauert und was es kostet, steht direkt daneben."
+msgstr "Zeigen Sie auf ein Bild. Was dazugehört, wie lange es dauert und was es kostet, steht direkt daneben."
+
+msgid "Zeigen Sie einfach drauf"
+msgstr "Zeigen Sie einfach drauf"
+
+msgid "Zur Arbeit"
+msgstr "Zur Arbeit"
+
+#, python-format
+msgid "bis %(t)s"
+msgstr "bis %(t)s"
+
+#, python-format
+msgid "von %(name)s gemacht"
+msgstr "von %(name)s gemacht"
+
+msgid "wie im Bild"
+msgstr "wie im Bild"
+
+msgid "Ähnliche Arbeiten"
+msgstr "Ähnliche Arbeiten"
+
+#, python-format
+msgid "Wie im Bild „%(name)s“."
+msgstr "Wie im Bild „%(name)s“."
+
+#, python-format
+msgid "%(n)s Arbeit ansehen"
+msgid_plural "Alle %(n)s Arbeiten"
+msgstr[0] "%(n)s Arbeit ansehen"
+msgstr[1] "Alle %(n)s Arbeiten"
+
+#, python-format
+msgid "%(n)s Arbeit"
+msgid_plural "%(n)s Arbeiten"
+msgstr[0] "%(n)s Arbeit"
+msgstr[1] "%(n)s Arbeiten"
+
+msgid "Was soll anders sein als im Bild? (optional)"
+msgstr "Was soll anders sein als im Bild? (optional)"
+
+msgid "Nichts Passendes dabei? Darunter stehen alle Tage."
+msgstr "Nichts Passendes dabei? Darunter stehen alle Tage."
+
+#, python-format
+msgid "Die Website zeigt die ersten %(n)s Arbeiten nach Ihrer Reihenfolge."
+msgstr "Die Website zeigt die ersten %(n)s Arbeiten nach Ihrer Reihenfolge."
+
+msgid "Brautfrisuren"
+msgstr "Brautfrisuren"
+
+msgid "Weiß und zarter Salbei, Knöpfe in Koralle."
+msgstr "Weiß und zarter Salbei, Knöpfe in Koralle."
+
+msgid "Weiß und helles Blau, Knöpfe in Kirsche."
+msgstr "Weiß und helles Blau, Knöpfe in Kirsche."
+
+msgid "Diese Buchung ist schon bei uns. Haben Sie im Formular noch etwas geändert, ist das nicht übernommen: Bitte schreiben Sie uns."
+msgstr "Diese Buchung ist schon bei uns. Haben Sie im Formular noch etwas geändert, ist das nicht übernommen: Bitte schreiben Sie uns."
 
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"

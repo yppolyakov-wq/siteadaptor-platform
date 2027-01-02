@@ -1,0 +1,1 @@
+{% load i18n %}{% if r.cents %}{% if r.from %}<small>{% trans "from" %}</small> {% endif %}{{ r.price|floatformat:"-2" }} €{% if r.service.pricing_mode == "per_person" %} <small>{% trans "pro Person" %}</small>{% endif %}{% if r.season %} <small{% if r.season_lang %} lang="{{ r.season_lang }}"{% endif %}>{{ r.season }}</small>{% endif %}{% endif %}
