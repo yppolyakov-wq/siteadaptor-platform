@@ -387,6 +387,7 @@ def unterkunft_unit(request, pk):
                     {
                         "rate": rp,
                         "total_eur": rp_total_cents / 100,
+                        "price_cents": rp_total_cents,  # § 312j: `any_priced` в подписи кнопки
                         "auto_discount_label": rp_label,
                         "prepay_percent": rp.prepayment_percent,  # G7
                         "prepay_eur": rp_prepay / 100,

@@ -117,7 +117,7 @@
 | `langs.py` | Короткие ярлыки локалей для пилюль переключателей языка. | 4 | 1 | tenants |
 | `legacy_redirects.py` | M21.1: переадресации со старых адресов (переезд с другой платформы). | 3 | 1 | imports |
 | `legal.py` | L5/E-2: резолвер правовых текстов витрины. | 3 | 2 | promotions, tenants |
-| `legal_buttons.py` | FB-33 M3-6 (макет M0-10): закреплённые правовые строки «Seitenaufbau» и подписи их кнопок. | 2 | 0 |  |
+| `legal_buttons.py` | FB-33 M3-6 (макет M0-10): закреплённые правовые строки «Seitenaufbau» и подписи их кнопок. | 3 | 1 | tenants |
 | `list_blocks.py` | LB-1: блок «Liste» — выборка источника и действующий вид. | 12 | 2 | promotions, tenants |
 | `list_filters.py` | FLT-4b: строка фильтров списка кабинета — поиск, «Filter · N», сортировка, пилюли, шторка. | 4 | 2 | finance, promotions |
 | `list_panel.py` | FB-27 R3b-2: настройки блока «Liste» в панели «Seitenaufbau» — | 4 | 0 |  |

@@ -2835,3 +2835,11 @@ def wordmark_width(name) -> int:
     narrow, wide = set("iIjlt.,'’ -|1"), set("MWmwШЩЖМЮшщжмю&@")
     total = sum(30 if c in narrow else 92 if c in wide else 68 if c.isupper() else 58 for c in name)
     return max(total - 5 * len(name), 1)
+
+
+@register.filter
+def any_priced(items) -> bool:
+    """FB-34.70.0: § 312j BGB — есть ли платное среди того, что гость может выбрать."""
+    from apps.core import legal_buttons
+
+    return legal_buttons.any_priced(items)

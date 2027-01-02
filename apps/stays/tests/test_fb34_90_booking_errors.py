@@ -601,3 +601,23 @@ def test_front_desk_gets_an_answer_too(session, monkeypatch, django_user_model, 
     views.stay_create(request)
     text = " ".join(_said(request))
     assert ("ausverkauft" if lost == "deal" else "Fahrrad") in text
+
+
+# --- § 312j BGB: подпись кнопки ---------------------------------------------------------
+
+
+@pytest.mark.parametrize("paid", ["", "extra", "rate"])
+def test_free_room_with_paid_choice_says_it_binds_to_pay(session, paid):
+    """Номер за 0 €: платная доплата или тариф тоже обязывают платить — кнопка говорит об этом."""
+    unit = _unit(price_cents=0)
+    Extra.objects.create(label="Handtuch", price_cents=0, scope="all")
+    if paid == "extra":
+        Extra.objects.create(label="Frühstück", price_cents=900, scope="all")
+    RatePlan.objects.create(name="Basis")
+    if paid == "rate":
+        RatePlan.objects.create(name="Mit Frühstück", surcharge_cents=900)
+    request = _request(
+        session, "get", f"/unterkunft/{unit.pk}/", {k: _data()[k] for k in ("von", "bis")}
+    )
+    body = public_views.unterkunft_unit(request, pk=unit.pk).content.decode()
+    assert ("Zahlungspflichtig buchen" in body) is bool(paid)
