@@ -44936,6 +44936,10 @@ msgstr "Weiß und helles Blau, Knöpfe in Kirsche."
 msgid "Diese Buchung ist schon bei uns. Haben Sie im Formular noch etwas geändert, ist das nicht übernommen: Bitte schreiben Sie uns."
 msgstr "Diese Buchung ist schon bei uns. Haben Sie im Formular noch etwas geändert, ist das nicht übernommen: Bitte schreiben Sie uns."
 
+#. ERP-9.0, закупка: двойной клик или вторая вкладка
+msgid "Diese Position wurde inzwischen schon gebucht oder geändert – nichts doppelt gebucht. Bitte prüfen Sie den aktuellen Stand."
+msgstr "Diese Position wurde inzwischen schon gebucht oder geändert – nichts doppelt gebucht. Bitte prüfen Sie den aktuellen Stand."
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

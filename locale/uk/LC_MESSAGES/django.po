@@ -45304,6 +45304,10 @@ msgstr "Білий і світло-блакитний, кнопки вишнев
 msgid "Diese Buchung ist schon bei uns. Haben Sie im Formular noch etwas geändert, ist das nicht übernommen: Bitte schreiben Sie uns."
 msgstr "Це бронювання у нас уже є. Якщо ви щось змінили у формі, це не збережено: напишіть нам."
 
+#. ERP-9.0, закупка: двойной клик или вторая вкладка
+msgid "Diese Position wurde inzwischen schon gebucht oder geändert – nichts doppelt gebucht. Bitte prüfen Sie den aktuellen Stand."
+msgstr "Цю позицію вже проведено або змінено – повторно нічого не проведено. Перевірте поточний стан."
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

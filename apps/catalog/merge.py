@@ -21,7 +21,7 @@ def merge_products(main: Product, others, actor: str = "") -> tuple[int, list[st
 
     Отказ (в списке ошибок, остальные сливаются): у товара уже есть варианты
     или модификаторы — их не расплющить в один вариант без потери данных."""
-    from apps.inventory.services import log_catalog_change
+    from apps.inventory.services import log_catalog_change, move_lots
 
     merged, refused = 0, []
     for other in others:
@@ -54,6 +54,7 @@ def merge_products(main: Product, others, actor: str = "") -> tuple[int, list[st
             )
             update_fields = ["is_active", "metadata", "updated_at"]
             if other.stock_quantity is not None:
+                move_lots(other, None, to_product=main, to_variant=variant)
                 log_catalog_change(product=other, old=other.stock_quantity, new=0, actor=actor)
                 other.stock_quantity = 0
                 update_fields.append("stock_quantity")

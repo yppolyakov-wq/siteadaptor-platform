@@ -71,6 +71,25 @@ def set_po_status(bestellung, status, *, actor="") -> Bestellung:
     return bestellung
 
 
+class LineChanged(Exception):
+    """ERP-9.0: строка уже не такая, какой её видел человек (двойной клик, вторая вкладка,
+    отменённый заказ, удалённая строка) — ничего не проведено."""
+
+
+def _lock_line(position) -> None:
+    """ERP-9.0: взять заказ и строку под блокировку и перечитать строку в тот же объект.
+
+    Иначе второй клик считал «открыто» по числам, прочитанным до первого, и приход
+    проводился дважды. Порядок везде один: заказ → строка → товар."""
+    Bestellung.objects.select_for_update(no_key=True).filter(pk=position.bestellung_id).first()
+    try:
+        position.refresh_from_db(
+            from_queryset=BestellPosition.objects.select_for_update(no_key=True)
+        )
+    except BestellPosition.DoesNotExist as exc:
+        raise LineChanged from exc
+
+
 def receive_po_line(
     position,
     *,
@@ -81,21 +100,29 @@ def receive_po_line(
     actor="",
     update_cost=False,
     location=None,
+    expected_received=None,
 ):
     """Принять `qty` штук по строке (частичная приёмка). Книжит Wareneingang складским
     путём (E1 `receive_lot` при включённых партиях, иначе `apply_manual_movement`),
     двигает счётчик один раз, помечает `qty_received += qty`. `qty=None` → принять всё
     оставшееся (`qty_open`). `tenant` — для тумблера партий (иначе connection.tenant).
     `update_cost=True` → обновить `cost_price` сущности из EK строки (форк владельца, по
-    умолчанию выкл). `location` — Standort прихода (E2). Возвращает принятое кол-во."""
-    open_qty = position.qty_open
-    take = open_qty if qty is None else max(0, min(int(qty), open_qty))
-    if take <= 0:
-        return 0
-    product = position.product
-    variant = position.variant
+    умолчанию выкл). `location` — Standort прихода (E2). Возвращает
+    принятое кол-во. `expected_received` — сколько было принято на экране у человека: разошлось
+    (двойной клик по «4 из 10») или заказ отменён → `LineChanged`."""
     tenant_lots = _tenant_lots_enabled(tenant)
     with transaction.atomic():
+        _lock_line(position)
+        open_qty = position.qty_open
+        take = open_qty if qty is None else max(0, min(int(qty), open_qty))
+        if position.bestellung.status == Bestellung.STATUS_CANCELLED or (
+            expected_received is not None and expected_received != position.qty_received
+        ):
+            raise LineChanged
+        if take <= 0:
+            return 0
+        product = position.product
+        variant = position.variant
         if tenant_lots:
             services.receive_lot(
                 product=product,
@@ -148,7 +175,7 @@ def receive_po_line(
     return take
 
 
-def return_po_line(position, *, qty, tenant=None, actor="", location=None):
+def return_po_line(position, *, qty, tenant=None, actor="", location=None, expected_returned=None):
     """ERP-5: вернуть поставщику `qty` штук из ПРИНЯТОГО по строке (Rücksendung).
 
     Зеркало приёмки: движение `return_supplier` (−N) складским путём
@@ -158,13 +185,17 @@ def return_po_line(position, *, qty, tenant=None, actor="", location=None):
     идемпотентная по ключу `<строка>:ret:<накопленный qty_returned>` (зеркало
     ключа приёмки). Записи приёмки НЕ удаляются: частичные приёмки уже
     разнесены по своим строкам, сторно складывается с ними в Ergebnis.
+    `expected_returned` — сколько было возвращено на экране; разошлось → `LineChanged`.
     Возвращает фактически возвращённое количество."""
-    take = max(0, min(int(qty), position.qty_returnable))
-    if take <= 0:
-        return 0
-    product = position.product
-    variant = position.variant
     with transaction.atomic():
+        _lock_line(position)
+        if expected_returned is not None and expected_returned != position.qty_returned:
+            raise LineChanged
+        take = max(0, min(int(qty), position.qty_returnable))
+        if take <= 0:
+            return 0
+        product = position.product
+        variant = position.variant
         mv = services.apply_manual_movement(
             product=product,
             variant=variant,
@@ -179,7 +210,7 @@ def return_po_line(position, *, qty, tenant=None, actor="", location=None):
         actual = abs(mv.delta) if mv is not None else 0
         if actual <= 0:
             return 0
-        if _tenant_lots_enabled(tenant) and services.has_lots(product, variant):
+        if services.has_lots(product, variant):  # как продажа: тумблер партий не важен
             services.consume_fefo(product, variant, qty=actual)
         position.qty_returned += actual
         position.save(update_fields=["qty_returned", "updated_at"])
