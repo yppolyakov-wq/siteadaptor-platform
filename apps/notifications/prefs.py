@@ -57,6 +57,7 @@ CUSTOMER_EVENTS = {
         ("moved", _("Termin geändert")),
     ],
     "job": [
+        ("received", _("Anfrage eingegangen")),  # FB-34.80.41
         ("quoted", _("Angebot gesendet")),
         ("done", _("Auftrag fertig")),
         ("ready", _("Abholbereit")),

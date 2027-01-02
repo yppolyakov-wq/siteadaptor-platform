@@ -1,0 +1,42 @@
+{% extends "storefront/_base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Anfrage eingegangen" %} — {{ request.tenant.name }}{% endblock %}
+{% block flash_messages %}{% endblock %}
+{% block content %}{% comment %}FB-34.80.2: «заявка принята» — что пришло, что дальше, ссылка на ход работы. Показываем
+только саму заявку: карточка клиента могла найтись по чужому e-mail.{% endcomment %}
+<div class="wk" data-werk-danke>
+  {% include "storefront/werk/_meldungen.html" %}
+  <div class="wk-two">
+    <div>
+      <span class="wk-check" aria-hidden="true"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></span>
+      <h1>{% trans "Angekommen, danke!" %}</h1>
+      <p class="wk-lead">{% trans "Wir sehen uns Ihre Anfrage an und melden uns." %}{% if mailed %} <span data-werk-mail>{% trans "Eine Bestätigung ist per E-Mail unterwegs." %}</span>{% endif %}</p>
+      <h2>{% trans "So geht es weiter" %}</h2>
+      <ol class="wk-next">
+        <li><h3>{% trans "Wir klären, was nötig ist" %}</h3><p>{% trans "Fehlt uns etwas, fragen wir kurz nach." %}</p></li>
+        <li><h3>{% trans "Sie bekommen ein Angebot" %}</h3><p>{% trans "Mit allen Posten und der Mehrwertsteuer." %}</p></li>
+        <li><h3>{% trans "Sie entscheiden" %}</h3><p>{% trans "Sie nehmen das Angebot online an oder sagen ab." %}</p></li>
+      </ol>
+      <p class="wk-links"><a class="wk-btn" href="{% url 'storefront-auftrag' job.public_token %}">{% trans "Stand ansehen" %}</a> <a class="wk-btn" data-soft href="{% url 'storefront-anfrage' %}">{% trans "Neue Anfrage" %}</a></p>
+    </div>
+    <div class="wk-side">
+      <section class="wk-box" aria-labelledby="wk-sent">
+        <p class="wk-mute">{% trans "Anfrage" %} {{ job.reference_code }}</p>
+        <h2 id="wk-sent" class="wk-h3">{{ job.title_localized }}</h2>
+        {% if job.description %}<p class="wk-text">{{ job.description_localized }}</p>{% endif %}
+        <dl class="wk-facts">
+          {% for label, value in answers %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+          {% if job.event_date %}<div><dt>{% trans "Wunschdatum" %}</dt><dd>{{ job.event_date|date:"d.m.Y" }}</dd></div>{% endif %}
+          {% if job.guest_count %}<div><dt>{% trans "Anzahl Personen" %}</dt><dd>{{ job.guest_count }}</dd></div>{% endif %}
+          {% if job.event_type %}<div><dt>{% trans "Art der Veranstaltung" %}</dt><dd>{{ job.event_type }}</dd></div>{% endif %}
+          {% if job.fulfillment %}<div><dt>{% trans "How would you like to get it?" %}</dt><dd>{{ job.get_fulfillment_display }}</dd></div>{% endif %}
+          {% if job.vehicle or job.vehicle_plate %}<div><dt>{% trans "Fahrzeug" %}</dt><dd>{{ job.vehicle }}{% if job.vehicle and job.vehicle_plate %}, {% endif %}{{ job.vehicle_plate }}</dd></div>{% endif %}
+          {% if job.site_address or job.site_plz %}<div><dt>{% trans "Adresse" %}</dt><dd>{{ job.site_address }}{% if job.site_address and job.site_plz %}, {% endif %}{{ job.site_plz }}</dd></div>{% endif %}
+        </dl>
+        {% include "storefront/werk/_fotos.html" %}
+      </section>
+      {% trans "Eilig? Rufen Sie an." as hurry %}{% include "storefront/werk/_kontakt.html" with text=hurry %}
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,5 @@
+{% load i18n %}{% comment %}FB-34.80: телефон и часы на каждой личной странице ремесла; телефона нет — блока нет.{% endcomment %}{% if request.tenant.public_phone %}<div class="wk-box wk-call" data-werk-call>
+  <p>{{ text }}</p>
+  <a class="wk-tel" href="tel:{{ request.tenant.public_phone }}">{{ request.tenant.public_phone }}</a>
+  {% if request.tenant.open_status %}<p class="wk-mute">{% trans "Today" %}: {{ request.tenant.todays_hours }}</p>{% endif %}
+</div>{% endif %}

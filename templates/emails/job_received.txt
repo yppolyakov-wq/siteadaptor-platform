@@ -1,0 +1,16 @@
+{% load i18n %}{% autoescape off %}{% trans "Guten Tag," %}
+
+{% trans "vielen Dank, Ihre Anfrage ist bei uns angekommen. Wir sehen sie uns an und melden uns." %}
+
+{% trans "Anfrage" %}: {{ job.reference_code }}
+{% if job.event_date %}{% trans "Wunschdatum" %}: {{ job.event_date|date:"d.m.Y" }}
+{% endif %}{% if job.guest_count %}{% trans "Anzahl Personen" %}: {{ job.guest_count }}
+{% endif %}{% for label, value in answers %}{{ label }}: {{ value }}
+{% endfor %}{% if status_url %}
+{% trans "Hier sehen Sie jederzeit, wie weit wir sind:" %}
+{{ status_url }}
+{% endif %}
+{% trans "Sie haben uns nichts geschickt? Dann ist diese E-Mail ein Versehen und Sie können sie löschen." %}
+
+{{ tenant.name }}{% if tenant.public_phone %}
+{{ tenant.public_phone }}{% endif %}{% endautoescape %}

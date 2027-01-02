@@ -813,7 +813,36 @@ LOOK_FAMILIES = [
         "highlight": "#ffe6cd",
         "theme": "",
     },
+    # FB-34.80.3, дизайн B ремесла (владелец, 2026-12-24): «Foto genügt» — белый и светло-сиреневый,
+    # кнопки тёмно-фиолетовые, пятна солнечно-жёлтые. Только под своим устройством.
+    {
+        "key": "werk_foto",
+        "label": _("Foto genügt"),
+        "description_de": _(
+            "Für Handwerk: Der Kunde schickt ein Foto und beantwortet ein paar Fragen. "
+            "Flieder, Violett, Sonnengelb."
+        ),
+        "font": "space",
+        "typography": {"weight_head": 700, "line_height": 1.55},
+        "site_defaults": {
+            "card_radius": 28,
+            "card_shadow": False,
+            "card_bg": "#ffffff",
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "layout": "werk_foto",
+        "accent": "#4a2fa3",
+        "highlight": "#ffd94f",
+        "theme": "",
+    },
 ]
+
+#: FB-34.80: устройства ремесла и мастерских — общие «заявка принята», смета и ход работы
+#: (`templates/storefront/werk/`). Новый дизайн ремесла — сборка с `layout` на эту приставку.
+WERK_PREFIX = "werk_"
 
 #: FB-34: дизайны с магазинной страницей товара и корзины (`templates/storefront/katalog/`):
 #: число кнопками, сумма на кнопке, правка корзины на месте. Новый дизайн магазина — строка здесь.
@@ -1791,6 +1820,7 @@ COMPOSITIONS = {
     "lieferung": _("Postleitzahl → Bereiche → Beliebt → Liefergebiet"),
     "hofladen": _("Frisch vom Feld → Selbst gemacht → Hofladen"),
     "berater": _("Erste Frage → Nach Geschmack → So gelingt es → Kontakt"),
+    "werk_foto": _("Foto → Fragen → Preise → Wer kommt"),
 }
 
 
@@ -2901,6 +2931,37 @@ def _delivery_theme(key: str) -> dict:
 
 
 BUNDLES += [_delivery_theme(key) for key in ("burger", "sushi", "falafel")]
+
+BUNDLES += [
+    {
+        "key": "werk_foto",
+        "label": _("Foto genügt"),
+        "description_de": _(
+            "Für Handwerk: Der Kunde schickt ein Foto und beantwortet ein paar Fragen. "
+            "Flieder, Violett, Sonnengelb."
+        ),
+        "recommended_for": ("handwerker", "werkstatt"),
+        "look": "werk_foto",
+        "layout": "werk_foto",
+        "composition": "werk_foto",
+        "config": {
+            "hero_style": "split",
+            "nav_style": "panel",
+            "hero_widget": "none",
+            "sections_on": ("hero", "services", "process", "team", "contact"),
+            "sections_off": (
+                "archetypes",
+                "usp_bar",
+                "categories",
+                "products",
+                "gallery",
+                "before_after",
+                "trust",
+            ),
+            "sections_order": ("hero", "services", "process", "team", "reviews", "contact"),
+        },
+    },
+]
 
 _BUNDLE_BY_KEY = {b["key"]: b for b in BUNDLES}
 

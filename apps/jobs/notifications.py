@@ -5,11 +5,15 @@
 `job:{id}:{event}:{role}`. Хелперы — из apps.promotions.notifications.
 """
 
+import logging
+
 from django.db import connection
 
 from apps.notifications.prefs import channel_enabled
 from apps.notifications.services import notify
 from apps.promotions.notifications import _owner_email, _render, _tenant
+
+logger = logging.getLogger(__name__)
 
 
 def _review_url(schema) -> str:
@@ -53,6 +57,54 @@ def _owner_answers(job) -> list:
     return form_answers.rows(getattr(job, "custom_answers", None))
 
 
+#: писем «заявка принята» на один адрес за час: форма открыта всем, адрес вписывает кто угодно
+RECEIVED_LIMIT = 3
+RECEIVED_WINDOW = 3600
+#: ответы, которые клиент выбирал, а не писал: чужого текста в письме быть не должно
+_CLOSED_ANSWERS = ("choice", "bool", "date", "number")
+
+
+def _closed_answers(job) -> list:
+    from apps.core import form_answers
+
+    stored = job.custom_answers if isinstance(job.custom_answers, dict) else {}
+    chosen = {
+        key: item
+        for key, item in stored.items()
+        if isinstance(item, dict)
+        and item.get("type") in _CLOSED_ANSWERS
+        and not item.get("stale")
+        and not item.get("inside")
+    }
+    return form_answers.rows(chosen, inside=False)
+
+
+def send_received(job) -> bool:
+    """FB-34.80.41: клиенту — «заявка принята» со ссылкой на ход работы. True — письмо создано.
+
+    Адрес вписал посетитель, значит письмо может уйти чужому человеку: своего текста посетителя
+    (имя, тема, описание, свободные ответы) в нём нет, число писем на адрес ограничено."""
+    from django.utils.crypto import salted_hmac
+
+    from apps.core import ratelimit
+    from apps.notifications.models import Notification
+
+    from .state_machine import _status_url
+
+    address = (job.customer.email or "").strip().casefold()
+    if not address:
+        return False
+    who = salted_hmac("fb34.s80.received", address).hexdigest()[:40]
+    scope = f"anfrage_mail:{connection.schema_name}"
+    if ratelimit.hit(scope, who, limit=RECEIVED_LIMIT, window=RECEIVED_WINDOW):
+        logger.info("anfrage: letter limit reached (schema %s)", connection.schema_name)
+        return False
+    enqueue_job_email(
+        job, "received", status_url=_status_url(job), extra_ctx={"answers": _closed_answers(job)}
+    )
+    return Notification.objects.filter(dedupe_key=f"job:{job.id}:received:customer").exists()
+
+
 def enqueue_job_email(
     job,
     event,
@@ -74,6 +126,7 @@ def enqueue_job_email(
     ctx = {
         "job": job,
         "customer": customer,
+        "tenant": tenant,
         "angebot_url": angebot_url,
         "status_url": status_url,
         "review_url": _review_url(schema) if event in ("done", "ready") else "",
@@ -89,6 +142,7 @@ def enqueue_job_email(
         ctx["withdrawal_text"] = text_for(tenant)
 
     if event in (
+        "received",
         "quoted",
         "done",
         "ready",

@@ -1,0 +1,1 @@
+{% load i18n %}{% blocktrans with code=job.reference_code %}Ihre Anfrage {{ code }} ist eingegangen{% endblocktrans %}

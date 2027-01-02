@@ -1,0 +1,4 @@
+{% load i18n %}{% comment %}FB-34.80.2: термин — только действующий и впереди (`progress.appointment`).{% endcomment %}{% if appointment %}{% trans "l, j. F" context "date format" as day %}<div class="wk-date" data-werk-termin>
+  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></svg>
+  <p><b>{{ appointment.start|date:day }}</b><br>{{ appointment.start|date:"H:i" }}–{{ appointment.end|date:"H:i" }}</p>
+</div>{% endif %}

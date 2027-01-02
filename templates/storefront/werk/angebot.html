@@ -1,0 +1,33 @@
+{% extends "storefront/_base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Your quote" %} {{ job.reference_code }} — {{ request.tenant.name }}{% endblock %}
+{% block flash_messages %}{% endblock %}
+{% block content %}{% comment %}FB-34.80.2: смета в виде ремесла. Действия и правовые тексты — общий кусок с прежним видом.{% endcomment %}
+<div class="wk" data-werk-angebot>
+  {% include "storefront/werk/_meldungen.html" %}
+  <div class="wk-two">
+    <div>
+      <p class="wk-mute">{% trans "Quote" %} {{ job.reference_code }}{% if job.quoted_at %}, {{ job.quoted_at|date:"d.m.Y" }}{% endif %}</p>
+      <h1>{{ job.title_localized }}</h1>
+      {% include "storefront/werk/_fotos.html" %}
+      {% if lines %}
+      <ul role="list" class="wk-lines">{% for ln in lines %}<li><div><h2 class="wk-h3">{{ ln.text_localized }}</h2>{% if ln.qty != 1 or ln.sku %}<p class="wk-mute">{% if ln.qty != 1 %}{{ ln.qty|floatformat }} × {{ ln.unit_price|floatformat:"2g" }} €{% endif %}{% if ln.sku %}{% if ln.qty != 1 %}, {% endif %}{% trans "Art.-Nr." %} {{ ln.sku }}{% endif %}</p>{% endif %}</div><b>{{ ln.line_total|floatformat:"2g" }} €</b></li>{% endfor %}</ul>
+      <div class="wk-box">{% include "storefront/werk/_summen.html" %}</div>
+      {% else %}<p class="wk-lead">{% trans "The quote is being prepared." %}</p>{% endif %}
+      {% if job.status == 'quoted' and lines and not expired %}<p class="wk-bar"{% if storefront_bottom_nav %} data-over-nav{% endif %}><a class="wk-btn" href="#wk-annehmen">{% trans "Zum Annehmen" %}, {{ job.payable_gross|floatformat:"2g" }} €</a></p>{% endif %}
+    </div>
+    <div class="wk-side">
+      {% if lines %}<section class="wk-box wk-act" id="wk-annehmen" data-sun aria-label="{% trans "Ihre Entscheidung" %}" tabindex="-1">
+        <p>{% trans "Alles zusammen" %}</p>
+        <p class="wk-price">{{ job.payable_gross|floatformat:"2g" }} €</p>
+        {% if job.vat_amount %}<p>{% trans "inkl. MwSt." %}</p>{% endif %}
+        {% include "storefront/werk/_termin.html" %}
+        {% include "storefront/_angebot_aktionen.html" %}
+        {% if job.status == 'quoted' and job.valid_until and not expired %}<p class="wk-until">{% blocktrans with d=job.valid_until|date:"d.m.Y" %}Valid until {{ d }}{% endblocktrans %}</p>{% endif %}
+      </section>{% else %}{% include "storefront/werk/_termin.html" %}{% endif %}
+      {% if storefront_inbox_enabled %}<section class="wk-box"><h2 class="wk-h3">{% trans "Noch etwas unklar?" %}</h2><p>{% trans "Schreiben Sie uns, bevor Sie entscheiden." %}</p><a class="wk-btn" data-soft href="{% url 'storefront-message' %}?kind=job&amp;id={{ job.reference_code|urlencode }}&amp;label={{ job.reference_code|urlencode }}">{% trans "Frage stellen" %}</a></section>{% endif %}
+      {% trans "Lieber kurz sprechen?" as talk %}{% include "storefront/werk/_kontakt.html" with text=talk %}
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,1 @@
+{% for m in messages %}<p role="{% if m.tags == 'error' %}alert{% else %}status{% endif %}" class="wk-msg" data-kind="{{ m.tags }}">{{ m }}</p>{% endfor %}

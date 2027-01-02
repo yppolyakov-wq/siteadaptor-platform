@@ -33,8 +33,8 @@ from apps.catalog.images import MAX_REQUEST_BYTES, MAX_UPLOAD_BYTES, photo_note
 from apps.core import ratelimit
 
 from . import payments, progress, services, withdrawal
-from .models import Job
-from .notifications import enqueue_job_email
+from .models import Job, JobPhoto
+from .notifications import enqueue_job_email, send_received
 from .state_machine import JobSM
 from .totals import quote_totals
 
@@ -42,6 +42,76 @@ logger = logging.getLogger(__name__)
 
 RL_LIMIT = 5
 RL_WINDOW = 600
+
+#: FB-34.80.2: «заявка принята» — на том же адресе /anfrage/ по подписанной короткой куке: в
+#: адресе личного нет, нового анонимного адреса нет. Чистый /anfrage/ — всегда форма.
+DANKE_COOKIE = "sa_anfrage"
+DANKE_COOKIE_AGE = 900  # сек
+DANKE_SALT = "fb34.s80.danke"
+
+
+def _werk_page(request) -> bool:
+    """Сайт на дизайне ремесла (устройство `werk_*`, в том числе в предпросмотре): три
+    страницы заявки — в его виде."""
+    from apps.tenants import sitetemplates
+
+    config = getattr(request.tenant, "site_config", None) or {}
+    layout = sitetemplates.layout_of(sitetemplates.layout_config(request, config))
+    return layout.startswith(sitetemplates.WERK_PREFIX)
+
+
+def _no_store(response):
+    """Личная страница: ни браузер, ни прокси её не хранят."""
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+def _to_danke(request, job, *, mailed: bool):
+    payload = {"schema": request.tenant.schema_name, "job": str(job.public_token), "mail": mailed}
+    response = redirect(f"{reverse('storefront-anfrage')}?danke=1")
+    response.set_cookie(
+        DANKE_COOKIE,
+        signing.dumps(payload, salt=DANKE_SALT),
+        max_age=DANKE_COOKIE_AGE,
+        path=reverse("storefront-anfrage"),
+        secure=settings.SESSION_COOKIE_SECURE,
+        httponly=True,
+        samesite="Lax",
+    )
+    return response
+
+
+def _danke_page(request):
+    """Страница «заявка принята» или None (нет своей свежей куки — покажем форму). Данные — из
+    самой заявки: карточка клиента могла найтись по чужому e-mail."""
+    raw = request.COOKIES.get(DANKE_COOKIE, "")
+    if not raw or "danke" not in request.GET or not _werk_page(request):
+        return None
+    try:
+        payload = signing.loads(raw, salt=DANKE_SALT, max_age=DANKE_COOKIE_AGE)
+    except signing.BadSignature as exc:
+        logger.debug("anfrage: thanks cookie dropped (%s)", type(exc).__name__)
+        return None
+    if payload.get("schema") != request.tenant.schema_name:
+        return None
+    job = Job.objects.filter(public_token=payload.get("job")).first()
+    if job is None:
+        return None
+    from apps.core import form_answers
+
+    return _no_store(
+        render(
+            request,
+            "storefront/werk/danke.html",
+            {
+                "archetype_cover": None,  # баннер раздела — только над формой
+                "job": job,
+                "answers": form_answers.rows(job.custom_answers, inside=False),
+                "photos": job.photos.filter(kind=JobPhoto.KIND_CUSTOMER),
+                "mailed": bool(payload.get("mail")),
+            },
+        )
+    )
 
 
 def _require_jobs_active(request):
@@ -291,7 +361,7 @@ def _anfrage_page(request, site, *, back=None, status=200):
         status=status,
     )
     if back:
-        response["Cache-Control"] = "private, no-store"  # личное в теле ответа
+        _no_store(response)
     return response
 
 
@@ -397,6 +467,12 @@ def anfrage(request):
             enqueue_job_email(job, "new")  # владельцу — новый лид
         except Exception:  # noqa: BLE001 — заявка уже записана: 500 дал бы повтор и дубль
             logger.exception("anfrage: owner notify failed for job %s", job.pk)
+        try:
+            mailed = send_received(job)  # FB-34.80.41: клиенту — со ссылкой на ход работы
+        except Exception:  # noqa: BLE001 — то же: заявка важнее письма
+            logger.exception("anfrage: customer notify failed for job %s", job.pk)
+            mailed = False
+        werk = _werk_page(request)
         # A7: мягкий чек зоны — заявку принимаем всегда, но если PLZ вне списка зоны,
         # сообщаем клиенту (управление ожиданиями), не блокируя.
         if site_plz and not request.tenant.serves_plz(site_plz):
@@ -407,9 +483,10 @@ def anfrage(request):
                     "we'll still review your request and get back to you."
                 ),
             )
-        messages.success(
-            request, _("Thank you! Your request has arrived — we'll get back to you soon.")
-        )
+        if not werk:
+            messages.success(
+                request, _("Thank you! Your request has arrived — we'll get back to you soon.")
+            )
         if lost:  # FB-34.80.1: непринятое фото не пропадает молча
             messages.info(
                 request,
@@ -417,8 +494,8 @@ def anfrage(request):
                 + " "
                 + _("Die fehlenden Fotos können Sie uns nachreichen, wenn wir uns melden."),
             )
-        return redirect("storefront-anfrage")
-    return _anfrage_page(request, site)
+        return _to_danke(request, job, mailed=mailed) if werk else redirect("storefront-anfrage")
+    return _danke_page(request) or _anfrage_page(request, site)
 
 
 # --- A7 / FB-33 21c1: Rückruf-Anfrage (обратный звонок) ------------------------------
@@ -794,7 +871,7 @@ def auftrag_status(request, token):
     Abgerechnet) с подсветкой текущей; declined/cancelled — терминальная пометка.
     Ссылка приходит клиенту в письме «Auftrag fertig». Гейт модулем jobs."""
     _require_jobs_active(request)
-    job = get_object_or_404(Job.objects.select_related("customer"), public_token=token)
+    job = get_object_or_404(Job.objects.select_related("customer", "booking"), public_token=token)
     terminal = progress.ended(job, request.tenant)  # и свой статус отмены (FB-34.80.1)
     if request.method == "POST" and request.POST.get("action") == "confirm_protocol":
         # KA-12 A-5: клиент подтверждает Abnahme — один раз, статус не меняется (О-3).
@@ -811,10 +888,15 @@ def auftrag_status(request, token):
         else:
             messages.info(request, _("Die Abnahme wurde bereits bestätigt."))
         return redirect("storefront-auftrag", token=job.public_token)
-    return render(
+    werk = _werk_page(request)
+    context = {} if not werk else _werk_deal(request, job)
+    if werk and not terminal:
+        context["timeline"] = progress.timeline(job, request.tenant)
+    page = render(
         request,
-        "storefront/auftrag_status.html",
+        "storefront/werk/stand.html" if werk else "storefront/auftrag_status.html",
         {
+            **context,
             "job": job,
             "steps": [] if terminal else progress.steps(job, request.tenant),
             "terminal": terminal,
@@ -827,11 +909,23 @@ def auftrag_status(request, token):
             "after_photos": [] if terminal else list(job.photos.filter(kind="after")),
         },
     )
+    return _no_store(page)
+
+
+def _werk_deal(request, job) -> dict:
+    """Общее у сметы и хода работы в виде ремесла: строки (не черновик), суммы, термин."""
+    lines = [] if progress.unsent(job, request.tenant) else list(job.lines.all())
+    return {
+        "lines": lines,
+        "vat_rows": quote_totals(lines, job.vat_rate)["rows"],
+        "appointment": progress.appointment(job),
+        "photos": job.photos.filter(kind=JobPhoto.KIND_CUSTOMER),
+    }
 
 
 def angebot(request, token):
     _require_jobs_active(request)
-    job = get_object_or_404(Job.objects.select_related("customer"), public_token=token)
+    job = get_object_or_404(Job.objects.select_related("customer", "booking"), public_token=token)
     expired = bool(job.valid_until and job.valid_until < timezone.localdate())
     if request.method == "POST" and request.POST.get("action") == "withdraw":
         return _withdraw(request, job, token)
@@ -937,11 +1031,14 @@ def angebot(request, token):
                 else _("Thank you for letting us know."),
             )
         return redirect("storefront-angebot", token=token)
-    lines = list(job.lines.all())
-    return render(
+    # FB-34.80.41: ссылка на заявку у клиента есть уже до сметы — черновик цен не показываем
+    lines = [] if progress.unsent(job, request.tenant) else list(job.lines.all())
+    werk = _werk_page(request)
+    page = render(
         request,
-        "storefront/angebot.html",
+        "storefront/werk/angebot.html" if werk else "storefront/angebot.html",
         {
+            **(_werk_deal(request, job) if werk else {}),
             "job": job,
             "lines": lines,
             "status_label": progress.label(job, request.tenant),
@@ -967,6 +1064,7 @@ def angebot(request, token):
             ),
         },
     )
+    return _no_store(page)
 
 
 def _withdraw(request, job, token):

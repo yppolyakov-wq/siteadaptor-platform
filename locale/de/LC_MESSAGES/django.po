@@ -43219,6 +43219,111 @@ msgstr "Das Foto ist zu groß (höchstens %(mb)s MB)."
 msgid "Die Änderungen wurden nicht gespeichert."
 msgstr "Die Änderungen wurden nicht gespeichert."
 
+#. FB-34.80.2, .41: общие страницы ремесла и письмо «заявка принята»
+msgid "Anfrage eingegangen"
+msgstr "Anfrage eingegangen"
+
+#, python-format
+msgid "Ihre Anfrage %(code)s ist eingegangen"
+msgstr "Ihre Anfrage %(code)s ist eingegangen"
+
+msgid "vielen Dank, Ihre Anfrage ist bei uns angekommen. Wir sehen sie uns an und melden uns."
+msgstr "vielen Dank, Ihre Anfrage ist bei uns angekommen. Wir sehen sie uns an und melden uns."
+
+msgid "Hier sehen Sie jederzeit, wie weit wir sind:"
+msgstr "Hier sehen Sie jederzeit, wie weit wir sind:"
+
+msgid "Sie haben uns nichts geschickt? Dann ist diese E-Mail ein Versehen und Sie können sie löschen."
+msgstr "Sie haben uns nichts geschickt? Dann ist diese E-Mail ein Versehen und Sie können sie löschen."
+
+msgid "Angekommen, danke!"
+msgstr "Angekommen, danke!"
+
+msgid "Wir sehen uns Ihre Anfrage an und melden uns."
+msgstr "Wir sehen uns Ihre Anfrage an und melden uns."
+
+msgid "Eine Bestätigung ist per E-Mail unterwegs."
+msgstr "Eine Bestätigung ist per E-Mail unterwegs."
+
+msgid "So geht es weiter"
+msgstr "So geht es weiter"
+
+msgid "Wir klären, was nötig ist"
+msgstr "Wir klären, was nötig ist"
+
+msgid "Fehlt uns etwas, fragen wir kurz nach."
+msgstr "Fehlt uns etwas, fragen wir kurz nach."
+
+msgid "Sie bekommen ein Angebot"
+msgstr "Sie bekommen ein Angebot"
+
+msgid "Mit allen Posten und der Mehrwertsteuer."
+msgstr "Mit allen Posten und der Mehrwertsteuer."
+
+msgid "Sie entscheiden"
+msgstr "Sie entscheiden"
+
+msgid "Sie nehmen das Angebot online an oder sagen ab."
+msgstr "Sie nehmen das Angebot online an oder sagen ab."
+
+msgid "Stand ansehen"
+msgstr "Stand ansehen"
+
+msgid "Eilig? Rufen Sie an."
+msgstr "Eilig? Rufen Sie an."
+
+msgid "Lieber kurz sprechen?"
+msgstr "Lieber kurz sprechen?"
+
+msgid "Fragen? Rufen Sie an."
+msgstr "Fragen? Rufen Sie an."
+
+msgid "Noch etwas unklar?"
+msgstr "Noch etwas unklar?"
+
+msgid "Schreiben Sie uns, bevor Sie entscheiden."
+msgstr "Schreiben Sie uns, bevor Sie entscheiden."
+
+msgid "Ihre Entscheidung"
+msgstr "Ihre Entscheidung"
+
+msgid "Alles zusammen"
+msgstr "Alles zusammen"
+
+msgid "Zum Annehmen"
+msgstr "Zum Annehmen"
+
+msgid "Ihre Fotos"
+msgstr "Ihre Fotos"
+
+#, python-format
+msgid "Ihr Foto %(n)s"
+msgstr "Ihr Foto %(n)s"
+
+msgid "Summe ohne Mehrwertsteuer"
+msgstr "Summe ohne Mehrwertsteuer"
+
+msgid "Mehrwertsteuer"
+msgstr "Mehrwertsteuer"
+
+msgctxt "work step"
+msgid "erledigt"
+msgstr "erledigt"
+
+msgid "Foto genügt"
+msgstr "Foto genügt"
+
+msgid "Für Handwerk: Der Kunde schickt ein Foto und beantwortet ein paar Fragen. Flieder, Violett, Sonnengelb."
+msgstr "Für Handwerk: Der Kunde schickt ein Foto und beantwortet ein paar Fragen. Flieder, Violett, Sonnengelb."
+
+msgid "Foto → Fragen → Preise → Wer kommt"
+msgstr "Foto → Fragen → Preise → Wer kommt"
+
+#. FB-34.80.2: день термина
+msgctxt "date format"
+msgid "l, j. F"
+msgstr "l, j. F"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

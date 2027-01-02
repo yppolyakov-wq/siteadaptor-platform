@@ -1,0 +1,29 @@
+{% extends "storefront/_base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Order status" %} {{ job.reference_code }} — {{ request.tenant.name }}{% endblock %}
+{% block flash_messages %}{% endblock %}
+{% block content %}{% comment %}FB-34.80.2: ход работы в виде ремесла. Отмечено только то, что было (`progress.timeline`).{% endcomment %}
+<div class="wk" data-werk-stand>
+  {% include "storefront/werk/_meldungen.html" %}
+  <p class="wk-mute">{% trans "Auftrags-Nr." %} {{ job.reference_code }}</p>
+  <h1>{{ job.title_localized }}</h1>
+  {% if terminal %}<p class="wk-box wk-lead">{% if status_label.lang %}<span lang="{{ status_label.lang }}">{{ status_label.text }}</span>{% else %}{{ status_label.text }}{% endif %}</p>
+  {% else %}<ol role="list" class="wk-steps" aria-label="{% trans "Order status" %}">{% for s in timeline %}<li data-werk-step="{% if s.current %}now{% elif s.done %}done{% endif %}"{% if s.current %} aria-current="step"{% endif %}>
+    <span class="wk-dot" aria-hidden="true">{% if s.done %}<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>{% else %}<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z"/></svg>{% endif %}</span>
+    <span><b{% if s.lang %} lang="{{ s.lang }}"{% endif %}>{{ s.label }}</b>{% if s.done %}<span class="sr-only"> ({% trans "erledigt" context "work step" %})</span>{% endif %}{% if s.at %}<small>{{ s.at|date:"d.m.Y, H:i" }}</small>{% endif %}</span></li>{% endfor %}</ol>{% endif %}
+  <div class="wk-two">
+    <div>
+      {% include "storefront/_auftrag_abnahme.html" %}
+      {% include "storefront/werk/_fotos.html" %}
+    </div>
+    <div class="wk-side">
+      {% if not terminal %}{% include "storefront/werk/_termin.html" %}{% endif %}
+      {% if lines %}<section class="wk-box"><h2 class="wk-h3">{% trans "Quote" %}</h2>
+        <ul role="list" class="wk-short">{% for ln in lines %}<li><span>{{ ln.text_localized }}</span><b>{{ ln.line_total|floatformat:"2g" }} €</b></li>{% endfor %}</ul>
+        {% include "storefront/werk/_summen.html" %}
+        <a class="wk-btn" data-soft href="{% url 'storefront-angebot' job.public_token %}">{% trans "Angebot ansehen" %}</a></section>{% endif %}
+      {% trans "Fragen? Rufen Sie an." as ask %}{% include "storefront/werk/_kontakt.html" with text=ask %}
+    </div>
+  </div>
+</div>
+{% endblock %}

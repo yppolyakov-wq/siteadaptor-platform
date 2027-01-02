@@ -43561,6 +43561,111 @@ msgstr "Фото завелике (не більше %(mb)s МБ)."
 msgid "Die Änderungen wurden nicht gespeichert."
 msgstr "Зміни не збережено."
 
+#. FB-34.80.2, .41: общие страницы ремесла и письмо «заявка принята»
+msgid "Anfrage eingegangen"
+msgstr "Заявку отримано"
+
+#, python-format
+msgid "Ihre Anfrage %(code)s ist eingegangen"
+msgstr "Вашу заявку %(code)s отримано"
+
+msgid "vielen Dank, Ihre Anfrage ist bei uns angekommen. Wir sehen sie uns an und melden uns."
+msgstr "дякуємо, ваша заявка надійшла. Ми переглянемо її та зв’яжемося з вами."
+
+msgid "Hier sehen Sie jederzeit, wie weit wir sind:"
+msgstr "Тут завжди видно, на якому етапі робота:"
+
+msgid "Sie haben uns nichts geschickt? Dann ist diese E-Mail ein Versehen und Sie können sie löschen."
+msgstr "Ви нам нічого не надсилали? Тоді цей лист надійшов помилково, його можна видалити."
+
+msgid "Angekommen, danke!"
+msgstr "Отримали, дякуємо!"
+
+msgid "Wir sehen uns Ihre Anfrage an und melden uns."
+msgstr "Ми переглянемо вашу заявку та зв’яжемося з вами."
+
+msgid "Eine Bestätigung ist per E-Mail unterwegs."
+msgstr "Підтвердження надіслано на пошту."
+
+msgid "So geht es weiter"
+msgstr "Що буде далі"
+
+msgid "Wir klären, was nötig ist"
+msgstr "Ми з’ясуємо, що потрібно"
+
+msgid "Fehlt uns etwas, fragen wir kurz nach."
+msgstr "Якщо чогось бракує, коротко запитаємо."
+
+msgid "Sie bekommen ein Angebot"
+msgstr "Ви отримаєте кошторис"
+
+msgid "Mit allen Posten und der Mehrwertsteuer."
+msgstr "З усіма позиціями та ПДВ."
+
+msgid "Sie entscheiden"
+msgstr "Ви вирішуєте"
+
+msgid "Sie nehmen das Angebot online an oder sagen ab."
+msgstr "Ви приймаєте кошторис онлайн або відмовляєтеся."
+
+msgid "Stand ansehen"
+msgstr "Переглянути хід роботи"
+
+msgid "Eilig? Rufen Sie an."
+msgstr "Терміново? Зателефонуйте."
+
+msgid "Lieber kurz sprechen?"
+msgstr "Зручніше коротко поговорити?"
+
+msgid "Fragen? Rufen Sie an."
+msgstr "Маєте запитання? Зателефонуйте."
+
+msgid "Noch etwas unklar?"
+msgstr "Щось іще незрозуміло?"
+
+msgid "Schreiben Sie uns, bevor Sie entscheiden."
+msgstr "Напишіть нам, перш ніж вирішити."
+
+msgid "Ihre Entscheidung"
+msgstr "Ваше рішення"
+
+msgid "Alles zusammen"
+msgstr "Усе разом"
+
+msgid "Zum Annehmen"
+msgstr "До прийняття"
+
+msgid "Ihre Fotos"
+msgstr "Ваші фото"
+
+#, python-format
+msgid "Ihr Foto %(n)s"
+msgstr "Ваше фото %(n)s"
+
+msgid "Summe ohne Mehrwertsteuer"
+msgstr "Сума без ПДВ"
+
+msgid "Mehrwertsteuer"
+msgstr "ПДВ"
+
+msgctxt "work step"
+msgid "erledigt"
+msgstr "зроблено"
+
+msgid "Foto genügt"
+msgstr "Достатньо фото"
+
+msgid "Für Handwerk: Der Kunde schickt ein Foto und beantwortet ein paar Fragen. Flieder, Violett, Sonnengelb."
+msgstr "Для ремесла: клієнт надсилає фото й відповідає на кілька запитань. Бузковий, фіолетовий, сонячно-жовтий."
+
+msgid "Foto → Fragen → Preise → Wer kommt"
+msgstr "Фото → запитання → ціни → хто приїде"
+
+#. FB-34.80.2: день термина
+msgctxt "date format"
+msgid "l, j. F"
+msgstr "l, j E"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

@@ -43132,6 +43132,111 @@ msgstr "The photo is too large (max. %(mb)s MB)."
 msgid "Die Änderungen wurden nicht gespeichert."
 msgstr "The changes were not saved."
 
+#. FB-34.80.2, .41: общие страницы ремесла и письмо «заявка принята»
+msgid "Anfrage eingegangen"
+msgstr "Enquiry received"
+
+#, python-format
+msgid "Ihre Anfrage %(code)s ist eingegangen"
+msgstr "We have received your enquiry %(code)s"
+
+msgid "vielen Dank, Ihre Anfrage ist bei uns angekommen. Wir sehen sie uns an und melden uns."
+msgstr "thank you, your enquiry has reached us. We will look at it and get back to you."
+
+msgid "Hier sehen Sie jederzeit, wie weit wir sind:"
+msgstr "See how far we are at any time:"
+
+msgid "Sie haben uns nichts geschickt? Dann ist diese E-Mail ein Versehen und Sie können sie löschen."
+msgstr "You did not send us anything? Then this email is a mistake and you can delete it."
+
+msgid "Angekommen, danke!"
+msgstr "Received, thank you!"
+
+msgid "Wir sehen uns Ihre Anfrage an und melden uns."
+msgstr "We will look at your enquiry and get back to you."
+
+msgid "Eine Bestätigung ist per E-Mail unterwegs."
+msgstr "A confirmation is on its way by email."
+
+msgid "So geht es weiter"
+msgstr "What happens next"
+
+msgid "Wir klären, was nötig ist"
+msgstr "We work out what is needed"
+
+msgid "Fehlt uns etwas, fragen wir kurz nach."
+msgstr "If something is missing, we will ask you."
+
+msgid "Sie bekommen ein Angebot"
+msgstr "You get a quote"
+
+msgid "Mit allen Posten und der Mehrwertsteuer."
+msgstr "With every item and the VAT."
+
+msgid "Sie entscheiden"
+msgstr "You decide"
+
+msgid "Sie nehmen das Angebot online an oder sagen ab."
+msgstr "You accept the quote online or decline it."
+
+msgid "Stand ansehen"
+msgstr "See the progress"
+
+msgid "Eilig? Rufen Sie an."
+msgstr "Urgent? Call us."
+
+msgid "Lieber kurz sprechen?"
+msgstr "Rather have a quick word?"
+
+msgid "Fragen? Rufen Sie an."
+msgstr "Questions? Call us."
+
+msgid "Noch etwas unklar?"
+msgstr "Anything unclear?"
+
+msgid "Schreiben Sie uns, bevor Sie entscheiden."
+msgstr "Write to us before you decide."
+
+msgid "Ihre Entscheidung"
+msgstr "Your decision"
+
+msgid "Alles zusammen"
+msgstr "Everything together"
+
+msgid "Zum Annehmen"
+msgstr "Go to accept"
+
+msgid "Ihre Fotos"
+msgstr "Your photos"
+
+#, python-format
+msgid "Ihr Foto %(n)s"
+msgstr "Your photo %(n)s"
+
+msgid "Summe ohne Mehrwertsteuer"
+msgstr "Total before VAT"
+
+msgid "Mehrwertsteuer"
+msgstr "VAT"
+
+msgctxt "work step"
+msgid "erledigt"
+msgstr "done"
+
+msgid "Foto genügt"
+msgstr "A photo is enough"
+
+msgid "Für Handwerk: Der Kunde schickt ein Foto und beantwortet ein paar Fragen. Flieder, Violett, Sonnengelb."
+msgstr "For trades: the customer sends a photo and answers a few questions. Lilac, violet, sunny yellow."
+
+msgid "Foto → Fragen → Preise → Wer kommt"
+msgstr "Photo → questions → prices → who comes"
+
+#. FB-34.80.2: день термина
+msgctxt "date format"
+msgid "l, j. F"
+msgstr "l, j F"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

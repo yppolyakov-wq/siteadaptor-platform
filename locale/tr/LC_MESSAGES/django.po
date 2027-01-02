@@ -43279,6 +43279,111 @@ msgstr "Fotoğraf çok büyük (en fazla %(mb)s MB)."
 msgid "Die Änderungen wurden nicht gespeichert."
 msgstr "Değişiklikler kaydedilmedi."
 
+#. FB-34.80.2, .41: общие страницы ремесла и письмо «заявка принята»
+msgid "Anfrage eingegangen"
+msgstr "Talep alındı"
+
+#, python-format
+msgid "Ihre Anfrage %(code)s ist eingegangen"
+msgstr "%(code)s numaralı talebiniz bize ulaştı"
+
+msgid "vielen Dank, Ihre Anfrage ist bei uns angekommen. Wir sehen sie uns an und melden uns."
+msgstr "teşekkürler, talebiniz bize ulaştı. İnceleyip size dönüş yapacağız."
+
+msgid "Hier sehen Sie jederzeit, wie weit wir sind:"
+msgstr "Hangi aşamada olduğumuzu buradan her zaman görebilirsiniz:"
+
+msgid "Sie haben uns nichts geschickt? Dann ist diese E-Mail ein Versehen und Sie können sie löschen."
+msgstr "Bize bir şey göndermediniz mi? O hâlde bu e-posta yanlışlıkla geldi, silebilirsiniz."
+
+msgid "Angekommen, danke!"
+msgstr "Ulaştı, teşekkürler!"
+
+msgid "Wir sehen uns Ihre Anfrage an und melden uns."
+msgstr "Talebinizi inceleyip size dönüş yapacağız."
+
+msgid "Eine Bestätigung ist per E-Mail unterwegs."
+msgstr "Onay e-postası yolda."
+
+msgid "So geht es weiter"
+msgstr "Bundan sonra ne olacak"
+
+msgid "Wir klären, was nötig ist"
+msgstr "Ne gerektiğini netleştiririz"
+
+msgid "Fehlt uns etwas, fragen wir kurz nach."
+msgstr "Eksik bir şey varsa kısaca sorarız."
+
+msgid "Sie bekommen ein Angebot"
+msgstr "Teklif alırsınız"
+
+msgid "Mit allen Posten und der Mehrwertsteuer."
+msgstr "Tüm kalemler ve KDV ile."
+
+msgid "Sie entscheiden"
+msgstr "Siz karar verirsiniz"
+
+msgid "Sie nehmen das Angebot online an oder sagen ab."
+msgstr "Teklifi çevrimiçi kabul edersiniz veya reddedersiniz."
+
+msgid "Stand ansehen"
+msgstr "Durumu gör"
+
+msgid "Eilig? Rufen Sie an."
+msgstr "Acil mi? Bizi arayın."
+
+msgid "Lieber kurz sprechen?"
+msgstr "Kısaca konuşmak ister misiniz?"
+
+msgid "Fragen? Rufen Sie an."
+msgstr "Sorularınız mı var? Bizi arayın."
+
+msgid "Noch etwas unklar?"
+msgstr "Anlaşılmayan bir şey mi var?"
+
+msgid "Schreiben Sie uns, bevor Sie entscheiden."
+msgstr "Karar vermeden önce bize yazın."
+
+msgid "Ihre Entscheidung"
+msgstr "Kararınız"
+
+msgid "Alles zusammen"
+msgstr "Hepsi birlikte"
+
+msgid "Zum Annehmen"
+msgstr "Kabul bölümüne git"
+
+msgid "Ihre Fotos"
+msgstr "Fotoğraflarınız"
+
+#, python-format
+msgid "Ihr Foto %(n)s"
+msgstr "%(n)s. fotoğrafınız"
+
+msgid "Summe ohne Mehrwertsteuer"
+msgstr "KDV hariç toplam"
+
+msgid "Mehrwertsteuer"
+msgstr "KDV"
+
+msgctxt "work step"
+msgid "erledigt"
+msgstr "tamamlandı"
+
+msgid "Foto genügt"
+msgstr "Bir fotoğraf yeter"
+
+msgid "Für Handwerk: Der Kunde schickt ein Foto und beantwortet ein paar Fragen. Flieder, Violett, Sonnengelb."
+msgstr "Zanaatkârlar için: müşteri fotoğraf gönderir ve birkaç soruyu yanıtlar. Leylak, mor, güneş sarısı."
+
+msgid "Foto → Fragen → Preise → Wer kommt"
+msgstr "Fotoğraf → sorular → fiyatlar → kim geliyor"
+
+#. FB-34.80.2: день термина
+msgctxt "date format"
+msgid "l, j. F"
+msgstr "j F l"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"
