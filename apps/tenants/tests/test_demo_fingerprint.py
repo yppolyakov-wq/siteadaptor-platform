@@ -93,3 +93,14 @@ def test_stamp_skips_non_demo_tenant(seeded):
     call_command("seed_demo_tenants", "--kit", KEY, "--stamp")
     tenant.refresh_from_db()
     assert demo_fingerprint.stored(tenant) == ""
+
+
+def test_new_empty_kit_field_does_not_reseed_everything():
+    """Пустое новое поле кита в отпечаток не входит: иначе `--changed` пересеял бы все демо."""
+    for field in demo_fingerprint._OPTIONAL:
+        owners = [
+            key for key, kit in demo_kits.KITS.items() if field in demo_fingerprint._payload(kit)
+        ]
+        assert all(getattr(demo_kits.KITS[key], field) for key in owners), field
+        assert 0 < len(owners) < len(demo_kits.KITS) / 2, field
+    assert "works" in demo_fingerprint._OPTIONAL
