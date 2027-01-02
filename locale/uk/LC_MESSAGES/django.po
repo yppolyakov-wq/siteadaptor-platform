@@ -44271,6 +44271,107 @@ msgstr "Білий і світло-блакитний, кнопки вишнев
 msgid "Diese Buchung ist schon bei uns. Haben Sie im Formular noch etwas geändert, ist das nicht übernommen: Bitte schreiben Sie uns."
 msgstr "Це бронювання у нас уже є. Якщо ви щось змінили у формі, це не збережено: напишіть нам."
 
+msgid "Direkt buchen"
+msgstr "Бронювання напряму"
+
+msgid "Weiß mit feinen Linien, zwei Fotos nebeneinander, Ziegelrot."
+msgstr "Біле з тонкими лініями, два фото поруч, цегляний колір."
+
+msgid "Tage → freie Zimmer → Haus → Anfahrt"
+msgstr "Дні → вільні номери → готель → як доїхати"
+
+msgid "Der Gast wählt Tage und sieht freie Zimmer mit der ganzen Summe."
+msgstr "Гість обирає дні й бачить вільні номери з повною сумою."
+
+msgid "nicht mehr kostenlos stornierbar"
+msgstr "безкоштовне скасування вже неможливе"
+
+#, python-format
+msgid "bis %(day)s kostenlos stornierbar"
+msgstr "безкоштовне скасування до %(day)s"
+
+msgid "jetzt online zahlen"
+msgstr "оплата онлайн одразу"
+
+#, python-format
+msgid "%(amount)s € jetzt online anzahlen"
+msgstr "%(amount)s € передоплати онлайн одразу"
+
+msgid "Zimmerpreis"
+msgstr "Ціна номера"
+
+#, python-format
+msgid "Zu klein für Ihre Gruppe: bis zu %(n)s Gäste je Zimmer."
+msgstr "Замало місця для вашої групи: до %(n)s гостей у номері."
+
+msgid "An diesen Tagen belegt."
+msgstr "У ці дні зайнято."
+
+msgid "Für diese Tage ist kein Zimmer buchbar"
+msgstr "На ці дні номерів немає"
+
+msgid "Unsere Zimmer"
+msgstr "Наші номери"
+
+#, python-format
+msgid "Die Kurtaxe von %(k)s € ist enthalten."
+msgstr "Курортний збір %(k)s € включено."
+
+msgid "Wählen Sie Ihre Tage, dann sehen Sie freie Zimmer und die Summe für die ganze Reise."
+msgstr "Оберіть дні — побачите вільні номери та суму за всю поїздку."
+
+msgid "Zimmer auswählen"
+msgstr "Обрати номери"
+
+msgid "An diesen Tagen nicht buchbar"
+msgstr "Не можна забронювати на ці дні"
+
+msgid "Reisedaten"
+msgstr "Дати поїздки"
+
+msgid "Freie Zimmer zeigen"
+msgstr "Показати вільні номери"
+
+msgid "Bitte prüfen Sie die Tage: Die Anreise liegt ab heute, die Abreise mindestens einen Tag später."
+msgstr "Перевірте дні: заїзд не раніше сьогодні, виїзд щонайменше на день пізніше."
+
+#, python-format
+msgid "noch %(n)s frei"
+msgstr "вільно: %(n)s"
+
+msgid "zzgl. Kurtaxe"
+msgstr "плюс курортний збір"
+
+msgid "Zimmer ansehen"
+msgstr "Переглянути номер"
+
+msgid "Wählen"
+msgstr "Обрати"
+
+#, python-format
+msgid "%(n)s Zimmer ist frei"
+msgid_plural "%(n)s Zimmer sind frei"
+msgstr[0] "Вільний %(n)s номер"
+msgstr[1] "Вільно %(n)s номери"
+msgstr[2] "Вільно %(n)s номерів"
+msgstr[3] "Вільно %(n)s номера"
+
+#, python-format
+msgid "Jeder Betrag gilt für den ganzen Aufenthalt: %(n)s Nacht"
+msgid_plural "Jeder Betrag gilt für den ganzen Aufenthalt: %(n)s Nächte"
+msgstr[0] "Кожна сума — за все проживання: %(n)s ніч"
+msgstr[1] "Кожна сума — за все проживання: %(n)s ночі"
+msgstr[2] "Кожна сума — за все проживання: %(n)s ночей"
+msgstr[3] "Кожна сума — за все проживання: %(n)s ночі"
+
+#, python-format
+msgid "bis %(n)s Gast"
+msgid_plural "bis %(n)s Gäste"
+msgstr[0] "до %(n)s гостя"
+msgstr[1] "до %(n)s гостей"
+msgstr[2] "до %(n)s гостей"
+msgstr[3] "до %(n)s гостя"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

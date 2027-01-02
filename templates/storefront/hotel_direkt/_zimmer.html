@@ -1,0 +1,17 @@
+{% load i18n %}{% comment %}FB-34.90.2: одна категория — пара фото встык, о номере и тарифы с суммой за поездку.{% endcomment %}
+<article class="hd-room{% if not r.large %} hd-compact{% endif %}" aria-labelledby="hd-{{ r.unit.pk }}">
+  {% if r.photos %}<div class="hd-pair{% if r.photos|length == 1 %} hd-one{% endif %}">{% for photo in r.photos %}<img src="{{ photo }}" alt="{% if forloop.first %}{{ r.unit.name_localized }}{% endif %}" width="1000" height="480"{% if forloop.parentloop.first %} fetchpriority="high"{% else %} loading="lazy"{% endif %} decoding="async">{% endfor %}</div>{% endif %}
+  <div class="hd-body">
+    <div class="hd-about">
+      <h2 class="hd-h2" id="hd-{{ r.unit.pk }}"><a href="{{ r.href }}">{{ r.unit.name_localized }}</a></h2>
+      {% with text=r.unit.description_localized %}{% if text %}<p class="hd-text">{{ text|truncatechars:180 }}</p>{% endif %}{% endwith %}
+      <ul role="list" class="hd-facts"><li>{% blocktrans count n=r.unit.max_guests %}bis {{ n }} Gast{% plural %}bis {{ n }} Gäste{% endblocktrans %}</li>{% if r.unit.bed_type %}<li>{{ r.unit.bed_type }}</li>{% endif %}{% if r.unit.area_sqm %}<li>{{ r.unit.area_sqm }} m²</li>{% endif %}</ul>
+      {% if r.free %}<p class="hd-free">{% blocktrans with n=r.free %}noch {{ n }} frei{% endblocktrans %}</p>{% endif %}
+    </div>
+    {% if r.tariffs %}<ul role="list" class="hd-tariffs" aria-label="{% trans "Tarife" %}">{% for t in r.tariffs %}<li>
+      <div><h3>{{ t.name }}</h3>{% if t.meal %}<p>{{ t.meal }}</p>{% endif %}{% if t.cancel %}<p>{{ t.cancel }}</p>{% endif %}{% if t.pay %}<p>{{ t.pay }}</p>{% endif %}{% if t.about %}<p>{{ t.about }}</p>{% endif %}{% if t.discount %}<p class="hd-free">{{ t.discount }}</p>{% endif %}</div>
+      <p class="hd-take"><strong class="hd-price">{{ t.total|floatformat:"-2" }} €</strong><a href="{{ t.href }}" class="hd-button hd-light">{% trans "Wählen" %}<span class="sr-only">: {{ r.unit.name_localized }}, {{ t.name }}</span></a></p>
+    </li>{% endfor %}</ul>
+    {% else %}<div class="hd-take hd-night">{% if r.night %}<p><strong class="hd-price">{% trans "from" %} {{ r.night|floatformat:"-2" }} €</strong> <span>{% trans "pro Nacht" %}{% if city_tax %}, {% trans "zzgl. Kurtaxe" %}{% endif %}</span></p>{% endif %}<a href="{{ r.href }}" class="hd-button hd-light">{% trans "Zimmer ansehen" %}<span class="sr-only">: {{ r.unit.name_localized }}</span></a></div>{% endif %}
+  </div>
+</article>

@@ -43826,6 +43826,101 @@ msgstr "White and light blue, buttons in cherry."
 msgid "Diese Buchung ist schon bei uns. Haben Sie im Formular noch etwas geändert, ist das nicht übernommen: Bitte schreiben Sie uns."
 msgstr "We already have this booking. If you changed anything in the form, that change was not saved: please write to us."
 
+msgid "Direkt buchen"
+msgstr "Book direct"
+
+msgid "Weiß mit feinen Linien, zwei Fotos nebeneinander, Ziegelrot."
+msgstr "White with fine lines, two photos side by side, brick red."
+
+msgid "Tage → freie Zimmer → Haus → Anfahrt"
+msgstr "Days → free rooms → house → directions"
+
+msgid "Der Gast wählt Tage und sieht freie Zimmer mit der ganzen Summe."
+msgstr "Guests pick their days and see free rooms with the full total."
+
+msgid "nicht mehr kostenlos stornierbar"
+msgstr "free cancellation no longer possible"
+
+#, python-format
+msgid "bis %(day)s kostenlos stornierbar"
+msgstr "free cancellation until %(day)s"
+
+msgid "jetzt online zahlen"
+msgstr "pay online now"
+
+#, python-format
+msgid "%(amount)s € jetzt online anzahlen"
+msgstr "%(amount)s € deposit online now"
+
+msgid "Zimmerpreis"
+msgstr "Room rate"
+
+#, python-format
+msgid "Zu klein für Ihre Gruppe: bis zu %(n)s Gäste je Zimmer."
+msgstr "Too small for your group: up to %(n)s guests per room."
+
+msgid "An diesen Tagen belegt."
+msgstr "Occupied on these days."
+
+msgid "Für diese Tage ist kein Zimmer buchbar"
+msgstr "No room can be booked for these days"
+
+msgid "Unsere Zimmer"
+msgstr "Our rooms"
+
+#, python-format
+msgid "Die Kurtaxe von %(k)s € ist enthalten."
+msgstr "The visitor's tax of %(k)s € is included."
+
+msgid "Wählen Sie Ihre Tage, dann sehen Sie freie Zimmer und die Summe für die ganze Reise."
+msgstr "Pick your days to see free rooms and the total for the whole trip."
+
+msgid "Zimmer auswählen"
+msgstr "Choose rooms"
+
+msgid "An diesen Tagen nicht buchbar"
+msgstr "Not bookable on these days"
+
+msgid "Reisedaten"
+msgstr "Travel dates"
+
+msgid "Freie Zimmer zeigen"
+msgstr "Show free rooms"
+
+msgid "Bitte prüfen Sie die Tage: Die Anreise liegt ab heute, die Abreise mindestens einen Tag später."
+msgstr "Please check the days: arrival today or later, departure at least one day after."
+
+#, python-format
+msgid "noch %(n)s frei"
+msgstr "%(n)s left"
+
+msgid "zzgl. Kurtaxe"
+msgstr "plus visitor's tax"
+
+msgid "Zimmer ansehen"
+msgstr "View room"
+
+msgid "Wählen"
+msgstr "Choose"
+
+#, python-format
+msgid "%(n)s Zimmer ist frei"
+msgid_plural "%(n)s Zimmer sind frei"
+msgstr[0] "%(n)s room is free"
+msgstr[1] "%(n)s rooms are free"
+
+#, python-format
+msgid "Jeder Betrag gilt für den ganzen Aufenthalt: %(n)s Nacht"
+msgid_plural "Jeder Betrag gilt für den ganzen Aufenthalt: %(n)s Nächte"
+msgstr[0] "Each amount covers the whole stay: %(n)s night"
+msgstr[1] "Each amount covers the whole stay: %(n)s nights"
+
+#, python-format
+msgid "bis %(n)s Gast"
+msgid_plural "bis %(n)s Gäste"
+msgstr[0] "up to %(n)s guest"
+msgstr[1] "up to %(n)s guests"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

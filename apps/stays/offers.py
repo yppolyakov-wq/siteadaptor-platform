@@ -48,6 +48,7 @@ class Offer:
     reason_n: int | None = None
     base: Option | None = None  # цена без тарифа
     options: tuple[Option, ...] = field(default=())  # по тарифам, порядок владельца
+    free: int = 0  # сколько номеров категории свободно все эти ночи
 
     @property
     def available(self) -> bool:
@@ -134,6 +135,7 @@ def _offers(units, von, bis, adults, children, rooms, plans, today):
                 rooms,
                 base=price(None),
                 options=tuple(price(rp) for rp in rate_plans_mod.plans_for(unit, plans)),
+                free=availability.free_rooms(unit, von, bis, taken[unit.pk]),
             )
         )
     return out

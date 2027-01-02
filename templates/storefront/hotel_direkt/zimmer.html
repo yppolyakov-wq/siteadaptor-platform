@@ -1,0 +1,32 @@
+{% extends "storefront/stay_index.html" %}
+{% load i18n sellable_ui siteui %}
+{% comment %}FB-34.90.2: «Direkt buchen» — сначала даты, у каждого свободного номера тарифы рядом и сумма за поездку
+(`apps/stays/hotel_direkt.py`). Баннеры, свои блоки и пустое состояние — от stay_index.html.{% endcomment %}
+{% block listing_header %}
+{% if messages %}{% for m in messages %}<div role="{% if m.tags == 'error' %}alert{% else %}status{% endif %}" class="hd-note">{{ m }}</div>{% endfor %}{% endif %}
+{% include "storefront/hotel_direkt/_suche.html" %}
+{% page_title "stay_rooms" as pt %}
+<div class="hd-head" id="zimmer">
+  <h1 class="hd-title"{% if is_preview and not searched %} data-edit="page_titles.stay_rooms.title"{% endif %}>{% if searched %}{% if direkt.free_total %}{% blocktrans count n=direkt.free_total %}{{ n }} Zimmer ist frei{% plural %}{{ n }} Zimmer sind frei{% endblocktrans %}{% else %}{% trans "Für diese Tage ist kein Zimmer buchbar" %}{% endif %}{% elif pt.title %}{{ pt.title }}{% else %}{% trans "Unsere Zimmer" %}{% endif %}</h1>
+  {% if direkt.free %}<p class="hd-lead">{% blocktrans count n=direkt.nights %}Jeder Betrag gilt für den ganzen Aufenthalt: {{ n }} Nacht{% plural %}Jeder Betrag gilt für den ganzen Aufenthalt: {{ n }} Nächte{% endblocktrans %}, {% blocktrans count n=guests %}{{ n }} Gast{% plural %}{{ n }} Gäste{% endblocktrans %}{% if rooms > 1 %}, {% blocktrans with n=rooms %}{{ n }} Zimmer{% endblocktrans %}{% endif %}.{% if direkt.kurtaxe %} {% blocktrans with k=direkt.kurtaxe|floatformat:"-2" %}Die Kurtaxe von {{ k }} € ist enthalten.{% endblocktrans %}{% endif %}</p>
+  {% elif not searched %}<p class="hd-lead whitespace-pre-line"{% if is_preview %} data-edit="page_titles.stay_rooms.intro"{% endif %}>{% if pt.intro %}{{ pt.intro }}{% else %}{% trans "Wählen Sie Ihre Tage, dann sehen Sie freie Zimmer und die Summe für die ganze Reise." %}{% endif %}</p>{% endif %}
+</div>
+{% endblock %}
+
+{% block listing_facets %}{% if collection_chips or q %}<ul role="list" class="hd-chips" aria-label="{% trans "Zimmer auswählen" %}">
+  <li><a href="{{ request.path }}?{{ chips_keep }}"{% if not active_kollektion and not q %} aria-current="true"{% endif %}>{% trans "Alle" %}</a></li>
+  {% if q %}<li><span aria-current="true">„{{ q }}“</span></li>{% endif %}
+  {% for c in collection_chips %}<li><a href="{{ request.path }}?kollektion={{ c.slug|urlencode }}&amp;{{ chips_keep }}"{% if active_kollektion == c.slug %} aria-current="true"{% endif %}>{{ c.label }}</a></li>{% endfor %}
+</ul>{% endif %}{% endblock %}
+{% block listing_toolbar %}{% endblock %}
+
+{% block listing_grid %}
+<div data-sf-section="stay_rooms">
+  {% for r in direkt.free %}{% include "storefront/hotel_direkt/_zimmer.html" %}{% endfor %}
+  {% for r in overview %}{% include "storefront/hotel_direkt/_zimmer.html" %}{% endfor %}
+  {% if direkt.refused %}<section class="hd-refused" aria-labelledby="hd-nicht-frei">
+    <h2 class="hd-h2" id="hd-nicht-frei">{% trans "An diesen Tagen nicht buchbar" %}</h2>
+    <ul role="list">{% for r in direkt.refused %}<li><a href="{{ r.href }}">{{ r.unit.name_localized }}</a><span>{{ r.why }}</span></li>{% endfor %}</ul>
+  </section>{% endif %}
+</div>
+{% endblock %}

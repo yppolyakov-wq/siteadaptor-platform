@@ -3212,6 +3212,109 @@ a.st-time:hover, a.st-pill:hover, a.st-chip:hover { box-shadow: inset 0 0 0 2px 
   :is(.sa-step, .sa-filter a, .sa-for li > *)[aria-current]:not(:focus-visible) { outline: 3px solid Highlight; outline-offset: -3px; }
 }
 
+/* ============================================================
+   FB-34.90: устройство «Direkt buchen» отеля (templates/storefront/hotel_direkt/): белое, тонкие линии,
+   пара фото встык во всю ширину окна, сумма за поездку крупно.
+   ============================================================ */
+[data-sf-layout="hotel_direkt"] {
+  --hd-ink: #1f2a33;
+  --hd-muted: #5a6670;
+  --hd-line: #1f2a3326;
+  --hd-edge: #1f2a3380;
+  --hd-tint: #f6eeeb;
+  --hd-paper: #fff;
+  --hd-link: var(--accent-text, #8c3b2e);
+}
+.dark [data-sf-layout="hotel_direkt"] {
+  --hd-ink: #f3f4f6;
+  --hd-muted: #b3bcc5;
+  --hd-line: #ffffff2e;
+  --hd-edge: #ffffff80;
+  --hd-tint: #33231f;
+  --hd-paper: #1f2937;
+  --hd-link: color-mix(in srgb, var(--accent, #8c3b2e) 35%, #fff);
+}
+.hd-search { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: end; padding-block: 1.25rem; border-block: 1px solid var(--hd-line); color: var(--hd-ink); }
+.hd-field { min-width: 0; }
+.hd-field label { display: block; margin-bottom: .375rem; font-size: .9375rem; color: var(--hd-muted); }
+.hd-field :is(input, select) { width: 100%; min-width: 0; height: 54px; padding: 0 .875rem; border: 1px solid var(--hd-edge); border-radius: 12px; background: var(--hd-paper); color: var(--hd-ink); font-size: 1.0625rem; }
+.hd-field [aria-invalid] { border: 2px solid var(--hd-link); }
+.hd-search > :is(.hd-button, .hd-wrong) { grid-column: 1 / -1; }
+.hd-wrong { font-weight: 600; color: var(--hd-link); }
+.hd-button { display: inline-flex; align-items: center; justify-content: center; min-height: 54px; padding: .5rem 1.5rem; border: 1px solid transparent; border-radius: 12px; background: var(--accent, #8c3b2e); color: var(--accent-ink, #fff); font-weight: 650; text-align: center; }
+.hd-button:hover { filter: brightness(.93); }
+.hd-light { min-height: 48px; padding-inline: 1.25rem; border-color: var(--hd-edge); background: var(--hd-paper); color: var(--hd-ink); }
+.hd-light:hover { border-color: var(--hd-link); color: var(--hd-link); filter: none; }
+.hd-note { margin-bottom: 1rem; padding: .75rem 1rem; border-radius: 12px; background: var(--hd-tint); color: var(--hd-ink); }
+.hd-head { display: grid; gap: 1rem; margin-block: 3rem 2rem; scroll-margin-top: 1rem; color: var(--hd-ink); }
+.hd-title { font-weight: var(--fw-head, 700); font-size: clamp(2.5rem, 5vw, 4.125rem); line-height: 1.05; letter-spacing: -.035em; overflow-wrap: anywhere; hyphens: auto; }
+.hd-lead { max-width: 30rem; font-size: 1.0625rem; line-height: 1.5; }
+.hd-h2 { font-family: var(--font-head); font-weight: var(--fw-head, 700); font-size: clamp(1.75rem, 2.8vw, 2.25rem); line-height: 1.15; letter-spacing: -.03em; overflow-wrap: anywhere; hyphens: auto; }
+.hd-h2 a:hover { text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; }
+.hd-chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 2rem; }
+.hd-chips li > * { display: inline-flex; align-items: center; min-height: 44px; padding: .25rem 1rem; border: 1px solid var(--hd-edge); border-radius: 12px; color: var(--hd-ink); font-weight: 600; }
+.hd-chips [aria-current] { border: 2px solid var(--hd-link); background: var(--hd-tint); }
+.hd-room { container-type: inline-size; margin-bottom: 4rem; color: var(--hd-ink); }
+.hd-pair { position: relative; left: 50%; display: grid; grid-template-columns: 25fr 15fr; width: 100vw; margin-left: -50vw; }
+.hd-room:nth-of-type(even) .hd-pair:not(.hd-one) { grid-template-columns: 15fr 25fr; }
+.hd-room:nth-of-type(even) .hd-pair:not(.hd-one) img:first-child { order: 1; }
+.hd-pair.hd-one { grid-template-columns: minmax(0, 1fr); }
+.hd-pair img { width: 100%; height: clamp(230px, 32vw, 480px); object-fit: cover; }
+.hd-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem 3.5rem; padding-top: 1.625rem; }
+.hd-about { min-width: 0; }
+.hd-text { margin-top: .5rem; overflow-wrap: anywhere; }
+.hd-facts { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin-top: .75rem; }
+.hd-free { margin-top: .75rem; color: var(--hd-link); font-weight: 650; }
+.hd-tariffs { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.hd-tariffs li { display: flex; flex-direction: column; justify-content: space-between; gap: .875rem; min-width: 0; padding-block: 1rem; border-top: 1px solid var(--hd-line); }
+.hd-tariffs h3 { font-family: inherit; font-size: 1.0625rem; font-weight: 700; overflow-wrap: anywhere; hyphens: auto; }
+.hd-tariffs li p { font-size: .9375rem; line-height: 1.45; }
+.hd-tariffs li div > p:not(.hd-free) { color: var(--hd-muted); }
+.hd-tariffs .hd-free { margin-top: .25rem; }
+.hd-take { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
+.hd-price { font-family: var(--font-head); font-size: 1.75rem; font-weight: var(--fw-head, 700); line-height: 1.1; letter-spacing: -.03em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hd-night { align-self: start; }
+.hd-refused { margin-top: 1rem; padding-top: 2rem; border-top: 1px solid var(--hd-line); color: var(--hd-ink); }
+.hd-refused ul { margin-top: 1rem; }
+.hd-refused li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .125rem 2rem; padding-block: .875rem; border-top: 1px solid var(--hd-line); }
+.hd-refused li:first-child { border-top: 0; }
+.hd-refused a { display: inline-flex; align-items: center; min-height: 28px; font-weight: 650; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px; }
+.hd-refused span { color: var(--hd-muted); }
+:is(.hd-search, .hd-chips, .hd-room, .hd-refused) :is(a, button, input, select):focus-visible { outline: 3px solid var(--hd-link); outline-offset: 2px; }
+/* номеров много: после первых — одно фото сбоку вместо пары во всю ширину */
+.hd-compact { margin-bottom: 0; padding-block: 1.5rem; border-top: 1px solid var(--hd-line); }
+.hd-compact .hd-pair { position: static; left: auto; width: 100%; margin: 0; grid-template-columns: minmax(0, 1fr) !important; }
+.hd-compact .hd-pair img { height: 200px; border-radius: 12px; }
+.hd-compact .hd-pair img + img { display: none; }
+@media (min-width: 640px) {
+  .hd-search { grid-template-columns: repeat(2, minmax(9rem, 2fr)) repeat(3, minmax(5rem, 1fr)); }
+}
+@media (min-width: 1100px) {
+  .hd-search { display: flex; }
+  .hd-field { flex: 2; }
+  .hd-small { flex: 1; }
+  .hd-search:has(.hd-wrong) { flex-wrap: wrap; }
+  .hd-wrong { flex-basis: 100%; }
+  .hd-head { grid-template-columns: minmax(0, 1fr) minmax(0, 27rem); align-items: end; margin-block: 4.5rem 2.5rem; }
+  .hd-room { margin-bottom: 5.5rem; }
+  .hd-compact { margin-bottom: 0; }
+}
+@container (min-width: 900px) {
+  .hd-body { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); }
+  .hd-tariffs { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 1.5rem; }
+  .hd-tariffs li { padding: 0 1.5rem; border-top: 0; border-left: 1px solid var(--hd-line); }
+  .hd-tariffs li:nth-child(3n + 1) { padding-left: 0; border-left: 0; }
+  .hd-tariffs li:nth-child(3n) { padding-right: 0; }
+  .hd-compact { display: block; }
+  .hd-compact .hd-pair { float: left; width: 14rem; margin-right: 2rem; }
+  .hd-compact .hd-pair img { height: 150px; }
+  .hd-compact .hd-body { padding-top: 0; }
+  .hd-compact::after { content: ""; display: block; clear: both; }
+}
+@media (forced-colors: active) {
+  .hd-chips [aria-current] { outline: 3px solid Highlight; outline-offset: -3px; }
+}
+
 /* FB-34 F1–F2: дизайн «Klassik» — белый и кремовый, скругления 12–20 px, ссылки коньячные. Общее с
    «Katalog» — выше, под признаком [data-sf-shop]. */
 [data-sf-look="klassik"] {

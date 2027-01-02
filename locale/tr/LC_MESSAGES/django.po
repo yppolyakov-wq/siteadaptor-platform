@@ -43973,6 +43973,101 @@ msgstr "Beyaz ve açık mavi, vişne düğmeler."
 msgid "Diese Buchung ist schon bei uns. Haben Sie im Formular noch etwas geändert, ist das nicht übernommen: Bitte schreiben Sie uns."
 msgstr "Bu rezervasyon zaten bizde. Formda bir şeyi değiştirdiyseniz bu kaydedilmedi: lütfen bize yazın."
 
+msgid "Direkt buchen"
+msgstr "Doğrudan rezervasyon"
+
+msgid "Weiß mit feinen Linien, zwei Fotos nebeneinander, Ziegelrot."
+msgstr "İnce çizgili beyaz, yan yana iki fotoğraf, kiremit kırmızısı."
+
+msgid "Tage → freie Zimmer → Haus → Anfahrt"
+msgstr "Günler → boş odalar → otel → ulaşım"
+
+msgid "Der Gast wählt Tage und sieht freie Zimmer mit der ganzen Summe."
+msgstr "Misafir günlerini seçer, boş odaları toplam tutarla görür."
+
+msgid "nicht mehr kostenlos stornierbar"
+msgstr "artık ücretsiz iptal edilemez"
+
+#, python-format
+msgid "bis %(day)s kostenlos stornierbar"
+msgstr "%(day)s tarihine kadar ücretsiz iptal"
+
+msgid "jetzt online zahlen"
+msgstr "şimdi online ödenir"
+
+#, python-format
+msgid "%(amount)s € jetzt online anzahlen"
+msgstr "%(amount)s € şimdi online ön ödeme"
+
+msgid "Zimmerpreis"
+msgstr "Oda fiyatı"
+
+#, python-format
+msgid "Zu klein für Ihre Gruppe: bis zu %(n)s Gäste je Zimmer."
+msgstr "Grubunuz için küçük: oda başına en fazla %(n)s misafir."
+
+msgid "An diesen Tagen belegt."
+msgstr "Bu günlerde dolu."
+
+msgid "Für diese Tage ist kein Zimmer buchbar"
+msgstr "Bu günler için oda ayırtılamıyor"
+
+msgid "Unsere Zimmer"
+msgstr "Odalarımız"
+
+#, python-format
+msgid "Die Kurtaxe von %(k)s € ist enthalten."
+msgstr "%(k)s € konaklama vergisi dahildir."
+
+msgid "Wählen Sie Ihre Tage, dann sehen Sie freie Zimmer und die Summe für die ganze Reise."
+msgstr "Günlerinizi seçin, boş odaları ve tüm konaklamanın tutarını görün."
+
+msgid "Zimmer auswählen"
+msgstr "Oda seçin"
+
+msgid "An diesen Tagen nicht buchbar"
+msgstr "Bu günlerde ayırtılamaz"
+
+msgid "Reisedaten"
+msgstr "Seyahat tarihleri"
+
+msgid "Freie Zimmer zeigen"
+msgstr "Boş odaları göster"
+
+msgid "Bitte prüfen Sie die Tage: Die Anreise liegt ab heute, die Abreise mindestens einen Tag später."
+msgstr "Lütfen günleri kontrol edin: giriş bugün veya sonrası, çıkış en az bir gün sonra olmalı."
+
+#, python-format
+msgid "noch %(n)s frei"
+msgstr "%(n)s oda kaldı"
+
+msgid "zzgl. Kurtaxe"
+msgstr "konaklama vergisi hariç"
+
+msgid "Zimmer ansehen"
+msgstr "Odayı gör"
+
+msgid "Wählen"
+msgstr "Seç"
+
+#, python-format
+msgid "%(n)s Zimmer ist frei"
+msgid_plural "%(n)s Zimmer sind frei"
+msgstr[0] "%(n)s oda boş"
+msgstr[1] "%(n)s oda boş"
+
+#, python-format
+msgid "Jeder Betrag gilt für den ganzen Aufenthalt: %(n)s Nacht"
+msgid_plural "Jeder Betrag gilt für den ganzen Aufenthalt: %(n)s Nächte"
+msgstr[0] "Her tutar tüm konaklama içindir: %(n)s gece"
+msgstr[1] "Her tutar tüm konaklama içindir: %(n)s gece"
+
+#, python-format
+msgid "bis %(n)s Gast"
+msgid_plural "bis %(n)s Gäste"
+msgstr[0] "en fazla %(n)s misafir"
+msgstr[1] "en fazla %(n)s misafir"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

@@ -926,6 +926,26 @@ LOOK_FAMILIES = [
         "highlight": "#d3e5f5",
         "theme": "",
     },
+    # FB-34.90 (владелец, 2027-01-02): отель «Direkt buchen» — белое, тонкие линии, кирпичный.
+    {
+        "key": "hotel_direkt",
+        "label": _("Direkt buchen"),
+        "description_de": _("Weiß mit feinen Linien, zwei Fotos nebeneinander, Ziegelrot."),
+        "font": "schibsted",
+        "typography": {"weight_head": 700, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 12,
+            "card_shadow": False,
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "layout": "hotel_direkt",
+        "accent": "#8c3b2e",
+        "highlight": "#f6eeeb",
+        "theme": "",
+    },
 ]
 
 #: FB-34: дизайны с магазинной страницей товара и корзины (`templates/storefront/katalog/`):
@@ -1505,6 +1525,9 @@ def layout_keys() -> frozenset:
 #: Устройства салона: страницы услуги, записи и подтверждения у них общие, отличается вид.
 SALON_LAYOUTS = ("salon_preise", "salon_heute", "salon_team", "salon_auszeit", "salon_arbeiten")
 
+#: Устройства отеля: список номеров, страница номера и бронь рисуются своими шаблонами.
+HOTEL_LAYOUTS = ("hotel_direkt",)
+
 
 def layout_of(config) -> str:
     """Устройство страниц сайта ("" — прежние страницы)."""
@@ -1911,6 +1934,7 @@ COMPOSITIONS = {
     "salon_team": _("Team → Leistung → Termin → Anfahrt"),
     "salon_auszeit": _("Zeit → Behandlung → Team → Anfahrt"),
     "salon_arbeiten": _("Arbeiten → Art → Salon → Anfahrt"),
+    "hotel_direkt": _("Tage → freie Zimmer → Haus → Anfahrt"),
 }
 
 
@@ -3177,6 +3201,55 @@ def _works_bundle() -> dict:
 
 
 BUNDLES.append(_works_bundle())
+
+BUNDLES.append(
+    {
+        # FB-34.90, дизайн A «Direkt buchen» отеля: сначала даты, у номера — сумма за поездку.
+        "key": "hotel_direkt",
+        "label": _("Direkt buchen"),
+        "description_de": _("Der Gast wählt Tage und sieht freie Zimmer mit der ganzen Summe."),
+        "recommended_for": ("hotel",),
+        "look": "hotel_direkt",
+        "layout": "hotel_direkt",
+        "composition": "hotel_direkt",
+        "config": {
+            "hero_style": "split",
+            "nav_style": "panel",
+            "nav_cta": True,
+            "hero_widget": "stays",
+            "sections_on": ("hero", "stay_rooms", "about", "contact"),
+            "sections_off": (
+                "archetypes",
+                "finder",
+                "stay_search",
+                "services",
+                "events",
+                "tours",
+                "usp_bar",
+                "categories",
+                "products",
+                "promotions",
+                "before_after",
+                "process",
+                "testimonials",
+                "reviews",
+                "team",
+                "trust",
+            ),
+            "sections_order": (
+                "hero",
+                "stay_rooms",
+                "about",
+                "gallery",
+                "anfrage",
+                "blog",
+                "faq",
+                "cta",
+                "contact",
+            ),
+        },
+    }
+)
 
 _BUNDLE_BY_KEY = {b["key"]: b for b in BUNDLES}
 

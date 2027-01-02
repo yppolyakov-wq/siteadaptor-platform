@@ -1,0 +1,11 @@
+{% load i18n siteui %}{% comment %}FB-34.90.2: даты и гости. Обычная форма GET — работает без скриптов.{% endcomment %}
+<form method="get" action="{% url 'storefront-unterkunft' %}" class="hd-search" aria-label="{% trans "Reisedaten" %}">
+  {% if embed %}<input type="hidden" name="embed" value="1">{% endif %}{% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}{% if sort %}<input type="hidden" name="sort" value="{{ sort }}">{% endif %}{% if active_kollektion %}<input type="hidden" name="kollektion" value="{{ active_kollektion }}">{% endif %}{% for name, value in attr.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+  <p class="hd-field"><label for="hd-von">{% trans "Anreise" %}</label><input id="hd-von" name="von" type="date" required value="{% if von %}{{ von|date:'Y-m-d' }}{% else %}{% default_date 1 %}{% endif %}" min="{{ today|date:'Y-m-d' }}" max="{{ max_date|date:'Y-m-d' }}"{% if dates_wrong %} aria-describedby="hd-falsch"{% endif %}></p>
+  <p class="hd-field"><label for="hd-bis">{% trans "Abreise" %}</label><input id="hd-bis" name="bis" type="date" required value="{% if bis %}{{ bis|date:'Y-m-d' }}{% else %}{% default_date 3 %}{% endif %}" min="{{ today|date:'Y-m-d' }}"{% if dates_wrong %} aria-invalid="true" aria-describedby="hd-falsch"{% endif %}></p>
+  <p class="hd-field hd-small"><label for="hd-erw">{% trans "Erwachsene" %}</label><input id="hd-erw" name="erw" type="number" inputmode="numeric" min="1" max="50" value="{{ adults }}"></p>
+  <p class="hd-field hd-small"><label for="hd-kinder">{% trans "Kinder" %}</label><input id="hd-kinder" name="kinder" type="number" inputmode="numeric" min="0" max="50" value="{{ children }}"></p>
+  {% if room_choices|length > 1 %}<p class="hd-field hd-small"><label for="hd-rooms">{% trans "Zimmer" %}</label><select id="hd-rooms" name="rooms">{% for n in room_choices %}<option value="{{ n }}"{% if n == rooms %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></p>{% endif %}
+  <button type="submit" class="hd-button">{% trans "Freie Zimmer zeigen" %}</button>
+  {% if dates_wrong %}<p class="hd-wrong" id="hd-falsch" role="alert">{% trans "Bitte prüfen Sie die Tage: Die Anreise liegt ab heute, die Abreise mindestens einen Tag später." %}</p>{% endif %}
+</form>

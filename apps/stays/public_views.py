@@ -9,6 +9,7 @@ Stripe Connect ведём на оплату, иначе обычная брон�
 
 import uuid
 from datetime import date, timedelta
+from urllib.parse import urlencode
 
 import stripe
 from django.contrib import messages
@@ -35,7 +36,16 @@ from apps.core import (
 from apps.loyalty.public_views import gift_purchase_active as _gift_purchase_active
 from apps.promotions.services import OutOfStock as PromoSoldOut
 
-from . import availability, booking_input, offers, payments, pricing, restrictions, services
+from . import (
+    availability,
+    booking_input,
+    hotel_direkt,
+    offers,
+    payments,
+    pricing,
+    restrictions,
+    services,
+)
 from . import rate_plans as rate_plans_mod
 from .models import StayBooking, StaySettings, StayUnit
 
@@ -115,6 +125,53 @@ def _render_embed(request, template, ctx, embed):
     return resp
 
 
+def _parse_room_count(params, units) -> int:
+    """Число номеров в поиске по всему дому: 1..самая большая категория."""
+    try:
+        asked = int(params.get("rooms") or 1)
+    except ValueError:
+        asked = 1
+    return max(1, min(asked, max((u.quantity for u in units), default=1)))
+
+
+def _payments_on(tenant) -> bool:
+    return bool(getattr(tenant, "payments_enabled", False) and connect.is_connect_configured())
+
+
+def _direkt_list(request, found, units, *, von, bis, searched, today, params) -> dict:
+    """Контекст списка «Direkt buchen»: с датами — суммы за поездку, без дат — номера."""
+    attr = dict(attribution.query_tail(request))  # источник перехода живёт и в ссылках
+    ctx = {
+        "rooms": params["rooms"] or 1,
+        "room_choices": range(1, max((u.quantity for u in units), default=1) + 1),
+        "attr": attr,
+        "guests": params["erw"] + (params["kinder"] or 0),
+    }
+    dates = {"von": von.isoformat(), "bis": bis.isoformat()} if searched else {}
+    keep = {**dates, **params, **attr} if searched else {"embed": params["embed"], **attr}
+    ctx["chips_keep"] = urlencode({k: v for k, v in keep.items() if v})
+    if searched:
+        # доступные вперёд, дешевле сверху — как в обычном списке
+        found = sorted(found, key=lambda o: (not o.available, o.from_cents))
+        ctx["direkt"] = hotel_direkt.rooms_list(
+            found,
+            von=von,
+            bis=bis,
+            today=today,
+            params={**dates, **params, **attr},
+            payments_on=_payments_on(getattr(request, "tenant", None)),
+        )
+        return ctx
+    ctx["overview"] = hotel_direkt.overview(
+        units,
+        rate_plans_mod.active_plans(),
+        {"embed": params["embed"], **attr},
+    )
+    ctx["city_tax"] = bool(pricing.kurtaxe_total_cents(1, 1))
+    ctx["dates_wrong"] = bool(request.GET.get("von") or request.GET.get("bis"))
+    return ctx
+
+
 def unterkunft_index(request):
     _require_stays_active(request)
     # UB2-1/2-2: разбор date-search + поиск ?q= + сортировка — единый FacetProvider
@@ -154,7 +211,11 @@ def unterkunft_index(request):
         url = reverse("storefront-unterkunft-unit", args=[units[0].pk])
         return redirect(f"{url}?embed=1" if embed else url)
 
+    # FB-34.90.2: своё устройство страниц отеля — расчёт тот же, вид и слова свои
+    direkt = hotel_direkt.is_on(request, _lcfg)
+    rooms = _parse_room_count(request.GET, units) if direkt else 1
     results = None
+    found = []
     next_free_stay = None  # R3: ближайший свободный диапазон (empty-state)
     search_qs = ""  # UB1-2: query-хвост карточки результата (даты/гости + embed)
     if searched:
@@ -164,6 +225,16 @@ def unterkunft_index(request):
         plans = rate_plans_mod.active_plans()  # Z-4: тарифы с категориями, 2 запроса
         nights = (bis - von).days
         # FB-34.90.1: «ab …» — та же сумма, что на странице номера и в брони (с Kurtaxe)
+        found = offers.offers_for(
+            units,
+            von,
+            bis,
+            adults=adults,
+            children=children,
+            rooms=rooms,
+            plans=plans,
+            today=today,
+        )
         rows = [
             {
                 "unit": offer.unit,
@@ -173,16 +244,14 @@ def unterkunft_index(request):
                 "from_eur": offer.from_cents / 100,
                 "nights": nights,
             }
-            for offer in offers.offers_for(
-                units, von, bis, adults=adults, children=children, plans=plans, today=today
-            )
+            for offer in found
         ]
         # Доступные — вперёд (UX); внутри — дешевле сверху.
         rows.sort(key=lambda r: (not r["available"], r["from_eur"]))
         results = rows
         # R3 empty-state: искомые даты полностью заняты → ближайший свободный
         # диапазон (перехват уходящего гостя вместо тупика «нет мест»).
-        if nights <= offers.MAX_NIGHTS and not any(r["available"] for r in rows):
+        if not direkt and nights <= offers.MAX_NIGHTS and not any(r["available"] for r in rows):
             nf = availability.next_free_range(
                 nights, guests=guests, from_day=von, max_days=MAX_DAYS_AHEAD
             )
@@ -238,14 +307,31 @@ def unterkunft_index(request):
     comp = listing_composition.context(
         _raw,
         "stays",
-        entries=_entries,
-        shelves=_shelves,
+        entries=None if direkt else _entries,
+        shelves=None if direkt else _shelves,
         hero=lambda: listing_composition.hero_from_tenant(tenant, _raw),
         kind="stay",
     )
+    direkt_ctx = {}
+    if direkt:
+        direkt_ctx = _direkt_list(
+            request,
+            found,
+            units,
+            von=von,
+            bis=bis,
+            searched=searched,
+            today=today,
+            params={
+                "erw": adults,
+                "kinder": children or "",
+                "rooms": rooms if rooms > 1 else "",
+                "embed": "1" if embed else "",
+            },
+        )
     return _render_embed(
         request,
-        "storefront/stay_index.html",
+        "storefront/hotel_direkt/zimmer.html" if direkt else "storefront/stay_index.html",
         {
             **design_samples.listing_context(request, "stay_rooms"),  # T4
             "units": units,
@@ -278,6 +364,7 @@ def unterkunft_index(request):
             # G1→B1.1 ссылка на гутшайны — единый гейт (модуль gift + оплата).
             "gift_active": _gift_purchase_active(tenant),
             **comp,
+            **direkt_ctx,
         },
         embed,
     )
@@ -358,12 +445,16 @@ def unterkunft_unit(request, pk):
                     ro["is_cheapest"] = ro["total_eur"] == cheapest
                 # отказ вернул гостя сюда: отмечен его тариф; снятый с продажи молча не меняем
                 wanted = typed.get("rate_plan")
+                # тариф, выбранный в списке (FB-34.90.2); чужой или снятый — как без выбора
+                asked = request.GET.get("tarif", "")
+                if not wanted and any(str(ro["rate"].pk) == asked for ro in rate_options):
+                    wanted = asked
                 for ro in rate_options:
                     ro["checked"] = (
                         str(ro["rate"].pk) == wanted if wanted else ro is rate_options[0]
                     )
     tenant = getattr(request, "tenant", None)
-    payments_on = getattr(tenant, "payments_enabled", False) and connect.is_connect_configured()
+    payments_on = _payments_on(tenant)
     # G7: оплата при брони нужна, если бизнес принимает платежи и есть депозит юнита
     # или хотя бы один тариф с предоплатой.
     any_prepay = any(getattr(rp, "prepayment_percent", 0) for rp in rate_plans)
@@ -606,8 +697,6 @@ def unterkunft_unit_calendar(request, pk):
 
 
 def _back_to_unit(pk, von, bis, adults, children, embed=False, tail=(), rooms=1):
-    from urllib.parse import urlencode
-
     url = reverse("storefront-unterkunft-unit", args=[pk])
     pairs = (
         [("von", von), ("bis", bis), ("erw", adults), ("kinder", children)] if von and bis else []

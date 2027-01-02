@@ -121,6 +121,20 @@ def overbooked_nights(unit, arrival, departure) -> list:
     return out
 
 
+def free_rooms(unit, arrival, departure, rows) -> int:
+    """Сколько номеров категории свободно КАЖДУЮ ночь диапазона (`rows` — `occupancy_rows`)."""
+    stays, blocks = rows
+    return min(
+        max(
+            0,
+            unit.quantity
+            - sum(rooms for s_arr, s_dep, rooms in stays if s_arr <= night < s_dep)
+            - sum(1 for b_start, b_end in blocks if b_start <= night <= b_end),
+        )
+        for night in nights_between(arrival, departure)
+    )
+
+
 def occupancy_by_day(unit, arrival, departure, *, rows=None) -> dict:
     """PMS-D: занятость ночей ``[arrival, departure)`` юнита в процентах (0..100).
 
