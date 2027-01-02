@@ -768,6 +768,13 @@ def _offer_items(tenant) -> list[dict]:
     return rows
 
 
+def _offer_refused(request) -> dict:
+    """Набранное после отказа по цене номера — один раз (`form_input.keep_refused`)."""
+    from apps.stays.form_input import refused
+
+    return refused(request, "setup_offer")
+
+
 def create_offer(request) -> None:
     """AB6.2c: создать первую продаваемую сущность из мини-формы слайда «Angebot».
 
@@ -784,6 +791,18 @@ def create_offer(request) -> None:
         return
     price = _parse_price_eur(request.POST.get("offer_price", ""))
     cents = int((price * 100).to_integral_value()) if price is not None else 0
+    if kind == "stays":  # цена ночи обязательна: пустое или опечатка — не бесплатный номер
+        from apps.stays.form_input import keep_refused, price_cents
+
+        cents = price_cents(request.POST.get("offer_price"))
+        if cents is None:
+            messages.error(
+                request, _("Bitte einen Preis eintragen, z. B. 4,90 – oder 0 für kostenlos.")
+            )
+            keep_refused(
+                request, "setup_offer", ("offer_name", "offer_price", "gap_deal"), ["offer_price"]
+            )
+            return
     try:
         if kind == "catalog":
             from decimal import Decimal
@@ -847,6 +866,7 @@ def _ctx_content(request):
         "offer_url": url,
         # AB6.2c: мини-форма первой сущности (по kind) + список уже добавленных.
         "offer_kind": kind,
+        "offer_refused": _offer_refused(request) if kind == "stays" else {},
         "offer_needs_date": kind == "events",
         "offer_name_ph": _OFFER_NAME_PH.get(kind, ""),
         "offer_items": _offer_items(request.tenant),

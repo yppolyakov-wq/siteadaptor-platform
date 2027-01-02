@@ -24,7 +24,7 @@ from apps.core import drawer as drawer_mod
 from apps.core import setup_assistant, vat
 from apps.core.owner_login import local_next
 
-from .form_input import amount_cents
+from .form_input import amount_cents, price_cents
 from .models import StayUnit
 from .settings_actions import _strict_int
 
@@ -41,9 +41,9 @@ FIELDS = (
 )
 
 
-def _cents(raw):
-    """Сумма формы → центы; пусто → 0; мусор/вне диапазона → None."""
-    cents = amount_cents(raw)
+def _cents(raw, parse=amount_cents):
+    """Сумма формы → центы; пусто → 0 (у цены — отказ); мусор/вне диапазона → None."""
+    cents = parse(raw)
     return cents if cents is not None and cents <= MAX_PRICE_CENTS else None
 
 
@@ -56,12 +56,12 @@ def parse_unit(post) -> tuple[dict, dict]:
     values["name"] = name[:120]
     kind = post.get("type") or StayUnit.TYPE_ROOM
     values["type"] = kind if kind in dict(StayUnit.TYPES) else StayUnit.TYPE_ROOM
-    for field, model_field in (("price_eur", "price_cents"), ("deposit_eur", "deposit_cents")):
-        cents = _cents(post.get(field))
-        if cents is None:
-            errors[field] = _("Bitte einen Betrag wie 25,00 angeben.")
-        else:
-            values[model_field] = cents
+    values["price_cents"] = _cents(post.get("price_eur"), price_cents)
+    if values["price_cents"] is None:
+        errors["price_eur"] = _("Bitte einen Preis eintragen, z. B. 4,90 – oder 0 für kostenlos.")
+    values["deposit_cents"] = _cents(post.get("deposit_eur"))
+    if values["deposit_cents"] is None:
+        errors["deposit_eur"] = _("Bitte einen Betrag wie 25,00 angeben.")
     ints = {"quantity": (1, 999, 1), "max_guests": (1, 99, 2), "min_nights": (1, 365, 1)}
     for field, (lo, hi, default) in ints.items():
         raw = (post.get(field) or "").strip()

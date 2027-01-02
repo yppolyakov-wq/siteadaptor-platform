@@ -12,12 +12,13 @@ primary-архетипу (товар/услуга/номер/событие) —
     {% csrf_token %}<input type="hidden" name="setup_step" value="{{ step }}">
     <div>
       <label class="block text-sm font-medium mb-1" for="id_offer_name">{{ offer_label }}</label>
-      <input id="id_offer_name" name="offer_name" type="text" required placeholder="{{ offer_name_ph }}" class="w-full rounded-lg border border-gray-300 px-3 py-2">
+      <input id="id_offer_name" name="offer_name" type="text" required{% if offer_refused.bad %} value="{{ offer_refused.typed.offer_name }}"{% endif %} placeholder="{{ offer_name_ph }}" class="w-full rounded-lg border border-gray-300 px-3 py-2">
     </div>
     <div class="flex gap-3">
       <div class="flex-1">
         <label class="block text-sm font-medium mb-1" for="id_offer_price">{% trans "Preis (€)" %}</label>
-        <input id="id_offer_price" name="offer_price" type="text" inputmode="decimal" placeholder="0,00" class="w-full rounded-lg border border-gray-300 px-3 py-2">
+        <input id="id_offer_price" name="offer_price" type="text" inputmode="decimal" placeholder="0,00"{% if offer_kind == "stays" %} required{% endif %}{% if offer_refused.bad %} value="{{ offer_refused.typed.offer_price }}" aria-invalid="true" aria-describedby="offer-price-err"{% endif %} class="w-full rounded-lg border border-gray-300 px-3 py-2">
+        {% if offer_refused.bad %}<p id="offer-price-err" class="mt-1 text-xs text-red-700"><span aria-hidden="true">⚠ </span>{% trans "Bitte einen Preis eintragen, z. B. 4,90 – oder 0 für kostenlos." %}</p>{% endif %}
       </div>
       {% if offer_needs_date %}
         <div class="flex-1">
@@ -29,7 +30,7 @@ primary-архетипу (товар/услуга/номер/событие) —
     {% if offer_kind == "stays" %}
       {# Lücken-Deal (фидбэк 2026-07-28): предложение прямо в первичных настройках. #}
       <label class="flex items-start gap-2 text-sm text-gray-600">
-        <input type="checkbox" name="gap_deal" value="1" class="rounded border-gray-300 mt-0.5">
+        <input type="checkbox" name="gap_deal" value="1"{% if offer_refused.typed.gap_deal %} checked{% endif %} class="rounded border-gray-300 mt-0.5">
         <span>💥 {% trans "Lücken-Rabatt aktivieren: kurze Lücken zwischen Buchungen (bis 3 Nächte) automatisch mit −25 % anbieten. Später unter „Units“ anpassbar." %}</span>
       </label>
     {% endif %}

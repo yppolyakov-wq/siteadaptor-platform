@@ -16,21 +16,33 @@ def _int(raw, default, lo, hi) -> int:
         return default
 
 
-def amount_cents(raw) -> int | None:
-    """«80» / «79,50» / «1.234,50» → центы; пусто → 0; непонятная сумма → None: вызывающий
-    отказывает и оставляет прежнее (FB-34.90.0: опечатка делала номер бесплатным)."""
+def _cents(raw, *, empty) -> int | None:
     from apps.core.money import parse_amount, to_cents
 
     try:
         value = parse_amount(raw)
     except ValueError:
         return None
-    return 0 if value is None else to_cents(value)
+    return empty if value is None else to_cents(value)
 
 
-def amounts(post, names) -> tuple[dict, list]:
-    """Суммы формы: ({поле: центы}, [поля с непонятной суммой])."""
-    cents = {name: amount_cents(post.get(name)) for name in names}
+def amount_cents(raw) -> int | None:
+    """«80» / «79,50» / «1.234,50» → центы; пусто → 0; непонятная сумма → None: вызывающий
+    отказывает и оставляет прежнее (FB-34.90.0: опечатка делала номер бесплатным)."""
+    return _cents(raw, empty=0)
+
+
+def price_cents(raw) -> int | None:
+    """Цена ночи: как `amount_cents`, но пустое — тоже отказ (слово владельца 2027-01-02):
+    забытая цена делала номер бесплатным. Пустое — и одинокий «€»; бесплатный — только явный «0»."""
+    return _cents(raw, empty=None)
+
+
+def amounts(post, names, *, required=()) -> tuple[dict, list]:
+    """Суммы формы: ({поле: центы}, [поля с отказом]). `required` — пустое тоже отказ."""
+    cents = {
+        name: (price_cents if name in required else amount_cents)(post.get(name)) for name in names
+    }
     return cents, [name for name in names if cents[name] is None]
 
 

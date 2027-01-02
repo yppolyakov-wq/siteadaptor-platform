@@ -523,7 +523,9 @@ def test_units_list_page_tabs_and_settings_groups():
     resp_r = views.units(_req("post", data={"action": "booking_window", "max_advance_days": "30"}))
     assert resp_r.url.endswith("/preisregeln/?tab=regeln")  # UX-D D4.2
     # создание юнита — редирект ТОЧНО на страницу нового номера (не на список/таб)
-    resp2 = views.units(_req("post", data={"action": "unit", "name": "Neu Z", "type": "room"}))
+    resp2 = views.units(
+        _req("post", data={"action": "unit", "name": "Neu Z", "type": "room", "price_eur": "80"})
+    )
     neu = StayUnit.objects.get(name="Neu Z")
     assert resp2.url.endswith(f"/units/{neu.pk}/")
 

@@ -112,8 +112,8 @@ CSS. Фото, сезоны, блокировки, комнаты, iCal — св
     <fieldset class="grid sm:grid-cols-3 gap-3 items-end"{% if not can_edit_prices %} disabled aria-describedby="unit-prices-ro"{% endif %}>
       <legend class="sr-only">{% trans "Prices" %}</legend>
       <div>
-        <label class="block"><span class="block text-xs font-medium text-gray-500 mb-1">{% trans "Price / night (€)" %}</span>
-        <input name="price_eur" type="text" inputmode="decimal" value="{% if "price_eur" in am.bad %}{{ am.typed.price_eur }}{% else %}{{ u.price_eur|stringformat:'.2f' }}{% endif %}"{% if "price_eur" in am.bad %} aria-invalid="true" aria-describedby="unit-price-err"{% endif %} class="ui-input"></label>{% if "price_eur" in am.bad %}<p id="unit-price-err" class="mt-1 text-xs text-red-700"><span aria-hidden="true">⚠ </span>{% trans "Bitte einen Betrag wie 25,00 angeben." %}</p>{% endif %}
+        <label class="block"><span class="block text-xs font-medium text-gray-500 mb-1">{% trans "Price / night (€)" %} <span aria-hidden="true" class="text-red-700">*</span></span>
+        <input name="price_eur" type="text" inputmode="decimal" aria-required="true" value="{% if "price_eur" in am.bad %}{{ am.typed.price_eur }}{% else %}{{ u.price_eur|stringformat:'.2f' }}{% endif %}"{% if "price_eur" in am.bad %} aria-invalid="true" aria-describedby="unit-price-err"{% endif %} class="ui-input"></label>{% if "price_eur" in am.bad %}<p id="unit-price-err" class="mt-1 text-xs text-red-700"><span aria-hidden="true">⚠ </span>{% trans "Bitte einen Preis eintragen, z. B. 4,90 – oder 0 für kostenlos." %}</p>{% endif %}
       </div>
       <div>
         <label class="block"><span class="block text-xs font-medium text-gray-500 mb-1">{% trans "Weekend / night (€, Fr+Sa; 0 = same)" %}</span>
@@ -218,7 +218,7 @@ CSS. Фото, сезоны, блокировки, комнаты, iCal — св
     <label class="block"><span class="block text-xs font-medium text-gray-600 mb-1">{% trans "€/Nacht" %}</span><input type="text" name="price_eur" inputmode="decimal" required{% if se.bad %} value="{{ se.typed.price_eur }}" aria-invalid="true" aria-describedby="season-price-err"{% endif %} placeholder="{% trans "€/Nacht" %}" class="ui-input w-28"></label>
     <label class="block"><span class="block text-xs font-medium text-gray-600 mb-1">{% trans 'Label' %}</span><input type="text" name="label"{% if se.typed.label %} value="{{ se.typed.label }}"{% endif %} placeholder="{% trans 'Label' %}" class="ui-input w-auto"></label>
     <button class="ui-btn ui-btn-secondary ui-btn-sm">{% trans "Add rate" %}</button>
-    {% if se.bad %}<p id="season-price-err" class="basis-full text-xs text-red-700"><span aria-hidden="true">⚠ </span>{% trans "Bitte einen Betrag wie 25,00 angeben." %}</p>{% endif %}
+    {% if se.bad %}<p id="season-price-err" class="basis-full text-xs text-red-700"><span aria-hidden="true">⚠ </span>{% trans "Bitte einen Preis eintragen, z. B. 4,90 – oder 0 für kostenlos." %}</p>{% endif %}
   </form>
   {% endif %}
 </div>

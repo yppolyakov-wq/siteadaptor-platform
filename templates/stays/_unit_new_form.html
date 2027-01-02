@@ -16,8 +16,8 @@
         {% for value, label in types %}<option value="{{ value }}"{% if value == uv.type %} selected{% endif %}>{{ label }}</option>{% endfor %}
       </select></label>
     <div>
-      <label class="block"><span class="block text-sm font-medium mb-1">{% trans "Price / night (€)" %}</span>
-        <input name="price_eur" type="text" inputmode="decimal" value="{{ uv.price_eur }}" placeholder="80"{% if uv_errors.price_eur %} aria-invalid="true" aria-describedby="unit-new-price-err"{% endif %} class="ui-input"></label>
+      <label class="block"><span class="block text-sm font-medium mb-1">{% trans "Price / night (€)" %} <span aria-hidden="true" class="text-red-700">*</span></span>
+        <input name="price_eur" type="text" inputmode="decimal" required value="{{ uv.price_eur }}" placeholder="80"{% if uv_errors.price_eur %} aria-invalid="true" aria-describedby="unit-new-price-err"{% endif %} class="ui-input"></label>
       {% if uv_errors.price_eur %}<p id="unit-new-price-err" class="mt-1 text-xs text-red-700"><span aria-hidden="true">⚠ </span>{{ uv_errors.price_eur }}</p>{% endif %}
     </div>
     {% vat_select uv.vat_rate|default:"7.00" %}

@@ -40,9 +40,9 @@ from . import rate_plans as rate_plans_mod
 from . import restrictions as stay_restrictions
 from .form_input import (  # D4.0: общие разборы полей форм кабинета номеров
     _int,
-    amount_cents,
     amounts,
     keep_refused,
+    price_cents,
     refused,
 )
 from .models import (
@@ -1155,6 +1155,14 @@ ROOM_AMOUNTS = {
     "deposit_eur": "deposit_cents",
 }
 
+
+def _amounts_msg(bad) -> str:
+    """Отказ по суммам номера; у цены ночи пустое поле — тоже отказ, 0 — только явный."""
+    if "price_eur" in bad:
+        return _("Bitte einen Preis eintragen, z. B. 4,90 – oder 0 für kostenlos.")
+    return _("Bitte einen Betrag wie 25,00 angeben.")
+
+
 # UX-D D4.6: вкладки страницы номера (белый список) и вкладка по умолчанию для действий
 # старых вкладок браузера без поля `tab` (каждая мини-форма живёт на одной вкладке).
 ROOM_TABS = ("basis", "preise", "regeln", "zimmer", "ical")
@@ -1217,9 +1225,9 @@ def units(request, pk=None):
             pass  # UX-D D4.0: тарифы/правила/Kurtaxe — общий модуль действий
         elif action == "unit":
             name = request.POST.get("name", "").strip()
-            cents, bad = amounts(request.POST, ROOM_AMOUNTS)
+            cents, bad = amounts(request.POST, ROOM_AMOUNTS, required=("price_eur",))
             if name and bad:
-                messages.error(request, _("Bitte einen Betrag wie 25,00 angeben."))
+                messages.error(request, _amounts_msg(bad))
             elif name:
                 unit = StayUnit.objects.create(
                     name=name,
@@ -1254,8 +1262,10 @@ def units(request, pk=None):
                 unit.name = _new_name.strip()[:120]
             # Z-4 Р-7: цены номера правят только владелец и admin (сотрудник — прочее).
             can_price = has_perm(request.user, "preise.edit")
-            # Непонятная сумма — ошибка у поля и прежнее значение, остальное сохраняем.
-            cents, bad_amounts = amounts(request.POST, ROOM_AMOUNTS) if can_price else ({}, [])
+            # Непонятная сумма или пустая цена — ошибка у поля и прежнее значение, остальное
+            # сохраняем; поля нет в форме — сумму не трогаем.
+            sent = [f for f in ROOM_AMOUNTS if can_price and f in request.POST]
+            cents, bad_amounts = amounts(request.POST, sent, required=("price_eur",))
             for _field, _cents in cents.items():
                 if _cents is not None:
                     setattr(unit, ROOM_AMOUNTS[_field], _cents)
@@ -1279,18 +1289,18 @@ def units(request, pk=None):
             _uf = [
                 "name",
                 "description",
-                "price_cents",
-                "weekend_price_cents",
-                "vat_rate",
                 "min_nights",
                 "max_guests",
-                "deposit_cents",
                 "require_manual_confirm",
                 "area_sqm",
                 "bed_type",
                 "amenities",
                 "updated_at",
+                # только принятые суммы: иначе сотрудник вернул бы цену, которую сменили рядом
+                *(ROOM_AMOUNTS[f] for f, value in cents.items() if value is not None),
             ]
+            if can_price:
+                _uf.append("vat_rate")
             if "badge" in request.POST:  # FB-20: presence-guard (W0)
                 from apps.core.labels import clean as clean_label
 
@@ -1327,7 +1337,7 @@ def units(request, pk=None):
             # UX-D D4.6 (ревью): не «сохранено» рядом с ошибкой ёмкости — одно сообщение
             refusals = [] if capacity_error is None else [_capacity_msg(capacity_error)]
             if bad_amounts:
-                refusals.append(_("Bitte einen Betrag wie 25,00 angeben."))
+                refusals.append(_amounts_msg(bad_amounts))
                 keep_refused(request, f"room:{unit.pk}", bad_amounts, bad_amounts)
             if refusals:
                 refusals.append(_("Die übrigen Änderungen sind gespeichert."))
@@ -1355,7 +1365,7 @@ def units(request, pk=None):
                 messages.error(request, _("Nicht gefunden."))  # UX-D D4.6: не молча
         elif action == "rate":  # A5a: сезонный тариф
             unit = get_object_or_404(StayUnit, pk=request.POST.get("unit"))
-            season_cents = amount_cents(request.POST.get("price_eur"))
+            season_cents = price_cents(request.POST.get("price_eur"))
             if season_cents is None:
                 keep_refused(
                     request,
@@ -1363,7 +1373,7 @@ def units(request, pk=None):
                     ("start_date", "end_date", "price_eur", "label"),
                     ["price_eur"],
                 )
-                messages.error(request, _("Bitte einen Betrag wie 25,00 angeben."))
+                messages.error(request, _amounts_msg(["price_eur"]))
                 return redirect(_room_page_url(unit.pk, "preise"))
             try:
                 start_date = date.fromisoformat(request.POST.get("start_date", ""))
