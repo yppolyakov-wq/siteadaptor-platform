@@ -18,9 +18,10 @@
     {% if ff.photos.on %}<div class="wk-ask" data-wk-step>
       <label class="wk-say" for="id_photos">{% trans "Zeigen Sie uns die Stelle. Zwei Fotos sind besser als eins." %}{% include "storefront/werk_foto/_pflicht.html" with req=ff.photos.req %}</label>
       <div class="wk-reply">
-        <p class="wk-msg" role="status" data-wk-again hidden>{% trans "Bitte wählen Sie Ihr Foto hier noch einmal aus." %}</p>
-        <input id="id_photos" name="photos"{% back_attrs "photos" "error" %} type="file" accept="image/*" multiple{% if ff.photos.req %} required{% endif %} data-wk-sum="{% trans 'Fotos' %}">{% back_error "photos" %}
-        <ul class="wk-thumbs" data-wk-thumbs hidden></ul>
+        <p class="wk-msg" id="wk-again" data-wk-again hidden>{% trans "Bitte wählen Sie Ihr Foto hier noch einmal aus." %}</p>
+        <input id="id_photos" name="photos"{% back_attrs "photos" "error" "wk-photos" %} type="file" accept="image/*" multiple{% if ff.photos.req %} required{% endif %} data-wk-sum="{% trans 'Fotos' %}">{% back_error "photos" %}
+        <p class="wk-hint" id="wk-photos">{{ ff.photos.label }}</p>
+        <ul role="list" class="wk-thumbs" data-wk-thumbs hidden></ul>
       </div>
     </div>{% endif %}
     <div class="wk-ask" data-wk-step data-wk-topic>
@@ -65,13 +66,14 @@
       <div class="wk-reply wk-pairs">
         <div><label class="wk-label" for="id_name">{% trans "Name" %}{% include "storefront/werk_foto/_pflicht.html" with req=1 %}</label><input id="id_name" name="name"{% back_attrs "name" %} type="text" autocomplete="name" required>{% back_error "name" %}</div>
         {% if ff.site_address.on %}<div><label class="wk-label" for="id_addr">{{ ff.site_address.label }}{% include "storefront/werk_foto/_pflicht.html" with req=ff.site_address.req %}</label><input id="id_addr" name="site_address"{% back_attrs "site_address" %} type="text" autocomplete="street-address"{% if ff.site_address.req %} required{% endif %}>{% back_error "site_address" %}</div>{% endif %}
-        {% if has_service_area %}<div><label class="wk-label" for="id_plz">{% trans "Postal code" %}</label><input id="id_plz" name="site_plz"{% back_attrs "site_plz" %} type="text" inputmode="numeric" pattern="[0-9]*" maxlength="10" autocomplete="postal-code" placeholder="40724" aria-describedby="wk-zone{% if form_back.errors.site_plz %} anfrage-site_plz-err{% endif %}">{% back_error "site_plz" %}<p class="wk-hint" id="wk-zone">{% trans "Our service area" %}: {% if service_area_note %}{{ service_area_note }} {% endif %}{{ service_area_plz_list|join:", " }}</p></div>{% endif %}
-        {% if ff.email.on %}<div><label class="wk-label" for="id_email">{{ ff.email.label }}{% include "storefront/werk_foto/_pflicht.html" with req=ff.email.req %}</label><input autocomplete="email" id="id_email" name="email"{% back_attrs "email" %} type="email"{% if ff.email.req %} required{% endif %}>{% back_error "email" %}</div>{% endif %}
-        {% if ff.phone.on %}<div><label class="wk-label" for="id_phone">{{ ff.phone.label }}{% include "storefront/werk_foto/_pflicht.html" with req=ff.phone.req %}</label><input autocomplete="tel" id="id_phone" name="phone"{% back_attrs "phone" %} type="tel"{% if ff.phone.req %} required{% endif %}>{% back_error "phone" %}</div>{% endif %}
+        {% if has_service_area %}<div><label class="wk-label" for="id_plz">{% trans "Postal code" %}</label><input id="id_plz" name="site_plz"{% back_attrs "site_plz" described="wk-zone" %} type="text" inputmode="numeric" pattern="[0-9]*" maxlength="10" autocomplete="postal-code" placeholder="40724">{% back_error "site_plz" %}<p class="wk-hint" id="wk-zone">{% trans "Our service area" %}: {% if service_area_note %}{{ service_area_note }} {% endif %}{{ service_area_plz_list|join:", " }}</p></div>{% endif %}
+        {% if ff.email.on and ff.phone.on and not ff.email.req and not ff.phone.req %}<p class="wk-hint wk-wide" id="wk-reach">{% trans "E-Mail oder Telefon genügt." %}</p>{% endif %}
+        {% if ff.email.on %}<div><label class="wk-label" for="id_email">{{ ff.email.label }}{% include "storefront/werk_foto/_pflicht.html" with req=ff.email.req %}</label><input autocomplete="email" id="id_email" name="email"{% if ff.phone.on and not ff.email.req and not ff.phone.req %}{% back_attrs "email" described="wk-reach" %}{% else %}{% back_attrs "email" %}{% endif %} type="email"{% if ff.email.req %} required{% endif %}>{% back_error "email" %}</div>{% endif %}
+        {% if ff.phone.on %}<div><label class="wk-label" for="id_phone">{{ ff.phone.label }}{% include "storefront/werk_foto/_pflicht.html" with req=ff.phone.req %}</label><input autocomplete="tel" id="id_phone" name="phone"{% if ff.email.on and not ff.email.req and not ff.phone.req %}{% back_attrs "phone" described="wk-reach" %}{% else %}{% back_attrs "phone" %}{% endif %} type="tel"{% if ff.phone.req %} required{% endif %}>{% back_error "phone" %}</div>{% endif %}
       </div>
-      <div class="wk-send"><button type="submit" class="wk-btn">{% trans "Send request" %}</button>{% include "storefront/_privacy_note.html" with photos=1 privacy_cls="wk-mute" %}</div>
+      <div class="wk-send">{% include "storefront/_privacy_note.html" with photos=1 privacy_cls="wk-mute" %}<button type="submit" class="wk-btn">{% trans "Send request" %}</button></div>
     </fieldset>
-    <p class="wk-send" data-wk-next hidden><button type="button" class="wk-btn">{% trans "Weiter" %}</button> <span class="wk-mute" role="status" data-wk-count data-text="{% trans 'Frage {n} von {all}' %}"></span></p>
+    <p class="wk-send" data-wk-foot hidden><span class="wk-mute" role="status" data-wk-count data-text="{% trans 'Frage {n} von {all}' %}"></span><button type="button" class="wk-btn" data-wk-next>{% trans "Weiter" %}</button></p>
   </form>
   <div class="wk-side">
     <section class="wk-box" data-wk-said hidden aria-labelledby="wk-said"><h2 id="wk-said" class="wk-h3">{% trans "Das wissen wir schon" %}</h2><dl class="wk-facts"></dl></section>

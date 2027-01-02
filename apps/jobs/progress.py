@@ -112,8 +112,8 @@ _AFTER_QUOTE = (*FLOW[FLOW.index(Job.STATUS_QUOTED) :], Job.STATUS_DECLINED)
 JOURNAL_MAX = 200
 
 
-def _journal(job) -> list[tuple[str, object]]:
-    """[(статус, когда вошли)] этой заявки этого бизнеса из общего журнала, по порядку."""
+def _journal(job) -> list[tuple[str, str, object]]:
+    """[(из статуса, в статус, когда)] этой заявки этого бизнеса из общего журнала, по порядку."""
     from django.db import connection
 
     from apps.audit.models import AuditEvent
@@ -133,7 +133,7 @@ def _journal(job) -> list[tuple[str, object]]:
     for changes, at in reversed(found):
         pair = changes["status"]
         if isinstance(pair, list) and len(pair) == 2 and isinstance(pair[1], str):
-            out.append((pair[1], at))
+            out.append((str(pair[0] or ""), pair[1], at))
     return out
 
 
@@ -147,7 +147,7 @@ def _dated(job) -> dict:
     ):
         if at is not None:
             seen[code] = at
-    for code, at in _journal(job):
+    for _old, code, at in _journal(job):
         seen.pop(code, None)
         seen[code] = at
     return dict(sorted(seen.items(), key=lambda row: (row[0] != Job.STATUS_NEW, row[1])))
@@ -192,11 +192,12 @@ def unsent(job, tenant) -> bool:
     есть уже из письма «заявка принята» (FB-34.80.41), адрес сметы — с тем же кодом.
 
     Отправка — факт (дата, статус сметы сейчас или в журнале), а не догадка по статусу: свой шаг
-    до сметы и отмена без сметы — черновик. Без журнала — сделка старше него: строки остаются."""
+    до сметы и отмена без сметы — черновик. Без журнала решает место в ходе
+    работы; «новая» и отменённая — черновик."""
     if job.quoted_at is not None or job.accepted_at is not None or job.status in _AFTER_QUOTE:
         return False
     journal = _journal(job)
-    if any(code in _AFTER_QUOTE for code, _at in journal):
+    if any(old in _AFTER_QUOTE or new in _AFTER_QUOTE for old, new, _at in journal):
         return False
     if journal or job.status in (Job.STATUS_NEW, Job.STATUS_CANCELLED):
         return True

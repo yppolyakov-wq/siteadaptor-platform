@@ -83,6 +83,25 @@ def _closed_answers(job) -> list:
     return form_answers.rows(chosen, inside=False)
 
 
+def _mailbox(address: str) -> str:
+    """Ящик, в который письмо придёт на деле: предел считает ящики, а не написания. Домен — как
+    его приведёт почтовый шлюз (полная ширина, мягкий перенос), метка «+…» и точки Gmail долой.
+    "" — привести нельзя или имя в кавычках: письма не шлём."""
+    import idna
+
+    local, _at, domain = address.rpartition("@")
+    try:
+        domain = idna.encode(domain, uts46=True).decode("ascii").lower()
+    except idna.IDNAError:
+        return ""
+    local = local.split("+")[0]
+    if not local or '"' in local:
+        return ""
+    if domain in ("gmail.com", "googlemail.com"):
+        local, domain = local.replace(".", ""), "gmail.com"
+    return f"{local}@{domain}"
+
+
 def send_received(job) -> bool:
     """FB-34.80.41: клиенту — «заявка принята» со ссылкой на ход работы. True — письмо создано.
 
@@ -106,8 +125,11 @@ def send_received(job) -> bool:
     except ValidationError:
         logger.warning("anfrage: no letter, unusable address (job %s)", job.pk)
         return False
-    local, _at, domain = address.rpartition("@")
-    who = salted_hmac("fb34.s80.received", f"{local.split('+')[0]}@{domain}").hexdigest()[:40]
+    mailbox = _mailbox(address)
+    if not mailbox:
+        logger.warning("anfrage: no letter, address has no canonical form (job %s)", job.pk)
+        return False
+    who = salted_hmac("fb34.s80.received", mailbox).hexdigest()[:40]
     schema = connection.schema_name
     for scope, ident, limit in (
         (f"anfrage_mail:{schema}", who, RECEIVED_LIMIT),
@@ -115,7 +137,7 @@ def send_received(job) -> bool:
         ("anfrage_mail_site", schema, RECEIVED_LIMIT_SITE),
     ):
         if ratelimit.hit(scope, ident, limit=limit, window=RECEIVED_WINDOW):
-            logger.info("anfrage: letter limit reached (%s, schema %s)", scope, schema)
+            logger.warning("anfrage: letter limit reached (%s, schema %s)", scope, schema)
             return False
     with translation.override(email_locale()):  # ответы — на языке письма, не посетителя
         answers = _closed_answers(job)

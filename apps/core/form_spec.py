@@ -253,8 +253,12 @@ def _shown_question(q: dict, loc: str) -> dict:
     всегда вариант на основном языке: его проверяет `collect` и хранит снимок сделки)."""
     out = {key: v for key, v in q.items() if key not in ("label_i18n", "options_i18n")}
     out["req"] = q.get("mode") == "req"
+    out["label_lang"] = ""
     if loc:
-        out["label"] = (q.get("label_i18n") or {}).get(loc) or q["label"]
+        translated = (q.get("label_i18n") or {}).get(loc)
+        out["label"] = translated or q["label"]
+        # не переведено — читать голосом основного языка (как варианты, `_choice`)
+        out["label_lang"] = "" if translated else _choice("", "", loc)[2]
     tr = q.get("options_i18n") or {}
     out["choices"] = [
         _choice(o, (tr.get(o) or {}).get(loc) if loc else None, loc) for o in q.get("options") or []

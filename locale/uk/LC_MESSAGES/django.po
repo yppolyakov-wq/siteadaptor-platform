@@ -43673,9 +43673,6 @@ msgstr "Позиції"
 msgid "steht noch aus"
 msgstr "ще попереду"
 
-msgid "Jetzt"
-msgstr "Зараз"
-
 msgid "Mit allen Posten und dem Gesamtpreis."
 msgstr "З усіма позиціями та загальною ціною."
 
@@ -43688,9 +43685,6 @@ msgstr "Надіслати фото"
 
 msgid "aufnehmen, auswählen oder hierher ziehen"
 msgstr "зніміть, виберіть або перетягніть сюди"
-
-msgid "Anfrage stellen"
-msgstr "Надіслати заявку"
 
 msgid "Schreiben Sie uns, worum es geht. Wir melden uns mit einem Angebot."
 msgstr "Напишіть, у чому справа. Ми відповімо кошторисом."
@@ -43739,6 +43733,18 @@ msgstr "Запитання {n} з {all}"
 
 msgid "Das wissen wir schon"
 msgstr "Це ми вже знаємо"
+
+#. FB-34.80.2: текущий шаг
+msgctxt "work step"
+msgid "Jetzt"
+msgstr "Зараз"
+
+#. FB-34.80.3: правки ревью
+msgid "E-Mail oder Telefon genügt."
+msgstr "Достатньо пошти або телефону."
+
+msgid "Das ist kein Bild. Bitte wählen Sie ein Foto aus."
+msgstr "Це не зображення. Виберіть, будь ласка, фото."
 
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"

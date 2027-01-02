@@ -43244,9 +43244,6 @@ msgstr "Items"
 msgid "steht noch aus"
 msgstr "still to come"
 
-msgid "Jetzt"
-msgstr "Now"
-
 msgid "Mit allen Posten und dem Gesamtpreis."
 msgstr "With every item and the total price."
 
@@ -43259,9 +43256,6 @@ msgstr "Send a photo"
 
 msgid "aufnehmen, auswählen oder hierher ziehen"
 msgstr "take, choose or drag it here"
-
-msgid "Anfrage stellen"
-msgstr "Send an enquiry"
 
 msgid "Schreiben Sie uns, worum es geht. Wir melden uns mit einem Angebot."
 msgstr "Tell us what it is about. We will get back to you with a quote."
@@ -43310,6 +43304,18 @@ msgstr "Question {n} of {all}"
 
 msgid "Das wissen wir schon"
 msgstr "What we know so far"
+
+#. FB-34.80.2: текущий шаг
+msgctxt "work step"
+msgid "Jetzt"
+msgstr "Now"
+
+#. FB-34.80.3: правки ревью
+msgid "E-Mail oder Telefon genügt."
+msgstr "Email or phone is enough."
+
+msgid "Das ist kein Bild. Bitte wählen Sie ein Foto aus."
+msgstr "That is not an image. Please choose a photo."
 
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"

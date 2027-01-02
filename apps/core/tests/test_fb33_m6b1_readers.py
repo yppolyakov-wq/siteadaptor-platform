@@ -123,7 +123,7 @@ C = {
     "templates/storefront/_confirmation_after.html": _FIXED,
 }
 for _name in (
-    "about anfrage berater/finder blog_index booking_index booking_slots cart combos "
+    "about anfrage werk_foto/anfrage berater/finder blog_index booking_index booking_slots cart combos "
     "event_calendar event_index finder gallery gift_voucher lehrer_index lookbook loyalty "
     "message_contact not_found passes reviews service_index shipping_info stay_index team "
     "speisekarte/tisch tour_index wishlist"

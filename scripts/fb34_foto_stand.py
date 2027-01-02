@@ -118,7 +118,7 @@ def walk(rep, browser, out, width, height, lang, js):
         )
         check(rep, f"{tag}: фокус на нём", page.evaluate(FOCUS) == "id_title", page.evaluate(FOCUS))
         check(rep, f"{tag}: адрес чистый", "#" not in page.url)
-        page.click("[data-wk-next] button")
+        page.click("[data-wk-next]")
         check(rep, f"{tag}: пустое обязательное не пускает дальше", page.evaluate(SHOWN) == 2)
         page.fill("#id_title", "Lampe über den Esstisch")
         page.press("#id_title", "Enter")
@@ -140,7 +140,7 @@ def walk(rep, browser, out, width, height, lang, js):
             str(page.evaluate(SHOWN)),
         )
         page.click("label:has(input[name=q2]) >> nth=1")
-        page.click("[data-wk-next] button")
+        page.click("[data-wk-next]")
         check(
             rep,
             f"{tag}: все вопросы, кнопка отправки",
@@ -173,6 +173,56 @@ def walk(rep, browser, out, width, height, lang, js):
     page.context.close()
 
 
+#: хранилище браузера: запись бросает исключение; открытие не отвечает никогда
+BROKEN = {
+    "запись падает": "IDBObjectStore.prototype.put = function () { throw new DOMException('x', 'DataCloneError'); }",
+    "открытие молчит": "IDBFactory.prototype.open = function () { return {}; }",
+}
+
+
+def broken_store(rep, browser) -> None:
+    for name, script in BROKEN.items():
+        page = sl.open_page(browser, 390, 844)
+        page.route("https://**", lambda r: r.abort())
+        page.add_init_script(script)
+        page.goto(sl.BASE_URL + "/", wait_until="load")
+        with page.expect_file_chooser() as chooser:
+            page.click("[data-wk-pick]")
+        with page.expect_navigation(timeout=15000):
+            chooser.value.set_files(TWO)
+        page.wait_for_selector("[data-wk-again]", state="visible", timeout=15000)
+        check(rep, f"{name}: просит фото ещё раз", page.evaluate(FOCUS) == "id_photos")
+        page.close()
+
+
+def extremes(rep, browser, out) -> None:
+    """Самый узкий экран, тёмная тема, длинный заголовок, низкий экран; не картинка на входе."""
+    long = "Elektroinstallationen, Renovierung und Badsanierung im ganzen Kreis Mettmann"
+    for width, height, dark in (
+        (320, 720, False),
+        (390, 844, True),
+        (1440, 900, True),
+        (844, 390, False),
+    ):
+        page = sl.open_page(browser, width, height)
+        page.route("https://**", lambda r: r.abort())
+        page.goto(sl.BASE_URL + "/", wait_until="load")
+        page.evaluate("t => { document.querySelector('.wk-frame h1').textContent = t; }", long)
+        if dark:
+            page.evaluate("document.documentElement.classList.add('dark')")
+        tag = f"{width}-{'dark' if dark else 'light'}"
+        look(rep, page, out, f"{tag}-start")
+        page.set_input_files("[data-wk-file]", __file__)
+        note = page.inner_text("[data-wk-note]")
+        check(rep, f"{tag}: не картинка — сказано", bool(note.strip()))
+        page.goto(sl.BASE_URL + "/anfrage/", wait_until="load")
+        if dark:
+            page.evaluate("document.documentElement.classList.add('dark')")
+        page.evaluate("document.querySelectorAll('[data-wk-step]').forEach(s => s.hidden = false)")
+        look(rep, page, out, f"{tag}-form")
+        page.close()
+
+
 def main() -> None:
     if "--setup" in sys.argv:
         return setup()
@@ -182,6 +232,8 @@ def main() -> None:
     with sl.launch() as browser:
         for width, height, lang, js in sl.matrix():
             walk(rep, browser, out, width, height, lang, js)
+        broken_store(rep, browser)
+        extremes(rep, browser, out)
     rep.finish()
 
 

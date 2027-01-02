@@ -945,11 +945,12 @@ def auftrag_status(request, token):
     return _no_store(page)
 
 
-def _vat_rows(job, lines) -> list:
+def _vat_rows(job, lines, tenant) -> list:
     """НДС сметы по ставкам. Смета без налога (§ 19 UStG) хранит ставку формы, но налога в её
-    итоге нет — строку с ним не показываем: бизнес не вправе его указывать, и сумма не сошлась бы."""
+    итоге нет — строку с ним не показываем: бизнес не вправе его указывать, и сумма не сошлась бы. Ставка формы при этом бывает и 0 %."""
     totals = quote_totals(lines, job.vat_rate)
-    return [] if totals["vat"] and not job.vat_amount else totals["rows"]
+    untaxed = not job.vat_amount and (totals["vat"] or tenant.small_business)
+    return [] if untaxed else totals["rows"]
 
 
 def _werk_deal(request, job) -> dict:
@@ -957,7 +958,7 @@ def _werk_deal(request, job) -> dict:
     lines = [] if progress.unsent(job, request.tenant) else list(job.lines.all())
     return {
         "lines": lines,
-        "vat_rows": _vat_rows(job, lines),
+        "vat_rows": _vat_rows(job, lines, request.tenant),
         "appointment": progress.appointment(job, request.tenant),
         "photos": job.photos.filter(kind=JobPhoto.KIND_CUSTOMER),
     }

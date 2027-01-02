@@ -457,16 +457,17 @@ def test_draft_stays_hidden_after_any_status(config, status):
     assert "LED-Leiste" in _main(_quote(tenant, job))
 
 
+@pytest.mark.parametrize("rate", [19, 0])
 @pytest.mark.parametrize("config", [{}, WERK])
-def test_small_business_shows_no_vat(config):
-    """§ 19 UStG: ставка формы 19, налога в итоге нет — ни строки, ни «ohne Mehrwertsteuer»."""
+def test_small_business_shows_no_vat(config, rate):
+    """§ 19 UStG: ставка формы 19 или 0, налога в итоге нет — ни строки, ни «ohne Mehrwertsteuer»."""
     tenant, job = _tenant(config, small_business=True), _job()
-    Job.objects.filter(pk=job.pk).update(vat_rate=19, vat_amount=0, gross=Decimal("366.00"))
+    Job.objects.filter(pk=job.pk).update(vat_rate=rate, vat_amount=0, gross=Decimal("366.00"))
     job.refresh_from_db()
     pages = [_quote(tenant, job)] + ([_stand(tenant, job)] if config else [])
     for page in pages:
         html = _main(page)
-        assert "366,00" in html and "19 %" not in html and "69,54" not in html
+        assert "366,00" in html and " %:" not in html and "69,54" not in html
         assert "§ 19 UStG" in html and "ohne Mehrwertsteuer" not in html
 
 
@@ -507,6 +508,39 @@ def test_plus_tag_does_not_multiply_letters():
         job = services.create_job(title="T", name="H", email=f"v+{i}@x.de")
         sent.append(notifications.send_received(job))
     assert sent == [True] * 3 + [False] * 3
+
+
+@pytest.mark.parametrize(
+    "spellings",
+    [
+        ["opfer@gmail.com", "o.pfer@gmail.com", "op.fer@googlemail.com", "opfer@\uff47mail.com"],
+        [
+            "opfer@müller.de",
+            "opfer@xn--mller-kva.de",
+            "opfer@M\u00dcLLER.de",
+            "opfer@mü\u00adller.de",
+        ],
+    ],
+)
+def test_one_mailbox_is_one_counter(spellings):
+    """Предел считает ящик, куда письмо придёт, а не написание адреса."""
+    sent = [
+        notifications.send_received(services.create_job(title="T", name="H", email=email))
+        for email in spellings
+    ]
+    assert sent == [True] * 3 + [False]
+
+
+def test_quoted_name_gets_no_letter():
+    job = services.create_job(title="T", name="H", email='"opfer"@x.de')
+    assert notifications.send_received(job) is False
+
+
+def test_quote_left_for_an_own_step_stays_visible():
+    """В журнале есть только выход из «Angebot»: смету клиенту отправляли."""
+    job = _job("eigen")
+    _log(job, "quoted", "eigen", 1)
+    assert progress.unsent(job, _tenant()) is False
 
 
 def test_platform_limit_counts_all_sites(monkeypatch):

@@ -103,7 +103,7 @@ def test_every_question_is_open_without_scripts(count):
     )  # фото, что случилось, машина (мастерская), контакт + свои вопросы
     assert not [s for s in steps if "hidden" in s]
     assert re.search(r'<button type="submit"(?![^>]*hidden)', form)
-    assert re.search(r"<p[^>]*data-wk-next[^>]*hidden", form)  # «Weiter» без скрипта мёртвая
+    assert re.search(r"<p[^>]*data-wk-foot[^>]*hidden", form)  # «Weiter» без скрипта мёртвая
 
 
 def test_choice_is_buttons_with_the_german_value():
@@ -153,17 +153,62 @@ def test_script_takes_the_photo_out_of_the_browser_store():
     assert "indexedDB" in html and ".delete(" in html and "data-wk-again" in html
 
 
+def test_photo_question_keeps_the_owners_label_and_limit():
+    _, _, form = _form(_tenant(_site()))
+    assert re.search(r'id="id_photos"[^>]*aria-describedby="wk-photos"', form)
+    assert re.search(r'id="wk-photos">[^<]*5', form)
+
+
+def test_field_has_one_description_attribute():
+    """Второй `aria-describedby` браузер отбрасывает: ошибка и подсказка — в одном."""
+    _, _, form = _form(_tenant(_site(count=3)), data={"title": "", "email": "kein"})
+    for tag in re.findall(r"<(?:input|select|textarea|fieldset)[^>]*>", form):
+        assert tag.count("aria-describedby=") <= 1, tag
+    assert "anfrage-email-err wk-reach" in form or "anfrage-email-err" in form
+
+
+def test_untranslated_question_says_its_language():
+    with translation.override("ru"):
+        _, _, form = _form(_tenant(_site(count=2)))
+    assert form.count('<span lang="de">') >= 2
+
+
+def test_contact_rule_is_said_before_sending():
+    _, _, form = _form(_tenant(_site()))
+    assert 'id="wk-reach"' in form
+
+
 # --- первый экран --------------------------------------------------------------------
+
+
+def _start_request(tenant):
+    request = RequestFactory().get("/")
+    request.tenant, request.user, request.session = tenant, AnonymousUser(), {}
+    request.resolver_match = SimpleNamespace(url_name="storefront-home")
+    return request
 
 
 def _hero(config, tenant=None, **context):
     site = siteconfig.normalize({**config, "hero_title": "Ein Foto genügt", "hero_text": "Text X"})
     tenant = tenant or _tenant(config)
-    request = RequestFactory().get("/")
-    request.tenant, request.user, request.session = tenant, AnonymousUser(), {}
-    request.resolver_match = SimpleNamespace(url_name="storefront-home")
+    request = _start_request(tenant)
     ctx = {"site": site, "storefront_layout": "werk_foto", "storefront_jobs_enabled": True}
     return render_to_string("storefront/sections/_hero.html", {**ctx, **context}, request=request)
+
+
+def test_banner_button_is_not_lost():
+    site = {
+        "lead": {
+            "title": "Winter",
+            "from_banner": True,
+            "button_label": "Jetzt buchen",
+            "href": "/termin/",
+        }
+    }
+    html = render_to_string(
+        "storefront/werk_foto/_start.html", site, request=_start_request(_tenant(WERK))
+    )
+    assert "Jetzt buchen" in html and 'href="/termin/"' in html
 
 
 START = {**WERK, "hero_style": "split"}

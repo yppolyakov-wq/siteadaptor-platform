@@ -8,11 +8,12 @@
     <h1{% if not lead.from_banner %} data-edit="hero_title"{% endif %}>{{ lead.title|default:request.tenant.name }}</h1>
     {% if ff.photos.on %}<a class="wk-cam" href="{% url 'storefront-anfrage' %}" data-wk-link>{% include "storefront/werk_foto/_kamera.html" %}<span>{% trans "Foto schicken" %}</span></a>
     <button type="button" class="wk-cam" data-wk-pick hidden>{% include "storefront/werk_foto/_kamera.html" %}<span>{% trans "Foto schicken" %}<small>{% trans "aufnehmen, auswählen oder hierher ziehen" %}</small></span></button>
-    <input type="file" accept="image/*" multiple hidden data-wk-file>{% else %}<a class="wk-btn" href="{% url 'storefront-anfrage' %}">{% trans "Anfrage stellen" %}</a>{% endif %}
+    <input type="file" accept="image/*" multiple hidden data-wk-file><p class="wk-note" role="status" data-wk-note data-text="{% trans 'Das ist kein Bild. Bitte wählen Sie ein Foto aus.' %}"></p>{% else %}<a class="wk-btn" href="{% url 'storefront-anfrage' %}">{% trans "Anfrage stellen" %}</a>{% endif %}
   </div>
   <div class="wk-tips">
     <p class="wk-lead whitespace-pre-line"{% if lead.text and not lead.from_banner and "hero" not in sample_wrapped %} data-edit="hero_text"{% endif %}>{% if lead.text %}{{ lead.text }}{% else %}{% trans "Schreiben Sie uns, worum es geht. Wir melden uns mit einem Angebot." %}{% endif %}</p>
-    {% if ff.photos.on %}<ul>
+    {% if lead.from_banner and lead.button_label %}{% include "storefront/sections/_hero_cta.html" with cta_label=lead.button_label cta_href=lead.href %}{% endif %}
+    {% if ff.photos.on %}<ul role="list">
       <li><svg viewBox="0 0 200 150" aria-hidden="true"><rect width="200" height="150" fill="#d9cdf5"/><rect x="62" y="38" width="76" height="74" rx="8" fill="#fff"/><path d="M62 82h76" stroke="#4a2fa3" stroke-width="5"/><circle cx="126" cy="62" r="5" fill="#ffd94f"/><path d="M14 34V14h22M164 14h22v20M14 116v20h22M164 136h22v-20" fill="none" stroke="#fff" stroke-width="6"/></svg><div><h2>{% trans "Die ganze Stelle" %}</h2><p>{% trans "Mit etwas Platz rundherum" %}</p></div></li>
       <li><svg viewBox="0 0 200 150" aria-hidden="true"><rect width="200" height="150" fill="#ffe793"/><circle cx="92" cy="68" r="38" fill="#fff" stroke="#4a2fa3" stroke-width="9"/><path d="M120 97l34 32" stroke="#4a2fa3" stroke-width="13" stroke-linecap="round"/><path d="M78 68h28M92 54v28" stroke="#ffd94f" stroke-width="8" stroke-linecap="round"/></svg><div><h2>{% trans "Ganz nah dran" %}</h2><p>{% trans "Genau das, worum es geht" %}</p></div></li>
       <li><svg viewBox="0 0 200 150" aria-hidden="true"><rect width="200" height="150" fill="#cfe3da"/><rect x="40" y="36" width="120" height="78" rx="10" fill="#fff"/><path d="M58 60h58M58 76h84M58 92h42" stroke="#4a2fa3" stroke-width="7" stroke-linecap="round"/><circle cx="142" cy="58" r="8" fill="#ffd94f"/></svg><div><h2>{% trans "Schild oder Etikett" %}</h2><p>{% trans "Hersteller und Typ, wenn etwas draufsteht" %}</p></div></li>
@@ -22,20 +23,26 @@
 {% if ff.photos.on %}{% include "storefront/werk_foto/_ablage.html" %}<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
 (function () {
   var box = document.querySelector("[data-wk-start]"), file = box.querySelector("[data-wk-file]");
-  var pick = box.querySelector("[data-wk-pick]"), frame = box.querySelector("[data-wk-drop]");
+  var pick = box.querySelector("[data-wk-pick]"), frame = box.querySelector("[data-wk-drop]"), busy = false;
   box.querySelector("[data-wk-link]").hidden = true;
   pick.hidden = false;
   pick.addEventListener("click", function () { file.click(); });
   function go(files) {
     var list = Array.prototype.filter.call(files, function (f) { return !f.type || f.type.indexOf("image/") === 0; });
+    var note = box.querySelector("[data-wk-note]");
+    note.textContent = files.length && !list.length ? note.dataset.text : "";
     if (!list.length) return;
-    var to = function () { location.href = box.dataset.to + "#foto"; };
-    window.wkStore.put(list).then(to, to);  // не сохранилось — страница заявки попросит фото ещё раз
+    if (busy) return;
+    busy = true;
+    var here = new URLSearchParams(location.search), keep = new URLSearchParams();
+    if (here.get("preview")) ["preview", "look", "bundle"].forEach(function (k) { if (here.get(k)) keep.set(k, here.get(k)); });
+    var to = function (key) { location.href = box.dataset.to + (String(keep) && "?" + keep) + "#foto" + (key ? "=" + key : ""); };
+    window.wkStore.put(list).then(to, function () { to(); });  // не сохранилось — страница заявки попросит фото ещё раз
   }
   file.addEventListener("change", function () { go(file.files); });
   frame.addEventListener("dragover", function (e) { e.preventDefault(); frame.dataset.over = "1"; });
   frame.addEventListener("dragleave", function () { delete frame.dataset.over; });
   frame.addEventListener("drop", function (e) { e.preventDefault(); delete frame.dataset.over; go(e.dataTransfer.files); });
-  window.addEventListener("pageshow", function () { file.value = ""; });
+  window.addEventListener("pageshow", function () { file.value = ""; busy = false; });
 })();
 </script>{% endif %}

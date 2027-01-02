@@ -906,22 +906,26 @@ def form_field_modes(context, form):
 
 
 @register.simple_tag(takes_context=True)
-def back_attrs(context, key, only=""):
+def back_attrs(context, key, only="", described=""):
     """FB-34.80.1: поле заявки после отказа — введённое значение и пометка ошибки (`form_back`
-    вьюхи `jobs.public_views.anfrage`). `only="error"` — значение рисует сам шаблон. Без отказа —
-    пусто: разметка чистой формы прежняя."""
+    вьюхи `jobs.public_views.anfrage`). `only="error"` — значение рисует сам шаблон; `described` —
+    id подсказки у поля (второй `aria-describedby` рядом с тегом браузер отбросит). Без отказа
+    и подсказки — пусто: разметка чистой формы прежняя."""
     back = context.get("form_back")
+    hint = format_html(' aria-describedby="{}"', described) if described else mark_safe("")
     if not back:
-        return ""
+        return hint
     out = mark_safe("")
     value = back["values"].get(key)
     if value and only != "error":
         out = format_html(' value="{}"', value)
     if key in back["errors"]:
-        out += format_html(' aria-invalid="true" aria-describedby="anfrage-{}-err"', key)
+        ids = f"anfrage-{key}-err {described}".strip()
+        out += format_html(' aria-invalid="true" aria-describedby="{}"', ids)
         if key == back["focus"]:
             out += mark_safe(" autofocus")
-    return out
+        return out
+    return out + hint
 
 
 @register.simple_tag(takes_context=True)
