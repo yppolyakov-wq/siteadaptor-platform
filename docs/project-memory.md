@@ -1092,6 +1092,7 @@ FB-33 стопка 20 (после выката, 2026-12-05):
 - `apps/inventory/locations.py` — балансы по локациям, `transfer`.
 - `apps/inventory/matrix.py` — матрица склада «размер × цвет»
 - `apps/inventory/purchasing.py` — закупки; приёмка через складской путь.
+- `apps/inventory/services.py::correct_stock` (ERP-9.0) — корректировка и инвентура рукой: счётчик, журнал и партии вместе; `move_lots` — перенос партий при слиянии.
 - `apps/inventory/services.py` — единственный складской путь (`record_movement`, `log_catalog_change`, FEFO-партии; отдельного `lots.py` нет в коде).
 - apps/inventory/services.py (`produce`) и apps/inventory/purchasing.py (`return_po_line`) — производство и возврат поставщику.
 

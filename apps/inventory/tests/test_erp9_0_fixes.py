@@ -1,5 +1,6 @@
 """ERP-9.0: ошибки склада и отчёта, найденные при разборе ТЗ кафе (план erp9 §E)."""
 
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
@@ -105,6 +106,47 @@ def test_second_supplier_return_with_a_stale_line_books_nothing():
     assert product.stock_quantity == 20
 
 
+def test_double_click_on_a_partial_receipt_books_once():
+    product, po, line = _ordered()
+    html = purchasing_view(_req(query=f"?po={po.pk}")).content.decode()
+    assert 'name="seen" value="0"' in html
+    for _ in range(2):
+        _post(po, action="receive_line", line=str(line.pk), qty="4", seen="0")
+    product.refresh_from_db()
+    assert product.stock_quantity == 4
+    _post(po, action="receive_line", line=str(line.pk), qty="4", seen="4")  # вторая поставка
+    product.refresh_from_db()
+    assert product.stock_quantity == 8
+
+
+def test_double_click_on_a_partial_supplier_return_books_once():
+    product, po, line = _ordered()
+    purchasing.receive_po_line(line)
+    for _ in range(2):
+        _post(po, action="return_line", line=str(line.pk), qty="2", seen="0")
+    product.refresh_from_db()
+    assert product.stock_quantity == 8
+
+
+def test_order_and_line_are_locked_before_booking():
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    _product, _po, line = _ordered()
+    with CaptureQueriesContext(connection) as ctx:
+        purchasing.receive_po_line(line)
+    locked = [q["sql"] for q in ctx.captured_queries if "FOR NO KEY UPDATE" in q["sql"]]
+    assert "inventory_bestellung" in locked[0]
+    assert "inventory_bestellposition" in locked[1]
+
+
+def test_line_removed_meanwhile_is_a_message_not_500():
+    _product, _po, line = _ordered()
+    BestellPosition.objects.filter(pk=line.pk).delete()
+    with pytest.raises(purchasing.LineChanged):
+        purchasing.receive_po_line(line)
+
+
 # --- E4: устаревшая вкладка закупки -----------------------------------------------
 
 
@@ -116,7 +158,8 @@ def test_cancelled_order_cannot_be_received():
     product, po, line = _ordered()
     purchasing.set_po_status(po, Bestellung.STATUS_CANCELLED)
     _post(po, action="receive_line", line=str(line.pk))
-    assert purchasing.receive_po_line(BestellPosition.objects.get(pk=line.pk)) == 0
+    with pytest.raises(purchasing.LineChanged):
+        purchasing.receive_po_line(BestellPosition.objects.get(pk=line.pk))
     product.refresh_from_db()
     assert product.stock_quantity == 0
 
@@ -135,6 +178,14 @@ def test_received_order_cannot_be_cancelled_from_an_old_tab():
     _post(po, action="set_status", status="cancelled")
     po.refresh_from_db()
     assert po.status == Bestellung.STATUS_RECEIVED
+
+
+def test_double_click_on_ordered_is_not_an_error():
+    po = purchasing.create_po()
+    for _ in range(2):
+        req = _req("post", {"action": "set_status", "po": str(po.pk), "status": "ordered"})
+        purchasing_view(req)
+        assert "error" not in [m.level_tag for m in req._messages]
 
 
 @pytest.mark.parametrize("raw", ["abc", "0", "²"])
@@ -156,7 +207,8 @@ def _with_lots():
     product = ProductFactory(stock_quantity=0)
     today = timezone.localdate()
     services.receive_lot(product=product, qty=4, mhd=today, lot_code="near")
-    services.receive_lot(product=product, qty=6, mhd=today.replace(year=today.year + 1))
+    services.receive_lot(product=product, qty=6, mhd=today + timedelta(days=365))
+    product.refresh_from_db()
     return product
 
 
@@ -218,3 +270,32 @@ def test_catalog_form_change_moves_lots():
     type(product).objects.filter(pk=product.pk).update(stock_quantity=7)
     services.log_catalog_change(product=product, old=10, new=7)
     assert _state(product) == (7, 7)
+
+
+def test_merge_keeps_expiry_dates_with_the_goods():
+    from apps.catalog.merge import merge_products
+
+    product, main = _with_lots(), ProductFactory()
+    merge_products(main, [product])
+    variant = main.variants.get()
+    assert variant.stock_quantity == services.lot_balance(main, variant) == 10
+    assert services.lot_balance(product) == 0
+    assert Lot.objects.get(lot_code="near").variant == variant
+
+
+def test_supplier_return_lowers_lots_even_when_lots_are_switched_off():
+    product, _po, line = _ordered()
+    services.receive_lot(product=product, qty=5)
+    purchasing.receive_po_line(line, qty=5)
+    purchasing.return_po_line(line, qty=5)
+    assert _state(product)[1] <= _state(product)[0]
+
+
+def test_return_of_last_month_is_shown_with_one_sign():
+    from apps.finance.models import RevenueEntry
+
+    order = _sold_order()
+    RevenueEntry.objects.update(date=timezone.localdate() - timedelta(days=60))
+    OrderSM().apply(order, "returned")
+    html = finance_views.ergebnis(_req()).content.decode()
+    assert "−-" not in html and "+18" in html

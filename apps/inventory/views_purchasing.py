@@ -42,6 +42,24 @@ def _wrong_status(request, po):
     return _redirect(po)
 
 
+def _line_changed(request, po):
+    """Двойной клик или вторая вкладка: первое проведено, второе — нет."""
+    messages.error(
+        request,
+        _(
+            "Diese Position wurde inzwischen schon gebucht oder geändert – nichts doppelt "
+            "gebucht. Bitte prüfen Sie den aktuellen Stand."
+        ),
+    )
+    return _redirect(po)
+
+
+def _seen(request):
+    """Сколько было принято или возвращено на экране; поля нет (форма до выката) — None."""
+    raw = request.POST.get("seen") or ""
+    return int(raw) if raw.isascii() and raw.isdigit() else None
+
+
 def _redirect(po=None):
     url = "/dashboard/purchasing/"
     return redirect(f"{url}?po={po.pk}" if po is not None else url)
@@ -261,8 +279,17 @@ def _handle_post(request):
         return _redirect(po)
 
     if action == "remove_line":
-        BestellPosition.objects.filter(pk=_uuid(request.POST.get("line")), bestellung=po).delete()
-        messages.success(request, _("Position entfernt."))
+        with transaction.atomic():
+            po = Bestellung.objects.select_for_update(no_key=True).get(pk=po.pk)
+            if po.status != Bestellung.STATUS_DRAFT:
+                return _wrong_status(request, po)
+            gone, _by_model = BestellPosition.objects.filter(
+                pk=_uuid(request.POST.get("line")), bestellung=po
+            ).delete()
+        if gone:
+            messages.success(request, _("Position entfernt."))
+        else:
+            messages.error(request, _("Position nicht gefunden."))
         return _redirect(po)
 
     if action == "set_status":
@@ -270,6 +297,8 @@ def _handle_post(request):
         with transaction.atomic():
             # блокировка: отмена из одной вкладки не встречается с приёмкой из другой
             po = Bestellung.objects.select_for_update(no_key=True).get(pk=po.pk)
+            if status == po.status:
+                return _redirect(po)  # двойной клик: уже сделано
             if status not in MANUAL_STATUSES.get(po.status, ()):
                 return _wrong_status(request, po)
             purchasing.set_po_status(po, status, actor=actor)
@@ -286,16 +315,20 @@ def _handle_post(request):
             messages.error(request, _("Position nicht gefunden."))
             return _redirect(po)
         raw_qty = (request.POST.get("qty") or "").strip()
-        took = purchasing.receive_po_line(
-            line,
-            qty=_int(raw_qty, 0) if raw_qty else None,  # пусто = принять всё оставшееся
-            tenant=request.tenant,
-            mhd=_parse_date(request.POST.get("lot_mhd")),
-            lot_code=(request.POST.get("lot_code") or "")[:64],
-            actor=actor,
-            update_cost=request.POST.get("update_cost") == "on",
-            location=_resolve_location(request.POST.get("location")),  # E2
-        )
+        try:
+            took = purchasing.receive_po_line(
+                line,
+                expected_received=_seen(request),
+                qty=_int(raw_qty, 0) if raw_qty else None,  # пусто = принять всё оставшееся
+                tenant=request.tenant,
+                mhd=_parse_date(request.POST.get("lot_mhd")),
+                lot_code=(request.POST.get("lot_code") or "")[:64],
+                actor=actor,
+                update_cost=request.POST.get("update_cost") == "on",
+                location=_resolve_location(request.POST.get("location")),  # E2
+            )
+        except purchasing.LineChanged:
+            return _line_changed(request, po)
         if took:
             messages.success(request, _("Wareneingang gebucht: %(n)s Stück.") % {"n": took})
         else:
@@ -310,13 +343,17 @@ def _handle_post(request):
         if line is None:
             messages.error(request, _("Position nicht gefunden."))
             return _redirect(po)
-        took = purchasing.return_po_line(
-            line,
-            qty=_int(request.POST.get("qty"), 0),
-            tenant=request.tenant,
-            actor=actor,
-            location=_resolve_location(request.POST.get("location")),
-        )
+        try:
+            took = purchasing.return_po_line(
+                line,
+                expected_returned=_seen(request),
+                qty=_int(request.POST.get("qty"), 0),
+                tenant=request.tenant,
+                actor=actor,
+                location=_resolve_location(request.POST.get("location")),
+            )
+        except purchasing.LineChanged:
+            return _line_changed(request, po)
         if took:
             messages.success(request, _("Rücksendung gebucht: %(n)s Stück.") % {"n": took})
         else:

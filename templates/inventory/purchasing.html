@@ -82,6 +82,7 @@
                     <form method="post" class="flex items-center gap-1.5 justify-end flex-wrap">
                       {% csrf_token %}
                       <input type="hidden" name="action" value="receive_line">
+                      <input type="hidden" name="seen" value="{{ line.qty_received|stringformat:"d" }}">
                       <input type="hidden" name="po" value="{{ current.pk }}">
                       <input type="hidden" name="line" value="{{ line.pk }}">
                       <input aria-label="{% trans "Empfangen" %}" type="number" name="qty" min="1" max="{{ line.qty_open }}" placeholder="{{ line.qty_open }}" class="w-16 rounded border border-gray-300 px-1.5 py-1 text-xs">
@@ -103,6 +104,7 @@
                     <form method="post" class="flex items-center gap-1.5 justify-end flex-wrap mt-1">
                       {% csrf_token %}
                       <input type="hidden" name="action" value="return_line">
+                      <input type="hidden" name="seen" value="{{ line.qty_returned|stringformat:"d" }}">
                       <input type="hidden" name="po" value="{{ current.pk }}">
                       <input type="hidden" name="line" value="{{ line.pk }}">
                       <input aria-label="{% trans "Rücksendung" %}" type="number" name="qty" min="1" max="{{ line.qty_returnable }}" placeholder="{{ line.qty_returnable }}" required class="w-16 rounded border border-gray-300 px-1.5 py-1 text-xs">

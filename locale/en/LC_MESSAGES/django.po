@@ -43826,6 +43826,10 @@ msgstr "White and light blue, buttons in cherry."
 msgid "Diese Buchung ist schon bei uns. Haben Sie im Formular noch etwas geändert, ist das nicht übernommen: Bitte schreiben Sie uns."
 msgstr "We already have this booking. If you changed anything in the form, that change was not saved: please write to us."
 
+#. ERP-9.0, закупка: двойной клик или вторая вкладка
+msgid "Diese Position wurde inzwischen schon gebucht oder geändert – nichts doppelt gebucht. Bitte prüfen Sie den aktuellen Stand."
+msgstr "This item has already been booked or changed in the meantime – nothing was booked twice. Please check the current status."
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

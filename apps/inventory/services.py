@@ -5,6 +5,8 @@
 `lots_enabled` тенанта и реальном приходе по партиям.
 """
 
+import logging
+
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import F, Q, Sum
@@ -12,6 +14,8 @@ from django.db.models import F, Q, Sum
 from apps.core.sale_locks import lock_for_sale
 
 from .models import Lot, StockMovement
+
+logger = logging.getLogger(__name__)
 
 
 def lots_enabled(tenant) -> bool:
@@ -455,17 +459,23 @@ def _lower_lots(product, variant, *, counter, taken) -> int:
     продаже) и не меньше, чем нужно, чтобы партии не обещали больше, чем лежит на складе
     (`counter`). Второе заодно лечит расхождение прежних корректировок."""
     lock_for_sale(targets=[(product, variant)])  # сначала товар, потом партии — как продажа
-    return consume_fefo(
-        product, variant, qty=max(taken, lot_balance(product, variant) - max(0, counter))
-    )
+    excess = lot_balance(product, variant) - max(0, counter)
+    if excess > taken:
+        logger.warning("lots exceed stock by %s: product=%s", excess - taken, product.pk)
+    return consume_fefo(product, variant, qty=max(taken, excess))
+
+
+def move_lots(product, variant, *, to_product, to_variant) -> int:
+    """ERP-9.0: партии едут вместе с товаром (слияние в вариант) — срок годности не теряется."""
+    return _lot_qs(product, variant).update(product=to_product, variant=to_variant)
 
 
 def correct_stock(*, product, variant=None, kind, delta=0, set_absolute=None, actor="", note=""):
     """ERP-9.0: корректировка или инвентура рукой — счётчик, леджер И партии одной atomic.
 
     Раньше партии не двигались: после «Verderb −4» они обещали 10 штук при остатке 6.
-    Найденный излишек в партии не доливаем: его срок неизвестен, а долив оживил бы
-    списанную просроченную партию. → StockMovement или None (остаток уже такой)."""
+    Найденный излишек в партии не доливаем: его срок неизвестен. Отмена заказа
+    (`restore_fefo`) списанную партию долить ещё может — ERP-9.8. → StockMovement или None (остаток уже такой)."""
     with transaction.atomic():
         lock_for_sale(targets=[(product, variant)])
         mv = apply_manual_movement(
