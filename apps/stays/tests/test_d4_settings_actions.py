@@ -107,7 +107,10 @@ def test_next_still_wins_over_home():
     assert "evil" not in resp.url
 
 
-def test_overflowing_amount_is_zero_not_500():
-    """«1e999» в поле суммы раньше ронял страницу OverflowError."""
+def test_overflowing_amount_is_refused_not_500():
+    """«1e999» в поле суммы раньше ронял страницу, потом обнулял сбор (FB-34.90.0: отказ)."""
+    row = StaySettings.load()
+    row.kurtaxe_cents = 350
+    row.save()
     resp, _ = _post({"action": "kurtaxe", "kurtaxe_eur": "1e999"})
-    assert resp.status_code == 302 and StaySettings.load().kurtaxe_cents == 0
+    assert resp.status_code == 302 and StaySettings.load().kurtaxe_cents == 350

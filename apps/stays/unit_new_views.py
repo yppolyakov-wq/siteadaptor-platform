@@ -24,6 +24,7 @@ from apps.core import drawer as drawer_mod
 from apps.core import setup_assistant, vat
 from apps.core.owner_login import local_next
 
+from .form_input import amount_cents
 from .models import StayUnit
 from .settings_actions import _strict_int
 
@@ -42,16 +43,8 @@ FIELDS = (
 
 def _cents(raw):
     """Сумма формы → центы; пусто → 0; мусор/вне диапазона → None."""
-    from apps.core.money import parse_money
-
-    try:
-        value = parse_money(raw or "")
-    except ValueError:
-        return None
-    if value is None:
-        return 0
-    cents = int(round(value * 100))
-    return cents if 0 <= cents <= MAX_PRICE_CENTS else None
+    cents = amount_cents(raw)
+    return cents if cents is not None and cents <= MAX_PRICE_CENTS else None
 
 
 def parse_unit(post) -> tuple[dict, dict]:

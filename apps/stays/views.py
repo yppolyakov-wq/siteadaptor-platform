@@ -39,8 +39,11 @@ from . import availability, capacity, front_desk, pricing, services, settings_ac
 from . import rate_plans as rate_plans_mod
 from . import restrictions as stay_restrictions
 from .form_input import (  # D4.0: общие разборы полей форм кабинета номеров
-    _eur_to_cents,
     _int,
+    amount_cents,
+    amounts,
+    keep_refused,
+    refused,
 )
 from .models import (
     _AMENITY_KEYS,
@@ -1145,6 +1148,13 @@ def _removed(request, qs, obj_pk) -> None:
         messages.error(request, _("Nicht gefunden."))
 
 
+#: Суммы номера: поле формы → поле модели (вкладка «Preise»)
+ROOM_AMOUNTS = {
+    "price_eur": "price_cents",
+    "weekend_price_eur": "weekend_price_cents",
+    "deposit_eur": "deposit_cents",
+}
+
 # UX-D D4.6: вкладки страницы номера (белый список) и вкладка по умолчанию для действий
 # старых вкладок браузера без поля `tab` (каждая мини-форма живёт на одной вкладке).
 ROOM_TABS = ("basis", "preise", "regeln", "zimmer", "ical")
@@ -1207,19 +1217,22 @@ def units(request, pk=None):
             pass  # UX-D D4.0: тарифы/правила/Kurtaxe — общий модуль действий
         elif action == "unit":
             name = request.POST.get("name", "").strip()
-            if name:
+            cents, bad = amounts(request.POST, ROOM_AMOUNTS)
+            if name and bad:
+                messages.error(request, _("Bitte einen Betrag wie 25,00 angeben."))
+            elif name:
                 unit = StayUnit.objects.create(
                     name=name,
                     type=request.POST.get("type", StayUnit.TYPE_ROOM),
                     description=clean_input(request.POST.get("description", "").strip()[:5000]),
                     quantity=_int(request.POST.get("quantity", "1"), 1, 1, 999),
-                    price_cents=_eur_to_cents(request.POST.get("price_eur")),
-                    weekend_price_cents=_eur_to_cents(request.POST.get("weekend_price_eur")),
+                    price_cents=cents["price_eur"],
+                    weekend_price_cents=cents["weekend_price_eur"],
                     # DC-8: ставка НДС номера (DE — проживание 7 %).
                     vat_rate=vat.parse_rate(request.POST.get("vat_rate"), Decimal("7.00")),
                     min_nights=_int(request.POST.get("min_nights", "1"), 1, 1, 365),
                     max_guests=_int(request.POST.get("max_guests", "2"), 2, 1, 99),
-                    deposit_cents=_eur_to_cents(request.POST.get("deposit_eur")),
+                    deposit_cents=cents["deposit_eur"],
                     require_manual_confirm=bool(request.POST.get("require_manual_confirm")),
                     area_sqm=_int(request.POST.get("area_sqm", "0"), 0, 0, 9999),
                     bed_type=request.POST.get("bed_type", "").strip()[:80],
@@ -1241,16 +1254,16 @@ def units(request, pk=None):
                 unit.name = _new_name.strip()[:120]
             # Z-4 Р-7: цены номера правят только владелец и admin (сотрудник — прочее).
             can_price = has_perm(request.user, "preise.edit")
-            if can_price:
-                unit.price_cents = _eur_to_cents(request.POST.get("price_eur"))
-                unit.weekend_price_cents = _eur_to_cents(request.POST.get("weekend_price_eur"))
+            # Непонятная сумма — ошибка у поля и прежнее значение, остальное сохраняем.
+            cents, bad_amounts = amounts(request.POST, ROOM_AMOUNTS) if can_price else ({}, [])
+            for _field, _cents in cents.items():
+                if _cents is not None:
+                    setattr(unit, ROOM_AMOUNTS[_field], _cents)
             # DC-8: ставка НДС — presence-guard (поле только на странице номера).
             if can_price and request.POST.get("vat_rate") is not None:
                 unit.vat_rate = vat.parse_rate(request.POST.get("vat_rate"), unit.vat_rate)
             unit.min_nights = _int(request.POST.get("min_nights", "1"), 1, 1, 365)
             unit.max_guests = _int(request.POST.get("max_guests", "2"), 2, 1, 99)
-            if can_price:
-                unit.deposit_cents = _eur_to_cents(request.POST.get("deposit_eur"))
             # Фидбэк 2026-07-30: Lücken-Deal для КОНКРЕТНОГО номера (0 = как в
             # общих настройках). Presence-guard: поля приходят только со страницы
             # номера — на списке значения не затираются.
@@ -1312,13 +1325,17 @@ def units(request, pk=None):
                 except capacity.CapacityBelowSold as exc:
                     capacity_error = exc
             # UX-D D4.6 (ревью): не «сохранено» рядом с ошибкой ёмкости — одно сообщение
-            if capacity_error is None:
-                messages.success(request, _("Unit saved."))
+            refusals = [] if capacity_error is None else [_capacity_msg(capacity_error)]
+            if bad_amounts:
+                refusals.append(_("Bitte einen Betrag wie 25,00 angeben."))
+                keep_refused(request, f"room:{unit.pk}", bad_amounts, bad_amounts)
+            if refusals:
+                refusals.append(_("Die übrigen Änderungen sind gespeichert."))
+                messages.error(request, " ".join(refusals))
             else:
-                messages.error(
-                    request,
-                    f"{_capacity_msg(capacity_error)} {_('Die übrigen Änderungen sind gespeichert.')}",
-                )
+                messages.success(request, _("Unit saved."))
+            if bad_amounts:
+                return redirect(_room_page_url(unit.pk, "preise"))  # поле с ошибкой — там
         elif action == "photo_delete":
             from apps.catalog.images import gallery_remove
 
@@ -1338,6 +1355,16 @@ def units(request, pk=None):
                 messages.error(request, _("Nicht gefunden."))  # UX-D D4.6: не молча
         elif action == "rate":  # A5a: сезонный тариф
             unit = get_object_or_404(StayUnit, pk=request.POST.get("unit"))
+            season_cents = amount_cents(request.POST.get("price_eur"))
+            if season_cents is None:
+                keep_refused(
+                    request,
+                    f"season:{unit.pk}",
+                    ("start_date", "end_date", "price_eur", "label"),
+                    ["price_eur"],
+                )
+                messages.error(request, _("Bitte einen Betrag wie 25,00 angeben."))
+                return redirect(_room_page_url(unit.pk, "preise"))
             try:
                 start_date = date.fromisoformat(request.POST.get("start_date", ""))
                 end_date = date.fromisoformat(request.POST.get("end_date", ""))
@@ -1348,7 +1375,7 @@ def units(request, pk=None):
                     label=request.POST.get("label", "").strip()[:120],
                     start_date=start_date,
                     end_date=end_date,
-                    price_cents=_eur_to_cents(request.POST.get("price_eur")),
+                    price_cents=season_cents,
                 )
                 messages.success(request, _("Season rate added."))
             except services.SeasonOverlap as exc:
@@ -1526,6 +1553,9 @@ def _render_room_page(request, unit):
             "active_tab": tab if tab in ROOM_TABS else ROOM_TABS[0],
             "rooms_n": len(unit.rooms.all()),
             "season_n": len(unit.season_rates.all()),
+            # непонятная сумма: набранное и ошибка у поля
+            "am": refused(request, f"room:{unit.pk}"),
+            "se": refused(request, f"season:{unit.pk}"),
             "extra_locales": extra_locales(tenant),
             # FB-33 M2b-2b: свои вопросы FAQ номера (общий редактор форм объекта)
             **object_faq.form_ctx(unit, "stay", tenant),

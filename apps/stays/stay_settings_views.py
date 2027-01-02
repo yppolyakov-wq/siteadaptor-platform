@@ -21,6 +21,7 @@ from apps.core.permissions import has_perm
 from apps.core.templatetags.cabinet import can_open
 
 from . import settings_actions
+from .form_input import refused
 from .models import AMENITIES, StaySettings
 
 ACTIONS = ("kurtaxe", "house_rules", "stay_hours", "card_amenities")
@@ -49,6 +50,7 @@ def stay_settings(request):
         {
             "nav": "stay-settings",
             "stay_settings": StaySettings.load(),
+            "kt": refused(request, "kurtaxe"),  # непонятная сумма: набранное и ошибка у поля
             "can_edit_prices": has_perm(request.user, "preise.edit"),
             "can_edit_house_rules": has_perm(request.user, "hausordnung.edit"),
             "hour_choices": range(24),

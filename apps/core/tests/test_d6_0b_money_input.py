@@ -64,7 +64,6 @@ def test_no_float_money_parsing_left(path):
     "module, func",
     [
         ("apps.orders.views", "_eur_to_cents"),
-        ("apps.stays.form_input", "_eur_to_cents"),
         ("apps.events.details", "_eur_to_cents"),
         ("apps.booking.views", "_eur_to_cents"),
         ("apps.jobs.views", "_parse_deposit_cents"),
