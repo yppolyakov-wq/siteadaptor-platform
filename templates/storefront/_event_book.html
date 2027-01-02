@@ -44,7 +44,7 @@
 
         {# ——— Schritt 1: Auswahl ——— #}
         <div data-rv1-step="1" class="space-y-3">
-          {% if event.has_tiers %}
+          {% if evening.kinds %}{% include "storefront/spielplan/_arten.html" %}{% else %}{% if event.has_tiers %}
             <fieldset class="space-y-2">
               <legend class="text-sm font-medium mb-1">{% trans "Ticket" %}</legend>
               {% for t in event.tiers_display %}
@@ -61,7 +61,7 @@
           {% endif %}
           <label class="block text-sm text-gray-600 max-w-[12rem]">{% trans "Seats" %}
             <input name="quantity" type="number" min="1" value="{% if event_input %}{{ event_input.quantity }}{% else %}1{% endif %}" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2.5" data-rv1-qty>
-          </label>
+          </label>{% endif %}
           {% if accommodation %}
             <fieldset class="space-y-2">
               <legend class="text-sm font-medium mb-1">{% trans "Accommodation" %} · {{ accommodation.0.nights }} {% trans "nights" %}</legend>

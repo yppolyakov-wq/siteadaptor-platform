@@ -81,12 +81,11 @@ def deal_components(kind: str, obj) -> list[tuple[str, Decimal, Decimal, bool]]:
         rows += [(label, gross, r, False) for label, gross, r in _extras_components(obj, rate)]
         return rows
     if kind == "ticket":
-        base = (
-            Decimal(getattr(obj, "price_cents", 0) or 0)
-            / 100
-            * int(getattr(obj, "quantity", 1) or 1)
-        )
-        rows.append((getattr(obj, "tier_label", "") or str(_("Ticket")), base, rate, True))
+        from apps.events import ticket_lines
+
+        for line in ticket_lines.rows(obj):  # FB-34.70.21: строка на каждый вид билета
+            base = Decimal(line["price_cents"]) / 100 * line["quantity"]
+            rows.append((line["label"] or str(_("Ticket")), base, rate, True))
         rows += [(label, gross, r, False) for label, gross, r in _extras_components(obj, rate)]
         accommodation = Decimal(getattr(obj, "accommodation_cents", 0) or 0) / 100
         if accommodation:

@@ -13,7 +13,6 @@
 
 from __future__ import annotations
 
-from django.db.models import Sum
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
@@ -90,23 +89,18 @@ def attach_seat_counts(events) -> None:
     """
     from apps.core import status_registry
 
+    from . import ticket_lines
     from .models import Ticket
 
     events = [e for e in events if e is not None]
     if not events:
         return
-    rows = (
+    by_event = ticket_lines.sold(
         Ticket.objects.filter(
             event_id__in=[e.pk for e in events],
             status__in=status_registry.active_statuses_for("ticket"),
         )
-        .values("event_id", "tier_label")
-        .annotate(n=Sum("quantity"))
     )
-    by_event: dict = {}
-    for row in rows:
-        tiers = by_event.setdefault(row["event_id"], {})
-        tiers[row["tier_label"]] = row["n"] or 0
     for event in events:
         tiers = by_event.get(event.pk, {})
         event._tier_sold_hint = tiers

@@ -834,17 +834,24 @@ def invoice_from_ticket(ticket, tenant=None):
 
     from django.utils.translation import gettext as _
 
+    from apps.events import ticket_lines
+
     from .models import Invoice
     from .totals import gross_line
 
     small = bool(tenant and getattr(tenant, "small_business", False))
     rate = Decimal("0") if small else Decimal(str(ticket.vat_rate or "19.00"))
     event = ticket.event
-    qty = max(1, int(ticket.quantity or 1))
     title = getattr(event, "title", "") or str(_("Ticket"))
-    if ticket.tier_label:
-        title = f"{title} · {ticket.tier_label}"
-    lines = [gross_line(title, qty, Decimal(ticket.price_cents or 0) / 100, rate)]
+    lines = [  # FB-34.70.21: строка на каждый вид билета
+        gross_line(
+            f"{title} · {line['label']}" if line["label"] else title,
+            max(1, line["quantity"]),
+            Decimal(line["price_cents"]) / 100,
+            rate,
+        )
+        for line in ticket_lines.rows(ticket)
+    ]
     for extra in ticket.extras or []:
         if not isinstance(extra, dict):
             continue

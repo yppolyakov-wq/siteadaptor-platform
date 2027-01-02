@@ -484,12 +484,10 @@ class Event(I18nMixin, TimestampedModel, OwnStructureMixin):
             return dict(hint)
         from apps.core import status_registry
 
-        rows = (
-            self.tickets.filter(status__in=status_registry.active_statuses_for("ticket"))
-            .values("tier_label")
-            .annotate(n=models.Sum("quantity"))
-        )
-        return {r["tier_label"]: r["n"] or 0 for r in rows}
+        from . import ticket_lines
+
+        active = self.tickets.filter(status__in=status_registry.active_statuses_for("ticket"))
+        return ticket_lines.sold(active).get(self.pk, {})
 
     def tier_seats_left(self, label, sold_map=None):
         """Свободные места тира или None при безлимите (capacity тира = 0, R11)."""
@@ -702,6 +700,9 @@ class Ticket(TimestampedModel):
     quantity = models.PositiveSmallIntegerField(default=1)  # мест в билете
     price_cents = models.PositiveIntegerField(default=0)  # снимок цены за место
     tier_label = models.CharField(max_length=120, blank=True)  # A6: снимок тира
+    # FB-34.70.21: виды билета в одном заказе [{label, price_cents, quantity}]; пусто — один вид,
+    # поля выше. Читать только через `events/ticket_lines.py`.
+    lines = models.JSONField(default=list, db_default=[], blank=True, editable=False)
     # DC-8: СНИМОК ставки НДС билета на момент покупки.
     vat_rate = models.DecimalField(max_digits=4, decimal_places=2, default=Decimal("19.00"))
     # DC-9: область действия скидки владельца.
@@ -795,8 +796,17 @@ class Ticket(TimestampedModel):
         return sum(int(e.get("price_cents", 0)) for e in (self.extras or []))
 
     @property
+    def line_rows(self) -> list[dict]:
+        """Виды билета строками (FB-34.70.21); у билета одного вида — одна строка."""
+        from . import ticket_lines
+
+        return ticket_lines.rows(self)
+
+    @property
     def total_cents(self) -> int:
-        return self.price_cents * self.quantity + self.extras_cents + self.accommodation_cents
+        from . import ticket_lines
+
+        return ticket_lines.seats_cents(self) + self.extras_cents + self.accommodation_cents
 
     @property
     def payable_cents(self) -> int:

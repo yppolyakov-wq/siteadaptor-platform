@@ -142,18 +142,20 @@ def deal_lines(kind: str, obj) -> list[dict]:
         return rows
 
     if kind == "ticket":
-        qty = int(getattr(obj, "quantity", 1) or 1)
-        unit = _money(getattr(obj, "price_cents", 0))
-        rows.append(
-            {
-                "label": getattr(obj, "tier_label", "") or str(_("Ticket")),
-                "note": "",
-                "rate": rate,
-                "unit": unit,
-                "qty": qty,
-                "total": unit * qty,
-            }
-        )
+        from apps.events import ticket_lines
+
+        for line in ticket_lines.rows(obj):  # FB-34.70.21: строка на каждый вид билета
+            unit, qty = _money(line["price_cents"]), line["quantity"]
+            rows.append(
+                {
+                    "label": line["label"] or str(_("Ticket")),
+                    "note": "",
+                    "rate": rate,
+                    "unit": unit,
+                    "qty": qty,
+                    "total": unit * qty,
+                }
+            )
         rows += _extras_rows(obj, 0, rate)
         accommodation = _money(getattr(obj, "accommodation_cents", 0))
         if accommodation:

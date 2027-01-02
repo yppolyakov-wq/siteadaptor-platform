@@ -43717,6 +43717,31 @@ msgctxt "event tickets"
 msgid "voll"
 msgstr "місць немає"
 
+#, python-format
+msgid "noch %(n)s Plätze"
+msgstr "залишилось місць: %(n)s"
+
+msgid "Die Karten haben sich geändert. Bitte wählen Sie neu."
+msgstr "Квитки змінилися. Виберіть, будь ласка, ще раз."
+
+msgid "Bitte geben Sie die Anzahl der Karten als Zahl ein."
+msgstr "Введіть кількість квитків цифрами."
+
+msgid "Bitte wählen Sie mindestens eine Karte."
+msgstr "Виберіть хоча б один квиток."
+
+#, python-format
+msgid "„%(label)s“: nur noch %(n)s frei."
+msgstr "«%(label)s»: залишилося лише %(n)s."
+
+#, python-format
+msgid "„%(label)s“ ist leider ausverkauft."
+msgstr "На жаль, «%(label)s» розпродано."
+
+#, python-format
+msgid "Höchstens %(n)s Karten in einer Bestellung. Für mehr schreiben Sie uns bitte."
+msgstr "Не більше %(n)s квитків в одному замовленні. Якщо потрібно більше, напишіть нам."
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

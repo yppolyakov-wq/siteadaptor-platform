@@ -92,7 +92,9 @@ def test_form_posts_the_same_fields_as_before(house):  # noqa: F811
     mine = _fields(_main(_evening(house, event)))
     with mock.patch.object(public_views, "_schedule_config", return_value=None):
         common = _fields(_main(_evening(house, event)))
-    assert mine == common and {"name", "email", "quantity", "tier"} <= set(mine)
+    # FB-34.70.21: вместо одного вида и числа — число у каждого вида
+    assert set(common) - set(mine) == {"tier", "quantity"}
+    assert set(mine) - set(common) == {"kind", "kind_qty"}
 
 
 def test_sold_out_and_past_evenings(house):  # noqa: F811

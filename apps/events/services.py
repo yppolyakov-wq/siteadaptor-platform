@@ -13,6 +13,7 @@ from django.db import models, transaction
 
 from apps.promotions.models import Customer
 
+from . import ticket_lines
 from .models import Event, EventWaitlistEntry, InstallmentPlan, Ticket, TicketWaiver
 
 _ALPHABET = string.ascii_uppercase + string.digits
@@ -21,8 +22,9 @@ _ALPHABET = string.ascii_uppercase + string.digits
 class SoldOut(Exception):
     """Не хватает свободных мест на запрошенное количество."""
 
-    def __init__(self, available=0):
+    def __init__(self, available=0, label=""):
         self.available = available
+        self.label = label  # вид билета, на который не хватило мест; "" — мест нет у события
         super().__init__(f"sold out (available {available})")
 
 
@@ -166,11 +168,14 @@ def book_ticket(
     health_confirmed=False,
     signed_ip="",
     channel="",
+    tiers=None,
 ):
     """Создать билет, атомарно проверив наличие мест. Бросает ValueError,
     EventNotBookable, EventOver (21i: прошло — только `channel="storefront"`), SoldOut,
     PromoInvalid. tier_label (A6) — выбранный ценовой
     тир: цена билета берётся из него (иначе event.price_cents). extras (#7) — доп-услуги.
+    tiers (FB-34.70.21) — несколько видов в одном заказе [(label, число)]: `quantity` и
+    `tier_label` тогда не читаются; неизвестный вид или ноль билетов — ValueError.
     stay_unit_id (R5) — выбранный тип номера: создаётся привязанная StayBooking на
     даты ретрита (анти-овербукинг stays), цена входит в total_cents (одна оплата);
     номер недоступен → stays.StayUnavailable (вся бронь откатывается).
@@ -195,6 +200,12 @@ def book_ticket(
         # FB-33 21i: только витрина — ручная запись в кабинете (касса на входе), сидер демо и
         # стенды бронируют и задним числом. Под блокировкой строки события, до любых записей.
         raise EventOver()
+    lines = None
+    if tiers is not None:
+        lines = ticket_lines.wanted(event, tiers)
+        quantity = sum(line["quantity"] for line in lines)
+        if len(lines) == 1:  # один вид хранится как прежде
+            tier_label, lines = lines[0]["label"], None
 
     # SM-3: занятость через реестр (built-in ∪ кастом-active тенанта) — билет в
     # кастом-статусе владельца продолжает держать место (иначе двойная продажа).
@@ -212,26 +223,31 @@ def book_ticket(
             raise SoldOut(available=max(available, 0))
 
     # Цена из выбранного тира (Frühbucher/Standard…), иначе единая цена события.
-    matched_tier = next((t for t in event.tier_list if t["label"] == tier_label), None)
     from .details import tier_open
 
-    if matched_tier is not None and not tier_open(matched_tier):
-        raise TierClosed()  # под блокировкой события: страница могла быть открыта вчера
+    by_label = {
+        t["label"]: t for t in reversed(event.tier_list)
+    }  # одноимённые — первый, как раньше
+    matched_tier = by_label.get(tier_label) if lines is None else None
+    asked = (
+        [(matched_tier, quantity)]
+        if lines is None
+        else [(by_label[line["label"]], line["quantity"]) for line in lines]
+    )
+    for tier, _n in asked:
+        if tier is not None and not tier_open(tier):
+            raise TierClosed()  # под блокировкой события: страница могла быть открыта вчера
     price_cents = matched_tier["price_cents"] if matched_tier else event.price_cents
+    if lines is not None:
+        price_cents = 0  # цены — в строках билета
     # R11: анти-овердрафт на уровне тира (под той же блокировкой строки Event —
     # конкурентные покупки этого тира сериализуются). capacity тира 0 = без лимита.
-    tier_cap = (matched_tier or {}).get("capacity") or 0
-    if tier_cap:
-        tier_sold = (
-            event.tickets.filter(
-                status__in=status_registry.active_statuses_for("ticket"),
-                tier_label=matched_tier["label"],
-            ).aggregate(n=models.Sum("quantity"))["n"]
-            or 0
-        )
-        tier_available = tier_cap - tier_sold
-        if quantity > tier_available:
-            raise SoldOut(available=max(tier_available, 0))
+    limited = [(t, n) for t, n in asked if (t or {}).get("capacity")]
+    sold_by_tier = event.tier_sold_map() if limited else {}
+    for tier, n in limited:
+        tier_available = tier["capacity"] - sold_by_tier.get(tier["label"], 0)
+        if n > tier_available:
+            raise SoldOut(available=max(tier_available, 0), label=tier["label"])
     customer = _get_or_create_customer(name=name, email=email, phone=phone)
     ticket = Ticket.objects.create(
         event=event,
@@ -241,7 +257,10 @@ def book_ticket(
         price_cents=price_cents,
         # DC-8: снимок ставки НДС события на момент покупки билета.
         vat_rate=event.vat_rate,
-        tier_label=matched_tier["label"] if matched_tier else "",
+        tier_label=ticket_lines.words(lines)
+        if lines
+        else (matched_tier["label"] if matched_tier else ""),
+        lines=lines or [],
         status=Ticket.STATUS_PENDING,
         answers=answers or {},
         extras=list(extras or []),
@@ -906,12 +925,10 @@ def transfer_targets(ticket):
     )
 
 
-def _sold(event, *, tier_label=None) -> int:
+def _sold(event) -> int:
     from apps.core import status_registry
 
     qs = event.tickets.filter(status__in=status_registry.active_statuses_for("ticket"))
-    if tier_label is not None:
-        qs = qs.filter(tier_label=tier_label)
     return qs.aggregate(n=models.Sum("quantity"))["n"] or 0
 
 
@@ -955,14 +972,18 @@ def transfer_ticket(ticket, target_id, *, actor=None) -> dict:
             free = target.capacity - _sold(target)
             if locked.quantity > free:
                 raise TransferRefused("full", available=max(free, 0))
-        tier = next((t for t in target.tier_list if t["label"] == locked.tier_label), None)
-        if target.tier_list and tier is None:
-            raise TransferRefused("tier")  # тарифа билета у цели нет — учёт тиров разъехался бы
-        if tier and tier.get("capacity"):
-            free = tier["capacity"] - _sold(target, tier_label=tier["label"])
-            if locked.quantity > free:
-                raise TransferRefused("full", available=max(free, 0))
-        target_price = tier["price_cents"] if tier else target.price_cents
+        price_diff = 0
+        sold_by_tier = target.tier_sold_map() if target.tier_list else {}
+        for line in ticket_lines.rows(locked):
+            tier = next((t for t in target.tier_list if t["label"] == line["label"]), None)
+            if tier is None and (target.tier_list or locked.lines):
+                raise TransferRefused("tier")  # вида билета у цели нет — учёт тиров разъехался бы
+            if tier and tier.get("capacity"):
+                free = tier["capacity"] - sold_by_tier.get(tier["label"], 0)
+                if line["quantity"] > free:
+                    raise TransferRefused("full", available=max(free, 0))
+            new_price = tier["price_cents"] if tier else target.price_cents
+            price_diff += (new_price - line["price_cents"]) * line["quantity"]
         locked.event = target
         locked.reminder_sent_at = None
         locked.post_event_sent_at = None
@@ -981,7 +1002,7 @@ def transfer_ticket(ticket, target_id, *, actor=None) -> dict:
     return {
         "from": source,
         "to": target,
-        "price_diff_cents": (target_price - locked.price_cents) * locked.quantity,
+        "price_diff_cents": price_diff,
         # Ответы анкеты — по вопросам старой даты; другие вопросы → владелец уточнит.
         "questions_differ": list(source.questions or []) != list(target.questions or []),
     }

@@ -7,6 +7,7 @@
 """
 
 import logging
+import re
 import time
 import uuid
 from urllib.parse import quote
@@ -91,7 +92,28 @@ def _schedule_month(request, cfg):
     )
 
 
-def _evening(event, cfg, agenda, extras, accommodation) -> dict:
+def _kind_rows(event, kept=None) -> list[dict]:
+    """FB-34.70.21: виды билета со счётчиком у каждого. Один продаваемый вид — прежняя форма ([]).
+    Введённое до отказа возвращается; первый заход — один билет первого вида."""
+    rows = event.tiers_display
+    if sum(1 for row in rows if not row["sold_out"]) < 2:
+        return []
+    house = event.seats_left
+    chosen = (kept or {}).get("kinds")
+    for row in rows:
+        limits = [n for n in (row["seats_left"], house, KIND_MAX) if n is not None]
+        row["max"] = min(limits)
+        row["number"] = (
+            min(chosen.get(row["label"], 0), row["max"])
+            if chosen
+            else int(row["is_default"] and not kept)
+        )
+        if row["sold_out"]:
+            row["number"] = 0
+    return rows
+
+
+def _evening(event, cfg, agenda, extras, accommodation, kept=None) -> dict:
     """Страница вечера «Spielplan»: одетый вечер, ход по часам, соседи, цены для строки суммы."""
     from . import schedule
     from .genres import genres_of
@@ -102,6 +124,7 @@ def _evening(event, cfg, agenda, extras, accommodation) -> dict:
         "event": event,
         "until": ends if ends and ends.date() > event.local.date() else None,
         "steps": schedule.evening(agenda),
+        "kinds": _kind_rows(event, kept),
         "siblings": schedule.siblings(event, cfg),
         "prices": {
             "base": event.price_cents,
@@ -490,7 +513,9 @@ def veranstaltung_detail(request, pk):
     plan = _schedule_config(request)
     if plan is not None:
         template = "storefront/spielplan/abend.html"
-        ctx["evening"] = _evening(event, plan, ctx["agenda"], ctx["extras"], ctx["accommodation"])
+        ctx["evening"] = _evening(
+            event, plan, ctx["agenda"], ctx["extras"], ctx["accommodation"], kept
+        )
     response = render(request, template, ctx)
     if kept:
         patch_cache_control(response, no_store=True, private=True)
@@ -627,6 +652,43 @@ def _keep_event_input(request, event, errors, message="") -> bool:
     return True
 
 
+class KindsInvalid(Exception):
+    """Выбор видов билета не читается однозначно; текст — гостю."""
+
+
+KIND_MAX = 50  # мест в одном заказе — тот же потолок, что у поля «Plätze»
+
+
+def _posted_kinds(event, post) -> list | None:
+    """FB-34.70.21: «вид → число» парами полей `kind` и `kind_qty`. None — форма одного вида
+    (`tier` и `quantity`). Ничего не угадываем: непонятное число, чужой вид, ноль билетов —
+    отказ, иначе гость заплатил бы не за то, что выбрал."""
+    if "kind" not in post and "kind_qty" not in post:
+        return None
+    labels, numbers = post.getlist("kind"), [n.strip() for n in post.getlist("kind_qty")]
+    known = {tier["label"] for tier in event.tier_list}
+    if len(labels) != len(numbers) or not set(labels) <= known:
+        raise KindsInvalid(_("Die Karten haben sich geändert. Bitte wählen Sie neu."))
+    if not all(re.fullmatch(r"[0-9]{0,3}", n) for n in numbers):
+        raise KindsInvalid(_("Bitte geben Sie die Anzahl der Karten als Zahl ein."))
+    kinds = [(label, int(n)) for label, n in zip(labels, numbers, strict=True) if int(n or 0)]
+    total = sum(number for _label, number in kinds)
+    if not total:
+        raise KindsInvalid(_("Bitte wählen Sie mindestens eine Karte."))
+    if total > KIND_MAX:
+        raise KindsInvalid(
+            _("Höchstens %(n)s Karten in einer Bestellung. Für mehr schreiben Sie uns bitte.")
+            % {"n": KIND_MAX}
+        )
+    return kinds
+
+
+def _kept_kinds(post, tiers) -> dict:
+    """Введённые числа по видам — только известные виды и годные числа."""
+    pairs = zip(post.getlist("kind"), post.getlist("kind_qty"), strict=False)
+    return {k: int(n) for k, n in pairs if k in tiers and re.fullmatch(r"[0-9]{1,3}", n.strip())}
+
+
 def _kept_choices(event, post) -> dict:
     """Выбор шага 1 — только известные значения ЭТОГО события: тариф, допы, номер, рассрочка.
     Код ваучера, подпись и галочка отказа не возвращаются (осознанно — вводятся заново)."""
@@ -644,6 +706,7 @@ def _kept_choices(event, post) -> dict:
     units = {str(o["unit"].pk) for o in services.accommodation_options(event)} if unit else set()
     return {
         "tier": tier if tier in tiers else "",
+        "kinds": _kept_kinds(post, tiers),
         "extras": extras,
         "stay_unit": unit if unit in units else "",
         "pay_mode": "installments" if post.get("pay_mode") == "installments" else "",
@@ -714,6 +777,7 @@ def _event_form_input(event, data) -> dict:
         "error": str(data.get("error") or ""),
         "invalid": [str(k) for k in invalid if k in _EVENT_REFUSAL_FIELDS],
         "tier": str(data.get("tier") or ""),
+        "kinds": data["kinds"] if isinstance(data.get("kinds"), dict) else {},
         "extras": [str(x) for x in extras],
         "stay_unit": str(data.get("stay_unit") or ""),
         "pay_mode": str(data.get("pay_mode") or ""),
@@ -807,7 +871,15 @@ def veranstaltung_book(request, pk):
     answers.update(registration.collect(event.registration_fields, request.POST))
     # A6 ценовой тир: цена/решение об оплате — по выбранному тиру (иначе единой цене).
     tier_label = request.POST.get("tier", "").strip()
-    resolved_price = event.price_for_tier(tier_label)
+    try:
+        kinds = _posted_kinds(event, request.POST)
+    except KindsInvalid as exc:
+        return _refuse(request, event, str(exc))
+    seats_total = (
+        event.price_for_tier(tier_label) * qty
+        if kinds is None
+        else sum(event.price_for_tier(label) * number for label, number in kinds)
+    )
     pay_mode = (request.POST.get("pay_mode") or "").strip()  # R10: "installments" | ""
     from apps.core import extras as extras_engine
 
@@ -822,7 +894,7 @@ def veranstaltung_book(request, pk):
     # R4: подарочный/промо-код — read-only оценка скидки для решения об оплате
     # (фактическое гашение — атомарно в book_ticket).
     voucher_code = (request.POST.get("voucher_code") or "").strip()
-    gross = resolved_price * qty + extras_engine.total_cents(extras_snap) + acc_quote
+    gross = seats_total + extras_engine.total_cents(extras_snap) + acc_quote
     discount_quote = services.quote_voucher(voucher_code, gross) if voucher_code else 0
     # itog к оплате = брутто − скидка → auto-confirm при нулевом итоге.
     order_total = max(0, gross - discount_quote)
@@ -857,6 +929,7 @@ def veranstaltung_book(request, pk):
             source_channel=found.channel[:50],  # В5 V5-5 (было GET POST-а — всегда пусто)
             auto_confirm=(order_total == 0),  # бесплатно (билет + Extras + номер − код) — сразу
             tier_label=tier_label,
+            tiers=kinds,
             extras=extras_snap,
             stay_unit_id=stay_unit_id,
             voucher_code=voucher_code,
@@ -872,6 +945,14 @@ def veranstaltung_book(request, pk):
     except services.TierClosed:
         return _refuse(request, event, _("Dieser Frühbucherpreis ist abgelaufen."))
     except services.SoldOut as exc:
+        if kinds is not None and exc.label:  # в заказе несколько видов — назвать, какого не хватает
+            return _refuse(
+                request,
+                event,
+                _("„%(label)s“: nur noch %(n)s frei.") % {"label": exc.label, "n": exc.available}
+                if exc.available
+                else _("„%(label)s“ ist leider ausverkauft.") % {"label": exc.label},
+            )
         return _refuse(
             request,
             event,
