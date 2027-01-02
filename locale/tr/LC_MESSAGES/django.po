@@ -43262,6 +43262,23 @@ msgstr "Talebiniz henüz gönderilmedi."
 msgid "Ihr Beitrag wurde nicht veröffentlicht."
 msgstr "Gönderiniz yayınlanmadı."
 
+#. FB-34.80.1: причины непринятого фото
+msgid "Die Fotos sind zusammen zu groß."
+msgstr "Fotoğraflar birlikte çok büyük."
+
+#. FB-34.80.1: причины непринятого фото
+msgid "Das Foto hat zu viele Bildpunkte."
+msgstr "Fotoğrafın çözünürlüğü çok yüksek."
+
+#. FB-34.80.1: причины непринятого фото
+#, python-format
+msgid "Das Foto ist zu groß (höchstens %(mb)s MB)."
+msgstr "Fotoğraf çok büyük (en fazla %(mb)s MB)."
+
+#. FB-34.80.1: причины непринятого фото
+msgid "Die Änderungen wurden nicht gespeichert."
+msgstr "Değişiklikler kaydedilmedi."
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

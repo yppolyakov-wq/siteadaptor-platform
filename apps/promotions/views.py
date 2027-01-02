@@ -26,11 +26,10 @@ from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_POST
 
 from apps.catalog.images import (
-    append_photos,
+    add_photos,
     fresh_photos,
     gallery_primary,
     gallery_remove,
-    save_product_image,
 )
 from apps.core import owner_login
 from apps.core.documents import document_language
@@ -148,20 +147,9 @@ def _promo_actions(promo):
 
 def _handle_promo_uploads(request, promo) -> None:
     """Сохраняет загруженные файлы в promo.images (FileRef-envelope)."""
-    files = request.FILES.getlist("images")
-    if not files:
-        return
-    has_primary = any(img.get("is_primary") for img in promo.images or [])
-    refs = []
-    for f in files:
-        try:
-            ref = save_product_image(f, is_primary=not has_primary, folder="promotions")
-        except ValidationError as exc:
-            messages.error(request, f"{f.name}: {'; '.join(exc.messages)}")
-            continue
-        has_primary = True
-        refs.append(ref)
-    append_photos(promo, refs)
+    note = add_photos(promo, request.FILES.getlist("images"), folder="promotions")
+    if note:
+        messages.error(request, note)
 
 
 @login_required

@@ -594,3 +594,83 @@ def test_saving_contacts_keeps_a_long_address(owner):
     job, address = _job("new"), "Weg " * 300
     _detail(job, owner, action="customer", cust_name="Kunde", site_address=address)
     assert job.site_address == address.strip()
+
+
+# --- повторное ревью ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"action": "deposit", "deposit_eur": "1.500"},
+        {"action": "valid_until", "valid_until": "31.12.2027"},
+    ],
+)
+def test_refused_value_is_not_called_saved(owner, data):
+    text = _detail(_job("new"), owner, **data)
+    assert text and "Gespeichert." not in text
+
+
+def test_value_of_a_switched_off_field_reaches_the_owner():
+    """Поле выключили, пока форма была открыта: столбец пуст, но слова клиента видны мастеру."""
+    from apps.core import form_answers
+
+    tenant = _full_tenant(description="off", phone="off")
+    public_views.anfrage(_req(tenant, _ok()))
+    job = Job.objects.get()
+    values = [value for _label, value in form_answers.rows(job.custom_answers)]
+    assert job.description == "" and any("Zeile 2" in v for v in values)
+    inside = [value for _label, value in form_answers.rows(job.custom_answers, inside=False)]
+    assert not any("Zeile 2" in v for v in inside)
+
+
+@pytest.mark.parametrize(
+    "key,value", [("event_date", "24.12.2026"), ("guest_count", "20-30"), ("event_type", "Taufe")]
+)
+@pytest.mark.parametrize("mode", ["opt", "req"])
+def test_refusal_names_the_unread_event_value(key, value, mode):
+    """Отказ по другой причине не теряет значение, а обязательное негодное не зовёт пустым."""
+    tenant = _full_tenant(**{key: mode})
+    tenant.site_config["anfrage"] = {"fields": ["event_type"], "event_types": ["Hochzeit"]}
+    data = _ok(**{key: value}, **({"title": ""} if mode == "opt" else {}))
+    response = public_views.anfrage(_req(tenant, data))
+    body = _html(response)
+    error = re.search(rf'id="anfrage-{key}-err"[^>]*>(.*?)</p>', body, re.S).group(1)
+    assert response.status_code == 422 and value in error
+
+
+def test_protocol_with_a_wrong_value_keeps_the_notes(owner):
+    from datetime import date
+
+    from apps.jobs.models import JobProtocol
+
+    job = _job("new")
+    old = date(2026, 5, 1)
+    JobProtocol.objects.create(job=job, kind="intake", date=old, mileage_km=100)
+    data = {"kind": "intake", "date": "31.12.2026", "mileage_km": "12.000", "notes": "LANG"}
+    text = _detail(job, owner, action="protocol", **data)
+    proto = JobProtocol.objects.get()
+    assert (proto.date, proto.mileage_km, proto.notes) == (old, 100, "LANG")
+    assert "beibehalten" in text
+
+
+def test_unreadable_date_never_makes_a_new_protocol(owner):
+    """Акт с датой, которой мастер не писал, не появляется: её подтверждает клиент."""
+    from apps.jobs.models import JobProtocol
+
+    text = _detail(_job("new"), owner, action="protocol", kind="intake", date="31.12.2026")
+    assert not JobProtocol.objects.exists() and text and "Protokoll gespeichert" not in text
+
+
+def test_manual_request_ignores_a_switched_off_date(owner):
+    from apps.jobs import views
+
+    request = _req(_tenant(), {**FULL, "event_date": "2027-05-01"}, path="/x/")
+    request.user = owner
+    assert views.job_new.__wrapped__(request).status_code == 302
+
+
+def test_nul_in_the_cabinet_is_dropped(owner):
+    job = _job("new")
+    _detail(job, owner, action="request", description="a\0b")
+    assert job.description == "ab"

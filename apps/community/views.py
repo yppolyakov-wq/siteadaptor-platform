@@ -19,6 +19,7 @@ from .models import FeedPost, FeedSpace
 
 RL_LIMIT = 20
 RL_WINDOW = 600
+RL_PHOTO_LIMIT = 8  # записей с фото: каждое перекодируется (FB-34.80.1)
 #: Сколько последних реплик чата отдаём при первой загрузке.
 CHAT_TAIL = 50
 
@@ -82,12 +83,23 @@ def space_post(request, pk):
         return redirect("community-space", pk=space.pk)
     kind = FeedPost.KIND_MESSAGE if request.POST.get("kind") == "message" else FeedPost.KIND_POST
     body = request.POST.get("body", "")
-    images, lost = save_photos(
-        request.FILES.getlist("photos"),
-        folder="community",
-        max_count=services.MAX_IMAGES,
-        strip=True,  # фото участника видят все в группе — без координат съёмки
-    )
+    # в чате поля фото нет и показать их негде
+    files = request.FILES.getlist("photos") if kind == FeedPost.KIND_POST else []
+    if files and ratelimit.hit(
+        f"community-photo:{space.pk}",
+        ratelimit.client_ip(request),
+        limit=RL_PHOTO_LIMIT,
+        window=RL_WINDOW,
+    ):
+        why = _("Zu viele Beiträge — bitte kurz warten.")
+        images, lost = [], [(f.name or "", why) for f in files]
+    else:
+        images, lost = save_photos(
+            files,
+            folder="community",
+            max_count=services.MAX_IMAGES,
+            strip=True,  # фото участника видят все в группе — без координат съёмки
+        )
     note = photo_note(len(images) + len(lost), lost)
     if body.strip() or images:
         post = services.add_post(

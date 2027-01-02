@@ -110,7 +110,12 @@ CBLOCK_FOLDER = "cblock"
 
 def save_product_image(uploaded, *, is_primary=False, sort_order=0, folder="products") -> dict:
     """Валидирует, сохраняет в storage и возвращает FileRef-dict."""
+    if uploaded.size > MAX_UPLOAD_BYTES:  # до 20 МБ уменьшаем сами: «max 5 MB» было бы неправдой
+        mb = MAX_UPLOAD_BYTES // (1024 * 1024)
+        raise ValidationError(_("Das Foto ist zu groß (höchstens %(mb)s MB).") % {"mb": mb})
     uploaded = shrink_large_photo(uploaded)
+    if uploaded.size > MAX_IMAGE_BYTES:
+        _refuse_huge(uploaded)
     fmt = validate_image(uploaded)
     name = f"{folder}/{uuid.uuid4().hex}.{_EXT[fmt]}"
     saved_name = default_storage.save(name, uploaded)
@@ -135,16 +140,26 @@ PHOTO_NAMES_SHOWN = 5
 PHOTO_NAME_MAX = 40
 
 
-def take_photos(files, take, *, max_count, limit=None) -> tuple[list, list[tuple[str, str]]]:
+def take_photos(
+    files, take, *, max_count, limit=None, over="", max_pixels=None
+) -> tuple[list, list[tuple[str, str]]]:
     """Разобрать присланные файлы → (взятые [(имя, результат `take`)], непринятые [(имя, причина)]).
 
     `take(файл)` сохраняет или готовит одно фото; `ValidationError` — причина словами, прочий сбой
     (хранилище) — в журнал, человеку общими словами. `max_count` — сколько ещё можно сейчас,
-    `limit` — весь предел (его называет причина)."""
+    `limit` — весь предел (его называет причина), `over` — своя причина для лишних. `max_pixels` —
+    сколько пикселей всего берёмся перекодировать за один запрос: лёгкий файл раскрывается в десятки
+    мегапикселей и занимает воркер."""
     files = list(files or [])
-    taken, rejected = [], []
+    taken, rejected, pixels = [], [], 0
     for f in files[:max_count]:
         name = getattr(f, "name", "") or ""
+        if max_pixels is not None:
+            size = _pixels(f)
+            if size <= MAX_STRIP_PIXELS and pixels + size > max_pixels:
+                rejected.append((name, _("Die Fotos sind zusammen zu groß.")))
+                continue
+            pixels += size if size <= MAX_STRIP_PIXELS else 0  # больше предела — откажет `take`
         try:
             taken.append((name, take(f)))
         except ValidationError as exc:
@@ -152,15 +167,33 @@ def take_photos(files, take, *, max_count, limit=None) -> tuple[list, list[tuple
         except Exception:  # noqa: BLE001 — одно фото не роняет форму: введённое важнее
             logger.exception("photo not stored (schema %s)", _schema_name())
             rejected.append((name, _("Das Foto konnte gerade nicht gespeichert werden.")))
-    over = _("Höchstens %(n)s Fotos sind möglich.") % {"n": limit or max_count}
+    over = over or _("Höchstens %(n)s Fotos sind möglich.") % {"n": limit or max_count}
     rejected += [(getattr(f, "name", "") or "", over) for f in files[max_count:]]
     return taken, rejected
+
+
+def _pixels(uploaded) -> int:
+    """Число пикселей по заголовку файла, без декодирования. Не картинка — 0: причину назовёт проверка."""
+    try:
+        uploaded.seek(0)
+        with Image.open(uploaded, formats=list(_MIME)) as img:
+            return img.size[0] * img.size[1]
+    except Exception:  # noqa: BLE001 — битый файл, «бомба»: отказ и текст — за `validate_image`
+        return 0
+    finally:
+        uploaded.seek(0)
+
+
+def _refuse_huge(uploaded) -> None:
+    if _pixels(uploaded) > MAX_STRIP_PIXELS:
+        raise ValidationError(_("Das Foto hat zu viele Bildpunkte."))
 
 
 def clean_photo(uploaded):
     """Фото чужого человека (заявка, лента группы): реальный формат ∈ JPEG/PNG/WEBP, без EXIF — в снимке
     с телефона координаты дома, — имя uuid, чтобы `.html`/`.svg` не легли на домен бизнеса."""
     fmt = validate_image(uploaded)
+    _refuse_huge(uploaded)
     try:
         clean = strip_metadata(uploaded, fmt)
     except Exception as exc:  # noqa: BLE001 — не перекодировано: как есть не сохраняем
@@ -178,17 +211,25 @@ def save_photos(files, *, folder, max_count, strip=False) -> tuple[list, list[tu
             f = clean_photo(shrink_large_photo(f))
         return save_product_image(f, folder=folder)
 
-    taken, rejected = take_photos(files, take, max_count=max_count)
-    return [ref for _name, ref in taken], rejected
-
-
-def add_photos(obj, files, *, folder, max_count=12, limit=24) -> str:
-    """Дописать фото формы к `obj.images` → что сказать человеку («» — вошли все)."""
-    files = list(files or [])
     taken, rejected = take_photos(
-        files, lambda f: save_product_image(f, folder=folder), max_count=max_count
+        files, take, max_count=max_count, max_pixels=MAX_REQUEST_PIXELS if strip else None
     )
-    added = append_photos(obj, [ref for _name, ref in taken], limit=limit)
+    return [{**ref, "sort_order": i} for i, (_name, ref) in enumerate(taken)], rejected
+
+
+def add_photos(obj, files, *, folder, max_count=None, limit=None) -> str:
+    """Дописать фото формы к `obj.images` → что сказать человеку («» — вошли все). `max_count` —
+    сколько за один раз, `limit` — сколько всего. Главным становится первое, если главного нет."""
+    files = list(files or [])
+    at_once = len(files) if max_count is None else max_count
+    taken, rejected = take_photos(
+        files,
+        lambda f: save_product_image(f, folder=folder),
+        max_count=at_once,
+        over=_("Höchstens %(n)s Fotos auf einmal.") % {"n": at_once},
+    )
+    refs = [{**ref, "is_primary": i == 0} for i, (_name, ref) in enumerate(taken)]
+    added = append_photos(obj, refs, limit=limit)
     full = _("Höchstens %(n)s Fotos sind möglich.") % {"n": limit}
     rejected += [(name, full) for name, _ref in taken[added:]]
     return photo_note(len(files), rejected)
@@ -196,7 +237,7 @@ def add_photos(obj, files, *, folder, max_count=12, limit=24) -> str:
 
 def uploaded_photo(request, field, *, folder) -> dict | None:
     """Одно фото формы кабинета → FileRef; нет файла или не принято — None, причина сообщением
-    (прежнее фото остаётся, запись формы не падает)."""
+    (запись формы не падает; прежнее фото вызывающий меняет, только если его просили удалить)."""
     from django.contrib import messages
 
     uploaded = request.FILES.get(field)
@@ -482,6 +523,8 @@ def photo_error(exc: Exception):
 
 #: SEC-G14: предел пикселей для перекодирования без EXIF.
 MAX_STRIP_PIXELS = 60_000_000
+#: FB-34.80.1: сколько пикселей перекодируем за один запрос чужих фото (6 снимков по 24 Мпикс проходят).
+MAX_REQUEST_PIXELS = 150_000_000
 
 
 def strip_metadata(uploaded, fmt: str):

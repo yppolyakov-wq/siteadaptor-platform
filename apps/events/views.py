@@ -36,7 +36,7 @@ def _add_event_photos(event, uploaded) -> str:
     → что сказать о непринятых (FB-34.80.1)."""
     from apps.catalog.images import add_photos
 
-    return add_photos(event, uploaded, folder="events")
+    return add_photos(event, uploaded, folder="events", max_count=12, limit=24)
 
 
 def _tell_lost_photos(request, note) -> None:
@@ -701,7 +701,7 @@ def _add_tour_photos(tour, uploaded) -> str:
     """Фото тура — тем же конвейером, что фото события."""
     from apps.catalog.images import add_photos
 
-    return add_photos(tour, uploaded, folder="tours")
+    return add_photos(tour, uploaded, folder="tours", max_count=12, limit=24)
 
 
 def _delete_tour_photo(tour, ref_id) -> None:

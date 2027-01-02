@@ -29,10 +29,9 @@ from . import form_flags, writers
 from .forms import CategoryForm, ProductForm, move_category_blocks
 from .images import (
     _drop_unused,
-    append_photos,
+    add_photos,
     gallery_primary,
     gallery_remove,
-    save_product_image,
     uploaded_photo,
 )
 from .models import (
@@ -121,20 +120,9 @@ def _handle_uploads(request, obj, *, folder="products") -> None:
 
     FB-6: обобщено с товара на любую сущность с JSON-полем `images`
     (Product, Category); folder — подпапка storage."""
-    files = request.FILES.getlist("images")
-    if not files:
-        return
-    has_primary = any(img.get("is_primary") for img in obj.images or [])
-    refs = []
-    for f in files:
-        try:
-            ref = save_product_image(f, is_primary=not has_primary, folder=folder)
-        except ValidationError as exc:
-            messages.error(request, f"{f.name}: {'; '.join(exc.messages)}")
-            continue
-        has_primary = True
-        refs.append(ref)
-    append_photos(obj, refs)
+    note = add_photos(obj, request.FILES.getlist("images"), folder=folder)
+    if note:
+        messages.error(request, note)
 
 
 def _uploaded_variant_image(request, field="image") -> dict | None:

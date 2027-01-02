@@ -170,3 +170,101 @@ def test_single_photo_survives_a_storage_failure(media, broken_storage, load):
 def test_blog_cover_is_named(media):
     request = s33e1._post({"cover": _bad()})
     assert event_views._uploaded_cover(request) == {} and "kaputt.jpg" in _texts(request)
+
+
+# --- ревью: верная причина и предел работы сервера -------------------------------------------
+
+
+def _huge(name="riesig.webp", side=(8000, 7000)):
+    """Лёгкий файл, который раскрывается в десятки мегапикселей."""
+    out = io.BytesIO()
+    Image.new("L", side).save(out, format="PNG")
+    return SimpleUploadedFile(name, out.getvalue(), content_type="image/png")
+
+
+def test_pixels_of_one_request_are_limited(media, monkeypatch):
+    """Чужие фото перекодируются: шесть лёгких файлов по 56 Мпикс заняли бы воркер на полминуты."""
+    done = []
+
+    def _count(uploaded, fmt):
+        done.append(images._pixels(uploaded))
+        return SimpleUploadedFile("x.png", b"x")
+
+    monkeypatch.setattr(images, "strip_metadata", _count)
+    monkeypatch.setattr(images, "save_product_image", lambda f, **_k: {"url": "/x"})
+    files = [_huge(f"{i}.png") for i in range(6)]
+    refs, lost = images.save_photos(files, folder="community", max_count=6, strip=True)
+    assert sum(done) <= images.MAX_REQUEST_PIXELS and len(refs) + len(lost) == 6
+    assert lost and "zusammen" in lost[0][1]
+    phone = [_huge(f"{i}.png", side=(4000, 3000)) for i in range(6)]
+    assert not images.save_photos(phone, folder="community", max_count=6, strip=True)[1]
+
+
+def test_public_request_shares_the_pixel_limit(monkeypatch):
+    from apps.jobs import services
+
+    monkeypatch.setattr(images, "strip_metadata", lambda f, fmt: SimpleUploadedFile("x", b"x"))
+    lost = services.prepare_photos([_huge(f"{i}.png") for i in range(5)])[1]
+    assert lost and "zusammen" in lost[0][1]
+
+
+def test_too_many_pixels_are_named_without_a_trace(media, caplog):
+    with pytest.raises(images.ValidationError) as caught:
+        images.clean_photo(_huge(side=(9000, 9000)))
+    assert "Bildpunkte" in caught.value.messages[0] and not caplog.records
+
+
+def test_reason_names_the_real_size_limit(media):
+    big = SimpleUploadedFile("gross.jpg", _jpg().read() + b"\0" * (21 * 1024 * 1024))
+    request = s33e1._post({"image": big})
+    assert booking_views._uploaded_image_ref(request) is None
+    assert "20 MB" in _texts(request) and "5 MB" not in _texts(request)
+
+
+def test_batch_limit_is_not_called_the_gallery_limit(media):
+    event = s33e1._event(images=[])
+    note = event_views._add_event_photos(event, [_jpg(f"{i}.jpg") for i in range(13)])
+    assert "12 Fotos auf einmal" in note and len(event.images) == 12
+
+
+def test_group_photos_keep_their_order(media):
+    refs = images.save_photos([_jpg(), _jpg()], folder="community", max_count=6, strip=True)[0]
+    assert [ref["sort_order"] for ref in refs] == [0, 1]
+
+
+def test_chat_takes_no_photos(media):
+    space, customer = _space()
+    _publish(space, customer, kind="message", body="Hallo", photos=[_jpg()])
+    assert FeedPost.objects.get().images == []
+
+
+def test_many_photo_posts_keep_the_text(media, monkeypatch):
+    monkeypatch.setattr(community_views, "RL_PHOTO_LIMIT", 0)
+    space, customer = _space()
+    text = _publish(space, customer, body="Hallo", photos=[_jpg()])
+    assert FeedPost.objects.get().body == "Hallo" and "ok.jpg" in text
+
+
+@pytest.mark.parametrize("place", ["product", "promotion"])
+def test_storage_failure_keeps_the_other_photos(media, monkeypatch, place):
+    from apps.catalog.tests.factories import ProductFactory
+    from apps.promotions import views as promo_views
+    from apps.promotions.tests.factories import PromotionFactory
+
+    make, handle = {
+        "product": (ProductFactory, catalog_views._handle_uploads),
+        "promotion": (PromotionFactory, promo_views._handle_promo_uploads),
+    }[place]
+    real, calls = images.default_storage.save, []
+
+    def _second_fails(*args, **kwargs):
+        calls.append(1)
+        if len(calls) == 2:
+            raise OSError("s3")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(images.default_storage, "save", _second_fails)
+    obj, request = make(images=[]), s33e1._post({"images": [_jpg(), _jpg("zwei.jpg")]})
+    handle(request, obj)
+    obj.refresh_from_db()
+    assert [i["is_primary"] for i in obj.images] == [True] and "zwei.jpg" in _texts(request)

@@ -419,7 +419,8 @@ def _update(request, resource):
             if request.FILES.get("photo"):
                 new_photo = views._uploaded_image_ref(request, "photo", "staff")
                 if not new_photo:
-                    raise _Invalid("profil", _("Bitte ein Bild (JPG, PNG, WebP) hochladen."))
+                    # причину уже назвал разбор фото (FB-34.80.1)
+                    raise _Invalid("profil", _("Die Änderungen wurden nicht gespeichert."))
                 resource.photo = new_photo
                 fields.append("photo")
             elif post.get("remove_photo"):

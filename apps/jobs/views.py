@@ -108,9 +108,11 @@ def job_new(request):
         name = post.get("name", "").strip()
         title = post.get("title", "").strip()
         wrong = services.too_long(post, services.INPUT_LIMITS)
-        events = _cabinet_event_fields(post, _anfrage_config(request.tenant))
-        for key in ("event_date", "guest_count"):
-            if (post.get(key) or "").strip() and events[key] is None:
+        cfg = _anfrage_config(request.tenant)
+        events = _cabinet_event_fields(post, cfg)
+        for key, legacy in (("event_date", "date"), ("guest_count", "guests")):
+            asked = legacy in (cfg.get("fields") or [])
+            if asked and (post.get(key) or "").strip() and events[key] is None:
                 wrong[key] = _("Ungültiger Wert.")
         if not (name and title) or wrong:
             # FB-34.80.1: отказ возвращает введённое, а не чистую форму
@@ -177,7 +179,8 @@ def _request_form(request, *, back=None, status=200):
 
 
 def _kept_date(request, key, old):
-    """Дата из формы кабинета: пусто — убрать, нечитаемая — прежняя и сказать (FB-34.80.1)."""
+    """Дата из формы кабинета: пусто — убрать, нечитаемая — прежняя и сказать (FB-34.80.1).
+    Нечитаемая — `_unread`: форма одного поля не говорит «сохранено»."""
     raw = (request.POST.get(key) or "").strip()
     new = _parse_date(raw)
     if raw and new is None:
@@ -192,8 +195,21 @@ def _kept_deposit(request, job) -> int:
         amount = parse_amount(request.POST.get("deposit_eur"))
     except ValueError:
         messages.error(request, FORM_ERROR)
+        messages.warning(request, _("Ungültiger Wert — der bisherige wurde beibehalten."))
         return job.deposit_cents
     return int((amount or 0) * 100)
+
+
+def _unread(request, key) -> bool:
+    """Поле заполнено, но не читается — тогда `_kept_*` оставил прежнее и сказал об этом."""
+    raw = (request.POST.get(key) or "").strip()
+    if key != "deposit_eur":
+        return bool(raw) and _parse_date(raw) is None
+    try:
+        parse_amount(raw)
+    except ValueError:
+        return True
+    return False
 
 
 @login_required
@@ -287,6 +303,7 @@ def _safe_next(request) -> str:
 def job_detail(request, pk):
     job = get_object_or_404(Job.objects.select_related("customer"), pk=pk)
     if request.method == "POST":
+        request.POST = services.clean_post(request.POST)  # NUL база не хранит: был бы 500
         action = request.POST.get("action", "")
         if action == "save_lines":
             return _save_lines(request, job)
@@ -365,7 +382,8 @@ def job_detail(request, pk):
                 return redirect("jobs:detail", pk=job.pk)
             job.deposit_cents = _kept_deposit(request, job)
             job.save(update_fields=["deposit_cents", "updated_at"])
-            messages.success(request, _("Saved."))
+            if not _unread(request, "deposit_eur"):
+                messages.success(request, _("Saved."))
             return redirect("jobs:detail", pk=job.pk)
         if action == "valid_until":
             # CARD-1 (владелец 2026-08-26): срок действия сметы живёт в блоке
@@ -376,7 +394,8 @@ def job_detail(request, pk):
                 return redirect("jobs:detail", pk=job.pk)
             job.valid_until = _kept_date(request, "valid_until", job.valid_until)
             job.save(update_fields=["valid_until", "updated_at"])
-            messages.success(request, _("Saved."))
+            if not _unread(request, "valid_until"):
+                messages.success(request, _("Saved."))
             return redirect("jobs:detail", pk=job.pk)
         if action == "request":
             return _save_request(request, job)
@@ -662,24 +681,33 @@ def _save_protocol(request, job):
         messages.error(request, _("Unbekanntes Protokoll."))
         return redirect("jobs:detail", pk=job.pk)
     mileage = (request.POST.get("mileage_km") or "").strip()
+    # FB-34.80.1: негодное значение не стирает остальное и не подменяется сегодняшней датой —
+    # прежнее остаётся, об этом сказано, клиенту такой акт сам не открывается
+    old = job.protocols.filter(kind=kind).first()
+    day, kept = _parse_date(request.POST.get("date")), False
+    if day is None and (request.POST.get("date") or "").strip():
+        if old is None:
+            messages.error(request, _("Ungültiger Wert."))
+            return redirect("jobs:detail", pk=job.pk)
+        day, kept = old.date, True
     try:
         mileage_km = int(mileage) if mileage else None
         if mileage_km is not None and not 0 <= mileage_km <= 9_999_999:
             raise ValueError
     except ValueError:
         messages.error(request, _("Kilometerstand ist keine gültige Zahl."))
-        return redirect("jobs:detail", pk=job.pk)
+        mileage_km, kept = old.mileage_km if old else None, True
     try:
         services.save_protocol(
             job,
             kind,
-            date=_parse_date(request.POST.get("date")),
+            date=day,
             notes=(request.POST.get("notes") or "")[:4000],
             items=services.parse_protocol_items(request.POST.get("items", "")),
             mileage_km=mileage_km,
             signed_name=request.POST.get("signed_name", ""),
             user=request.user,
-            release=bool(request.POST.get("release")),
+            release=bool(request.POST.get("release")) and not kept,
         )
     except services.ProtocolLocked:
         messages.error(
@@ -689,6 +717,8 @@ def _save_protocol(request, job):
             ),
         )
         return redirect("jobs:detail", pk=job.pk)
+    if kept:
+        messages.warning(request, _("Ungültiger Wert — der bisherige wurde beibehalten."))
     if kind == JobProtocol.KIND_INTAKE and mileage_km is not None:
         from .vehicles import record_mileage
 

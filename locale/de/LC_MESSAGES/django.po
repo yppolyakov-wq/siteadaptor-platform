@@ -43202,6 +43202,23 @@ msgstr "Ihre Anfrage ist noch nicht gesendet."
 msgid "Ihr Beitrag wurde nicht veröffentlicht."
 msgstr "Ihr Beitrag wurde nicht veröffentlicht."
 
+#. FB-34.80.1: причины непринятого фото
+msgid "Die Fotos sind zusammen zu groß."
+msgstr "Die Fotos sind zusammen zu groß."
+
+#. FB-34.80.1: причины непринятого фото
+msgid "Das Foto hat zu viele Bildpunkte."
+msgstr "Das Foto hat zu viele Bildpunkte."
+
+#. FB-34.80.1: причины непринятого фото
+#, python-format
+msgid "Das Foto ist zu groß (höchstens %(mb)s MB)."
+msgstr "Das Foto ist zu groß (höchstens %(mb)s MB)."
+
+#. FB-34.80.1: причины непринятого фото
+msgid "Die Änderungen wurden nicht gespeichert."
+msgstr "Die Änderungen wurden nicht gespeichert."
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

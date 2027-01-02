@@ -143,6 +143,9 @@ def _form_back(request, site, post, gaps=(), wrong=None) -> dict:
         raw = (post.get(q["id"]) or "").strip()
         if q["type"] == "choice" and raw and raw not in q["options"]:
             errors[q["id"]] = _wrong_value(raw)
+    # дату и вид вне списка поле тоже не покажет: без слов они пропали бы при второй отправке
+    for key, raw in _unread_events(post, form_spec.view(site, "anfrage"), site).items():
+        errors.setdefault(key, _wrong_value(raw))
     for key in gaps:
         text = _("Please fill in: %(fields)s.") % {"fields": _gap_labels(site, [key])}
         for field in ("email", "phone") if key == form_spec.CONTACT_MISSING else (key,):
@@ -189,17 +192,36 @@ def _wrong_input(request, site, shown, questions, post) -> dict:
         elif q["type"] in ("number", "date") and raw.strip():
             if not form_answers.collect([q], post):
                 wrong[q["id"]] = _wrong_value(raw.strip())
+    for key, raw in _unread_events(post, shown, site).items():
+        if shown[key].req:  # необязательное негодное заявку не отклоняет (AF-1)
+            wrong[key] = _wrong_value(raw)
     return wrong
 
 
-def _unread_event_answers(post, shown, found) -> dict:
-    """AF-1: нечитаемая дата или число гостей и вид вне списка заявку не отклоняют. FB-34.80.1:
-    но и не пропадают — присланное лежит в ответах заявки словами клиента."""
-    out = {}
-    for key, _legacy in _EVENT_KEYS:
-        raw = (post.get(key) or "").strip()
-        if shown[key].on and raw and not found[key]:
-            out[key] = {"label": shown[key].label, "value": raw[:100], "type": "text"}
+def _unread_events(post, shown, site) -> dict[str, str]:
+    """{событийное поле: присланное} — заполнено, но не читается или вида уже нет в списке."""
+    found = _public_event_fields(post, shown, site)
+    sent = {key: (post.get(key) or "").strip() for key, _legacy in _EVENT_KEYS}
+    return {k: raw for k, raw in sent.items() if raw and shown[k].on and not found[k]}
+
+
+def _spare_answers(post, shown, site) -> dict:
+    """Присланное, которому нет столбца, — словами клиента в ответы заявки (FB-34.80.1):
+    нечитаемая дата, число гостей, вид вне списка (AF-1: заявку они не отклоняют) и поле, которое
+    владелец выключил, пока форма была открыта (`inside` — видит только бизнес)."""
+    out = {
+        key: {"label": shown[key].label, "value": raw[:100], "type": "text"}
+        for key, raw in _unread_events(post, shown, site).items()
+    }
+    for key in ("email", "phone", "description", "site_address", "event_date", "guest_count"):
+        raw = (post.get(key) or "").strip()[: services.INPUT_LIMITS.get(key, 100)]
+        if raw and not shown[key].on:
+            out[key] = {
+                "label": str(shown[key].label),
+                "value": raw,
+                "type": "text",
+                "inside": True,
+            }
     return out
 
 
@@ -362,7 +384,7 @@ def anfrage(request):
             # FB-33 M2i-2: ответы на свои вопросы — снимок с подписью на момент ответа;
             # D1: ответ на удалённый вопрос и выбор вне вариантов — с пометкой `stale`
             custom_answers={
-                **_unread_event_answers(post, shown, events),
+                **_spare_answers(post, shown, site),
                 **form_answers.answers_for_deal(
                     questions, post, kind="job", next_id=form_spec.next_id(site, "anfrage")
                 ),

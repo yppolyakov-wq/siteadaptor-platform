@@ -414,9 +414,11 @@ def prepare_photos(
     клиентскому content_type/расширению), а имя перезаписываем на uuid.ext — иначе аноним мог
     залить .html/.svg и получить stored-XSS на домене бизнеса. FB-34.80.1: непринятое фото не
     пропадает молча — причину называет вызывающий (`photo_note`)."""
-    from apps.catalog.images import clean_photo, take_photos
+    from apps.catalog.images import MAX_REQUEST_PIXELS, clean_photo, take_photos
 
-    return take_photos(files, clean_photo, max_count=max_count, limit=limit)
+    return take_photos(
+        files, clean_photo, max_count=max_count, limit=limit, max_pixels=MAX_REQUEST_PIXELS
+    )
 
 
 def save_photos(job, ready, *, kind="customer", uploaded_by=None) -> list[tuple[str, str]]:
