@@ -1,0 +1,85 @@
+{% extends "storefront/_base.html" %}
+{% load i18n siteui attribution %}
+{% block title %}{% page_title "anfrage" as pt %}{% if pt.title %}{{ pt.seo_title }} — {{ request.tenant.name }}{% else %}{% trans "Request a quote" %} — {{ request.tenant.name }}{% endif %}{% endblock %}{% block meta_description %}{% page_title "anfrage" as pt %}{% if pt.intro %}{{ pt.seo_desc }}{% else %}{{ block.super }}{% endif %}{% endblock %}
+{% block flash_messages %}{% endblock %}
+{% block content %}{% comment %}FB-34.80.3: заявка вопросами («Foto genügt»). Поля, имена и отказ — как у `_anfrage_form.html`
+(замок «те же поля» — test_fb34_80_3). Без скриптов — одна форма со всеми вопросами; скрипт показывает их по одному и
+собирает справа сказанное.{% endcomment %}{% form_field_modes "anfrage" as ff %}{% page_title "anfrage" as pt %}
+{% page_flow "anfrage" as pf %}{% for it in pf.page_flow %}{% if it.part %}{% page_blocks "anfrage" it.part %}{% endif %}{% endfor %}
+<div class="wk" data-wk-page>
+  <h1{% if is_preview %} data-edit="page_titles.anfrage.title"{% endif %}>{% if pt.title %}{{ pt.title }}{% else %}{% trans "Worum geht es?" %}{% endif %}</h1>
+  {% if pt.intro or is_preview %}<p class="wk-lead whitespace-pre-line mb-6"{% if is_preview %} data-edit="page_titles.anfrage.intro"{% endif %}>{% if pt.intro %}{{ pt.intro }}{% else %}{% trans "Tell us what you need — we'll send you a quote." %}{% endif %}</p>{% endif %}
+  {% include "storefront/werk/_meldungen.html" %}
+  <div class="wk-two">
+  <form method="post" action="{% url 'storefront-anfrage' %}" enctype="multipart/form-data" class="wk-chat" data-wk-ask{% if form_back %} data-wk-back{% endif %}>
+    {% csrf_token %}{% portal_attribution_fields %}{% back_hidden %}
+    <input type="text" name="website" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true">
+    {% include "storefront/_required_legend.html" with legend_cls="wk-mute" %}
+    {% if ff.photos.on %}<div class="wk-ask" data-wk-step>
+      <label class="wk-say" for="id_photos">{% trans "Zeigen Sie uns die Stelle. Zwei Fotos sind besser als eins." %}{% include "storefront/werk_foto/_pflicht.html" with req=ff.photos.req %}</label>
+      <div class="wk-reply">
+        <p class="wk-msg" role="status" data-wk-again hidden>{% trans "Bitte wählen Sie Ihr Foto hier noch einmal aus." %}</p>
+        <input id="id_photos" name="photos"{% back_attrs "photos" "error" %} type="file" accept="image/*" multiple{% if ff.photos.req %} required{% endif %} data-wk-sum="{% trans 'Fotos' %}">{% back_error "photos" %}
+        <ul class="wk-thumbs" data-wk-thumbs hidden></ul>
+      </div>
+    </div>{% endif %}
+    <div class="wk-ask" data-wk-step data-wk-topic>
+      <label class="wk-say" for="id_title">{% trans "Was soll passieren?" %}{% include "storefront/werk_foto/_pflicht.html" with req=1 %}</label>
+      <div class="wk-reply">
+        <input id="id_title" name="title"{% back_attrs "title" "error" %} type="text" required value="{{ betreff|default:'' }}" placeholder="{% trans 'e.g. paint two rooms' %}">{% back_error "title" %}
+        {% if ff.description.on %}<label class="wk-label" for="id_desc">{{ ff.description.label }}{% include "storefront/werk_foto/_pflicht.html" with req=ff.description.req %}</label>
+        <textarea id="id_desc" name="description"{% back_attrs "description" "error" %} rows="3"{% if ff.description.req %} required{% endif %}>{{ details|default:'' }}</textarea>{% back_error "description" %}{% endif %}
+      </div>
+    </div>
+    {% if ff.any_event %}<fieldset class="wk-ask" data-wk-step>
+      <legend class="wk-say">{% trans "Wann und für wen?" %}</legend>
+      <div class="wk-reply wk-pairs">
+        {% if ff.event_date.on %}<div><label class="wk-label" for="id_event_date">{{ ff.event_date.label }}{% include "storefront/werk_foto/_pflicht.html" with req=ff.event_date.req %}</label><input id="id_event_date" name="event_date"{% back_attrs "event_date" %} type="date"{% if ff.event_date.req %} required{% endif %}>{% back_error "event_date" %}</div>{% endif %}
+        {% if ff.guest_count.on %}<div><label class="wk-label" for="id_guest_count">{{ ff.guest_count.label }}{% include "storefront/werk_foto/_pflicht.html" with req=ff.guest_count.req %}</label><input id="id_guest_count" name="guest_count"{% back_attrs "guest_count" %} type="number" min="1" max="100000" inputmode="numeric"{% if ff.guest_count.req %} required{% endif %}>{% back_error "guest_count" %}</div>{% endif %}
+        {% if ff.event_type.on %}<div><label class="wk-label" for="id_event_type">{{ ff.event_type.label }}{% include "storefront/werk_foto/_pflicht.html" with req=ff.event_type.req %}</label><select id="id_event_type" name="event_type"{% back_attrs "event_type" "error" %}{% if ff.event_type.req %} required{% endif %}><option value="">—</option>{% anfrage_event_choices as ev_choices %}{% for value, label, lang in ev_choices %}<option value="{{ value }}"{% if lang %} lang="{{ lang }}"{% endif %}{% if form_back.values.event_type == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% back_error "event_type" %}</div>{% endif %}
+      </div>
+    </fieldset>{% endif %}
+    {% if delivery_enabled %}<fieldset class="wk-ask" data-wk-step>
+      <legend class="wk-say">{% trans "How would you like to get it?" %}</legend>
+      <div class="wk-reply"><div class="wk-picks">
+        <label><input type="radio" name="fulfillment" value="delivery"{% if form_back.values.fulfillment != "pickup" %} checked{% endif %}><span>{% trans "Delivery" %}</span></label>
+        <label><input type="radio" name="fulfillment" value="pickup"{% if form_back.values.fulfillment == "pickup" %} checked{% endif %}><span>{% trans "Pickup" %}</span></label>
+      </div></div>
+    </fieldset>{% endif %}
+    {% if jobs_vehicle %}<fieldset class="wk-ask" data-wk-step>
+      <legend class="wk-say">{% trans "Vehicle details (optional)" %}</legend>
+      <div class="wk-reply wk-pairs">
+        <div class="wk-wide"><label class="wk-label" for="id_vehicle">{% trans "Make & model" %}</label><input id="id_vehicle" name="vehicle"{% back_attrs "vehicle" %} type="text" placeholder="{% trans 'z. B. VW Golf 1.6 TDI' %}">{% back_error "vehicle" %}</div>
+        <div><label class="wk-label" for="id_plate">{% trans "Licence plate" %}</label><input id="id_plate" name="vehicle_plate"{% back_attrs "vehicle_plate" %} type="text" maxlength="15" placeholder="M-AB 1234">{% back_error "vehicle_plate" %}</div>
+        <div><label class="wk-label" for="id_hsn">{% trans "HSN (2.1)" %}</label><input id="id_hsn" name="vehicle_hsn"{% back_attrs "vehicle_hsn" %} type="text" maxlength="4" inputmode="numeric" placeholder="0603">{% back_error "vehicle_hsn" %}</div>
+        <div><label class="wk-label" for="id_tsn">{% trans "TSN (2.2)" %}</label><input id="id_tsn" name="vehicle_tsn"{% back_attrs "vehicle_tsn" %} type="text" maxlength="3" placeholder="BNV">{% back_error "vehicle_tsn" %}</div>
+        <p class="wk-hint wk-wide">{% trans "HSN/TSN are in your vehicle registration (fields 2.1 and 2.2) — helps us find the exact parts." %}</p>
+      </div>
+    </fieldset>{% elif request.tenant.business_type == "werkstatt" %}<div class="wk-ask" data-wk-step>
+      <label class="wk-say" for="id_vehicle">{% trans "Vehicle / licence plate (optional)" %}</label>
+      <div class="wk-reply"><input id="id_vehicle" name="vehicle"{% back_attrs "vehicle" %} type="text" placeholder="{% trans 'z. B. VW Golf · M-AB 1234' %}">{% back_error "vehicle" %}</div>
+    </div>{% endif %}
+    {% for q in ff.custom %}{% include "storefront/werk_foto/_frage.html" %}{% endfor %}
+    <fieldset class="wk-ask" data-wk-step data-wk-last>
+      <legend class="wk-say">{% trans "Wie erreichen wir Sie?" %}</legend>
+      <div class="wk-reply wk-pairs">
+        <div><label class="wk-label" for="id_name">{% trans "Name" %}{% include "storefront/werk_foto/_pflicht.html" with req=1 %}</label><input id="id_name" name="name"{% back_attrs "name" %} type="text" autocomplete="name" required>{% back_error "name" %}</div>
+        {% if ff.site_address.on %}<div><label class="wk-label" for="id_addr">{{ ff.site_address.label }}{% include "storefront/werk_foto/_pflicht.html" with req=ff.site_address.req %}</label><input id="id_addr" name="site_address"{% back_attrs "site_address" %} type="text" autocomplete="street-address"{% if ff.site_address.req %} required{% endif %}>{% back_error "site_address" %}</div>{% endif %}
+        {% if has_service_area %}<div><label class="wk-label" for="id_plz">{% trans "Postal code" %}</label><input id="id_plz" name="site_plz"{% back_attrs "site_plz" %} type="text" inputmode="numeric" pattern="[0-9]*" maxlength="10" autocomplete="postal-code" placeholder="40724" aria-describedby="wk-zone{% if form_back.errors.site_plz %} anfrage-site_plz-err{% endif %}">{% back_error "site_plz" %}<p class="wk-hint" id="wk-zone">{% trans "Our service area" %}: {% if service_area_note %}{{ service_area_note }} {% endif %}{{ service_area_plz_list|join:", " }}</p></div>{% endif %}
+        {% if ff.email.on %}<div><label class="wk-label" for="id_email">{{ ff.email.label }}{% include "storefront/werk_foto/_pflicht.html" with req=ff.email.req %}</label><input autocomplete="email" id="id_email" name="email"{% back_attrs "email" %} type="email"{% if ff.email.req %} required{% endif %}>{% back_error "email" %}</div>{% endif %}
+        {% if ff.phone.on %}<div><label class="wk-label" for="id_phone">{{ ff.phone.label }}{% include "storefront/werk_foto/_pflicht.html" with req=ff.phone.req %}</label><input autocomplete="tel" id="id_phone" name="phone"{% back_attrs "phone" %} type="tel"{% if ff.phone.req %} required{% endif %}>{% back_error "phone" %}</div>{% endif %}
+      </div>
+      <div class="wk-send"><button type="submit" class="wk-btn">{% trans "Send request" %}</button>{% include "storefront/_privacy_note.html" with photos=1 privacy_cls="wk-mute" %}</div>
+    </fieldset>
+    <p class="wk-send" data-wk-next hidden><button type="button" class="wk-btn">{% trans "Weiter" %}</button> <span class="wk-mute" role="status" data-wk-count data-text="{% trans 'Frage {n} von {all}' %}"></span></p>
+  </form>
+  <div class="wk-side">
+    <section class="wk-box" data-wk-said hidden aria-labelledby="wk-said"><h2 id="wk-said" class="wk-h3">{% trans "Das wissen wir schon" %}</h2><dl class="wk-facts"></dl></section>
+    {% trans "Lieber kurz sprechen?" as talk %}{% include "storefront/werk/_kontakt.html" with text=talk %}
+  </div>
+  </div>
+</div>
+{% if autorepair_ld %}<script type="application/ld+json">{{ autorepair_ld|safe }}</script>{% endif %}
+{% if pf.page_flow %}{% page_blocks "anfrage" pf.tail_part %}{% else %}{% page_blocks "anfrage" %}{% endif %}
+{% include "storefront/werk_foto/_ablage.html" %}{% include "storefront/werk_foto/_script.html" %}
+{% endblock %}

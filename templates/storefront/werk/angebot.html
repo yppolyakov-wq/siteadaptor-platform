@@ -9,16 +9,18 @@
     <div>
       <p class="wk-mute">{% trans "Quote" %} {{ job.reference_code }}{% if job.quoted_at %}, {{ job.quoted_at|date:"d.m.Y" }}{% endif %}</p>
       <h1>{{ job.title_localized }}</h1>
+      {% if job.status != 'quoted' %}<p class="wk-msg" data-werk-status{% if status_label.lang %} lang="{{ status_label.lang }}"{% endif %}>{{ status_label.text }}</p>{% endif %}
       {% include "storefront/werk/_fotos.html" %}
       {% if lines %}
-      <ul role="list" class="wk-lines">{% for ln in lines %}<li><div><h2 class="wk-h3">{{ ln.text_localized }}</h2>{% if ln.qty != 1 or ln.sku %}<p class="wk-mute">{% if ln.qty != 1 %}{{ ln.qty|floatformat }} × {{ ln.unit_price|floatformat:"2g" }} €{% endif %}{% if ln.sku %}{% if ln.qty != 1 %}, {% endif %}{% trans "Art.-Nr." %} {{ ln.sku }}{% endif %}</p>{% endif %}</div><b>{{ ln.line_total|floatformat:"2g" }} €</b></li>{% endfor %}</ul>
+      <h2 class="sr-only">{% trans "Posten" %}</h2>
+      <ul role="list" class="wk-lines">{% for ln in lines %}<li><div><h3{% if ln.text_lang %} lang="{{ ln.text_lang }}"{% endif %}>{{ ln.text_localized }}</h3>{% if ln.qty != 1 or ln.sku %}<p class="wk-mute">{% if ln.qty != 1 %}{{ ln.qty|floatformat }} × {{ ln.unit_price|floatformat:"2g" }} €{% endif %}{% if ln.sku %}{% if ln.qty != 1 %}, {% endif %}{% trans "Art.-Nr." %} {{ ln.sku }}{% endif %}</p>{% endif %}</div><b>{{ ln.line_total|floatformat:"2g" }} €</b></li>{% endfor %}</ul>
       <div class="wk-box">{% include "storefront/werk/_summen.html" %}</div>
-      {% else %}<p class="wk-lead">{% trans "The quote is being prepared." %}</p>{% endif %}
-      {% if job.status == 'quoted' and lines and not expired %}<p class="wk-bar"{% if storefront_bottom_nav %} data-over-nav{% endif %}><a class="wk-btn" href="#wk-annehmen">{% trans "Zum Annehmen" %}, {{ job.payable_gross|floatformat:"2g" }} €</a></p>{% endif %}
+      {% elif not terminal %}<p class="wk-lead">{% trans "The quote is being prepared." %}</p>{% endif %}
+      {% if job.status == 'quoted' and lines and not expired %}<p class="wk-bar" data-buybar><a class="wk-btn" href="#wk-annehmen">{% trans "Zum Annehmen" %}, {{ job.payable_gross|floatformat:"2g" }} €</a></p>{% endif %}
     </div>
     <div class="wk-side">
-      {% if lines %}<section class="wk-box wk-act" id="wk-annehmen" data-sun aria-label="{% trans "Ihre Entscheidung" %}" tabindex="-1">
-        <p>{% trans "Alles zusammen" %}</p>
+      {% if lines %}<section class="wk-box wk-act" id="wk-annehmen" data-sun aria-labelledby="wk-all" tabindex="-1">
+        <h2 id="wk-all" class="wk-small">{% trans "Alles zusammen" %}</h2>
         <p class="wk-price">{{ job.payable_gross|floatformat:"2g" }} €</p>
         {% if job.vat_amount %}<p>{% trans "inkl. MwSt." %}</p>{% endif %}
         {% include "storefront/werk/_termin.html" %}

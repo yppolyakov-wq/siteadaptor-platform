@@ -43324,6 +43324,80 @@ msgctxt "date format"
 msgid "l, j. F"
 msgstr "l, j. F"
 
+#. FB-34.80.2: правки ревью
+msgid "Posten"
+msgstr "Posten"
+
+msgid "steht noch aus"
+msgstr "steht noch aus"
+
+msgid "Jetzt"
+msgstr "Jetzt"
+
+msgid "Mit allen Posten und dem Gesamtpreis."
+msgstr "Mit allen Posten und dem Gesamtpreis."
+
+msgid "Haben Sie gerade eine Anfrage gesendet? Dann ist sie angekommen. Hier können Sie eine neue stellen."
+msgstr "Haben Sie gerade eine Anfrage gesendet? Dann ist sie angekommen. Hier können Sie eine neue stellen."
+
+#. FB-34.80.3: «Foto genügt» — первый экран и заявка вопросами
+msgid "Foto schicken"
+msgstr "Foto schicken"
+
+msgid "aufnehmen, auswählen oder hierher ziehen"
+msgstr "aufnehmen, auswählen oder hierher ziehen"
+
+msgid "Anfrage stellen"
+msgstr "Anfrage stellen"
+
+msgid "Schreiben Sie uns, worum es geht. Wir melden uns mit einem Angebot."
+msgstr "Schreiben Sie uns, worum es geht. Wir melden uns mit einem Angebot."
+
+msgid "Die ganze Stelle"
+msgstr "Die ganze Stelle"
+
+msgid "Mit etwas Platz rundherum"
+msgstr "Mit etwas Platz rundherum"
+
+msgid "Ganz nah dran"
+msgstr "Ganz nah dran"
+
+msgid "Genau das, worum es geht"
+msgstr "Genau das, worum es geht"
+
+msgid "Schild oder Etikett"
+msgstr "Schild oder Etikett"
+
+msgid "Hersteller und Typ, wenn etwas draufsteht"
+msgstr "Hersteller und Typ, wenn etwas draufsteht"
+
+msgid "Keine Angabe"
+msgstr "Keine Angabe"
+
+msgid "Worum geht es?"
+msgstr "Worum geht es?"
+
+msgid "Zeigen Sie uns die Stelle. Zwei Fotos sind besser als eins."
+msgstr "Zeigen Sie uns die Stelle. Zwei Fotos sind besser als eins."
+
+msgid "Bitte wählen Sie Ihr Foto hier noch einmal aus."
+msgstr "Bitte wählen Sie Ihr Foto hier noch einmal aus."
+
+msgid "Was soll passieren?"
+msgstr "Was soll passieren?"
+
+msgid "Wann und für wen?"
+msgstr "Wann und für wen?"
+
+msgid "Wie erreichen wir Sie?"
+msgstr "Wie erreichen wir Sie?"
+
+msgid "Frage {n} von {all}"
+msgstr "Frage {n} von {all}"
+
+msgid "Das wissen wir schon"
+msgstr "Das wissen wir schon"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

@@ -13,6 +13,7 @@ from decimal import Decimal
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
+from django.utils.translation import get_language
 from django.utils.translation import gettext_lazy as _
 
 from apps.core import payment_methods
@@ -304,6 +305,12 @@ class JobLine(I18nMixin, TimestampedModel):
     def text_localized(self, locale: str | None = None) -> str:
         """I18N-12: показ строки сметы на локали (демо)."""
         return self.get_overlay("text", "text_i18n", locale)
+
+    @property
+    def text_lang(self) -> str:
+        """Язык показанной строки, если он не язык страницы (перевода нет) — для чтения вслух."""
+        base, now = settings.LANGUAGE_CODE, get_language() or settings.LANGUAGE_CODE
+        return "" if now == base or (self.text_i18n or {}).get(now) else base
 
     @property
     def line_total(self) -> Decimal:

@@ -43384,6 +43384,80 @@ msgctxt "date format"
 msgid "l, j. F"
 msgstr "j F l"
 
+#. FB-34.80.2: правки ревью
+msgid "Posten"
+msgstr "Kalemler"
+
+msgid "steht noch aus"
+msgstr "henüz yapılmadı"
+
+msgid "Jetzt"
+msgstr "Şimdi"
+
+msgid "Mit allen Posten und dem Gesamtpreis."
+msgstr "Tüm kalemler ve toplam fiyat ile."
+
+msgid "Haben Sie gerade eine Anfrage gesendet? Dann ist sie angekommen. Hier können Sie eine neue stellen."
+msgstr "Az önce bir talep mi gönderdiniz? O hâlde bize ulaştı. Buradan yeni bir talep gönderebilirsiniz."
+
+#. FB-34.80.3: «Foto genügt» — первый экран и заявка вопросами
+msgid "Foto schicken"
+msgstr "Fotoğraf gönder"
+
+msgid "aufnehmen, auswählen oder hierher ziehen"
+msgstr "çekin, seçin veya buraya sürükleyin"
+
+msgid "Anfrage stellen"
+msgstr "Talep gönder"
+
+msgid "Schreiben Sie uns, worum es geht. Wir melden uns mit einem Angebot."
+msgstr "Konunun ne olduğunu yazın. Size bir teklifle döneriz."
+
+msgid "Die ganze Stelle"
+msgstr "Yerin tamamı"
+
+msgid "Mit etwas Platz rundherum"
+msgstr "Çevresinde biraz boşlukla"
+
+msgid "Ganz nah dran"
+msgstr "Yakından"
+
+msgid "Genau das, worum es geht"
+msgstr "Tam olarak söz konusu olan şey"
+
+msgid "Schild oder Etikett"
+msgstr "Plaka veya etiket"
+
+msgid "Hersteller und Typ, wenn etwas draufsteht"
+msgstr "Yazıyorsa marka ve model"
+
+msgid "Keine Angabe"
+msgstr "Belirtmek istemiyorum"
+
+msgid "Worum geht es?"
+msgstr "Konu nedir?"
+
+msgid "Zeigen Sie uns die Stelle. Zwei Fotos sind besser als eins."
+msgstr "Bize yeri gösterin. İki fotoğraf birden iyidir."
+
+msgid "Bitte wählen Sie Ihr Foto hier noch einmal aus."
+msgstr "Lütfen fotoğrafınızı burada yeniden seçin."
+
+msgid "Was soll passieren?"
+msgstr "Ne yapılması gerekiyor?"
+
+msgid "Wann und für wen?"
+msgstr "Ne zaman ve kimin için?"
+
+msgid "Wie erreichen wir Sie?"
+msgstr "Size nasıl ulaşabiliriz?"
+
+msgid "Frage {n} von {all}"
+msgstr "Soru {n} / {all}"
+
+msgid "Das wissen wir schon"
+msgstr "Şimdiye kadar bildiklerimiz"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

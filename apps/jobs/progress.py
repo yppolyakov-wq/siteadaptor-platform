@@ -106,6 +106,8 @@ def steps(job, tenant) -> list[dict]:
     return out
 
 
+#: в эти статусы без отправленной сметы не приходят
+_AFTER_QUOTE = (*FLOW[FLOW.index(Job.STATUS_QUOTED) :], Job.STATUS_DECLINED)
 #: переходов одной заявки читаем не больше: страница открыта без входа
 JOURNAL_MAX = 200
 
@@ -158,6 +160,9 @@ def timeline(job, tenant) -> list[dict]:
     names = dict(Job.STATUSES)
     at = _reached(job, tenant)
     seen = _dated(job)
+    if job.status not in FLOW:  # свой шаг со входами из разных мест: откуда пришли — по журналу
+        passed = [FLOW.index(code) for code in seen if code in FLOW]
+        at = max(at, passed[-1])
     now_at = seen.pop(job.status, None)
     out = []
     for code, when in seen.items():
@@ -184,17 +189,26 @@ def _row(name, *, done=False, current=False, at=None) -> dict:
 
 def unsent(job, tenant) -> bool:
     """Смету клиенту ещё не отправляли: строки — черновик мастера. Ссылка на заявку у клиента
-    есть уже из письма «заявка принята» (FB-34.80.41), адрес сметы — с тем же кодом."""
-    if job.quoted_at is not None or job.accepted_at is not None:
+    есть уже из письма «заявка принята» (FB-34.80.41), адрес сметы — с тем же кодом.
+
+    Отправка — факт (дата, статус сметы сейчас или в журнале), а не догадка по статусу: свой шаг
+    до сметы и отмена без сметы — черновик. Без журнала — сделка старше него: строки остаются."""
+    if job.quoted_at is not None or job.accepted_at is not None or job.status in _AFTER_QUOTE:
         return False
-    found = status_registry.resolve("job", job.status, tenant)
-    return job.status == Job.STATUS_NEW or (found is not None and found.role == "intake")
+    journal = _journal(job)
+    if any(code in _AFTER_QUOTE for code, _at in journal):
+        return False
+    if journal or job.status in (Job.STATUS_NEW, Job.STATUS_CANCELLED):
+        return True
+    return _reached(job, tenant) < FLOW.index(Job.STATUS_QUOTED)
 
 
-def appointment(job):
+def appointment(job, tenant):
     """Термин заявки, если он действует и впереди; прошлый, отменённый и ждущий подтверждения
     клиенту как назначенный не показываем."""
     booking = job.booking
+    if ended(job, tenant) or job.withdrawn_at is not None:
+        return None  # запись с отказом не снимается сама — дату визита уже не обещаем
     if booking is None or booking.end <= timezone.now() or booking.status == booking.STATUS_PENDING:
         return None
     return booking if booking.status in status_registry.active_statuses_for("booking") else None

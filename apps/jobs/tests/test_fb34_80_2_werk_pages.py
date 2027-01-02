@@ -424,3 +424,127 @@ def test_notices_stand_once():
     messages.info(request, "Hinweis-xyz")
     html = public_views.angebot(request, token=job.public_token).content.decode()
     assert html.count("Hinweis-xyz") == 1
+
+
+# --- находки ревью (2027-01-02) ------------------------------------------------------
+
+
+@pytest.mark.parametrize("status", ["cancelled", "done", "invoiced", "ruf"])
+def test_quote_page_says_where_the_job_is(status):
+    """Отменённая и выполненная заявка: блок с ценой без кнопок и слов — ничего не объясняет."""
+    config = {
+        **WERK,
+        "statuses": {"job": [{"key": "ruf", "label": "Rückruf X", "role": "cancelled"}]},
+    }
+    tenant, job = _tenant(config), _job(status, quoted_at=timezone.now())
+    html = _main(_quote(tenant, job))
+    assert "data-werk-status" in html
+    assert str(progress.label(job, tenant)["text"]) in html
+
+
+@pytest.mark.parametrize("config", [{}, WERK])
+@pytest.mark.parametrize("status", ["cancelled", "eigen"])
+def test_draft_stays_hidden_after_any_status(config, status):
+    """Черновик и после отмены из «new», и в своём шаге до сметы; старая сделка — со строками."""
+    tenant = _tenant(config)
+    job = _job(status)
+    Job.objects.filter(pk=job.pk).update(quoted_at=None)
+    _log(job, "new", status, 9)
+    job.refresh_from_db()
+    for page in (_quote(tenant, job), _stand(tenant, job)):
+        assert "LED-Leiste" not in _main(page)
+    _log(job, "new", "quoted", 12)
+    assert "LED-Leiste" in _main(_quote(tenant, job))
+
+
+@pytest.mark.parametrize("config", [{}, WERK])
+def test_small_business_shows_no_vat(config):
+    """§ 19 UStG: ставка формы 19, налога в итоге нет — ни строки, ни «ohne Mehrwertsteuer»."""
+    tenant, job = _tenant(config, small_business=True), _job()
+    Job.objects.filter(pk=job.pk).update(vat_rate=19, vat_amount=0, gross=Decimal("366.00"))
+    job.refresh_from_db()
+    pages = [_quote(tenant, job)] + ([_stand(tenant, job)] if config else [])
+    for page in pages:
+        html = _main(page)
+        assert "366,00" in html and "19 %" not in html and "69,54" not in html
+        assert "§ 19 UStG" in html and "ohne Mehrwertsteuer" not in html
+
+
+@pytest.mark.parametrize("status", ["declined", "cancelled"])
+def test_no_visit_is_promised_after_the_end(status):
+    job = _job(status, quoted_at=timezone.now())
+    _booking(job, days=3)
+    job.refresh_from_db()
+    assert progress.appointment(job, _tenant()) is None
+
+
+def test_own_step_keeps_the_quote_that_was_sent():
+    job = _job("eigen", quoted_at=timezone.now())
+    _log(job, "quoted", "eigen", 1)
+    done = [r["label"] for r in progress.timeline(job, _tenant()) if r["done"]]
+    assert str(dict(Job.STATUSES)["quoted"]) in [str(x) for x in done]
+
+
+@pytest.mark.parametrize(
+    "email", ["a@x.de, b@y.de", "Gratis <v@x.de>", "a@x.de\nBcc: c@z.de", "<script>@x", "ohne-at"]
+)
+def test_only_one_plain_address_is_taken(email):
+    response = _send(_tenant(), email=email)
+    assert response.status_code == 422
+    assert Job.objects.count() == 0 and Notification.objects.count() == 0
+
+
+def test_old_bad_address_gets_no_letter():
+    job = _job("new")
+    type(job.customer).objects.filter(pk=job.customer_id).update(email="a@x.de, b@y.de")
+    job.refresh_from_db()
+    assert notifications.send_received(job) is False
+
+
+def test_plus_tag_does_not_multiply_letters():
+    sent = []
+    for i in range(6):
+        job = services.create_job(title="T", name="H", email=f"v+{i}@x.de")
+        sent.append(notifications.send_received(job))
+    assert sent == [True] * 3 + [False] * 3
+
+
+def test_platform_limit_counts_all_sites(monkeypatch):
+    monkeypatch.setattr(notifications, "RECEIVED_LIMIT", 100)
+    sent = []
+    for _i in range(8):
+        sent.append(
+            notifications.send_received(services.create_job(title="T", name="H", email="v@x.de"))
+        )
+    assert sent.count(True) == notifications.RECEIVED_LIMIT_PLATFORM
+
+
+def test_letter_that_failed_is_not_promised():
+    job = _job("new")
+    notifications.send_received(job)
+    Notification.objects.update(status="failed")
+    assert notifications.send_received(job) is False
+
+
+def test_letter_answers_are_in_the_language_of_the_letter():
+    job = services.create_job(
+        title="T",
+        name="H",
+        email="v@x.de",
+        custom_answers={"q1": {"label": "Notfall?", "value": "1", "type": "bool"}},
+    )
+    with translation.override("tr"):
+        assert notifications.send_received(job)
+    body = Notification.objects.get(type__contains="received").payload["body"]
+    assert "Evet" not in body and "Notfall?" in body
+
+
+def test_late_reload_says_the_request_has_arrived():
+    """Кука вышла или запрещена: пустая форма без слов дала бы вторую такую же заявку."""
+    html = public_views.anfrage(_req(_tenant(WERK), "/anfrage/?danke=1")).content.decode()
+    assert "Dann ist sie angekommen" in html
+
+
+def test_new_request_forgets_the_previous_one():
+    response = public_views.anfrage(_req(_tenant(WERK), "/anfrage/", cookies={"sa_anfrage": "x"}))
+    assert response.cookies["sa_anfrage"]["max-age"] == 0

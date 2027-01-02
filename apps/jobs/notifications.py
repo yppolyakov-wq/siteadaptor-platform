@@ -8,6 +8,7 @@
 import logging
 
 from django.db import connection
+from django.utils import translation
 
 from apps.notifications.prefs import channel_enabled
 from apps.notifications.services import notify
@@ -60,6 +61,9 @@ def _owner_answers(job) -> list:
 #: писем «заявка принята» на один адрес за час: форма открыта всем, адрес вписывает кто угодно
 RECEIVED_LIMIT = 3
 RECEIVED_WINDOW = 3600
+#: то же по всем бизнесам платформы (адрес отправки у них общий) и писем одного бизнеса всем
+RECEIVED_LIMIT_PLATFORM = 6
+RECEIVED_LIMIT_SITE = 100
 #: ответы, которые клиент выбирал, а не писал: чужого текста в письме быть не должно
 _CLOSED_ANSWERS = ("choice", "bool", "date", "number")
 
@@ -84,25 +88,41 @@ def send_received(job) -> bool:
 
     Адрес вписал посетитель, значит письмо может уйти чужому человеку: своего текста посетителя
     (имя, тема, описание, свободные ответы) в нём нет, число писем на адрес ограничено."""
+    from django.core.exceptions import ValidationError
+    from django.core.validators import validate_email
     from django.utils.crypto import salted_hmac
 
     from apps.core import ratelimit
     from apps.notifications.models import Notification
+    from apps.notifications.services import email_locale
 
     from .state_machine import _status_url
 
     address = (job.customer.email or "").strip().casefold()
     if not address:
         return False
-    who = salted_hmac("fb34.s80.received", address).hexdigest()[:40]
-    scope = f"anfrage_mail:{connection.schema_name}"
-    if ratelimit.hit(scope, who, limit=RECEIVED_LIMIT, window=RECEIVED_WINDOW):
-        logger.info("anfrage: letter limit reached (schema %s)", connection.schema_name)
+    try:
+        validate_email(address)  # список адресов и «Имя <адрес>» — чужой текст и обход предела
+    except ValidationError:
+        logger.warning("anfrage: no letter, unusable address (job %s)", job.pk)
         return False
-    enqueue_job_email(
-        job, "received", status_url=_status_url(job), extra_ctx={"answers": _closed_answers(job)}
-    )
-    return Notification.objects.filter(dedupe_key=f"job:{job.id}:received:customer").exists()
+    local, _at, domain = address.rpartition("@")
+    who = salted_hmac("fb34.s80.received", f"{local.split('+')[0]}@{domain}").hexdigest()[:40]
+    schema = connection.schema_name
+    for scope, ident, limit in (
+        (f"anfrage_mail:{schema}", who, RECEIVED_LIMIT),
+        ("anfrage_mail", who, RECEIVED_LIMIT_PLATFORM),
+        ("anfrage_mail_site", schema, RECEIVED_LIMIT_SITE),
+    ):
+        if ratelimit.hit(scope, ident, limit=limit, window=RECEIVED_WINDOW):
+            logger.info("anfrage: letter limit reached (%s, schema %s)", scope, schema)
+            return False
+    with translation.override(email_locale()):  # ответы — на языке письма, не посетителя
+        answers = _closed_answers(job)
+    enqueue_job_email(job, "received", status_url=_status_url(job), extra_ctx={"answers": answers})
+    return Notification.objects.filter(
+        dedupe_key=f"job:{job.id}:received:customer", status__in=("pending", "sent")
+    ).exists()
 
 
 def enqueue_job_email(

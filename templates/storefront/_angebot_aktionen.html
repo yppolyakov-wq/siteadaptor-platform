@@ -22,7 +22,7 @@
         {% endif %}
         {% if voucher_allowed %}
           {# B1.6: Gutschein/промокод — уменьшает «zu zahlen», счёт остаётся полным. #}
-          <input name="voucher_code" type="text" aria-label="{% trans 'Voucher code (optional)' %}" placeholder="{% trans 'Voucher code (optional)' %}" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm uppercase mb-2">
+          <input name="voucher_code" type="text" maxlength="40" autocomplete="off" aria-label="{% trans 'Voucher code (optional)' %}" placeholder="{% trans 'Voucher code (optional)' %}" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm uppercase mb-2">
         {% endif %}
         <button class="w-full bg-green-600 text-white rounded-lg px-4 py-3 font-medium hover:bg-green-700">{% if job.deposit_cents %}{% trans "Accept & pay deposit" %}{% else %}{% trans "Accept quote" %}{% endif %}</button>
       </form>

@@ -1,8 +1,9 @@
 {% load i18n %}{% comment %}FB-34.80.2: суммы сметы — те же строки, что у прежнего вида и PDF (VAT-1).{% endcomment %}<dl class="wk-sums">
-  <div><dt>{% trans "Summe ohne Mehrwertsteuer" %}</dt><dd>{{ job.net|floatformat:"2g" }} €</dd></div>
+  {% if vat_rows %}<div><dt>{% trans "Summe ohne Mehrwertsteuer" %}</dt><dd>{{ job.net|floatformat:"2g" }} €</dd></div>{% endif %}
   {% for row in vat_rows %}{% if row.rate %}<div><dt>{% trans "Mehrwertsteuer" %} {{ row.rate|floatformat }} %</dt><dd>{{ row.vat|floatformat:"2g" }} €</dd></div>{% endif %}{% endfor %}
   <div class="wk-total"><dt>{% trans "Gesamt" %}</dt><dd>{{ job.gross|floatformat:"2g" }} €</dd></div>
   {% if job.discount_cents %}<div><dt>{% trans "Voucher" %} ({{ job.voucher_code }})</dt><dd>−{{ job.discount_eur|floatformat:"2g" }} €</dd></div>
   <div><dt>{% trans "To pay" %}</dt><dd>{{ job.payable_gross|floatformat:"2g" }} €</dd></div>{% endif %}
   {% if job.deposit_cents and deposit_eur %}<div><dt>{% trans "Deposit on acceptance" %}</dt><dd>{{ deposit_eur|floatformat:"2g" }} €</dd></div>{% endif %}
-</dl>
+</dl>{% if request.tenant.small_business and not job.vat_amount %}
+<p class="wk-mute">{% trans "No VAT is charged in accordance with § 19 UStG." %}</p>{% endif %}

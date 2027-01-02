@@ -18,6 +18,8 @@ from django.conf import settings
 from django.contrib import messages
 from django.core import signing, validators
 from django.core.cache import cache
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.db import connection
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -50,14 +52,19 @@ DANKE_COOKIE_AGE = 900  # сек
 DANKE_SALT = "fb34.s80.danke"
 
 
-def _werk_page(request) -> bool:
-    """Сайт на дизайне ремесла (устройство `werk_*`, в том числе в предпросмотре): три
-    страницы заявки — в его виде."""
+def _layout(request) -> str:
+    """Устройство страниц сайта — в том числе в предпросмотре дизайна."""
     from apps.tenants import sitetemplates
 
     config = getattr(request.tenant, "site_config", None) or {}
-    layout = sitetemplates.layout_of(sitetemplates.layout_config(request, config))
-    return layout.startswith(sitetemplates.WERK_PREFIX)
+    return sitetemplates.layout_of(sitetemplates.layout_config(request, config))
+
+
+def _werk_page(request) -> bool:
+    """Сайт на дизайне ремесла (устройство `werk_*`): страницы заявки — в его виде."""
+    from apps.tenants import sitetemplates
+
+    return _layout(request).startswith(sitetemplates.WERK_PREFIX)
 
 
 def _no_store(response):
@@ -255,6 +262,12 @@ def _wrong_input(request, site, shown, questions, post) -> dict:
     elif request.tenant.business_type == "werkstatt":
         asked.append("vehicle")
     wrong = services.too_long(post, asked)
+    email = (post.get("email") or "").strip()
+    if email and shown["email"].on and "email" not in wrong:
+        try:
+            validate_email(email)  # на этот адрес уходят письма: список и «Имя <…>» — не адрес
+        except ValidationError:
+            wrong["email"] = _wrong_value(email[:100])
     for q in questions:
         raw = post.get(q["id"]) or ""
         limit = form_answers.too_long(q, raw)
@@ -335,7 +348,10 @@ def _anfrage_page(request, site, *, back=None, status=200):
         )
     response = render(
         request,
-        "storefront/anfrage.html",
+        # FB-34.80.3: «Foto genügt» — та же заявка вопросами
+        "storefront/werk_foto/anfrage.html"
+        if _layout(request) == "werk_foto"
+        else "storefront/anfrage.html",
         {
             # R6: префилл темы из ?betreff (групповой/корп-запрос со страницы ретрита).
             "betreff": back["values"]["title"]
@@ -377,7 +393,9 @@ def anfrage(request):
             logger.info("anfrage: honeypot (schema %s)", connection.schema_name)
             return redirect("storefront-anfrage")
         post = services.clean_post(request.POST)
-        if ratelimit.hit("anfrage", ratelimit.client_ip(request), limit=RL_LIMIT, window=RL_WINDOW):
+        if ratelimit.hit(
+            "anfrage", ratelimit.client_net(request), limit=RL_LIMIT, window=RL_WINDOW
+        ):
             messages.error(
                 request, _("Zu viele Anfragen. Bitte versuchen Sie es später noch einmal.")
             )
@@ -432,6 +450,7 @@ def anfrage(request):
         from apps.aggregator import conversions
         from apps.core import attribution
 
+        werk = _werk_page(request)  # до записи: сбой после неё дал бы повтор и дубль
         found = attribution.resolve(request)
         events = _public_event_fields(post, shown, site)
         job = services.create_job(
@@ -472,7 +491,6 @@ def anfrage(request):
         except Exception:  # noqa: BLE001 — то же: заявка важнее письма
             logger.exception("anfrage: customer notify failed for job %s", job.pk)
             mailed = False
-        werk = _werk_page(request)
         # A7: мягкий чек зоны — заявку принимаем всегда, но если PLZ вне списка зоны,
         # сообщаем клиенту (управление ожиданиями), не блокируя.
         if site_plz and not request.tenant.serves_plz(site_plz):
@@ -495,7 +513,22 @@ def anfrage(request):
                 + _("Die fehlenden Fotos können Sie uns nachreichen, wenn wir uns melden."),
             )
         return _to_danke(request, job, mailed=mailed) if werk else redirect("storefront-anfrage")
-    return _danke_page(request) or _anfrage_page(request, site)
+    page = _danke_page(request)
+    if page is not None:
+        return page
+    if "danke" in request.GET and _werk_page(request):  # кука не дошла или вышел её срок
+        messages.info(
+            request,
+            _(
+                "Haben Sie gerade eine Anfrage gesendet? Dann ist sie angekommen. "
+                "Hier können Sie eine neue stellen."
+            ),
+        )
+    page = _anfrage_page(request, site)
+    if DANKE_COOKIE in request.COOKIES and "danke" not in request.GET:
+        # новая заявка — прошлую с этого устройства больше не показываем (общий компьютер)
+        page.delete_cookie(DANKE_COOKIE, path=reverse("storefront-anfrage"))
+    return page
 
 
 # --- A7 / FB-33 21c1: Rückruf-Anfrage (обратный звонок) ------------------------------
@@ -912,13 +945,20 @@ def auftrag_status(request, token):
     return _no_store(page)
 
 
+def _vat_rows(job, lines) -> list:
+    """НДС сметы по ставкам. Смета без налога (§ 19 UStG) хранит ставку формы, но налога в её
+    итоге нет — строку с ним не показываем: бизнес не вправе его указывать, и сумма не сошлась бы."""
+    totals = quote_totals(lines, job.vat_rate)
+    return [] if totals["vat"] and not job.vat_amount else totals["rows"]
+
+
 def _werk_deal(request, job) -> dict:
     """Общее у сметы и хода работы в виде ремесла: строки (не черновик), суммы, термин."""
     lines = [] if progress.unsent(job, request.tenant) else list(job.lines.all())
     return {
         "lines": lines,
-        "vat_rows": quote_totals(lines, job.vat_rate)["rows"],
-        "appointment": progress.appointment(job),
+        "vat_rows": _vat_rows(job, lines),
+        "appointment": progress.appointment(job, request.tenant),
         "photos": job.photos.filter(kind=JobPhoto.KIND_CUSTOMER),
     }
 
@@ -1032,21 +1072,18 @@ def angebot(request, token):
             )
         return redirect("storefront-angebot", token=token)
     # FB-34.80.41: ссылка на заявку у клиента есть уже до сметы — черновик цен не показываем
-    lines = [] if progress.unsent(job, request.tenant) else list(job.lines.all())
     werk = _werk_page(request)
+    deal = _werk_deal(request, job)
     page = render(
         request,
         "storefront/werk/angebot.html" if werk else "storefront/angebot.html",
         {
-            **(_werk_deal(request, job) if werk else {}),
+            **deal,
             "job": job,
-            "lines": lines,
+            "terminal": progress.ended(job, request.tenant),
             "status_label": progress.label(job, request.tenant),
             "accepted": progress.accepted(job, request.tenant),  # и свои шаги после «принято»
             "expired": expired,  # KA-H10: просрочено — кнопки «Annehmen» нет
-            # VAT-1: клиент видит ту же разбивку по ставкам, что PDF и кабинет —
-            # одна функция на все поверхности документа.
-            "vat_rows": quote_totals(lines, job.vat_rate)["rows"],
             # KA-12 A-7: Belehrung до принятия и кнопка отказа после — за флагом.
             "withdrawal_applies": withdrawal.applies(job),
             "withdrawal_text": withdrawal.text_for(request.tenant)

@@ -12,9 +12,9 @@
       <h1>{% trans "Angekommen, danke!" %}</h1>
       <p class="wk-lead">{% trans "Wir sehen uns Ihre Anfrage an und melden uns." %}{% if mailed %} <span data-werk-mail>{% trans "Eine Bestätigung ist per E-Mail unterwegs." %}</span>{% endif %}</p>
       <h2>{% trans "So geht es weiter" %}</h2>
-      <ol class="wk-next">
+      <ol role="list" class="wk-next">
         <li><h3>{% trans "Wir klären, was nötig ist" %}</h3><p>{% trans "Fehlt uns etwas, fragen wir kurz nach." %}</p></li>
-        <li><h3>{% trans "Sie bekommen ein Angebot" %}</h3><p>{% trans "Mit allen Posten und der Mehrwertsteuer." %}</p></li>
+        <li><h3>{% trans "Sie bekommen ein Angebot" %}</h3><p>{% if request.tenant.small_business %}{% trans "Mit allen Posten und dem Gesamtpreis." %}{% else %}{% trans "Mit allen Posten und der Mehrwertsteuer." %}{% endif %}</p></li>
         <li><h3>{% trans "Sie entscheiden" %}</h3><p>{% trans "Sie nehmen das Angebot online an oder sagen ab." %}</p></li>
       </ol>
       <p class="wk-links"><a class="wk-btn" href="{% url 'storefront-auftrag' job.public_token %}">{% trans "Stand ansehen" %}</a> <a class="wk-btn" data-soft href="{% url 'storefront-anfrage' %}">{% trans "Neue Anfrage" %}</a></p>

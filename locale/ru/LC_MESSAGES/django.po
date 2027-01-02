@@ -43679,6 +43679,80 @@ msgctxt "date format"
 msgid "l, j. F"
 msgstr "l, j E"
 
+#. FB-34.80.2: правки ревью
+msgid "Posten"
+msgstr "Позиции"
+
+msgid "steht noch aus"
+msgstr "ещё впереди"
+
+msgid "Jetzt"
+msgstr "Сейчас"
+
+msgid "Mit allen Posten und dem Gesamtpreis."
+msgstr "Со всеми позициями и общей ценой."
+
+msgid "Haben Sie gerade eine Anfrage gesendet? Dann ist sie angekommen. Hier können Sie eine neue stellen."
+msgstr "Вы только что отправили заявку? Тогда она дошла. Здесь можно отправить новую."
+
+#. FB-34.80.3: «Foto genügt» — первый экран и заявка вопросами
+msgid "Foto schicken"
+msgstr "Прислать фото"
+
+msgid "aufnehmen, auswählen oder hierher ziehen"
+msgstr "снимите, выберите или перетащите сюда"
+
+msgid "Anfrage stellen"
+msgstr "Отправить заявку"
+
+msgid "Schreiben Sie uns, worum es geht. Wir melden uns mit einem Angebot."
+msgstr "Напишите, в чём дело. Мы ответим сметой."
+
+msgid "Die ganze Stelle"
+msgstr "Всё место целиком"
+
+msgid "Mit etwas Platz rundherum"
+msgstr "С небольшим запасом вокруг"
+
+msgid "Ganz nah dran"
+msgstr "Совсем близко"
+
+msgid "Genau das, worum es geht"
+msgstr "Именно то, о чём речь"
+
+msgid "Schild oder Etikett"
+msgstr "Табличка или этикетка"
+
+msgid "Hersteller und Typ, wenn etwas draufsteht"
+msgstr "Производитель и модель, если указаны"
+
+msgid "Keine Angabe"
+msgstr "Не указывать"
+
+msgid "Worum geht es?"
+msgstr "В чём дело?"
+
+msgid "Zeigen Sie uns die Stelle. Zwei Fotos sind besser als eins."
+msgstr "Покажите нам место. Два фото лучше одного."
+
+msgid "Bitte wählen Sie Ihr Foto hier noch einmal aus."
+msgstr "Пожалуйста, выберите фото здесь ещё раз."
+
+msgid "Was soll passieren?"
+msgstr "Что нужно сделать?"
+
+msgid "Wann und für wen?"
+msgstr "Когда и для кого?"
+
+msgid "Wie erreichen wir Sie?"
+msgstr "Как с вами связаться?"
+
+msgid "Frage {n} von {all}"
+msgstr "Вопрос {n} из {all}"
+
+msgid "Das wissen wir schon"
+msgstr "Это мы уже знаем"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

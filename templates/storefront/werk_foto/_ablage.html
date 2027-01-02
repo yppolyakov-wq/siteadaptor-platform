@@ -1,0 +1,29 @@
+{% load i18n %}{% comment %}FB-34.80.3: фото с первого экрана едет на страницу заявки внутри браузера клиента
+(IndexedDB, одна запись, не старше 10 минут). На сервер до отправки заявки ничего не уходит.{% endcomment %}
+<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
+window.wkStore = (function () {
+  var NAME = "sa-foto", TABLE = "f", MAX_AGE = 600000;
+  function run(mode, work) {
+    return new Promise(function (ok, no) {
+      if (!window.indexedDB) { no(new Error("no store")); return; }
+      var open = indexedDB.open(NAME, 1);
+      open.onupgradeneeded = function () { open.result.createObjectStore(TABLE); };
+      open.onerror = open.onblocked = function () { no(open.error); };
+      open.onsuccess = function () {
+        var db = open.result, tx = db.transaction(TABLE, mode), out = work(tx.objectStore(TABLE));
+        tx.oncomplete = function () { db.close(); ok(out && out.result); };
+        tx.onerror = tx.onabort = function () { db.close(); no(tx.error); };
+      };
+    });
+  }
+  return {
+    put: function (files) {
+      return run("readwrite", function (t) { return t.put({ at: Date.now(), files: files }, "photos"); });
+    },
+    take: function () {
+      return run("readwrite", function (t) { var got = t.get("photos"); t.delete("photos"); return got; })
+        .then(function (row) { return row && Date.now() - row.at < MAX_AGE ? row.files : []; });
+    }
+  };
+})();
+</script>
