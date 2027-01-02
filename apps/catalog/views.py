@@ -33,6 +33,7 @@ from .images import (
     gallery_primary,
     gallery_remove,
     save_product_image,
+    uploaded_photo,
 )
 from .models import (
     Category,
@@ -141,14 +142,7 @@ def _uploaded_variant_image(request, field="image") -> dict | None:
 
     Кривой файл не должен ронять сохранение варианта — цена/остаток важнее
     картинки, поэтому ошибку показываем сообщением и идём дальше."""
-    uploaded = request.FILES.get(field)
-    if not uploaded:
-        return None
-    try:
-        return save_product_image(uploaded, is_primary=True, folder="variants")
-    except ValidationError as exc:
-        messages.error(request, "; ".join(exc.messages))
-        return None
+    return uploaded_photo(request, field, folder="variants")
 
 
 @login_required
@@ -490,7 +484,8 @@ def variant_color_photo(request, pk):
         return redirect("catalog:product-edit", pk=pk)
     image = _uploaded_variant_image(request)
     if not image:
-        messages.error(request, _("Bitte ein Foto auswählen."))
+        if not request.FILES.get("image"):  # непринятое названо причиной
+            messages.error(request, _("Bitte ein Foto auswählen."))
         return redirect("catalog:product-edit", pk=pk)
     from django.db import transaction
 

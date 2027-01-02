@@ -31,18 +31,17 @@ from .state_machine import EventSM
 logger = logging.getLogger(__name__)
 
 
-def _add_event_photos(event, uploaded) -> None:
-    """Сохранить загруженные фото места/мероприятия (до 12). Первое — обложка,
-    если фото ещё нет. Переиспускаем catalog.images (Pillow + storage)."""
-    from apps.catalog.images import append_photos, save_product_image
+def _add_event_photos(event, uploaded) -> str:
+    """Сохранить загруженные фото места/мероприятия (до 12). Первое — обложка, если фото ещё нет.
+    → что сказать о непринятых (FB-34.80.1)."""
+    from apps.catalog.images import add_photos
 
-    refs = []
-    for f in uploaded[:12]:
-        try:
-            refs.append(save_product_image(f, folder="events"))
-        except Exception:
-            continue
-    append_photos(event, refs, limit=24)
+    return add_photos(event, uploaded, folder="events")
+
+
+def _tell_lost_photos(request, note) -> None:
+    if note:
+        messages.warning(request, note)
 
 
 def _delete_event_photo(event, ref_id) -> None:
@@ -83,7 +82,7 @@ def event_create(request):
     if request.method == "POST" and form.is_valid():
         event = form.save()
         _save_faq(request, event, "event")  # FB-33 M2b-2b: свои вопросы FAQ (пары полей)
-        _add_event_photos(event, request.FILES.getlist("photos"))
+        _tell_lost_photos(request, _add_event_photos(event, request.FILES.getlist("photos")))
         if event.status == Event.STATUS_PUBLISHED:
             # CM-3: создано сразу опубликованным → авто-черновик поста в каналы.
             from apps.publishing.services import event_share_draft
@@ -230,7 +229,7 @@ def event_edit(request, pk):
     elif request.method == "POST" and form.is_valid():
         _save_faq(request, event, "event")  # FB-33 M2b-2b: свои вопросы FAQ (пары полей)
         # FB-33 M6c4 (§9.3): структуру страницы форма не пишет — её правят в «Seitenaufbau»
-        _add_event_photos(event, request.FILES.getlist("photos"))
+        _tell_lost_photos(request, _add_event_photos(event, request.FILES.getlist("photos")))
         if event.status == Event.STATUS_PUBLISHED and not was_published:
             # CM-3: первая публикация → авто-черновик поста в каналы.
             from apps.publishing.services import event_share_draft
@@ -665,7 +664,7 @@ def tour_edit(request, pk):
         # маршрут (сентинел `it_present`) записан формой под блокировкой — `_save_form_fresh`
         # FB-33 M6c4 (§9.3): структуру страницы тура форма не пишет — разделы, записанные
         # в окне «Seitenaufbau», пока форма открыта, остаются как есть
-        _add_tour_photos(tour, request.FILES.getlist("photos"))
+        _tell_lost_photos(request, _add_tour_photos(tour, request.FILES.getlist("photos")))
         if request.POST.get("delete_image"):
             _delete_tour_photo(tour, request.POST["delete_image"])
         messages.success(request, _("Tour saved."))
@@ -698,17 +697,11 @@ def tour_edit(request, pk):
     )
 
 
-def _add_tour_photos(tour, uploaded) -> None:
-    """Фото тура — тем же конвейером, что фото события (Pillow + storage)."""
-    from apps.catalog.images import append_photos, save_product_image
+def _add_tour_photos(tour, uploaded) -> str:
+    """Фото тура — тем же конвейером, что фото события."""
+    from apps.catalog.images import add_photos
 
-    refs = []
-    for f in uploaded[:12]:
-        try:
-            refs.append(save_product_image(f, folder="tours"))
-        except Exception:
-            continue
-    append_photos(tour, refs, limit=24)
+    return add_photos(tour, uploaded, folder="tours")
 
 
 def _delete_tour_photo(tour, ref_id) -> None:
@@ -927,16 +920,10 @@ def _parse_publish_at(request):
 
 
 def _uploaded_cover(request) -> dict:
-    """RT4: FileRef из загруженной обложки (поле «cover») или {}."""
-    uploaded = request.FILES.get("cover")
-    if not uploaded:
-        return {}
-    from apps.catalog.images import save_product_image
+    """RT4: FileRef из загруженной обложки (поле «cover») или {} — причина сообщением."""
+    from apps.catalog.images import uploaded_photo
 
-    try:
-        return save_product_image(uploaded, is_primary=True, folder="blog")
-    except Exception:  # noqa: BLE001 — кривой файл не валит CRUD
-        return {}
+    return uploaded_photo(request, "cover", folder="blog") or {}
 
 
 @login_required

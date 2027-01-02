@@ -128,6 +128,108 @@ def save_product_image(uploaded, *, is_primary=False, sort_order=0, folder="prod
     return ref
 
 
+# --- разбор загрузок формы (FB-34.80.1) -------------------------------------------------
+# Один на все формы: годное берём, о негодном говорим человеку имя и причину. Предел — `validate_image`.
+
+PHOTO_NAMES_SHOWN = 5
+PHOTO_NAME_MAX = 40
+
+
+def take_photos(files, take, *, max_count, limit=None) -> tuple[list, list[tuple[str, str]]]:
+    """Разобрать присланные файлы → (взятые [(имя, результат `take`)], непринятые [(имя, причина)]).
+
+    `take(файл)` сохраняет или готовит одно фото; `ValidationError` — причина словами, прочий сбой
+    (хранилище) — в журнал, человеку общими словами. `max_count` — сколько ещё можно сейчас,
+    `limit` — весь предел (его называет причина)."""
+    files = list(files or [])
+    taken, rejected = [], []
+    for f in files[:max_count]:
+        name = getattr(f, "name", "") or ""
+        try:
+            taken.append((name, take(f)))
+        except ValidationError as exc:
+            rejected.append((name, " ".join(exc.messages)))
+        except Exception:  # noqa: BLE001 — одно фото не роняет форму: введённое важнее
+            logger.exception("photo not stored (schema %s)", _schema_name())
+            rejected.append((name, _("Das Foto konnte gerade nicht gespeichert werden.")))
+    over = _("Höchstens %(n)s Fotos sind möglich.") % {"n": limit or max_count}
+    rejected += [(getattr(f, "name", "") or "", over) for f in files[max_count:]]
+    return taken, rejected
+
+
+def clean_photo(uploaded):
+    """Фото чужого человека (заявка, лента группы): реальный формат ∈ JPEG/PNG/WEBP, без EXIF — в снимке
+    с телефона координаты дома, — имя uuid, чтобы `.html`/`.svg` не легли на домен бизнеса."""
+    fmt = validate_image(uploaded)
+    try:
+        clean = strip_metadata(uploaded, fmt)
+    except Exception as exc:  # noqa: BLE001 — не перекодировано: как есть не сохраняем
+        logger.warning("photo not re-encoded (schema %s)", _schema_name(), exc_info=True)
+        raise ValidationError(_("Dieses Foto konnten wir nicht verarbeiten.")) from exc
+    clean.name = f"{uuid.uuid4().hex}.{_EXT[fmt]}"
+    return clean
+
+
+def save_photos(files, *, folder, max_count, strip=False) -> tuple[list, list[tuple[str, str]]]:
+    """Сохранить фото формы → (FileRef-ы, непринятые). `strip` — убрать EXIF (`clean_photo`)."""
+
+    def take(f):
+        if strip:
+            f = clean_photo(shrink_large_photo(f))
+        return save_product_image(f, folder=folder)
+
+    taken, rejected = take_photos(files, take, max_count=max_count)
+    return [ref for _name, ref in taken], rejected
+
+
+def add_photos(obj, files, *, folder, max_count=12, limit=24) -> str:
+    """Дописать фото формы к `obj.images` → что сказать человеку («» — вошли все)."""
+    files = list(files or [])
+    taken, rejected = take_photos(
+        files, lambda f: save_product_image(f, folder=folder), max_count=max_count
+    )
+    added = append_photos(obj, [ref for _name, ref in taken], limit=limit)
+    full = _("Höchstens %(n)s Fotos sind möglich.") % {"n": limit}
+    rejected += [(name, full) for name, _ref in taken[added:]]
+    return photo_note(len(files), rejected)
+
+
+def uploaded_photo(request, field, *, folder) -> dict | None:
+    """Одно фото формы кабинета → FileRef; нет файла или не принято — None, причина сообщением
+    (прежнее фото остаётся, запись формы не падает)."""
+    from django.contrib import messages
+
+    uploaded = request.FILES.get(field)
+    if not uploaded:
+        return None
+    taken, rejected = take_photos(
+        [uploaded], lambda f: save_product_image(f, is_primary=True, folder=folder), max_count=1
+    )
+    if rejected:
+        messages.error(request, photo_note(1, rejected))
+        return None
+    return taken[0][1]
+
+
+def photo_note(total: int, rejected) -> str:
+    """Что стало с фото: «2 von 3 Fotos gespeichert. Nicht dabei: bild.jpg (Grund)». Всё
+    сохранено — пусто. Имена файлов присланы клиентом: обрезаны, экранирует шаблон."""
+    if not rejected:
+        return ""
+    shown = []
+    for name, why in rejected[:PHOTO_NAMES_SHOWN]:
+        name = "".join(c for c in name if c.isprintable())
+        short = name if len(name) <= PHOTO_NAME_MAX else name[: PHOTO_NAME_MAX - 1] + "…"
+        shown.append(f"{short or _('Foto')} ({why.rstrip('.')})")
+    if len(rejected) > PHOTO_NAMES_SHOWN:
+        shown.append(f"+{len(rejected) - PHOTO_NAMES_SHOWN}")
+    return _("%(ok)s von %(total)s Fotos gespeichert. Nicht dabei: %(list)s.") % {
+        "ok": total - len(rejected),
+        "total": total,
+        "list": ", ".join(shown),
+    }
+
+
 def _register_asset(ref: dict, folder: str) -> None:
     """CM-4: запись в реестр MediaAsset. Реестр вторичен к файлу: сбой строки загрузку не роняет, но
     виден в журнале (FB-33 32e). Своя точка сохранения — иначе проглоченная ошибка базы ломает

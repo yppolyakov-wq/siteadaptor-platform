@@ -29,7 +29,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
 from apps.billing import connect
-from apps.catalog.images import MAX_IMAGE_BYTES
+from apps.catalog.images import MAX_IMAGE_BYTES, photo_note
 from apps.core import ratelimit
 
 from . import payments, progress, services, withdrawal
@@ -327,7 +327,7 @@ def anfrage(request):
             off = _("Fotos nimmt dieses Formular gerade nicht an.")
             lost = [(f.name or "", off) for f in sent]
         if shown["photos"].req and not photos:
-            note = services.photo_note(len(sent), lost)
+            note = photo_note(len(sent), lost)
             messages.error(request, f"{note} {_('Ihre Anfrage ist noch nicht gesendet.')}")
             back = _form_back(request, site, post, wrong={"photos": note})
             return _anfrage_page(request, site, back=back, status=422)
@@ -390,7 +390,7 @@ def anfrage(request):
         if lost:  # FB-34.80.1: непринятое фото не пропадает молча
             messages.info(
                 request,
-                services.photo_note(len(sent), lost)
+                photo_note(len(sent), lost)
                 + " "
                 + _("Die fehlenden Fotos können Sie uns nachreichen, wenn wir uns melden."),
             )

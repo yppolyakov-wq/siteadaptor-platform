@@ -43198,6 +43198,10 @@ msgstr "Ungültiger Wert."
 msgid "Ihre Anfrage ist noch nicht gesendet."
 msgstr "Ihre Anfrage ist noch nicht gesendet."
 
+#. FB-34.80.1: фото в ленте группы
+msgid "Ihr Beitrag wurde nicht veröffentlicht."
+msgstr "Ihr Beitrag wurde nicht veröffentlicht."
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

@@ -43553,6 +43553,10 @@ msgstr "Неверное значение."
 msgid "Ihre Anfrage ist noch nicht gesendet."
 msgstr "Ваша заявка ещё не отправлена."
 
+#. FB-34.80.1: фото в ленте группы
+msgid "Ihr Beitrag wurde nicht veröffentlicht."
+msgstr "Ваша запись не опубликована."
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

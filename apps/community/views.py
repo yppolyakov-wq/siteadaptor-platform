@@ -11,6 +11,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
+from apps.catalog.images import photo_note, save_photos
 from apps.core import ratelimit
 
 from . import access, services
@@ -81,7 +82,13 @@ def space_post(request, pk):
         return redirect("community-space", pk=space.pk)
     kind = FeedPost.KIND_MESSAGE if request.POST.get("kind") == "message" else FeedPost.KIND_POST
     body = request.POST.get("body", "")
-    images = _uploaded_images(request)
+    images, lost = save_photos(
+        request.FILES.getlist("photos"),
+        folder="community",
+        max_count=services.MAX_IMAGES,
+        strip=True,  # фото участника видят все в группе — без координат съёмки
+    )
+    note = photo_note(len(images) + len(lost), lost)
     if body.strip() or images:
         post = services.add_post(
             space,
@@ -92,6 +99,10 @@ def space_post(request, pk):
             images=images,
         )
         _notify_space(space, post)
+        if note:
+            messages.warning(request, note)
+    elif note:  # без текста и без единого фото публиковать нечего — сказать это
+        messages.error(request, f"{note} {_('Ihr Beitrag wurde nicht veröffentlicht.')}")
     tab = "chat" if kind == FeedPost.KIND_MESSAGE else "feed"
     return redirect(f"{_space_url(space)}?tab={tab}")
 
@@ -100,19 +111,6 @@ def _space_url(space) -> str:
     from django.urls import reverse
 
     return reverse("community-space", args=[space.pk])
-
-
-def _uploaded_images(request) -> list:
-    """Фото группы — обычным конвейером изображений (не досье: это не документы)."""
-    from apps.catalog.images import save_product_image
-
-    out = []
-    for f in request.FILES.getlist("photos")[: services.MAX_IMAGES]:
-        try:
-            out.append(save_product_image(f, sort_order=len(out), folder="community"))
-        except Exception:
-            continue
-    return out
 
 
 def _notify_space(space, post) -> None:

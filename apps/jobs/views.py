@@ -18,6 +18,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_http_methods, require_POST
 
+from apps.catalog.images import photo_note
 from apps.catalog.picker import (  # SH-B: пикер позиций общий с заказом
     _catalog_parts,
     _combo_snapshot,
@@ -143,7 +144,7 @@ def job_new(request):
         services.add_job_photos(job, photos, rejected=lost)
         messages.success(request, _("Request created."))
         if lost:  # FB-34.80.1: непринятое фото не пропадает молча
-            messages.warning(request, services.photo_note(len(photos), lost))
+            messages.warning(request, photo_note(len(photos), lost))
         return redirect("jobs:detail", pk=job.pk)
     return _request_form(request)
 
@@ -428,9 +429,9 @@ def job_detail(request, pk):
             if added:
                 messages.success(request, _("Fotos hinzugefügt."))
                 if lost:  # FB-34.80.1: часть фото не принята — назвать какие и почему
-                    messages.warning(request, services.photo_note(len(photos), lost))
+                    messages.warning(request, photo_note(len(photos), lost))
             elif lost:  # настоящая причина (формат, размер, хранилище), а не догадка
-                messages.error(request, services.photo_note(len(photos), lost))
+                messages.error(request, photo_note(len(photos), lost))
             elif not room:
                 messages.error(request, _("Die maximale Anzahl Fotos ist erreicht."))
             else:

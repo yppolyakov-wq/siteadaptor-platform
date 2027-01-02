@@ -11,7 +11,7 @@ import secrets
 import string
 from decimal import Decimal
 
-from django.db import connection, transaction
+from django.db import transaction
 from django.utils.translation import gettext as _
 
 from apps.core.sale_locks import lock_for_sale
@@ -403,12 +403,6 @@ def _resync_reserved_stock(job) -> None:
 MAX_PHOTOS = 5
 #: KA-12 A-5: фото мастера (до/после/приёмка/сдача) — свой лимит, клиентский не съедают.
 MAX_MASTER_PHOTOS = 20
-#: сколько имён непринятых фото называем в сообщении и до какой длины
-PHOTO_NAMES_SHOWN = 5
-PHOTO_NAME_MAX = 40
-
-
-_PHOTO_EXT = {"JPEG": "jpg", "PNG": "png", "WEBP": "webp"}
 
 
 def prepare_photos(
@@ -420,35 +414,9 @@ def prepare_photos(
     клиентскому content_type/расширению), а имя перезаписываем на uuid.ext — иначе аноним мог
     залить .html/.svg и получить stored-XSS на домене бизнеса. FB-34.80.1: непринятое фото не
     пропадает молча — причину называет вызывающий (`photo_note`)."""
-    import uuid
+    from apps.catalog.images import clean_photo, take_photos
 
-    from django.core.exceptions import ValidationError
-
-    from apps.catalog.images import strip_metadata, validate_image
-
-    ready, rejected = [], []
-    files = list(files or [])
-    for f in files[:max_count]:
-        name = getattr(f, "name", "") or ""
-        try:
-            fmt = validate_image(f)  # Pillow: реальный формат ∈ JPEG/PNG/WEBP + ≤5 МБ
-        except ValidationError as exc:
-            rejected.append((name, " ".join(exc.messages)))
-            continue
-        # SEC-G14: без EXIF — в фото клиента с телефона лежат GPS-координаты дома.
-        try:
-            clean = strip_metadata(f, fmt)
-        except Exception:  # noqa: BLE001 — не удалось перекодировать: не сохраняем как есть
-            logger.warning(
-                "job photo: not re-encoded (schema %s)", connection.schema_name, exc_info=True
-            )
-            rejected.append((name, _("Dieses Foto konnten wir nicht verarbeiten.")))
-            continue
-        clean.name = f"{uuid.uuid4().hex}.{_PHOTO_EXT.get(fmt, 'jpg')}"
-        ready.append((name, clean))
-    over = _("Höchstens %(n)s Fotos sind möglich.") % {"n": limit or max_count}
-    rejected += [(getattr(f, "name", "") or "", over) for f in files[max_count:]]
-    return ready, rejected
+    return take_photos(files, clean_photo, max_count=max_count, limit=limit)
 
 
 def save_photos(job, ready, *, kind="customer", uploaded_by=None) -> list[tuple[str, str]]:
@@ -465,25 +433,6 @@ def save_photos(job, ready, *, kind="customer", uploaded_by=None) -> list[tuple[
             logger.exception("job photo not stored (job %s)", job.pk)
             failed.append((name, _("Das Foto konnte gerade nicht gespeichert werden.")))
     return failed
-
-
-def photo_note(total: int, rejected) -> str:
-    """Что стало с фото: «2 von 3 Fotos gespeichert. Nicht dabei: bild.jpg (Grund)». Всё
-    сохранено — пусто. Имена файлов присланы клиентом: обрезаны, экранирует шаблон."""
-    if not rejected:
-        return ""
-    shown = []
-    for name, why in rejected[:PHOTO_NAMES_SHOWN]:
-        name = "".join(c for c in name if c.isprintable())
-        short = name if len(name) <= PHOTO_NAME_MAX else name[: PHOTO_NAME_MAX - 1] + "…"
-        shown.append(f"{short or _('Foto')} ({why.rstrip('.')})")
-    if len(rejected) > PHOTO_NAMES_SHOWN:
-        shown.append(f"+{len(rejected) - PHOTO_NAMES_SHOWN}")
-    return _("%(ok)s von %(total)s Fotos gespeichert. Nicht dabei: %(list)s.") % {
-        "ok": total - len(rejected),
-        "total": total,
-        "list": ", ".join(shown),
-    }
 
 
 def add_job_photos(

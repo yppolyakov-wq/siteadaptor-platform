@@ -65,16 +65,10 @@ def _eur_to_cents(raw) -> int:
 def _uploaded_image_ref(request, field="image", folder="services") -> dict | None:
     """A3: FileRef из загруженного фото (поле `field`) или None.
 
-    Невалидный файл (не картинка) → None (фото просто не меняем), страница не падает."""
-    uploaded = request.FILES.get(field)
-    if not uploaded:
-        return None
-    from apps.catalog.images import save_product_image
+    Негодный файл → None (фото не меняем) и причина сообщением (FB-34.80.1), страница не падает."""
+    from apps.catalog.images import uploaded_photo
 
-    try:
-        return save_product_image(uploaded, is_primary=True, folder=folder)
-    except Exception:  # noqa: BLE001 — кривой файл не должен ронять CRUD
-        return None
+    return uploaded_photo(request, field, folder=folder)
 
 
 @login_required
