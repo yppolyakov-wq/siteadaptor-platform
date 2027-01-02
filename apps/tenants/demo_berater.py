@@ -169,12 +169,12 @@ def _categories(p) -> list:
         item(
             "Handfilter mit Glaskanne",
             "39.00",
-            "Weiße Keramik, für zwei Becher.",
+            "Aus Glas, für zwei Becher.",
             "handfilter-kegel-keramik",
             vat="19.00",
         ),
         item(
-            "Teekanne, schwarz",
+            "Teekanne, dunkel",
             "38.00",
             "Mit Sieb, für vier Becher.",
             "teekanne-bauch-steinzeug",

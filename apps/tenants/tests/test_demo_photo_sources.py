@@ -19,29 +19,24 @@ LOST_HEADING = "### Ссылка на источник не сохранилас
 
 UNKNOWN = set(
     """
-    armband-gischt armband-ufer armreif-moos backpack-office bademantel-morgen-waffel
-    bartoel-kiefer-flakon besteck-gerade-edelstahl bettwaesche-halm-leinen
-    blog-ersatzteile-werkbank braeter-sonntag-emaille brille-licht campingbesteck-falt-titan
-    campinglampe-docht-laterne cardigan-moor-grobstrick chukka-heide creolen-ebbe
-    derby-kanzlei duft-nordwind-flakon espressotasse-klein-paar fineliner-linie-set food-box
-    fueller-halm-kolben geschirrtuch-streifen-set guertel-tau handfilter-kegel-keramik
-    handtuch-frottee-hand haus-shoes-derby heftchen-dreier-a6 hose-anker-chino
-    kaffee-abendrot-entkoffeiniert kaffee-coldbrew-flasche kaffee-werkbank-espresso
-    kakao-winter-raspel kette-kiesel keycase-leather koerperbuerste-trocken-sisal
-    koerperlotion-leinen-flasche lippenbalsam-winter-dose messer-kante-koch muetze-birke
-    ohrhaenger-farn ol-cat-schuhe ol-keychain ol-m-chinos ol-mini-pc ol-screen-glass
-    ol-shoes-derby ol-sub-sportbekleidung ol-ultrabook ol-w-skirt ordner-ruecken-paar
-    packsack-ordnung-set picknickdecke-wiese-rolle postkarten-kueste-set radierer-spitzer-paar
+    armband-gischt armband-ufer armreif-moos backpack-office bartoel-kiefer-flakon
+    besteck-gerade-edelstahl braeter-sonntag-emaille brille-licht campingbesteck-falt-titan
+    campinglampe-docht-laterne cardigan-moor-grobstrick creolen-ebbe derby-kanzlei
+    duft-nordwind-flakon fineliner-linie-set food-box fueller-halm-kolben
+    geschirrtuch-streifen-set guertel-tau handtuch-frottee-hand heftchen-dreier-a6
+    hose-anker-chino kaffee-coldbrew-flasche kakao-winter-raspel kette-kiesel keycase-leather
+    koerperbuerste-trocken-sisal koerperlotion-leinen-flasche lippenbalsam-winter-dose
+    messer-kante-koch ohrhaenger-farn ol-keychain ol-m-chinos ol-mini-pc ol-screen-glass
+    ol-sub-sportbekleidung ol-ultrabook ordner-ruecken-paar packsack-ordnung-set
+    picknickdecke-wiese-rolle postkarten-kueste-set radierer-spitzer-paar
     raumduft-nordhang-diffusor ring-firn rucksack-grat-wandern schal-zeder schale-mulde-set
     schlafsack-nacht-mumie schokolade-weide-milch seife-kohle-minze shampoo-regen-fest
     suitcase-cabin tee-feldrand-kraeuter tee-nebel-sencha tee-ofenwaerme-rooibos
-    tee-zweite-ernte-darjeeling teekanne-bauch-steinzeug teller-tief-suppe
-    tischleuchte-knick-stahl trailschuh-geroell vase-halm-glas wanderstoecke-schritt-paar
-    wandkalender-jahr-bogen weinglas-stiel-paar winterstiefel-firn wochenplaner-kante-a5
-    zelt-zwei-kuppel
+    tee-zweite-ernte-darjeeling tischleuchte-knick-stahl vase-halm-glas
+    wanderstoecke-schritt-paar wandkalender-jahr-bogen weinglas-stiel-paar zelt-zwei-kuppel
     """.split()
 )
-UNKNOWN_MAX = 80
+UNKNOWN_MAX = 62
 
 
 def _sources() -> str:

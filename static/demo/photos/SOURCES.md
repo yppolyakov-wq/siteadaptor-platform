@@ -864,14 +864,38 @@ Slots ohne ehrliches Foto behalten den thematischen SVG-Platzhalter.
 - `tote-leather.webp` — https://www.rawpixel.com/image/5921479/photo-image-public-domain-shadow-black — CC0 1.0 — тот же кадр, что `ol-bag-shopper.webp`
 - `yogamatte-grund-kautschuk.webp` — https://www.rawpixel.com/image/11524307/rolled-and-tied-teal-yoga-mat — CC0 1.0 — тот же кадр, что `ol-sub-fitness.webp`
 
+### Замены по решению владельца (2027-01-02)
+
+Кадры без источника заменены на CC0 и общественное достояние; имя файла прежнее. Под новый
+кадр поправлены три подписи: «Derby» теперь Cognac, чайник «dunkel», фильтр «Aus Glas» (список — `docs/fb34-demo-photo-replacements-2027-01-02.md`).
+
+- `bademantel-morgen-waffel.webp` — https://www.rawpixel.com/image/6070620/free-public-domain-cc0-photo — CC0 1.0 — тот же кадр, что `ol-w-bathrobe.webp`
+- `bettwaesche-halm-leinen.webp` — https://stocksnap.io/photo/hotel-bed-XVTMPEYKEE — CC0 1.0 (автор: Travel Adventures) — тот же кадр, что `hotel-bed.webp`
+- `blog-ersatzteile-werkbank.webp` — https://commons.wikimedia.org/wiki/File:Global_Readiness_Starts_Here-_Incirlik_Maintainers_Train_for_Aircraft_Recovery_in_Contested_Environments_(9197247).jpg — public domain (работа ведомства США) (автор: U.S. Air Force photo by Senior Airman Greydon Furstenau) — тот же кадр, что `handyman-tools.webp`
+- `chukka-heide.webp` — https://stocksnap.io/photo/leather-shoes-DC246EC89C — CC0 1.0 (автор: Markus Spiske) — тот же кадр, что `ol-boots-chelsea.webp`
+- `espressotasse-klein-paar.webp` — https://stocksnap.io/photo/coffee-cappuccino-UXO5P8KFS5 — CC0 1.0 (автор: Hello Goodbye) — тот же кадр, что `cappuccino.webp`
+- `handfilter-kegel-keramik.webp` — https://www.rawpixel.com/image/3283223/free-photo-image-coffee-maker-banister — CC0 1.0 — тот же кадр, что `ol-filter-coffee.webp`
+- `haus-shoes-derby.webp` — https://www.rawpixel.com/image/3284270/free-photo-image-shoe-man-apparel-beauty — CC0 1.0 — тот же кадр, что `ol-sub-stiefel.webp`
+- `kaffee-abendrot-entkoffeiniert.webp` — https://www.rawpixel.com/image/5902433/photo-image-public-domain-wooden-coffee — CC0 1.0 — тот же кадр, что `markt-kaffee-aktion.webp`
+- `kaffee-werkbank-espresso.webp` — https://www.rawpixel.com/image/6023348/photo-image-background-public-domain-coffee — CC0 1.0 — тот же кадр, что `markt-kaffee.webp`
+- `muetze-birke.webp` — https://www.rawpixel.com/image/5923445/photo-image-background-face-design — CC0 1.0 — тот же кадр, что `ol-w-hat.webp`
+- `ol-cat-schuhe.webp` — https://stocksnap.io/photo/sneakers-shoes-U20YIXFQBC — CC0 1.0 (автор: Kristin Hardwick) — тот же кадр, что `bereich-sneaker.webp`
+- `ol-shoes-derby.webp` — https://stocksnap.io/photo/fashion-clothes-3WTQ3M15W8 — CC0 1.0 (автор: Terje Sollie) — тот же кадр, что `bereich-halbschuhe.webp`
+- `ol-w-skirt.webp` — https://stocksnap.io/photo/fashion-clothes-ZN97ZIF3ZU — CC0 1.0 (автор: Hannah Morgan) — другая обрезка кадра `shop-atelier-mode.webp`; файл не менялся
+- `teekanne-bauch-steinzeug.webp` — https://www.rawpixel.com/image/6031383/photo-image-public-domain-free-chinese — CC0 1.0 — тот же кадр, что `tea-ceremony.webp`
+- `teller-tief-suppe.webp` — https://www.rawpixel.com/image/5959856/free-public-domain-cc0-photo — CC0 1.0 — тот же кадр, что `minestrone-soup.webp`
+- `trailschuh-geroell.webp` — https://www.rawpixel.com/image/6023251/photo-image-public-domain-nature-person — CC0 1.0 — тот же кадр, что `ol-boots-hiking.webp`
+- `winterstiefel-firn.webp` — https://www.rawpixel.com/image/3284437/free-photo-image-apparel-bean-boots-bokeh — CC0 1.0 — тот же кадр, что `ol-boots-winter.webp`
+- `wochenplaner-kante-a5.webp` — https://stocksnap.io/photo/office-work-13UNSPJHCZ — CC0 1.0 (автор: Negative Space) — тот же кадр, что `journal-book.webp`
+
 ### Ссылка на источник не сохранилась
 
 Для этих кадров нет записи ни здесь, ни в `docs/`, ни в `scripts/`; программой проекта они не нарисованы.
 Описания коммитов (`e36ac1a6a`, `7df13d704`, `4ec827771`, `ceee33b13`, 2026-09) говорят, что партии
 отбирались через Openverse с фильтром `license=cc0,pdm`, но ссылки на сами кадры туда не попали, поэтому
 лицензия каждого из них НЕ подтверждена. Перечень держит замок `test_demo_photo_sources.py`: его можно
-только сокращать — найти ссылку или заменить кадр на CC0/PDM со ссылкой. `derby-kanzlei` и
-`haus-shoes-derby` — тот же кадр, что `ol-shoes-derby`: одной ссылки хватит на три.
+только сокращать — найти ссылку или заменить кадр на CC0/PDM со ссылкой. `derby-kanzlei` — кадр,
+который до 2027-01-02 стоял ещё в `ol-shoes-derby` и `haus-shoes-derby`.
 
 | Ключ файла | Демо-киты |
 |---|---|
@@ -879,34 +903,25 @@ Slots ohne ehrliches Foto behalten den thematischen SVG-Platzhalter.
 | `armband-ufer` | `online_shop`, `sg_funkenflug`, `lookbook_boutique` |
 | `armreif-moos` | `online_shop`, `sg_funkenflug` |
 | `backpack-office` | `online_shop`, `sg_riemenwerk` |
-| `bademantel-morgen-waffel` | `online_shop`, `home_shop` |
 | `bartoel-kiefer-flakon` | `online_shop`, `sg_schaumkrone`, `home_shop` |
 | `besteck-gerade-edelstahl` | `online_shop`, `sg_pfannenwerk`, `home_shop` |
-| `bettwaesche-halm-leinen` | `online_shop`, `home_shop` |
-| `blog-ersatzteile-werkbank` | `online_shop` |
 | `braeter-sonntag-emaille` | `online_shop`, `sg_pfannenwerk`, `home_shop` |
 | `brille-licht` | `online_shop`, `sg_scharfblick` |
 | `campingbesteck-falt-titan` | `online_shop` |
 | `campinglampe-docht-laterne` | `online_shop`, `sg_gluehfaden` |
 | `cardigan-moor-grobstrick` | `online_shop`, `fashion_house` |
-| `chukka-heide` | `online_shop` |
 | `creolen-ebbe` | `online_shop`, `lookbook_boutique` |
 | `derby-kanzlei` | `online_shop` |
 | `duft-nordwind-flakon` | `online_shop`, `home_shop` |
-| `espressotasse-klein-paar` | `online_shop`, `home_shop`, `coffee_shop` |
 | `fineliner-linie-set` | `online_shop`, `sg_papierflieger`, `home_shop` |
 | `food-box` | не используется |
 | `fueller-halm-kolben` | `online_shop`, `home_shop` |
 | `geschirrtuch-streifen-set` | `online_shop`, `home_shop` |
 | `guertel-tau` | `online_shop`, `sg_riemenwerk`, `leather_workshop` |
-| `handfilter-kegel-keramik` | `online_shop`, `home_shop`, `coffee_shop` |
 | `handtuch-frottee-hand` | `online_shop`, `home_shop` |
-| `haus-shoes-derby` | `fashion_house` |
 | `heftchen-dreier-a6` | `online_shop`, `home_shop` |
 | `hose-anker-chino` | `online_shop`, `fashion_house` |
-| `kaffee-abendrot-entkoffeiniert` | `online_shop`, `sg_roesterei_bergbohne`, `home_shop`, `coffee_shop` |
 | `kaffee-coldbrew-flasche` | `online_shop`, `sg_roesterei_bergbohne`, `home_shop` |
-| `kaffee-werkbank-espresso` | `online_shop`, `sg_roesterei_bergbohne`, `home_shop`, `coffee_shop` |
 | `kakao-winter-raspel` | `online_shop`, `home_shop` |
 | `kette-kiesel` | `online_shop`, `sg_funkenflug` |
 | `keycase-leather` | `online_shop`, `sg_riemenwerk` |
@@ -914,17 +929,13 @@ Slots ohne ehrliches Foto behalten den thematischen SVG-Platzhalter.
 | `koerperlotion-leinen-flasche` | `online_shop`, `sg_schaumkrone`, `home_shop` |
 | `lippenbalsam-winter-dose` | `online_shop`, `home_shop` |
 | `messer-kante-koch` | `online_shop`, `sg_pfannenwerk`, `home_shop` |
-| `muetze-birke` | `online_shop`, `lookbook_boutique` |
 | `ohrhaenger-farn` | `online_shop`, `sg_funkenflug`, `lookbook_boutique` |
-| `ol-cat-schuhe` | `outlet` |
 | `ol-keychain` | `outlet` |
 | `ol-m-chinos` | `outlet` |
 | `ol-mini-pc` | `outlet` |
 | `ol-screen-glass` | `outlet` |
-| `ol-shoes-derby` | `outlet` |
 | `ol-sub-sportbekleidung` | `outlet` |
 | `ol-ultrabook` | `outlet` |
-| `ol-w-skirt` | `outlet` |
 | `ordner-ruecken-paar` | `online_shop`, `home_shop` |
 | `packsack-ordnung-set` | `online_shop` |
 | `picknickdecke-wiese-rolle` | `online_shop` |
@@ -944,14 +955,9 @@ Slots ohne ehrliches Foto behalten den thematischen SVG-Platzhalter.
 | `tee-nebel-sencha` | `online_shop`, `sg_roesterei_bergbohne`, `home_shop`, `coffee_shop`, `sushi_delivery` |
 | `tee-ofenwaerme-rooibos` | `online_shop`, `home_shop`, `coffee_shop` |
 | `tee-zweite-ernte-darjeeling` | `online_shop`, `home_shop`, `coffee_shop` |
-| `teekanne-bauch-steinzeug` | `online_shop`, `sg_pfannenwerk`, `home_shop`, `coffee_shop` |
-| `teller-tief-suppe` | `online_shop`, `home_shop` |
 | `tischleuchte-knick-stahl` | `online_shop`, `sg_gluehfaden`, `home_shop` |
-| `trailschuh-geroell` | `online_shop` |
 | `vase-halm-glas` | `online_shop`, `home_shop` |
 | `wanderstoecke-schritt-paar` | `online_shop` |
 | `wandkalender-jahr-bogen` | `online_shop`, `home_shop` |
 | `weinglas-stiel-paar` | `restaurant`, `online_shop`, `home_shop` |
-| `winterstiefel-firn` | `online_shop` |
-| `wochenplaner-kante-a5` | `online_shop`, `home_shop` |
 | `zelt-zwei-kuppel` | `online_shop` |

@@ -211,7 +211,7 @@ def _categories(p) -> list:
             "179.00",
             "Rahmengenäht, deshalb kann unser Schuster sie neu besohlen.",
             "haus-shoes-derby",
-            variants=_axes("179.00", ("Schwarz",), ("40", "41", "42", "43", "44", "45")),
+            variants=_axes("179.00", ("Cognac",), ("40", "41", "42", "43", "44", "45")),
             material="Rindsleder, Sohle Leder",
             care="Mit Schuhcreme pflegen",
         ),
