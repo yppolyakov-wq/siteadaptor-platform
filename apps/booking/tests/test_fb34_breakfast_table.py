@@ -717,3 +717,35 @@ def test_half_finished_booking_is_not_called_reserved(food):
     Booking.objects.update(status="pending", is_large_party=True)
     html = _step(tenant, "")
     assert "schon abgeschickt" in html and "schon reserviert" not in html
+
+
+def test_second_send_while_the_first_still_talks_to_stripe_takes_no_second_table(food, monkeypatch):
+    """Гость нажал «стоп», поправил телефон и отправил снова: бронь уже есть, хотя ответа не было."""
+    tenant = _cafe()
+    for _n in range(2):
+        _table()
+    from apps.aggregator import conversions
+
+    calls = []
+
+    def slow(*args, **kwargs):
+        calls.append(1)
+        if len(calls) == 1:
+            _send(tenant, phone="0421 999")
+            raise RuntimeError("обрыв после создания брони")
+
+    monkeypatch.setattr(conversions, "count", slow)
+    with pytest.raises(RuntimeError):
+        _send(tenant)
+    _send(tenant, phone="0421 111")
+    assert Booking.objects.count() == 1
+
+
+@pytest.mark.parametrize("day", ["9999-12-31", "0001-01-01"])
+def test_edge_of_the_calendar_with_a_deposit_is_a_refusal(food, day):
+    tenant = _cafe()
+    _table()
+    body = {"start": f"{day}T12:00:00+00:00", "end": f"{day}T14:00:00+00:00", "kaution": "0"}
+    request = _req("/termin/tisch/", tenant, "post", {**_form(), **body, "name": "Vogt"})
+    assert public_views.tisch_slots(request).status_code == 200
+    assert not Booking.objects.exists()

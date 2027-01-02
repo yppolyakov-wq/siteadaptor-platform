@@ -139,9 +139,14 @@ def veranstaltung_index(request):
         hero=lambda: listing_composition.hero_from_tenant(request.tenant, _raw),
         kind="event",
     )
+    from apps.booking import corner_page
+
+    template = "storefront/event_index.html"
+    if corner_page.is_on(request):  # FB-34.47.5: «Abende» — ближайший крупно, дальше строками
+        template = "storefront/wohnzimmer/abende.html"
     return render(
         request,
-        "storefront/event_index.html",
+        template,
         {
             **design_samples.listing_context(request, "events"),  # T4
             "events": events,

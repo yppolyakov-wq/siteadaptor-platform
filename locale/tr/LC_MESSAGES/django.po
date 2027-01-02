@@ -43082,6 +43082,10 @@ msgstr "Masa hâlâ güncelleniyor. Lütfen birazdan tekrar dokunun."
 msgid "Neu anfangen"
 msgstr "Baştan başla"
 
+#: apps/booking/breakfast_page.py
+msgid "So viele Sonderwünsche passen nicht in eine Nachricht. Bitte rufen Sie uns an."
+msgstr "Bu kadar çok özel istek tek bir mesaja sığmıyor. Lütfen bizi arayın."
+
 #. FB-34 «Wohnzimmer» — граница строк (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34e"
 msgstr "fb33-stack-anchor-fb34e"
@@ -43110,6 +43114,260 @@ msgstr "Lütfen açıklamayı kısaltın: en fazla %(n)s karakter."
 #: apps/booking/views_resources.py
 msgid "Das Foto wurde nicht gespeichert: Bitte ein Bild (JPG, PNG, WebP) hochladen."
 msgstr "Fotoğraf kaydedilmedi: lütfen bir resim (JPG, PNG, WebP) yükleyin."
+
+#: templates/storefront/wohnzimmer/_abend_gross.html
+msgid "Ausgebucht"
+msgstr "Yer kalmadı"
+
+#: templates/storefront/wohnzimmer/_abend_gross.html
+msgid "dieser Termin"
+msgstr "bu tarih"
+
+#: templates/storefront/wohnzimmer/_abend_gross.html
+msgid "Zum Abend"
+msgstr "Akşamı gör"
+
+#: templates/storefront/wohnzimmer/_abend_gross.html
+msgid "Alle Abende"
+msgstr "Tüm akşamlar"
+
+#: templates/storefront/wohnzimmer/_ecken.html
+msgid "Alle Ecken"
+msgstr "Tüm köşeler"
+
+#: templates/storefront/wohnzimmer/_ecken.html
+msgid "Zurzeit nicht online buchbar."
+msgstr "Şu anda çevrimiçi rezerve edilemiyor."
+
+#: templates/storefront/wohnzimmer/_ecken.html
+msgid "In den nächsten Wochen online nicht frei."
+msgstr "Önümüzdeki haftalarda çevrimiçi boş yer yok."
+
+#: templates/storefront/wohnzimmer/_ecken.html
+msgid "Diese Ecke reservieren"
+msgstr "Bu köşeyi ayırt"
+
+#: templates/storefront/wohnzimmer/_ecken.html
+#, python-format
+msgid "%(a)s bis %(b)s Personen"
+msgstr "%(a)s–%(b)s kişi"
+
+#: templates/storefront/wohnzimmer/_ecken.html
+#, python-format
+msgid "%(n)s Platz"
+msgid_plural "%(n)s Plätze"
+msgstr[0] "%(n)s yer"
+msgstr[1] "%(n)s yer"
+
+#: templates/storefront/wohnzimmer/_eintritt.html
+msgid "Eintritt frei"
+msgstr "Giriş ücretsiz"
+
+#: templates/storefront/wohnzimmer/_heute.html
+msgid "So viele Ecken sind noch frei:"
+msgstr "Hâlâ boş olan köşe sayısı:"
+
+#: templates/storefront/wohnzimmer/_heute.html
+msgid "Für heute ist online nichts mehr frei."
+msgstr "Bugün için çevrimiçi boş yer kalmadı."
+
+#: templates/storefront/wohnzimmer/_heute.html
+#, python-format
+msgid "Heute, %(day)s"
+msgstr "Bugün, %(day)s"
+
+#: templates/storefront/wohnzimmer/_heute.html
+#, python-format
+msgid "Betriebsferien bis %(d)s."
+msgstr "%(d)s tarihine kadar tatildeyiz."
+
+#: templates/storefront/wohnzimmer/_heute.html
+#, python-format
+msgid "Offen bis %(t)s Uhr."
+msgstr "Saat %(t)s'e kadar açık."
+
+#: templates/storefront/wohnzimmer/_heute.html
+#, python-format
+msgid "Gerade geschlossen, wieder offen: %(d)s, %(t)s Uhr."
+msgstr "Şu anda kapalı, yeniden açılış: %(d)s, %(t)s."
+
+#: templates/storefront/wohnzimmer/_heute_platz.html
+msgid "Die freien Zeiten konnten nicht geladen werden."
+msgstr "Boş saatler yüklenemedi."
+
+#: templates/storefront/wohnzimmer/_heute_platz.html
+msgid "Ecke reservieren"
+msgstr "Köşe ayırt"
+
+#: templates/storefront/wohnzimmer/_home_list.html
+msgid "Was haben Sie vor?"
+msgstr "Ne yapmak istersiniz?"
+
+#: templates/storefront/wohnzimmer/_home_list.html
+msgid "Aus der Karte"
+msgstr "Menüden"
+
+#: templates/storefront/wohnzimmer/_menue.html
+msgid "Wo ist was?"
+msgstr "Ne nerede?"
+
+#: templates/storefront/wohnzimmer/_menue.html
+msgid "Alle Ecken ansehen"
+msgstr "Tüm köşelere bak"
+
+#: templates/storefront/wohnzimmer/_start.html
+msgid "Wo möchten Sie sitzen?"
+msgstr "Nerede oturmak istersiniz?"
+
+#: templates/storefront/wohnzimmer/_start.html
+msgid "Suchen Sie sich eine Ecke aus. Das Reservieren geht ohne Konto."
+msgstr "Kendinize bir köşe seçin. Rezervasyon için hesap gerekmez."
+
+#: templates/storefront/wohnzimmer/_uebersicht.html
+msgid "Nach Bereichen geordnet, keine maßstäbliche Zeichnung."
+msgstr "Bölümlere göre sıralı, ölçekli çizim değildir."
+
+#: templates/storefront/wohnzimmer/_wahl.html
+msgid "Wie viele Personen?"
+msgstr "Kaç kişi?"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+msgid "kein Tag frei"
+msgstr "boş gün yok"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+msgid "Welche Ecke?"
+msgstr "Hangi köşe?"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+msgid "bitte wählen"
+msgstr "lütfen seçin"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+msgid "egal, wo Platz ist"
+msgstr "fark etmez, neresi boşsa"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+msgid "Zeiten zeigen"
+msgstr "Saatleri göster"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+msgid "Das würde passen:"
+msgstr "Bunlar uygun olur:"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+#, python-format
+msgid "Um wie viel Uhr am %(day)s?"
+msgstr "%(day)s günü saat kaçta?"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+#, python-format
+msgid "%(a)s bis %(b)s Uhr"
+msgstr "%(a)s–%(b)s"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+#, python-format
+msgid "Anzahlung %(p)s €"
+msgstr "Ön ödeme %(p)s €"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+#, python-format
+msgid "bis %(t)s"
+msgstr "%(t)s'e kadar"
+
+#: templates/storefront/wohnzimmer/abende.html
+msgid "Und danach"
+msgstr "Ve sonrası"
+
+#: templates/storefront/wohnzimmer/abende.html
+msgid "Eine Ecke nur für Sie"
+msgstr "Yalnızca size bir köşe"
+
+#: templates/storefront/wohnzimmer/abende.html
+msgid "Tag, Uhrzeit und Platz aussuchen. Das Reservieren geht ohne Konto."
+msgstr "Günü, saati ve yeri seçin. Rezervasyon için hesap gerekmez."
+
+#: templates/storefront/wohnzimmer/karte.html
+msgid "Noch keinen Platz im Kopf?"
+msgstr "Henüz bir yer düşünmediniz mi?"
+
+#: templates/storefront/wohnzimmer/karte.html
+msgid "Ecke aussuchen"
+msgstr "Köşe seç"
+
+#: templates/storefront/wohnzimmer/tisch.html
+msgid "Jede Ecke ist ein bisschen anders"
+msgstr "Her köşe biraz farklı"
+
+#: templates/storefront/wohnzimmer/tisch.html
+msgid "Suchen Sie sich aus, wo Sie sitzen möchten. Das Reservieren geht ohne Konto."
+msgstr "Nerede oturmak istediğinizi seçin. Rezervasyon için hesap gerekmez."
+
+#: templates/storefront/wohnzimmer/tisch.html
+msgid "Die Zeiten konnten nicht geladen werden. Bitte versuchen Sie es noch einmal."
+msgstr "Saatler yüklenemedi. Lütfen tekrar deneyin."
+
+#: templates/storefront/wohnzimmer/tisch.html
+#, python-format
+msgid "Alle Plätze bei %(name)s: Ecke ansehen, Tag und Uhrzeit wählen, ohne Konto reservieren."
+msgstr "%(name)s içindeki tüm yerler: köşelere bakın, gün ve saat seçin, hesapsız ayırtın."
+
+#: apps/booking/corner_page.py
+#, python-format
+msgid "Wir sind %(gaeste)s, kommen am %(tag)s und sitzen gern hier: %(ecke)s."
+msgstr "Biz %(gaeste)s, geleceğimiz gün %(tag)s, oturmak istediğimiz yer: %(ecke)s."
+
+#: apps/booking/corner_page.py
+#, python-format
+msgid "„%(name)s“ hat %(n)s Plätze, Sie sind %(party)s."
+msgstr "“%(name)s” köşesinde %(n)s yer var, siz %(party)s kişisiniz."
+
+#: apps/booking/corner_page.py
+#, python-format
+msgid "„%(name)s“ reservieren wir online ab %(n)s Personen."
+msgstr "“%(name)s” köşesi çevrimiçi en az %(n)s kişi için ayırtılır."
+
+#: apps/booking/corner_page.py
+msgid "Diese Ecke ist nicht mehr online buchbar. Bitte wählen Sie eine andere."
+msgstr "Bu köşe artık çevrimiçi ayırtılamıyor. Lütfen başka bir köşe seçin."
+
+#: apps/booking/corner_page.py
+msgid "In den nächsten Wochen ist hier online nichts mehr frei. Rufen Sie uns bitte an."
+msgstr "Önümüzdeki haftalarda burada çevrimiçi boş yer yok. Lütfen bizi arayın."
+
+#: apps/booking/corner_page.py
+msgid "Ihre Auswahl hat sich geändert. Bitte prüfen Sie die Zeiten noch einmal."
+msgstr "Seçiminiz değişti. Lütfen saatleri tekrar kontrol edin."
+
+#: apps/booking/corner_page.py
+#, python-format
+msgid "Online reservieren wir bis %(n)s Personen. Für mehr rufen Sie uns bitte an."
+msgstr "Çevrimiçi en fazla %(n)s kişilik rezervasyon alıyoruz. Daha fazlası için lütfen bizi arayın."
+
+#: apps/booking/corner_page.py
+msgid "An diesem Tag ist hier nichts mehr frei. Bitte wählen Sie einen anderen."
+msgstr "Bu gün burada boş yer kalmadı. Lütfen başka bir gün seçin."
+
+#: apps/booking/corner_page.py
+#, python-format
+msgid "Um %(t)s Uhr ist hier nichts mehr frei. Bitte wählen Sie eine andere Zeit."
+msgstr "Saat %(t)s için burada boş yer kalmadı. Lütfen başka bir saat seçin."
+
+#: apps/booking/corner_page.py
+msgid "Drinnen"
+msgstr "İçeride"
+
+#: apps/booking/corner_page.py
+msgid "Draußen"
+msgstr "Dışarıda"
+
+#: apps/booking/corner_page.py
+msgid "Terrasse"
+msgstr "Teras"
+
+#: apps/booking/corner_page.py
+msgid "Garten"
+msgstr "Bahçe"
 
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"

@@ -1,0 +1,65 @@
+{% load i18n %}{% comment %}FB-34.47.3: списки и «Diese Ecke reservieren» меняют область выбора на месте; контакт не трогаем, переносить нечего.
+Пока идёт ответ, «Ecke reservieren» отвечает словами; сбой — фраза, а разошедшийся выбор сервер не примет (`gesehen`).{% endcomment %}<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
+(function () {
+  var form = document.querySelector("[data-wz-form]");
+  if (!form || !window.fetch || !window.FormData || !window.URLSearchParams) return;
+  var box = form.querySelector("[data-wz-box]"), live = form.querySelector("[data-wz-live]"), fail = form.querySelector("[data-wz-fail]"), sum = form.querySelector("[data-wz-sum]"), go = form.querySelector("[data-wz-go]"), turn = 0, busy = false, sending = 0;
+  form.setAttribute("data-js", "");
+  function picked() { return form.querySelector("input[name=zeit]:checked"); }
+  function total() { // итог словами у кнопки — то, что сейчас отмечено
+    var t = picked(), paid = t && t.value.split("|");
+    sum.hidden = !t; sum.textContent = t ? t.getAttribute("data-sum") : "";
+    go.textContent = go.getAttribute(paid && paid[2] !== "0" && paid[3] === "1" ? "data-pay" : "data-plain");
+  }
+  function refresh(after) {
+    var body = new URLSearchParams(), mine = ++turn, asked = (picked() || {}).value, stop = window.AbortController && new AbortController();
+    new FormData(form).forEach(function (v, k) { if (typeof v === "string" && k !== "setze") body.append(k, v); });
+    body.append("setze", ""); body.append("box", "1");
+    var timer = stop && setTimeout(function () { stop.abort(); }, 10000);
+    busy = true; fail.hidden = true; box.setAttribute("aria-busy", "true");
+    fetch(form.action, { method: "POST", body: body, credentials: "same-origin", signal: stop ? stop.signal : undefined }).then(function (r) {
+      if (!r.ok || r.redirected) throw new Error(r.status);
+      return r.text();
+    }).then(function (html) {
+      if (mine !== turn) return; // гость уже выбрал другое
+      if (html.indexOf('name="gesehen"') < 0) throw new Error("box");
+      var now = (picked() || {}).value, at = document.activeElement && box.contains(document.activeElement) ? document.activeElement.id : "", key = now && now !== asked && now.split("|")[0];
+      box.innerHTML = html;
+      if (key) [].forEach.call(box.querySelectorAll("input[name=zeit]:not(:disabled)"), function (i) { if (i.value.split("|")[0] === key) i.checked = true; }); // отметил, пока шёл ответ
+      var back = at && document.getElementById(at);
+      if (back && !back.disabled) back.focus({ preventScroll: true });
+      total();
+      var said = [].map.call(box.querySelectorAll(".wz-say, .wz-times legend"), function (p) { return p.textContent; });
+      live.textContent = "";
+      setTimeout(function () { live.textContent = said.join(" ").replace(/\s+/g, " "); }, 60);
+      if (after) after();
+    }).catch(function (e) {
+      if (mine !== turn) return;
+      if (window.console) console.error("wohnzimmer", e);
+      fail.hidden = false; fail.scrollIntoView({ block: "center" });
+    }).then(function () { clearTimeout(timer); if (mine === turn) { busy = false; box.removeAttribute("aria-busy"); } });
+  }
+  function choose(pk, after) { var s = form.querySelector("#wz-ecke"); s.value = pk; refresh(after); }
+  function land() { var h = form.querySelector("[data-wz-h]"); h.focus({ preventScroll: true }); h.scrollIntoView({ block: "start" }); }
+  form.addEventListener("change", function (e) { if (e.target.tagName === "SELECT" && box.contains(e.target)) refresh(); else if (e.target.name === "zeit") total(); });
+  form.addEventListener("submit", function (e) {
+    var by = e.submitter, what = by && by.name === "setze" ? by.value : null;
+    if (what !== null) {
+      e.preventDefault();
+      if (what.indexOf("ecke:") === 0) choose(what.slice(5), land); else refresh();
+      return;
+    }
+    if (busy || sending && Date.now() - sending < 15000) { e.preventDefault(); live.textContent = sum.textContent = form.getAttribute(busy ? "data-moment" : "data-sent"); sum.hidden = false; return; }
+    sending = Date.now();
+  });
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest("[data-wz-pick]");
+    if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+    e.preventDefault(); choose(a.getAttribute("data-wz-pick"), land);
+  });
+  window.addEventListener("pageshow", function (e) { sending = 0; if (e.persisted) refresh(); });
+  total();
+  var wrong = form.querySelector("[aria-invalid]");
+  if (wrong) wrong.focus();
+})();
+</script>

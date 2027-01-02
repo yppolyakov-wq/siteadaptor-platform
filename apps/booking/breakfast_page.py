@@ -103,7 +103,7 @@ def _apply(data, plates):
         if data.get(f"t{seat}") or seat > _party(data):
             seat = _next_empty(data, seat)
         data["platz"] = str(seat)
-        if data.get(f"t{seat}"):
+        if data.get(f"t{seat}") or seat > _party(data):
             what = ""
             data.says.append(
                 _(
@@ -148,7 +148,7 @@ def _party(data) -> int:
 
 def _next_empty(data, seat: int) -> int:
     party = _party(data)
-    around = [*range(seat + 1, party + 1), *range(1, seat)]
+    around = [*range(seat + 1, party + 1), *range(1, min(seat, party + 1))]
     return next((n for n in around if not data.get(f"t{n}")), seat)
 
 
@@ -353,7 +353,11 @@ def plates_of(request):
 def free_at(raw, candidates) -> list:
     """Столы, свободные в это время, в порядке подбора."""
     start = _time(raw)
-    times = table_rules.day_times(start.date(), candidates) if start else []
+    today = timezone.localdate()
+    last = today + timedelta(days=availability.DEFAULT_HORIZON_DAYS)
+    if start is None or not today <= start.date() <= last:  # край календаря сетка не считает
+        return []
+    times = table_rules.day_times(start.date(), candidates)
     return next((t["tables"] for t in times if t["start"] == start), [])
 
 
@@ -371,6 +375,10 @@ def refusal(request, table) -> str:
     if seen and seen != str(int(table.total * 100)):
         return _("Ein Preis hat sich gerade geändert. Bitte sehen Sie noch einmal über den Tisch.")
     if len(note_of(request, table)) > table_wishes.NOTE_MAX:
+        if not request.POST.get("note", "").strip():
+            return _(
+                "So viele Sonderwünsche passen nicht in eine Nachricht. Bitte rufen Sie uns an."
+            )
         return _("Ihre Nachricht ist zu lang. Bitte kürzen Sie sie etwas.")
     return ""
 

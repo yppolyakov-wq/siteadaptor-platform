@@ -43358,6 +43358,10 @@ msgstr "Стіл ще оновлюється. Натисніть ще раз з�
 msgid "Neu anfangen"
 msgstr "Почати заново"
 
+#: apps/booking/breakfast_page.py
+msgid "So viele Sonderwünsche passen nicht in eine Nachricht. Bitte rufen Sie uns an."
+msgstr "Стільки особливих побажань не вміщається в одне повідомлення. Зателефонуйте нам."
+
 #. FB-34 «Wohnzimmer» — граница строк (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34e"
 msgstr "fb33-stack-anchor-fb34e"
@@ -43386,6 +43390,262 @@ msgstr "Скоротіть опис: не більше ніж %(n)s знаків
 #: apps/booking/views_resources.py
 msgid "Das Foto wurde nicht gespeichert: Bitte ein Bild (JPG, PNG, WebP) hochladen."
 msgstr "Фото не збережено: завантажте зображення (JPG, PNG, WebP)."
+
+#: templates/storefront/wohnzimmer/_abend_gross.html
+msgid "Ausgebucht"
+msgstr "Місць немає"
+
+#: templates/storefront/wohnzimmer/_abend_gross.html
+msgid "dieser Termin"
+msgstr "на цю дату"
+
+#: templates/storefront/wohnzimmer/_abend_gross.html
+msgid "Zum Abend"
+msgstr "Про цей вечір"
+
+#: templates/storefront/wohnzimmer/_abend_gross.html
+msgid "Alle Abende"
+msgstr "Усі вечори"
+
+#: templates/storefront/wohnzimmer/_ecken.html
+msgid "Alle Ecken"
+msgstr "Усі куточки"
+
+#: templates/storefront/wohnzimmer/_ecken.html
+msgid "Zurzeit nicht online buchbar."
+msgstr "Зараз онлайн не бронюється."
+
+#: templates/storefront/wohnzimmer/_ecken.html
+msgid "In den nächsten Wochen online nicht frei."
+msgstr "Найближчими тижнями онлайн місць немає."
+
+#: templates/storefront/wohnzimmer/_ecken.html
+msgid "Diese Ecke reservieren"
+msgstr "Забронювати цей куточок"
+
+#: templates/storefront/wohnzimmer/_ecken.html
+#, python-format
+msgid "%(a)s bis %(b)s Personen"
+msgstr "Від %(a)s до %(b)s осіб"
+
+#: templates/storefront/wohnzimmer/_ecken.html
+#, python-format
+msgid "%(n)s Platz"
+msgid_plural "%(n)s Plätze"
+msgstr[0] "%(n)s місце"
+msgstr[1] "%(n)s місця"
+msgstr[2] "%(n)s місць"
+msgstr[3] "%(n)s місця"
+
+#: templates/storefront/wohnzimmer/_eintritt.html
+msgid "Eintritt frei"
+msgstr "Вхід вільний"
+
+#: templates/storefront/wohnzimmer/_heute.html
+msgid "So viele Ecken sind noch frei:"
+msgstr "Стільки куточків ще вільно:"
+
+#: templates/storefront/wohnzimmer/_heute.html
+msgid "Für heute ist online nichts mehr frei."
+msgstr "На сьогодні онлайн вільних місць немає."
+
+#: templates/storefront/wohnzimmer/_heute.html
+#, python-format
+msgid "Heute, %(day)s"
+msgstr "Сьогодні, %(day)s"
+
+#: templates/storefront/wohnzimmer/_heute.html
+#, python-format
+msgid "Betriebsferien bis %(d)s."
+msgstr "Відпустка до %(d)s."
+
+#: templates/storefront/wohnzimmer/_heute.html
+#, python-format
+msgid "Offen bis %(t)s Uhr."
+msgstr "Відчинено до %(t)s."
+
+#: templates/storefront/wohnzimmer/_heute.html
+#, python-format
+msgid "Gerade geschlossen, wieder offen: %(d)s, %(t)s Uhr."
+msgstr "Зараз зачинено, відчинимося: %(d)s, %(t)s."
+
+#: templates/storefront/wohnzimmer/_heute_platz.html
+msgid "Die freien Zeiten konnten nicht geladen werden."
+msgstr "Не вдалося завантажити вільний час."
+
+#: templates/storefront/wohnzimmer/_heute_platz.html
+msgid "Ecke reservieren"
+msgstr "Забронювати куточок"
+
+#: templates/storefront/wohnzimmer/_home_list.html
+msgid "Was haben Sie vor?"
+msgstr "Що у вас у планах?"
+
+#: templates/storefront/wohnzimmer/_home_list.html
+msgid "Aus der Karte"
+msgstr "З нашого меню"
+
+#: templates/storefront/wohnzimmer/_menue.html
+msgid "Wo ist was?"
+msgstr "Де що розташовано?"
+
+#: templates/storefront/wohnzimmer/_menue.html
+msgid "Alle Ecken ansehen"
+msgstr "Переглянути всі куточки"
+
+#: templates/storefront/wohnzimmer/_start.html
+msgid "Wo möchten Sie sitzen?"
+msgstr "Де ви хочете сидіти?"
+
+#: templates/storefront/wohnzimmer/_start.html
+msgid "Suchen Sie sich eine Ecke aus. Das Reservieren geht ohne Konto."
+msgstr "Оберіть собі куточок. Бронювання — без реєстрації."
+
+#: templates/storefront/wohnzimmer/_uebersicht.html
+msgid "Nach Bereichen geordnet, keine maßstäbliche Zeichnung."
+msgstr "За зонами, а не креслення в масштабі."
+
+#: templates/storefront/wohnzimmer/_wahl.html
+msgid "Wie viele Personen?"
+msgstr "Скільки осіб?"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+msgid "kein Tag frei"
+msgstr "вільних днів немає"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+msgid "Welche Ecke?"
+msgstr "Який куточок?"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+msgid "bitte wählen"
+msgstr "оберіть"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+msgid "egal, wo Platz ist"
+msgstr "байдуже, де є місце"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+msgid "Zeiten zeigen"
+msgstr "Показати час"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+msgid "Das würde passen:"
+msgstr "Ось що підійде:"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+#, python-format
+msgid "Um wie viel Uhr am %(day)s?"
+msgstr "О котрій: %(day)s?"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+#, python-format
+msgid "%(a)s bis %(b)s Uhr"
+msgstr "з %(a)s до %(b)s"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+#, python-format
+msgid "Anzahlung %(p)s €"
+msgstr "Передоплата %(p)s €"
+
+#: templates/storefront/wohnzimmer/_wahl.html
+#, python-format
+msgid "bis %(t)s"
+msgstr "до %(t)s"
+
+#: templates/storefront/wohnzimmer/abende.html
+msgid "Und danach"
+msgstr "А потім"
+
+#: templates/storefront/wohnzimmer/abende.html
+msgid "Eine Ecke nur für Sie"
+msgstr "Куточок лише для вас"
+
+#: templates/storefront/wohnzimmer/abende.html
+msgid "Tag, Uhrzeit und Platz aussuchen. Das Reservieren geht ohne Konto."
+msgstr "Оберіть день, час і місце. Бронювання — без реєстрації."
+
+#: templates/storefront/wohnzimmer/karte.html
+msgid "Noch keinen Platz im Kopf?"
+msgstr "Ще не вирішили, де сісти?"
+
+#: templates/storefront/wohnzimmer/karte.html
+msgid "Ecke aussuchen"
+msgstr "Обрати куточок"
+
+#: templates/storefront/wohnzimmer/tisch.html
+msgid "Jede Ecke ist ein bisschen anders"
+msgstr "Кожен куточок трохи особливий"
+
+#: templates/storefront/wohnzimmer/tisch.html
+msgid "Suchen Sie sich aus, wo Sie sitzen möchten. Das Reservieren geht ohne Konto."
+msgstr "Оберіть, де хочете сидіти. Бронювання — без реєстрації."
+
+#: templates/storefront/wohnzimmer/tisch.html
+msgid "Die Zeiten konnten nicht geladen werden. Bitte versuchen Sie es noch einmal."
+msgstr "Не вдалося завантажити час. Спробуйте ще раз."
+
+#: templates/storefront/wohnzimmer/tisch.html
+#, python-format
+msgid "Alle Plätze bei %(name)s: Ecke ansehen, Tag und Uhrzeit wählen, ohne Konto reservieren."
+msgstr "Усі місця в «%(name)s»: перегляньте куточки, оберіть день і час, забронюйте без реєстрації."
+
+#: apps/booking/corner_page.py
+#, python-format
+msgid "Wir sind %(gaeste)s, kommen am %(tag)s und sitzen gern hier: %(ecke)s."
+msgstr "Нас буде %(gaeste)s, прийдемо цього дня: %(tag)s, хочемо сидіти тут: %(ecke)s."
+
+#: apps/booking/corner_page.py
+#, python-format
+msgid "„%(name)s“ hat %(n)s Plätze, Sie sind %(party)s."
+msgstr "«%(name)s»: місць — %(n)s, а вас — %(party)s."
+
+#: apps/booking/corner_page.py
+#, python-format
+msgid "„%(name)s“ reservieren wir online ab %(n)s Personen."
+msgstr "«%(name)s» онлайн бронюємо від %(n)s осіб."
+
+#: apps/booking/corner_page.py
+msgid "Diese Ecke ist nicht mehr online buchbar. Bitte wählen Sie eine andere."
+msgstr "Цей куточок більше не можна забронювати онлайн. Оберіть інший."
+
+#: apps/booking/corner_page.py
+msgid "In den nächsten Wochen ist hier online nichts mehr frei. Rufen Sie uns bitte an."
+msgstr "Найближчими тижнями тут онлайн місць немає. Зателефонуйте нам."
+
+#: apps/booking/corner_page.py
+msgid "Ihre Auswahl hat sich geändert. Bitte prüfen Sie die Zeiten noch einmal."
+msgstr "Ваш вибір змінився. Перевірте час ще раз."
+
+#: apps/booking/corner_page.py
+#, python-format
+msgid "Online reservieren wir bis %(n)s Personen. Für mehr rufen Sie uns bitte an."
+msgstr "Онлайн бронюємо до %(n)s осіб. Якщо вас більше, зателефонуйте нам."
+
+#: apps/booking/corner_page.py
+msgid "An diesem Tag ist hier nichts mehr frei. Bitte wählen Sie einen anderen."
+msgstr "Цього дня тут місць немає. Оберіть інший."
+
+#: apps/booking/corner_page.py
+#, python-format
+msgid "Um %(t)s Uhr ist hier nichts mehr frei. Bitte wählen Sie eine andere Zeit."
+msgstr "О %(t)s тут місць немає. Оберіть інший час."
+
+#: apps/booking/corner_page.py
+msgid "Drinnen"
+msgstr "У залі"
+
+#: apps/booking/corner_page.py
+msgid "Draußen"
+msgstr "Надворі"
+
+#: apps/booking/corner_page.py
+msgid "Terrasse"
+msgstr "Тераса"
+
+#: apps/booking/corner_page.py
+msgid "Garten"
+msgstr "Сад"
 
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"

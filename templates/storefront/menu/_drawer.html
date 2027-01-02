@@ -48,7 +48,7 @@
         {% endfor %}
       </ul>
     </nav>
-    <div class="shrink-0 border-t border-gray-200 mx-3 px-2 py-3 text-sm text-gray-600">{% if storefront_look == "outlet" %}<div class="mb-3"><p class="mb-2 font-bold text-gray-900" aria-hidden="true">{% trans "Nach Preis" %}</p>{% include "storefront/outlet/_price_chips.html" with here=False now="" %}</div>{% endif %}{% if storefront_layout == "fruehstueck" %}{% include "storefront/fruehstueck/_menue.html" %}{% endif %}
+    <div class="shrink-0 border-t border-gray-200 mx-3 px-2 py-3 text-sm text-gray-600">{% if storefront_look == "outlet" %}<div class="mb-3"><p class="mb-2 font-bold text-gray-900" aria-hidden="true">{% trans "Nach Preis" %}</p>{% include "storefront/outlet/_price_chips.html" with here=False now="" %}</div>{% endif %}{% if storefront_layout == "fruehstueck" %}{% include "storefront/fruehstueck/_menue.html" %}{% endif %}{% if storefront_layout == "wohnzimmer" %}{% include "storefront/wohnzimmer/_menue.html" %}{% endif %}
       <ul class="flex flex-wrap gap-2">
         {% if style == 'shop' and storefront_nav_cta %}<li><a href="{{ storefront_nav_cta.url }}" class="inline-flex min-h-[44px] items-center rounded-full border border-gray-900 px-4 font-semibold text-gray-900" data-nav-cta>{{ storefront_nav_cta.label }}</a></li>{% endif %}
         {% if storefront_account_enabled %}<li><a href="{% url 'account-home' %}" class="inline-flex min-h-[44px] items-center rounded-full border border-gray-300 px-4 font-semibold text-gray-900 hover:border-gray-500">{% trans "My account" %}</a></li>{% endif %}

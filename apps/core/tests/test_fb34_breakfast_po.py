@@ -95,6 +95,7 @@ MSGIDS = (
     "Zur Reservierung",
     "Der Tisch wird noch aktualisiert. Bitte tippen Sie gleich noch einmal.",
     "Neu anfangen",
+    "So viele Sonderwünsche passen nicht in eine Nachricht. Bitte rufen Sie uns an.",
 )
 
 

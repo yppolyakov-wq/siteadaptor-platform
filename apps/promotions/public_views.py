@@ -449,7 +449,7 @@ def storefront_home(request):
     from apps.catalog.models import Product as _Product
 
     has_products = bool(products_preview) or _Product.objects.filter(is_active=True).exists()
-    from apps.booking import breakfast_page
+    from apps.booking import breakfast_page, corner_page
     from apps.catalog import backplan_page, theke_page, vitrine_page
 
     response = render(
@@ -462,6 +462,8 @@ def storefront_home(request):
             **vitrine_page.home(request, site, products_preview),
             # FB-34.46.2: «Frühstückstisch» — «Wie viele?», тарелки и общее
             **breakfast_page.home(request, site),
+            # FB-34.47.4: «Wohnzimmer» — зоны, уголки, набор, ближайший вечер
+            **corner_page.home(request, site),
             # FB-34.22: дизайн «Theke» — день и час, строки с пакетом; чужому дизайну — пусто
             **theke_page.home(request, site, [] if products_are_samples else products_preview),
             "products_are_samples": products_are_samples,
@@ -2110,7 +2112,7 @@ def product_list(request, slug=None):
     # (выбор посетителя, своя композиция раздела) остаётся прежней страницей.
     # FB-34.60.6c: у «Lieferung» — «Bestellen»: разделы плитками и корзина рядом.
     is_menu_card = (
-        sitetemplates.layout_of(cfg) in ("speisekarte", "lieferung")
+        sitetemplates.layout_of(cfg) in ("speisekarte", "lieferung", "wohnzimmer")
         and str(cfg["catalog_layout"]["preset"]).startswith("preisliste")
         and cat_style in ("", "preisliste")
     )
@@ -2306,6 +2308,8 @@ def product_list(request, slug=None):
             menu_sheets = [menu_card.tiles(price_groups_from(page.items))]
         else:
             template = "storefront/speisekarte/karte.html"
+            if sitetemplates.layout_of(cfg) == "wohnzimmer":  # FB-34.47.5: всё одним листом
+                template = "storefront/wohnzimmer/karte.html"
             menu_sheets = menu_card.sheets(price_groups_from(page.items))
     from apps.catalog import backplan_page, theke_page, vitrine_page
 

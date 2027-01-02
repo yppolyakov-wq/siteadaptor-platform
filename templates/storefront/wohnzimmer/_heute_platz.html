@@ -1,0 +1,12 @@
+{% load i18n %}{% comment %}FB-34.47.4: место «Heute». Сбой — фраза и кнопка, а не вечная пустота; касса закрыта — ничего.{% endcomment %}<div class="wz-today" data-wz-heute="{% url 'storefront-tisch-heute' %}"><div data-wz-heute-out></div><p data-wz-heute-fail hidden>{% trans "Die freien Zeiten konnten nicht geladen werden." %}</p><p><a href="{% url 'storefront-tisch' %}#reservieren" class="tk-btn">{% trans "Ecke reservieren" %}</a></p></div><script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
+(function () {
+  var box = document.querySelector("[data-wz-heute]:not([data-on])"), out = box.querySelector("[data-wz-heute-out]"), stop = window.AbortController && new AbortController();
+  box.setAttribute("data-on", "");
+  if (!window.fetch) return;
+  function load() {
+    if (stop) setTimeout(function () { stop.abort(); }, 8000);
+    fetch(box.getAttribute("data-wz-heute"), { credentials: "same-origin", signal: stop ? stop.signal : undefined }).then(function (r) { if (!r.ok || r.redirected) throw new Error(r.status); return r.text(); }).then(function (html) { out.innerHTML = html; }).catch(function () { box.querySelector("[data-wz-heute-fail]").hidden = false; });
+  }
+  if (window.IntersectionObserver) { var seen = new IntersectionObserver(function (es) { if (es.some(function (e) { return e.isIntersecting; })) { seen.disconnect(); load(); } }); seen.observe(box); } else load();
+})();
+</script>

@@ -2051,6 +2051,28 @@ def online_party_choices(request) -> list:
     return memo
 
 
+@register.simple_tag(takes_context=True)
+def menu_corners(context) -> list:
+    """FB-34.47.6: уголки дизайна «Wohnzimmer» для панели меню; [] — столов онлайн нет."""
+    from apps.booking import corner_page
+    from apps.core import modules
+
+    tenant = getattr(context.get("request"), "tenant", None)
+    if tenant is None or not modules.is_module_active(tenant, "booking"):
+        return []
+    return _menu_part(lambda: corner_page.menu_corners(tenant), [])
+
+
+@register.simple_tag
+def corner_words(table) -> str:
+    """FB-34.47.4: первая фраза описания уголка — «für wen» в строке главной."""
+    from apps.core.richtext import to_plain
+
+    plain = to_plain(table.bio_localized() or "").strip()
+    first = plain.splitlines()[0] if plain else ""
+    return first if len(first) <= 90 else first[:89].rsplit(" ", 1)[0] + "…"
+
+
 @register.simple_tag
 def desc_lang(obj) -> str:
     """Язык описания с оверлеем `description_i18n`, если перевода на язык гостя нет."""

@@ -24908,6 +24908,16 @@ def _breakfast_kit() -> DemoKit:
 KITS["cafe_breakfast"] = _breakfast_kit()
 
 
+def _living_kit() -> DemoKit:
+    """FB-34.47.6: кафе «Café Emil» — витрина дизайна «Wohnzimmer»."""
+    from .demo_living import living_kit
+
+    return living_kit(DemoKit, _p)
+
+
+KITS["cafe_living"] = _living_kit()
+
+
 #: Бюджет ширины строки меню в пикселях. Контейнер шапки — `max-w-7xl`, и на меню
 #: приходится ~788 px на широком экране (замер 1280/1440/1920), но на 1024 px
 #: остаётся заметно меньше. Берём с запасом, чтобы `fitNav` не уводил хвост в
