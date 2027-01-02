@@ -43394,6 +43394,21 @@ msgstr "„%(label)s“ ist leider ausverkauft."
 msgid "Höchstens %(n)s Karten in einer Bestellung. Für mehr schreiben Sie uns bitte."
 msgstr "Höchstens %(n)s Karten in einer Bestellung. Für mehr schreiben Sie uns bitte."
 
+msgid "Zum Spielplan"
+msgstr "Zum Spielplan"
+
+msgid "Ohne Farbe"
+msgstr "Ohne Farbe"
+
+msgid "Preis pro Karte:"
+msgstr "Preis pro Karte:"
+
+msgid "ohne Gutschein"
+msgstr "ohne Gutschein"
+
+msgid "Die Genres wurden inzwischen geändert. Bitte prüfen Sie die Liste und speichern Sie noch einmal."
+msgstr "Die Genres wurden inzwischen geändert. Bitte prüfen Sie die Liste und speichern Sie noch einmal."
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

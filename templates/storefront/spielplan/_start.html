@@ -6,5 +6,5 @@
   <h2 class="sp-week">{% if w.this_week %}{% trans "In den nächsten sieben Tagen" %}{% else %}{% trans "Die nächsten Abende" %}{% endif %}</h2>
   <ul role="list" class="sp-rows">{% for e in w.rows %}{% include "storefront/spielplan/_zeile.html" %}{% endfor %}</ul>
   <p class="sp-after"><a href="{% url 'storefront-events' %}?monat={{ w.month|date:"Y-m" }}" class="sp-btn sp-btn-soft">{% blocktrans with m=w.month|date:"F" %}Der ganze {{ m }}{% endblocktrans %}</a></p>
-  {% else %}<p class="sp-empty">{% trans "Gerade steht kein Abend im Spielplan. Schauen Sie bald wieder vorbei." %}</p>{% include "storefront/sections/_hero_cta.html" with cta_label=lead.button_label cta_href=lead.href %}{% endif %}
+  {% elif w is None %}<p class="sp-after"><a href="{% url 'storefront-events' %}" class="sp-btn sp-btn-soft">{% trans "Zum Spielplan" %}</a></p>{% else %}<p class="sp-empty">{% trans "Gerade steht kein Abend im Spielplan. Schauen Sie bald wieder vorbei." %}</p>{% include "storefront/sections/_hero_cta.html" with cta_label=lead.button_label cta_href=lead.href %}{% endif %}
 </section>

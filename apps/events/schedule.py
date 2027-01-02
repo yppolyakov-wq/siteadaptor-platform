@@ -23,7 +23,6 @@ MONTHS_AHEAD = 24
 MONTH_LIMIT = 300  # вечеров на листе месяца
 SOON_LIMIT = 3
 SIBLINGS = 4
-BERLIN = _berlin()
 STRIP_LIMIT = 3
 
 
@@ -65,6 +64,8 @@ def dress(events, genres: list[dict]) -> list:
         prices = event.prices_on_sale()
         event.price_from = Decimal(min(prices)) / 100
         event.price_varies = len(prices) > 1
+        ends = timezone.localtime(event.ends_at, _berlin()) if event.ends_at else None
+        event.until = ends if ends and ends.date() > event.local.date() else None
     return events
 
 
@@ -142,6 +143,9 @@ def month(config, tenant, raw_month="", raw_genre="", weekend=False) -> dict:
     )
     buttons = present(genres)
     chosen = genre_book.find(buttons, raw_genre)
+    if chosen is None and (raw_genre or "").strip():
+        # жанр из меню, у которого сейчас нет вечеров: так и сказать, а не показать «Alles»
+        chosen = genre_book.genre_for(genres, raw_genre)
     for event in rows:
         in_genre = chosen is None or event.genre["key"] == chosen["key"]
         event.pale = not (in_genre and (not weekend or event.local.weekday() >= 4))
@@ -186,7 +190,7 @@ def siblings(event, config) -> list:
     """Ближайшие вечера того же жанра, без самого вечера."""
     genres = genre_book.genres_of(config)
     genre = genre_book.find(genres, event.category)
-    words = _of_genre(event.category, *((genre["key"], genre["label"]) if genre else ()))
+    words = _of_genre(event.category, *(genre_book.words_of(genre) if genre else ()))
     return dress(_on_sale().filter(words).exclude(pk=event.pk)[:SIBLINGS], genres)
 
 
@@ -196,7 +200,7 @@ def strip(config) -> dict | None:
     if marked is None:
         return None
     rows = dress(
-        _on_sale().filter(_of_genre(marked["key"], marked["label"]))[:STRIP_LIMIT],
+        _on_sale().filter(_of_genre(*genre_book.words_of(marked)))[:STRIP_LIMIT],
         genre_book.genres_of(config),
     )
     return {"genre": marked, "rows": rows} if rows else None

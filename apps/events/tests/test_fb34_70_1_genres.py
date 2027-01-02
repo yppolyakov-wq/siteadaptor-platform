@@ -31,6 +31,7 @@ def test_normalize_drops_junk_duplicates_and_foreign_colors():
     ]
     clean = genres.normalize(raw)
     assert [g["label"] for g in clean] == ["Konzerte", "Wort", "Film"]
+    assert clean[0]["also"] == ["x"]  # вечера двойника остаются у первого жанра
     assert clean[2] == {"key": "Film", "label": "Film", "color": "blau"}
     assert genres.normalize(clean) == clean
     assert genres.normalize("Musik") == genres.normalize(None) == []
@@ -82,6 +83,69 @@ def test_cabinet_form_saves_and_removes(monkeypatch, settings):
     post({**data, "g0-label": ""})
     tenant.refresh_from_db()
     assert "event_genres" not in tenant.site_config
+
+
+@pytest.fixture
+def cabinet(monkeypatch, settings, db):
+    settings.ROOT_URLCONF = "config.urls_tenant"
+    tenant = TenantFactory(business_type="events", enabled_locales=["de", "en"])
+    monkeypatch.setattr(connections["default"], "tenant", tenant)
+    user = get_user_model().objects.create_user(username="o", email="o@example.com")
+
+    def post(*rows, **data):
+        for n, (key, label, color) in enumerate(rows):
+            data |= {f"g{n}-key": key, f"g{n}-label": label, f"g{n}-color": color}
+        request = RequestFactory().post("/dashboard/events/genres/", data)
+        request.user, request.tenant, request.session = user, tenant, {}
+        request._messages = FallbackStorage(request)
+        views.genres_save(request)
+        tenant.refresh_from_db()
+        return [str(m) for m in request._messages], tenant.site_config.get("event_genres", [])
+
+    post.tenant = tenant
+    return post
+
+
+def test_merged_genres_keep_the_evenings_of_both(cabinet):
+    cabinet(("Musik", "Musik", "blau"), ("Konzert", "Konzert", "rot"))
+    words, saved = cabinet(("Musik", "Musik", "blau"), ("Konzert", "Musik", "rot"))
+    assert "zusammengefasst" in words[0] and len(saved) == 1
+    known = genres.genres_of({"event_genres": saved})
+    assert genres.find(known, "konzert") is known[0]
+    _words, saved = cabinet(("Musik", "Klang", "blau"))  # переименование не теряет объединённое
+    assert saved[0]["also"] == ["Konzert"]
+    _words, saved = cabinet(("Musik", "Klang", "blau"), ("", "Konzert", "gelb"))  # снова отдельно
+    assert [g["label"] for g in saved] == ["Klang", "Konzert"] and "also" not in saved[0]
+
+
+def test_word_without_a_chosen_colour_is_not_saved(cabinet):
+    _words, saved = cabinet(("Musik", "Musik", "rot"), ("Wort", "Wort", ""))
+    assert [g["label"] for g in saved] == ["Musik"]
+
+
+def test_translation_of_a_switched_off_language_survives(cabinet):
+    cabinet(("Musik", "Musik", "rot"), **{"g0-label_en": "Music"})
+    type(cabinet.tenant).objects.filter(pk=cabinet.tenant.pk).update(enabled_locales=["de"])
+    cabinet.tenant.refresh_from_db()
+    _words, saved = cabinet(("Musik", "Klang", "rot"))
+    assert saved[0]["label_i18n"] == {"en": "Music"}
+
+
+def test_an_old_tab_does_not_overwrite(cabinet):
+    old = genres.stamp(cabinet.tenant.site_config)
+    cabinet(("Musik", "Musik", "rot"), stamp=old)
+    words, saved = cabinet(("Wort", "Wort", "gelb"), stamp=old)
+    assert "inzwischen geändert" in words[0] and [g["label"] for g in saved] == ["Musik"]
+
+
+def test_platform_topic_is_offered_in_the_base_language(cabinet):
+    """Кабинет на русском: имя жанра предлагаем по-немецки, иначе немецкий гость прочтёт русское."""
+    from django.utils import translation
+
+    with translation.override("ru"):
+        known = views._known_words("klang", ["en"])
+    assert known["label"] == "Klang & Musik" and known["label_i18n"]["en"] != ""
+    assert views._known_words("Zirkus", ["en"]) == {"label": "Zirkus"}
 
 
 def test_every_color_is_readable_light_and_dark():

@@ -119,16 +119,14 @@ def _evening(event, cfg, agenda, extras, accommodation, kept=None) -> dict:
     from .genres import genres_of
 
     schedule.dress([event], genres_of(cfg))
-    ends = timezone.localtime(event.ends_at, schedule.BERLIN) if event.ends_at else None
     return {
         "event": event,
-        "until": ends if ends and ends.date() > event.local.date() else None,
         "steps": schedule.evening(agenda),
         "kinds": _kind_rows(event, kept),
         "siblings": schedule.siblings(event, cfg),
         "prices": {
             "base": event.price_cents,
-            "max": event.seats_left if event.seats_left is not None else 50,
+            "max": KIND_MAX if event.seats_left is None else min(event.seats_left, KIND_MAX),
             "tiers": {t["label"]: t["price_cents"] for t in event.tier_list},
             "units": {str(o["unit"].pk): o["price_cents"] for o in accommodation},
             "extras": {str(x.pk): x.price_cents for x in extras},
@@ -619,7 +617,7 @@ def _keep_event_input(request, event, errors, message="") -> bool:
         return (post.get(name) or "").strip()[:cap]
 
     try:
-        qty = max(1, min(int(post.get("quantity", "1")), 50))
+        qty = max(1, min(int(post.get("quantity", "1")), KIND_MAX))
     except (TypeError, ValueError):
         qty = 1
     data = {k: _val(k) for k in _EVENT_INPUT_FIELDS}
@@ -853,7 +851,7 @@ def veranstaltung_book(request, pk):
     if overlong:
         return _refuse(request, event, registration.error_summary(1), (overlong,))
     try:
-        qty = max(1, min(int(request.POST.get("quantity", "1")), 50))
+        qty = max(1, min(int(request.POST.get("quantity", "1")), KIND_MAX))
     except (TypeError, ValueError):
         qty = 1
     # FB-33 D6 (ревью M9): свободный ответ — с тем же потолком, что и поля анкеты
@@ -1055,7 +1053,7 @@ def veranstaltung_waitlist(request, pk):
         messages.error(request, _("Please enter a valid email."))
         return _event_anchor(event)
     try:
-        qty = max(1, min(int(request.POST.get("quantity", "1")), 50))
+        qty = max(1, min(int(request.POST.get("quantity", "1")), KIND_MAX))
     except (TypeError, ValueError):
         qty = 1
     try:

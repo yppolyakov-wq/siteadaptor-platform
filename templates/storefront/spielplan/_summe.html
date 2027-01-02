@@ -8,7 +8,7 @@
   if (!fields.length || !go || !step1 || !step2) return;
   var line = document.createElement("p"), least = kinds.length ? 0 : 1, shown;
   line.className = "sp-sum"; line.setAttribute("role", "status");
-  function number(f) { return Math.max(least, parseInt(f.value, 10) || 0); }
+  function number(f) { return Math.min(prices.max, Math.max(least, parseInt(f.value, 10) || 0)); }
   function people() { return fields.reduce(function (n, f) { return n + number(f); }, 0); }
   function most(f) { return Math.min(parseInt(f.max, 10) || prices.max, prices.max - people() + number(f)); }
   // счётчик вместо голого числа: само поле остаётся, его и шлёт форма
@@ -30,7 +30,7 @@
   function say(words, amount) {
     if (words + amount === shown) return; shown = words + amount;  // имя и почта не перечитывают сумму вслух
     line.textContent = ""; var a = document.createElement("span"), b = document.createElement("b");
-    a.textContent = words; b.textContent = amount; line.appendChild(a); if (amount) line.appendChild(b);
+    a.textContent = words + " "; b.textContent = amount; line.appendChild(a); if (amount) line.appendChild(b);
   }
   function sum() {
     var n = people(), tier = form.querySelector('input[name="tier"]:checked'), unit = form.querySelector('input[name="stay_unit"]:checked');
@@ -39,8 +39,9 @@
     if (unit && unit.value) total += prices.units[unit.value] || 0;
     form.querySelectorAll('input[name="extra"]:checked').forEach(function (x) { total += prices.extras[x.value] || 0; });
     fields.forEach(function (f) { f.less.setAttribute("aria-disabled", number(f) <= least); f.more.setAttribute("aria-disabled", number(f) >= most(f)); });
-    var list = kinds.filter(number).map(function (f) { return number(f) + "× " + f.getAttribute("data-name"); }).join(", ");
-    say(list || box.getAttribute("data-seats") + ": " + n, money(total));
+    var list = kinds.filter(number).map(function (f) { return number(f) + "× " + f.getAttribute("data-name"); }).join(" + ");
+    var code = form.querySelector('input[name="voucher_code"]'), plain = code && code.value.trim() ? " ({% filter escapejs %}{% trans "ohne Gutschein" %}{% endfilter %})" : "";
+    say((list || box.getAttribute("data-seats") + ": " + n) + plain, money(total));
   }
   form.addEventListener("change", sum); form.addEventListener("input", sum); sum();
   if (!step2.hidden) step2.insertBefore(line, step2.firstChild);  // отказ сервера открыл сразу второй шаг

@@ -73,6 +73,7 @@ A = {
     "templates/storefront/stay_detail.html": "M6b1a, А-11",
     "templates/storefront/event_detail.html": "M6b1a, А-11",
     "templates/storefront/tour_detail.html": "M6b1a, А-11",
+    "templates/storefront/spielplan/abend.html": "FB-34.70.3 (тот же контекст `event_detail`)",
     "templates/storefront/promotion_detail.html": "M6b1a, А-10",
     "templates/storefront/combo_detail.html": "M6d2 (поток из `own_page`)",
     "templates/storefront/blog_detail.html": "M6d2 (`own_page` в контексте тегов)",

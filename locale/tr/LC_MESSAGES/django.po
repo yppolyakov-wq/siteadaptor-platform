@@ -43454,6 +43454,21 @@ msgstr "Maalesef “%(label)s” tükendi."
 msgid "Höchstens %(n)s Karten in einer Bestellung. Für mehr schreiben Sie uns bitte."
 msgstr "Bir siparişte en fazla %(n)s bilet. Daha fazlası için bize yazın."
 
+msgid "Zum Spielplan"
+msgstr "Programa git"
+
+msgid "Ohne Farbe"
+msgstr "Renksiz"
+
+msgid "Preis pro Karte:"
+msgstr "Bilet fiyatı:"
+
+msgid "ohne Gutschein"
+msgstr "kupon hariç"
+
+msgid "Die Genres wurden inzwischen geändert. Bitte prüfen Sie die Liste und speichern Sie noch einmal."
+msgstr "Türler bu arada değiştirildi. Lütfen listeyi kontrol edip yeniden kaydedin."
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

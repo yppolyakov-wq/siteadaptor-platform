@@ -27694,13 +27694,14 @@ def _seed_kit_records(tenant, kit: DemoKit, refs: dict, products: list) -> None:
             # FB-34.70.4: распроданный вечер — настоящими билетами, а не пометкой.
             for spec, event_id in zip(kit.events, refs["events"], strict=False):
                 if isinstance(spec, dict) and spec.get("sold"):
-                    book_ticket(
+                    group = book_ticket(
                         Event.objects.get(pk=event_id),
                         name="Gruppe Wegner",
                         email="wegner@example.com",
                         quantity=spec["sold"],
                         auto_confirm=True,
                     )
+                    settle_payment("ticket", group, source="manual")
             # R1: пара записей в лист ожидания (как будто событие популярно).
             from apps.events.models import EventWaitlistEntry
 

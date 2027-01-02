@@ -74,6 +74,25 @@ def event_list(request):
     )
 
 
+def _known_words(word, langs) -> dict:
+    """Готовая тема платформы: имя — на исходном языке, а не на языке кабинета; переводы — рядом."""
+    from django.conf import settings as conf
+    from django.utils import translation
+
+    from . import taxonomy
+
+    def name(lang):
+        with translation.override(lang):
+            return str(taxonomy.category_label(word))
+
+    if not taxonomy.category_label(word):
+        return {"label": word}
+    return {
+        "label": name(conf.LANGUAGE_CODE),
+        "label_i18n": {lang: name(lang) for lang in langs},
+    }
+
+
 def _genre_rows(request) -> dict | None:
     """FB-34.70.1: карточка «Genres» — только у дизайна, который их показывает. Строки: свои жанры,
     затем записанные у событий слова без жанра, затем пустая."""
@@ -87,22 +106,28 @@ def _genre_rows(request) -> dict | None:
     if sitetemplates.layout_of(config) not in genres.LAYOUTS:
         return None
     own = genres.normalize(config.get("event_genres"))
+    langs = extra_locales(tenant)
     used = (
         Event.objects.exclude(category="").order_by("category").values_list("category", flat=True)
     )
     rows = [{**g, "saved": True} for g in own]
     for word in used.distinct():
         if not genres.find(rows, word):
-            rows.append({"key": word, "label": genres.genre_for(own, word)["name"], "color": ""})
+            rows.append({"key": word, "color": "", **_known_words(word, langs)})
     rows = rows[: genres.MAX_GENRES]
     if len(rows) < genres.MAX_GENRES:
         rows.append({"key": "", "label": "", "color": ""})
-    langs = extra_locales(tenant)
     for row in rows:
         words = row.get("label_i18n", {})
         row["words"] = [(loc, words.get(loc, "")) for loc in langs]
     marked = any(row.get("home") for row in rows)
-    return {"rows": rows, "colors": genres.COLORS, "max": genres.LABEL_MAX, "home": marked}
+    return {
+        "rows": rows,
+        "colors": genres.COLORS,
+        "max": genres.LABEL_MAX,
+        "home": marked,
+        "stamp": genres.stamp(config),
+    }
 
 
 @login_required
@@ -113,8 +138,12 @@ def genres_save(request):
 
     from . import genres
 
+    saved = genres.normalize((request.tenant.site_config or {}).get("event_genres"))
     rows = []
     for n in range(genres.MAX_GENRES):
+        key, color = request.POST.get(f"g{n}-key", ""), request.POST.get(f"g{n}-color", "")
+        if key and not color and not genres.find(saved, key):
+            continue  # слово из событий без выбранного цвета — не жанр владельца
         rows.append(
             {
                 "key": request.POST.get(f"g{n}-key", ""),
@@ -128,7 +157,17 @@ def genres_save(request):
             }
         )
     wanted = sum(1 for row in rows if row["label"].strip())
-    if len(genres.save(request.tenant, rows)) < wanted:
+    try:
+        clean = genres.save(request.tenant, rows, seen=request.POST.get("stamp", ""))
+    except genres.GenresChanged:
+        messages.error(
+            request,
+            _(
+                "Die Genres wurden inzwischen geändert. Bitte prüfen Sie die Liste und speichern Sie noch einmal."
+            ),
+        )
+        return redirect("events:list")
+    if len(clean) < wanted:
         messages.warning(request, _("Gespeichert. Doppelte Genres haben wir zusammengefasst."))
     else:
         messages.success(request, _("Genres gespeichert."))

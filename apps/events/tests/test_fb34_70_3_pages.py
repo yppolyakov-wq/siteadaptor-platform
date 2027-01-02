@@ -247,3 +247,45 @@ def test_home_does_not_preload_a_photo_it_never_shows(house):  # noqa: F811
     type(house).objects.filter(pk=house.pk).update(site_config=config)
     house.refresh_from_db()
     assert 'rel="preload" as="image"' not in _home(house)
+
+
+def test_failed_reading_is_not_called_an_empty_programme(house, caplog):  # noqa: F811
+    _event("Duo", _at(3, 12))
+    with mock.patch("apps.events.schedule.week", side_effect=RuntimeError("x")):
+        html = _main(_home(house))
+    assert "Gerade steht kein Abend" not in html and "Zum Spielplan" in html
+    assert "events.schedule.week" in caplog.text
+
+
+def test_evenings_do_not_vanish_with_another_first_screen(house):  # noqa: F811
+    _event("Lesung", _at(3, 12), category="Wort")
+    config = {**house.site_config, "hero_style": "classic"}
+    type(house).objects.filter(pk=house.pk).update(site_config=config)
+    house.refresh_from_db()
+    assert "Lesung" in _main(_home(house))
+
+
+def test_genre_without_evenings_is_said_not_ignored(house):  # noqa: F811
+    _event("Duo", _at(3, 12))
+    html = _main(_month(house, cat="Film"))
+    assert "In diesem Monat passt kein Abend zu Ihrer Auswahl" in html and "sp-pale" in html
+
+
+def test_price_stands_without_scripts(house):  # noqa: F811
+    html = _main(_evening(house, _event("Duo", _at(3, 12), price_cents=1800)))
+    assert "Preis pro Karte: <b>18 €</b>" in html
+
+
+def test_sum_never_shows_more_tickets_than_one_order_takes(house):  # noqa: F811
+    html = _evening(house, _event("Duo", _at(3, 12), capacity=120))
+    assert '"max": 50' in html
+
+
+def test_one_price_from_on_the_whole_page(house):  # noqa: F811
+    """Раскупленный вид за 9 € не стоит в нижней панели, когда афиша пишет «ab 12 €»."""
+    event = _event(
+        "Duo", _at(3, 12), tiers=[{"label": "Früh", "price_cents": 900, "capacity": 1}, *TIERS]
+    )
+    book_ticket(event, name="A", quantity=1, tier_label="Früh")
+    html = _evening(house, event)
+    assert "ab 12,00 €" in html and "ab 9,00 €" not in html

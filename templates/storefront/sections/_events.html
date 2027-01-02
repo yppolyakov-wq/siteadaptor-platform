@@ -1,6 +1,6 @@
 {% load i18n siteui sellable_ui %}{# M20U-2: ближайшие мероприятия/ретриты на главной (primary items для events). #}
 {% url 'storefront-events' as events_url %}{% builtin_all_url section_row events_url as more_url %}
-{% if storefront_layout == "spielplan" and not section_row.style %}{% include "storefront/spielplan/_reihe.html" %}{% elif events_preview %}
+{% schedule_shown as planned %}{% if planned and storefront_layout == "spielplan" and not section_row.style %}{% include "storefront/spielplan/_reihe.html" %}{% elif events_preview %}
 {% if 'events' in sample_sections %}{% comment %}FB-29: примеры в предпросмотре дизайна — не кликаются, на сайте их нет.{% endcomment %}
 <p class="mb-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900" role="note" data-sample-note>{% trans "Beispiele – nur in dieser Vorschau. Auf Ihrer Website erscheinen sie nicht." %}</p>{% endif %}
 <section data-reveal class="mb-10{% if 'events' in sample_sections %} rounded-xl border border-dashed border-gray-400 p-2 select-none{% endif %}"{% if 'events' in sample_sections %} inert data-sample-section="events"{% endif %}>

@@ -76,6 +76,7 @@ def _events() -> list[dict]:
             "Tanzabend, die Stühle kommen raus",
             ("14", "9", "6"),
             hours=3,
+            photos=["concert-hall"],
         ),
         _evening(
             "Seegeschichten",
@@ -99,6 +100,7 @@ def _events() -> list[dict]:
             (4, 1, 20, 0),
             "Vierzig Stimmen, kein Mikrofon",
             ("12", "8", "6"),
+            photos=["concert-hall"],
         ),
         _evening(
             "Papiertheater bauen",
@@ -112,7 +114,14 @@ def _events() -> list[dict]:
         _evening(
             "Platt für Anfänger", WORT, (2, 2, 19, 30), "Plattdeutsch zum Mitreden", ("7", "5")
         ),
-        _evening("Offene Bühne", MUSIK, (3, 2, 19, 0), "Zehn Minuten für jeden", ("0",)),
+        _evening(
+            "Offene Bühne",
+            MUSIK,
+            (3, 2, 19, 0),
+            "Zehn Minuten für jeden",
+            ("0",),
+            photos=["stage-guitar"],
+        ),
         _evening(
             "Eier, Hase, Trommel",
             KINDER,
@@ -136,6 +145,7 @@ def _events() -> list[dict]:
             "Fünf Chöre, zwei Höfe, eine Karte",
             ("22", "15", "8"),
             hours=5,
+            photos=["concert-hall"],
         ),
         _evening(
             "Drachen bauen",

@@ -61,6 +61,7 @@ ALLOWED = {
     "apps/core/aufbau_draft.py::commit": "адрес фото — только из шаблона блока, правило в mutate(add tpl:); отзывы — home_texts.put",
     "apps/core/aufbau_draft.py::_own_commit": "копия записанного в память",
     "apps/core/aufbau_draft.py::_write_named_keys": "именованные ключи окна: FAQ, шапка, SEO",
+    "apps/events/genres.py::save": "имя, цвет и перевод жанров (FB-34.70.1); не фото",
     "apps/core/banners.py::set_home": "список id баннеров",
     "apps/core/banners.py::delete": "убирает id баннера",
     "apps/core/banners.py::import_legacy": "id баннеров; фото — перенос сохранённых слайдов",

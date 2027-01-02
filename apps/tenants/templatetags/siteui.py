@@ -2702,7 +2702,12 @@ def _schedule(context, name, empty=None):
         if request is not None:
             request._schedule_parts = memo
     if name not in memo:
-        memo[name] = _menu_part(lambda: getattr(schedule, name)(config), empty)
+
+        def read():
+            return getattr(schedule, name)(config)
+
+        read.__qualname__ = f"events.schedule.{name}"  # имя куска — в журнал
+        memo[name] = _menu_part(read, empty)
     return memo[name]
 
 
@@ -2718,7 +2723,13 @@ def schedule_strip(context):
 
 @register.simple_tag(takes_context=True)
 def schedule_nearest(context):
-    return _schedule(context, "nearest", [])
+    return _schedule(context, "nearest")
+
+
+@register.simple_tag(takes_context=True)
+def schedule_shown(context) -> bool:
+    """Первый экран «Spielplan» уже напечатал вечера (иначе раздел событий рисует прежний список)."""
+    return "week" in getattr(context.get("request"), "_schedule_parts", {})
 
 
 @register.filter

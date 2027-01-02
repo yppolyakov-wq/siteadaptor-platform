@@ -40,7 +40,7 @@ def _book(event, kinds=FAMILY, **kw):
 def test_family_ticket_keeps_every_kind_with_its_price():
     ticket = Ticket.objects.get(pk=_book(_event()).pk)
     assert ticket.total_cents == ticket.payable_cents == TOTAL
-    assert ticket.quantity == 3 and ticket.tier_label == "2× Erwachsene, 1× Ermäßigt"
+    assert ticket.quantity == 3 and ticket.tier_label == "2× Erwachsene + 1× Ermäßigt"
     assert ticket_lines.rows(ticket) == [
         {"label": "Erwachsene", "price_cents": 1800, "quantity": 2},
         {"label": "Ermäßigt", "price_cents": 1200, "quantity": 1},

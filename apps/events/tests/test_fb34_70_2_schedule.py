@@ -127,7 +127,8 @@ def test_genre_pales_the_others_but_hides_nothing(house):
     sheet = _sheet(house, "2027-03", raw_genre="musik")
     assert [(e.title, e.pale) for e in sheet["rows"]] == [("Konzert", False), ("Lesung", True)]
     assert sheet["bright"] == 1
-    assert _sheet(house, "2027-03", raw_genre="Zirkus")["chosen"] is None
+    empty = _sheet(house, "2027-03", raw_genre="Zirkus")  # жанр без вечеров: сказано, не «Alles»
+    assert empty["bright"] == 0 and empty["chosen"]["key"] == "Zirkus"
     weekend = _sheet(house, "2027-03", weekend=True)
     assert [e.pale for e in weekend["rows"]] == [True, False]
     html = _month_html(house, monat="2027-03", cat="Musik")

@@ -26,8 +26,8 @@ def seats_cents(ticket) -> int:
 
 
 def words(lines) -> str:
-    """«2× Erwachsene, 1× Ermäßigt» — для списков, CSV и писем; длинное обрезано многоточием."""
-    text = ", ".join(f"{row['quantity']}× {row['label']}" for row in lines)
+    """«2× Erwachsene + 1× Ermäßigt» — для списков, CSV и писем; длинное обрезано многоточием."""
+    text = " + ".join(f"{row['quantity']}× {row['label']}" for row in lines)
     return text if len(text) <= LABEL_MAX else text[: LABEL_MAX - 1] + "…"
 
 

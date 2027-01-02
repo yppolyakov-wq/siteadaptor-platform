@@ -142,7 +142,7 @@ def test_24c_section_intro_contrast():
 def test_24d_event_contact_fields_labelled_and_capped():
     """Имя, e-mail, телефон — внутри `<label>` с подписью, с `autocomplete` и `maxlength`
     (S13-event-form сделан раньше; замок держит, разметку охраняют эталоны fb31p5)."""
-    text = (SF / "event_detail.html").read_text(encoding="utf-8")
+    text = (SF / "_event_book.html").read_text(encoding="utf-8")
     want = {"name": ("name", "200"), "email": ("email", "254"), "phone": ("tel", "40")}
     for field, (auto, cap) in want.items():
         tags = re.findall(rf'<input autocomplete="{auto}"[^>]*name="{field}"[^>]*>', text)
@@ -157,7 +157,7 @@ def test_24d_event_contact_fields_labelled_and_capped():
 def test_24d_required_contact_field_is_marked():
     """24d-required-mark: обязательные имя брони и e-mail листа ожидания несут «*» (правило 22f,
     одно обязательное поле в форме — без строки-легенды)."""
-    text = (SF / "event_detail.html").read_text(encoding="utf-8")
+    text = (SF / "_event_book.html").read_text(encoding="utf-8")
     mark = '{% include "storefront/_required_mark.html" %}'
     for label in re.findall(r"<label[^>]*>(.*?)</label>", text, re.S):
         tag = re.search(r'<input autocomplete="(?:name|email)"[^>]*>', label)
