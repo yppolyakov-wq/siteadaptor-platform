@@ -1,9 +1,11 @@
 """FB-34.80.1-rest: непринятое фото названо с причиной на всех формах — лента группы, событие и тур,
-услуга, вариант товара. Один разбор (`images.take_photos`), предел 5 МБ прежний."""
+услуга, вариант товара. Один разбор (`images.take_photos`), до 20 МБ уменьшаем сами."""
 
 import io
+import re
 
 import pytest
+from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from PIL import Image
@@ -23,9 +25,9 @@ __all__ = ["media"]  # фикстура: своё хранилище на тес
 pytestmark = pytest.mark.django_db
 
 
-def _jpg(name="ok.jpg", **save):
+def _jpg(name="ok.jpg", size=(20, 20), **save):
     out = io.BytesIO()
-    Image.new("RGB", (20, 20), "red").save(out, format="JPEG", **save)
+    Image.new("RGB", size, "red").save(out, format="JPEG", **save)
     return SimpleUploadedFile(name, out.getvalue(), content_type="image/jpeg")
 
 
@@ -186,15 +188,15 @@ def test_pixels_of_one_request_are_limited(media, monkeypatch):
     """Чужие фото перекодируются: шесть лёгких файлов по 56 Мпикс заняли бы воркер на полминуты."""
     done = []
 
-    def _count(uploaded, fmt):
+    def _count(uploaded, **_k):  # раскрывается здесь: после уменьшения кадр уже мелкий
         done.append(images._pixels(uploaded))
-        return SimpleUploadedFile("x.png", b"x")
+        return _jpg("x.jpg")
 
-    monkeypatch.setattr(images, "strip_metadata", _count)
+    monkeypatch.setattr(images, "shrink_large_photo", _count)
     monkeypatch.setattr(images, "save_product_image", lambda f, **_k: {"url": "/x"})
     files = [_huge(f"{i}.png") for i in range(6)]
     refs, lost = images.save_photos(files, folder="community", max_count=6, strip=True)
-    assert sum(done) <= images.MAX_REQUEST_PIXELS and len(refs) + len(lost) == 6
+    assert 0 < sum(done) <= images.MAX_REQUEST_PIXELS and len(refs) + len(lost) == 6
     assert lost and "zusammen" in lost[0][1]
     phone = [_huge(f"{i}.png", side=(4000, 3000)) for i in range(6)]
     assert not images.save_photos(phone, folder="community", max_count=6, strip=True)[1]
@@ -206,6 +208,128 @@ def test_public_request_shares_the_pixel_limit(monkeypatch):
     monkeypatch.setattr(images, "strip_metadata", lambda f, fmt: SimpleUploadedFile("x", b"x"))
     lost = services.prepare_photos([_huge(f"{i}.png") for i in range(5)])[1]
     assert lost and "zusammen" in lost[0][1]
+
+
+def _heavy(name="handy.jpg", mb=8, size=(4032, 3024)):
+    """Снимок с телефона: 12 Мпикс, лежит боком (EXIF 6), с координатами, весит `mb` МБ."""
+    exif = Image.Exif()
+    exif[0x0112] = 6
+    exif.get_ifd(0x8825).update({1: "N", 2: (51.0, 10.0, 0.0)})
+    exif[0x010E] = "GEHEIM"
+    out = io.BytesIO()
+    Image.new("RGB", size, "red").save(out, format="JPEG", exif=exif, comment=b"GEHEIM")
+    raw = out.getvalue()
+    return SimpleUploadedFile(name, raw + b"\0" * (mb * 1024 * 1024 - len(raw)))
+
+
+def test_phone_photo_is_shrunk_upright_and_anonymous():
+    """Решение владельца 2027-01-02: 5–20 МБ берём и уменьшаем сами."""
+    clean = images.clean_photo(_heavy())
+    assert clean.size < images.MAX_IMAGE_BYTES
+    assert b"GEHEIM" not in clean.read()
+    clean.seek(0)
+    with Image.open(clean) as img:
+        assert img.size == (1920, 2560) and not img.getexif()
+
+
+def test_light_photo_with_long_side_is_shrunk_too():
+    light = _jpg("lang.jpg", size=(5000, 1000))
+    with Image.open(images.clean_photo(light)) as img:
+        assert img.size == (2560, 512)
+    with Image.open(images.clean_photo(_jpg("klein.jpg", size=(640, 480)))) as img:
+        assert img.size == (640, 480)
+
+
+def test_heavy_broken_file_is_not_called_too_large():
+    broken = SimpleUploadedFile("kaputt.jpg", b"x" * (8 * 1024 * 1024))
+    with pytest.raises(images.ValidationError) as caught:
+        images.clean_photo(broken)
+    assert "MB" not in caught.value.messages[0]
+
+
+def test_photo_over_twenty_megabytes_names_the_limit():
+    with pytest.raises(images.ValidationError) as caught:
+        images.clean_photo(_heavy(mb=21, size=(40, 30)))
+    assert "20 MB" in caught.value.messages[0]
+
+
+def _scans(n):
+    """Прогрессивный JPEG, у которого последний скан повторён `n` раз: по сотне байт на проход."""
+    out = io.BytesIO()
+    Image.new("L", (64, 64), 128).save(out, format="JPEG", progressive=True)
+    raw = out.getvalue()
+    last = raw.rindex(b"\xff\xda")
+    return SimpleUploadedFile("scan.jpg", raw[:-2] + raw[last:-2] * n + b"\xff\xd9")
+
+
+@pytest.mark.parametrize(
+    "check", [images.validate_image, images.clean_photo, images.save_product_image]
+)
+def test_jpeg_with_thousands_of_scans_is_refused_before_decoding(media, monkeypatch, check):
+    """Ревью HIGH: лёгкий файл с тысячей проходов занимал воркер на полминуты."""
+    bomb = _scans(1000)
+    assert images.validate_image(_scans(0)) == "JPEG"
+    monkeypatch.setattr(Image.Image, "save", lambda *_a, **_k: pytest.fail("раскрыт"))
+    with pytest.raises(images.ValidationError):
+        check(bomb)
+
+
+@pytest.mark.parametrize("heavy", [False, True])
+def test_shrinking_keeps_the_colour_profile(heavy):
+    from PIL import ImageCms
+
+    icc = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+    raw = _jpg("farbe.jpg", size=(3000, 2000), icc_profile=icc).read()
+    raw += b"\0" * (6 * 1024 * 1024) if heavy else b""
+    with Image.open(images.clean_photo(SimpleUploadedFile("farbe.jpg", raw))) as img:
+        assert img.size[0] == 2560 and img.info.get("icc_profile") == icc
+
+
+def test_sixteen_bit_and_noisy_photos_are_shrunk(media):
+    import os
+
+    grey = Image.frombytes("I;16", (2700, 1100), os.urandom(2700 * 1100 * 2))
+    noisy = Image.frombytes("RGBA", (1600, 1500), os.urandom(1600 * 1500 * 4))
+    for n, img in enumerate((grey, noisy)):
+        out = io.BytesIO()
+        img.save(out, format="PNG")
+        assert out.tell() > images.MAX_IMAGE_BYTES
+        refs, lost = images.save_photos(
+            [SimpleUploadedFile(f"{n}.png", out.getvalue())],
+            folder="community",
+            max_count=1,
+            strip=True,
+        )
+        assert refs and not lost, lost
+
+
+def test_refused_files_do_not_use_up_the_limit():
+    from apps.jobs import services
+
+    broken = [SimpleUploadedFile(f"b{i}.jpg", b"x" * (19 * 1024 * 1024)) for i in range(2)]
+    heavy = _heavy("zu-gross.jpg", mb=21)
+    ready, lost = services.prepare_photos([*broken, heavy, _heavy("gut.jpg", mb=15)])
+    assert [name for name, _f in ready] == ["gut.jpg"]
+    assert "20 MB" in dict(lost)["zu-gross.jpg"]
+
+
+def test_decompression_bomb_is_called_too_many_pixels():
+    with pytest.raises(images.ValidationError) as caught:
+        images.clean_photo(_huge(side=(15000, 13000)))
+    assert "Bildpunkte" in caught.value.messages[0]
+
+
+def test_weight_of_one_request_is_limited(monkeypatch):
+    """Сумма меньше предела тела в Caddy — отказ говорим мы, а не пустая страница 413."""
+    from apps.jobs import services
+
+    files = [_heavy(f"{i}.jpg", mb=15, size=(40, 30)) for i in range(3)] + [_jpg("klein.jpg")]
+    ready, lost = services.prepare_photos(files)
+    assert [name for name, _f in ready] == ["0.jpg", "1.jpg", "klein.jpg"]
+    assert lost[0][0] == "2.jpg" and "zusammen" in lost[0][1]
+    caddy = (settings.BASE_DIR / "caddy/Caddyfile").read_text(encoding="utf-8")
+    limits = [int(mb) for mb in re.findall(r"max_size (\d+)MB", caddy)]
+    assert limits and images.MAX_REQUEST_BYTES < min(limits) * 1_000_000 - 2_000_000
 
 
 def test_too_many_pixels_are_named_without_a_trace(media, caplog):

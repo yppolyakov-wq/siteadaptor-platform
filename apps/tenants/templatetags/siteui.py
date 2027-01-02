@@ -949,8 +949,11 @@ def back_error(context, key):
     if key == "photos" and back["photos_again"]:
         out += format_html(
             '<p class="mt-1 text-sm text-gray-700" data-photos-again>{}</p>',
-            _("Bitte wählen Sie Ihre Fotos noch einmal aus: höchstens %(n)s, je bis %(mb)s MB.")
-            % {"n": back["max_photos"], "mb": back["max_mb"]},
+            _(
+                "Bitte wählen Sie Ihre Fotos noch einmal aus: höchstens %(n)s, je bis %(mb)s MB, "
+                "zusammen bis %(sum)s MB."
+            )
+            % {"n": back["max_photos"], "mb": back["max_mb"], "sum": back["max_sum_mb"]},
         )
     return out
 

@@ -24,9 +24,9 @@ _EXT = {"JPEG": "jpg", "PNG": "png", "WEBP": "webp"}
 _MIME = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}
 
 
-def validate_image(uploaded) -> str:
+def validate_image(uploaded, *, max_bytes=MAX_IMAGE_BYTES) -> str:
     """Проверяет размер и реальный формат (через Pillow). Возвращает формат."""
-    if uploaded.size > MAX_IMAGE_BYTES:
+    if uploaded.size > max_bytes:
         raise ValidationError(_("Image too large (max 5 MB)."))
     try:
         # SEC-G2: декодеры прочих форматов (TIFF/EPS/BMP…) к файлу не подпускаем —
@@ -56,7 +56,24 @@ def validate_image(uploaded) -> str:
         fmt = "JPEG"
     if fmt not in ALLOWED_FORMATS:
         raise ValidationError(_("Allowed formats: JPEG, PNG, WEBP."))
+    if fmt == "JPEG" and _too_many_scans(uploaded):
+        raise ValidationError(_("Dieses Foto konnten wir nicht verarbeiten."))
     return fmt
+
+
+#: Проходов («сканов») в JPEG: обычный снимок — 1, прогрессивный — около 10. Каждый заставляет пройти
+#: весь кадр, а весит сотню байт: лёгкий файл с тысячами сканов занимал бы воркер минутами.
+MAX_JPEG_SCANS = 64
+
+
+def _too_many_scans(uploaded) -> bool:
+    """Считаем метки начала скана, не раскрывая кадр (у PNG и WEBP сканов нет)."""
+    uploaded.seek(0)
+    try:
+        data = uploaded.read()
+        return data[:2] == b"\xff\xd8" and data.count(b"\xff\xda") > MAX_JPEG_SCANS
+    finally:
+        uploaded.seek(0)
 
 
 #: FB-18b: фото с камеры телефона (12–48 Мпикс) весят 5–15 МБ — раньше их молча
@@ -66,8 +83,9 @@ MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 SHRINK_SIDE = 2560
 
 
-def shrink_large_photo(uploaded):
+def shrink_large_photo(uploaded, *, by_side=False):
     """Большое фото (5–20 МБ, JPEG/PNG/WEBP) → уменьшенная копия ≤ 5 МБ, иначе тот же файл.
+    `by_side` — уменьшить и лёгкий файл, если сторона длиннее SHRINK_SIDE.
 
     Ничего не решает за проверку: битый/чужой файл возвращается как есть, и
     `validate_image` честно назовёт причину."""
@@ -77,23 +95,37 @@ def shrink_large_photo(uploaded):
     from PIL import ImageOps
 
     size = getattr(uploaded, "size", 0) or 0
-    if size <= MAX_IMAGE_BYTES or size > MAX_UPLOAD_BYTES:
+    if size > MAX_UPLOAD_BYTES or (size <= MAX_IMAGE_BYTES and not by_side):
         return uploaded
     try:
-        uploaded.seek(0)
+        if _too_many_scans(uploaded):
+            return uploaded
         with Image.open(uploaded, formats=list(_MIME)) as img:
             if img.size[0] * img.size[1] > MAX_STRIP_PIXELS:
                 return uploaded
+            if size <= MAX_IMAGE_BYTES and max(img.size) <= SHRINK_SIDE:
+                return uploaded
             fmt = "JPEG" if img.format == "MPO" else img.format
-            img = ImageOps.exif_transpose(img)
+            icc = img.info.get("icc_profile")
+            # сначала уменьшить: JPEG тогда раскрывается сразу мельче, а не целиком в памяти
             img.thumbnail((SHRINK_SIDE, SHRINK_SIDE))
-            if fmt == "PNG" and img.mode in ("RGBA", "LA", "P"):
-                fmt = "WEBP"  # прозрачность сохраняем, а вес режем
+            img = ImageOps.exif_transpose(img)
+            if img.mode.startswith("I"):  # 16 бит на точку: в JPEG не пишется
+                img = img.point(lambda v: v * (1 / 256)).convert("L")
+            if fmt == "PNG":  # прозрачность сохраняем, а вес режем
+                fmt = "WEBP" if img.mode in ("RGBA", "LA", "P") else "JPEG"
             if fmt == "JPEG" and img.mode not in ("RGB", "L"):
+                icc = None if img.mode == "CMYK" else icc  # профиль печати к RGB не подходит
                 img = img.convert("RGB")
-            out = io.BytesIO()
-            img.save(out, format="JPEG" if fmt == "PNG" else fmt, quality=85)
+            params = {"icc_profile": icc} if icc else {}  # цвет снимка с широким охватом
+            for side, quality in ((SHRINK_SIDE, 85), (SHRINK_SIDE, 70), (1600, 70)):
+                img.thumbnail((side, side))
+                out = io.BytesIO()
+                img.save(out, format=fmt, quality=quality, **params)
+                if out.tell() <= MAX_IMAGE_BYTES:
+                    break
     except Exception:  # noqa: BLE001 — причину назовёт validate_image
+        logger.info("photo not shrunk (schema %s)", _schema_name(), exc_info=True)
         return uploaded
     finally:
         uploaded.seek(0)
@@ -110,13 +142,11 @@ CBLOCK_FOLDER = "cblock"
 
 def save_product_image(uploaded, *, is_primary=False, sort_order=0, folder="products") -> dict:
     """Валидирует, сохраняет в storage и возвращает FileRef-dict."""
-    if uploaded.size > MAX_UPLOAD_BYTES:  # до 20 МБ уменьшаем сами: «max 5 MB» было бы неправдой
-        mb = MAX_UPLOAD_BYTES // (1024 * 1024)
-        raise ValidationError(_("Das Foto ist zu groß (höchstens %(mb)s MB).") % {"mb": mb})
+    _refuse_heavy(uploaded)
     uploaded = shrink_large_photo(uploaded)
     if uploaded.size > MAX_IMAGE_BYTES:
         _refuse_huge(uploaded)
-    fmt = validate_image(uploaded)
+    fmt = _checked_format(uploaded)
     name = f"{folder}/{uuid.uuid4().hex}.{_EXT[fmt]}"
     saved_name = default_storage.save(name, uploaded)
     ref = {
@@ -141,7 +171,7 @@ PHOTO_NAME_MAX = 40
 
 
 def take_photos(
-    files, take, *, max_count, limit=None, over="", max_pixels=None
+    files, take, *, max_count, limit=None, over="", max_pixels=None, max_bytes=None
 ) -> tuple[list, list[tuple[str, str]]]:
     """Разобрать присланные файлы → (взятые [(имя, результат `take`)], непринятые [(имя, причина)]).
 
@@ -149,17 +179,21 @@ def take_photos(
     (хранилище) — в журнал, человеку общими словами. `max_count` — сколько ещё можно сейчас,
     `limit` — весь предел (его называет причина), `over` — своя причина для лишних. `max_pixels` —
     сколько пикселей всего берёмся перекодировать за один запрос: лёгкий файл раскрывается в десятки
-    мегапикселей и занимает воркер."""
+    мегапикселей и занимает воркер. `max_bytes` — сколько байт всего берём за один запрос."""
     files = list(files or [])
-    taken, rejected, pixels = [], [], 0
+    taken, rejected, pixels, weight = [], [], 0, 0
     for f in files[:max_count]:
         name = getattr(f, "name", "") or ""
-        if max_pixels is not None:
-            size = _pixels(f)
-            if size <= MAX_STRIP_PIXELS and pixels + size > max_pixels:
+        # лишний вес, лишние точки и не картинки в счёт не идут: их с верной причиной отвергнет `take`
+        limited = max_pixels is not None or max_bytes is not None
+        size = _pixels(f) if limited and f.size <= MAX_UPLOAD_BYTES else 0
+        if 0 < size <= MAX_STRIP_PIXELS:
+            if (max_pixels is not None and pixels + size > max_pixels) or (
+                max_bytes is not None and weight + f.size > max_bytes
+            ):
                 rejected.append((name, _("Die Fotos sind zusammen zu groß.")))
                 continue
-            pixels += size if size <= MAX_STRIP_PIXELS else 0  # больше предела — откажет `take`
+            pixels, weight = pixels + size, weight + f.size
         try:
             taken.append((name, take(f)))
         except ValidationError as exc:
@@ -178,10 +212,28 @@ def _pixels(uploaded) -> int:
         uploaded.seek(0)
         with Image.open(uploaded, formats=list(_MIME)) as img:
             return img.size[0] * img.size[1]
-    except Exception:  # noqa: BLE001 — битый файл, «бомба»: отказ и текст — за `validate_image`
+    except DecompressionBombError:
+        return MAX_STRIP_PIXELS + 1
+    except Exception:  # noqa: BLE001 — битый файл: отказ и текст — за `validate_image`
         return 0
     finally:
         uploaded.seek(0)
+
+
+def _refuse_heavy(uploaded) -> None:
+    """Больше 20 МБ не берём; до 20 МБ уменьшаем сами, поэтому «max 5 MB» было бы неправдой."""
+    if uploaded.size > MAX_UPLOAD_BYTES:
+        mb = MAX_UPLOAD_BYTES // (1024 * 1024)
+        raise ValidationError(_("Das Foto ist zu groß (höchstens %(mb)s MB).") % {"mb": mb})
+
+
+def _checked_format(uploaded) -> str:
+    """Формат файла, который прошёл уменьшение. Остался тяжёлым — чужой, битый или не уменьшился:
+    называем настоящую причину, а не «max 5 MB»."""
+    fmt = validate_image(uploaded, max_bytes=MAX_UPLOAD_BYTES)
+    if uploaded.size > MAX_IMAGE_BYTES:
+        raise ValidationError(_("Dieses Foto konnten wir nicht verarbeiten."))
+    return fmt
 
 
 def _refuse_huge(uploaded) -> None:
@@ -191,9 +243,12 @@ def _refuse_huge(uploaded) -> None:
 
 def clean_photo(uploaded):
     """Фото чужого человека (заявка, лента группы): реальный формат ∈ JPEG/PNG/WEBP, без EXIF — в снимке
-    с телефона координаты дома, — имя uuid, чтобы `.html`/`.svg` не легли на домен бизнеса."""
-    fmt = validate_image(uploaded)
+    с телефона координаты дома, — имя uuid, чтобы `.html`/`.svg` не легли на домен бизнеса. До 20 МБ
+    (решение владельца 2027-01-02): длинная сторона больше `SHRINK_SIDE` уменьшается."""
+    _refuse_heavy(uploaded)
     _refuse_huge(uploaded)
+    uploaded = shrink_large_photo(uploaded, by_side=True)
+    fmt = _checked_format(uploaded)
     try:
         clean = strip_metadata(uploaded, fmt)
     except Exception as exc:  # noqa: BLE001 — не перекодировано: как есть не сохраняем
@@ -208,11 +263,11 @@ def save_photos(files, *, folder, max_count, strip=False) -> tuple[list, list[tu
 
     def take(f):
         if strip:
-            f = clean_photo(shrink_large_photo(f))
+            f = clean_photo(f)
         return save_product_image(f, folder=folder)
 
     taken, rejected = take_photos(
-        files, take, max_count=max_count, max_pixels=MAX_REQUEST_PIXELS if strip else None
+        files, take, max_count=max_count, **(FOREIGN_LIMITS if strip else {})
     )
     return [{**ref, "sort_order": i} for i, (_name, ref) in enumerate(taken)], rejected
 
@@ -525,6 +580,11 @@ def photo_error(exc: Exception):
 MAX_STRIP_PIXELS = 60_000_000
 #: FB-34.80.1: сколько пикселей перекодируем за один запрос чужих фото (6 снимков по 24 Мпикс проходят).
 MAX_REQUEST_PIXELS = 150_000_000
+#: Сколько байт чужих фото берём за один запрос: меньше предела тела в Caddy (50 МБ), чтобы отказ
+#: был нашим — со словами и введённым, а не пустой страницей 413.
+MAX_REQUEST_BYTES = 40 * 1024 * 1024
+#: Пределы одного запроса для фото чужих людей (заявка, лента группы) — в `take_photos`.
+FOREIGN_LIMITS = {"max_pixels": MAX_REQUEST_PIXELS, "max_bytes": MAX_REQUEST_BYTES}
 
 
 def strip_metadata(uploaded, fmt: str):
@@ -536,7 +596,8 @@ def strip_metadata(uploaded, fmt: str):
     from django.core.files.base import ContentFile
     from PIL import ImageOps
 
-    uploaded.seek(0)
+    if _too_many_scans(uploaded):
+        raise ValueError("too many JPEG scans")
     with Image.open(uploaded, formats=list(_MIME)) as img:
         # Ревью волны 3: 5 МБ PNG может нести ~170 Мпикс — декодирование съело бы
         # гигабайт памяти воркера. Фото с телефона — до ~50 Мпикс.

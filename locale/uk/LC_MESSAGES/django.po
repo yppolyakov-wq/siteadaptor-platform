@@ -30561,8 +30561,8 @@ msgstr "Додати фото"
 msgid "Fotos hinzugefügt."
 msgstr "Фото додано."
 
-msgid "Keine Fotos gespeichert (JPG/PNG/WebP, max. 5 MB)."
-msgstr "Фото не збережено (JPG/PNG/WebP, не більше 5 МБ)."
+msgid "Keine Fotos gespeichert (JPG/PNG/WebP, max. 20 MB)."
+msgstr "Фото не збережено (JPG/PNG/WebP, не більше 20 МБ)."
 
 msgid "Kurze Bezeichnung"
 msgstr "Коротка назва"
@@ -43506,8 +43506,8 @@ msgstr "Фото, яких бракує, можна надіслати, коли
 
 #. FB-34.80.1: фото заявки
 #, python-format
-msgid "Bitte wählen Sie Ihre Fotos noch einmal aus: höchstens %(n)s, je bis %(mb)s MB."
-msgstr "Виберіть фото ще раз: не більше ніж %(n)s, кожне до %(mb)s МБ."
+msgid "Bitte wählen Sie Ihre Fotos noch einmal aus: höchstens %(n)s, je bis %(mb)s MB, zusammen bis %(sum)s MB."
+msgstr "Виберіть фото ще раз: не більше ніж %(n)s, кожне до %(mb)s МБ, разом до %(sum)s МБ."
 
 #. FB-34.80.1: ввод заявки
 #, python-format

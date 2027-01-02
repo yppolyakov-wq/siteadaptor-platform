@@ -153,7 +153,7 @@ def job_new(request):
 
 def _request_back(request, post, wrong) -> dict:
     """Введённое ручной заявки для формы (`form_back`, теги `back_attrs`/`back_error`)."""
-    from apps.catalog.images import MAX_IMAGE_BYTES
+    from apps.catalog.images import MAX_REQUEST_BYTES, MAX_UPLOAD_BYTES
 
     keys = ("title", "name", *(k for k in services.INPUT_LIMITS if k not in ("title", "name")))
     keys += ("event_date", "guest_count", "event_type", "source")
@@ -169,7 +169,8 @@ def _request_back(request, post, wrong) -> dict:
         "focus": next((k for k in keys if k in errors), ""),
         "photos_again": bool(request.FILES.getlist("photos")),
         "max_photos": services.MAX_PHOTOS,
-        "max_mb": MAX_IMAGE_BYTES // (1024 * 1024),
+        "max_mb": MAX_UPLOAD_BYTES // (1024 * 1024),
+        "max_sum_mb": MAX_REQUEST_BYTES // (1024 * 1024),
     }
 
 
@@ -454,7 +455,7 @@ def job_detail(request, pk):
             elif not room:
                 messages.error(request, _("Die maximale Anzahl Fotos ist erreicht."))
             else:
-                messages.error(request, _("Keine Fotos gespeichert (JPG/PNG/WebP, max. 5 MB)."))
+                messages.error(request, _("Keine Fotos gespeichert (JPG/PNG/WebP, max. 20 MB)."))
             return redirect("jobs:detail", pk=job.pk)
         if action == "language":
             # I18N-7b/2: язык сметы хранится на заявке — клиент повторно скачает

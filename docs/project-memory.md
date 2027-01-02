@@ -948,7 +948,7 @@ FB-33 стопка 20 (после выката, 2026-12-05):
   Занят ли файл, решает `apps/core/media_registry.py::is_path_used`; занят или ошибка — файл цел. Товар в корзине фото держит. Модель-журнал с адресом фото — в `NOT_LIVE` с причиной.
 
 - `apps/catalog/images.py::photo_error` — единственный писатель ответа-ошибки патчей фото (JSON `{error}` 400; 29b).
-- `apps/catalog/images.py::take_photos` (FB-34.80.1) — общий разбор фото формы (свой цикл ещё у `stays/photos.py` и `core/views.py::_upload_photos`): годное берёт, о негодном отдаёт (имя, причина); поверх — `save_photos`, `add_photos`, `uploaded_photo` (одно фото кабинета), `clean_photo` (чужое фото без EXIF), текст — `photo_note`.
+- `apps/catalog/images.py::take_photos` (FB-34.80.1) — общий разбор фото формы (свой цикл ещё у `stays/photos.py` и `core/views.py::_upload_photos`): годное берёт, о негодном отдаёт (имя, причина); поверх — `save_photos`, `add_photos`, `uploaded_photo` (одно фото кабинета), `clean_photo` (чужое фото: до 20 МБ, уменьшено, без EXIF; пределы запроса — `FOREIGN_LIMITS`), текст — `photo_note`.
 - apps/catalog/bulk_price.py — одна формула массовой правки цен (экран «Sortiment» и помощник, A-4d).
 - `apps/catalog/category_styles.py` — шаблоны страницы категории/корня каталога, `page_style(category, site_default)` (DL-20/21; сегодня производное от `apps/core/compositions.py`).
 - apps/catalog/category_styles.py — шаблоны страницы категории (позже производное от apps/core/compositions.py).

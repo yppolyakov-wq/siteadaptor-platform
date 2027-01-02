@@ -30447,8 +30447,8 @@ msgstr "Fotoğraf ekle"
 msgid "Fotos hinzugefügt."
 msgstr "Fotoğraflar eklendi."
 
-msgid "Keine Fotos gespeichert (JPG/PNG/WebP, max. 5 MB)."
-msgstr "Fotoğraf kaydedilmedi (JPG/PNG/WebP, en fazla 5 MB)."
+msgid "Keine Fotos gespeichert (JPG/PNG/WebP, max. 20 MB)."
+msgstr "Fotoğraf kaydedilmedi (JPG/PNG/WebP, en fazla 20 MB)."
 
 msgid "Kurze Bezeichnung"
 msgstr "Kısa başlık"
@@ -43224,8 +43224,8 @@ msgstr "Size ulaştığımızda eksik fotoğrafları bize gönderebilirsiniz."
 
 #. FB-34.80.1: фото заявки
 #, python-format
-msgid "Bitte wählen Sie Ihre Fotos noch einmal aus: höchstens %(n)s, je bis %(mb)s MB."
-msgstr "Lütfen fotoğraflarınızı yeniden seçin: en fazla %(n)s adet, her biri en çok %(mb)s MB."
+msgid "Bitte wählen Sie Ihre Fotos noch einmal aus: höchstens %(n)s, je bis %(mb)s MB, zusammen bis %(sum)s MB."
+msgstr "Lütfen fotoğraflarınızı yeniden seçin: en fazla %(n)s adet, her biri en çok %(mb)s MB, toplam en çok %(sum)s MB."
 
 #. FB-34.80.1: ввод заявки
 #, python-format

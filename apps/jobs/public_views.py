@@ -29,7 +29,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
 from apps.billing import connect
-from apps.catalog.images import MAX_IMAGE_BYTES, photo_note
+from apps.catalog.images import MAX_REQUEST_BYTES, MAX_UPLOAD_BYTES, photo_note
 from apps.core import ratelimit
 
 from . import payments, progress, services, withdrawal
@@ -160,7 +160,8 @@ def _form_back(request, site, post, gaps=(), wrong=None) -> dict:
         # файлы браузер не возвращает — просим выбрать заново
         "photos_again": bool(request.FILES.getlist("photos")),
         "max_photos": services.MAX_PHOTOS,
-        "max_mb": MAX_IMAGE_BYTES // (1024 * 1024),
+        "max_mb": MAX_UPLOAD_BYTES // (1024 * 1024),
+        "max_sum_mb": MAX_REQUEST_BYTES // (1024 * 1024),
     }
 
 

@@ -64,8 +64,8 @@ def _jpg(name="ok.jpg", size=(40, 30)):
 
 
 def _big(name="gross.jpg"):
-    """Настоящий JPEG больше предела: хвост после конца кадра, как у фото с телефона."""
-    return SimpleUploadedFile(name, _jpg().read() + b"\0" * (6 * 1024 * 1024))
+    """Настоящий JPEG больше предела (20 МБ): хвост после конца кадра, как у фото с телефона."""
+    return SimpleUploadedFile(name, _jpg().read() + b"\0" * (21 * 1024 * 1024))
 
 
 def _html(response):
@@ -335,7 +335,7 @@ def test_lost_photos_are_named_after_sending():
     job = Job.objects.get()
     assert job.photos.count() == 1
     text = _messages(request)
-    assert "1 von 3" in text and "gross.jpg" in text and "notiz.txt" in text and "5 MB" in text
+    assert "1 von 3" in text and "gross.jpg" in text and "notiz.txt" in text and "20 MB" in text
 
 
 def test_sixth_photo_is_named():
@@ -355,7 +355,7 @@ def test_required_photo_that_cannot_be_kept_refuses_before_the_record():
     assert response.status_code == 422 and not Job.objects.exists()
     assert not Notification.objects.exists()
     _assert_kept(body)
-    assert "gross.jpg" in body and "5 MB" in body
+    assert "gross.jpg" in body and "20 MB" in body
     assert "noch nicht gesendet" in body
     assert 'aria-invalid="true"' in _tag(body, "photos")
 
