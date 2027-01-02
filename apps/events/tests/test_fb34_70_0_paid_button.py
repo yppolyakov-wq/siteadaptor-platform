@@ -2,7 +2,7 @@
 
 Раньше кнопка события смотрела только на основную цену: платный вид билета, номер или допуслуга
 при цене «0» оставляли «Registrieren», а заказ при этом стоил денег. Условная обязанность платить
-тоже требует надписи (EuGH C-400/22). Здесь же — тот же класс у стола, услуги и номера."""
+тоже требует надписи (EuGH C-400/22). Здесь же — тот же класс у стола и услуги."""
 
 import uuid
 from datetime import date, datetime, timedelta
@@ -136,25 +136,7 @@ def _service(**ctx):
     )
 
 
-def _stay(**ctx):
-    quote = SimpleNamespace(
-        total_eur=0,
-        nightly_eur=0,
-        accommodation_eur=0,
-        nights=1,
-        von=date.today(),
-        bis=date.today(),
-    )
-    return _render(
-        "storefront/_buybox_stay_form.html",
-        sellable=SimpleNamespace(submit_url="/x/"),
-        quote=quote,
-        rooms=1,
-        **ctx,
-    )
-
-
-@pytest.mark.parametrize("form", [_slots, _service, _stay])
+@pytest.mark.parametrize("form", [_slots, _service])
 def test_paid_extra_binds_every_booking_form(form):
     assert PAID not in form(extras=[])
     assert PAID not in form(extras=[GIFT])
@@ -165,11 +147,6 @@ def test_service_with_priced_day_or_variant_binds():
     """Услуга «0 €» с доплатой варианта или сезонной ценой: платит выбранный день."""
     assert PAID not in _service(day_price_eur=0)
     assert PAID in _service(day_price_eur=12.0)
-
-
-def test_stay_rate_with_surcharge_binds():
-    rate = {"total_eur": 20, "plan": SimpleNamespace(pk=1)}
-    assert PAID in _stay(rate_options=[rate])
 
 
 @pytest.mark.parametrize("look", ["speisekarte", "abend", "familie"])

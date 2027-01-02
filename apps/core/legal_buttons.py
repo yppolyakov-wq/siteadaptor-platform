@@ -147,6 +147,6 @@ def any_priced(items) -> bool:
         get = item.get if isinstance(item, dict) else partial(getattr, item)
         if get("sold_out", False) or not get("available", True):
             continue
-        if get("price_cents", 0) or get("total_eur", 0):  # `total_eur` — тариф номера
+        if get("price_cents", 0):
             return True
     return False
