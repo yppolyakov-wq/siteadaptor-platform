@@ -103,10 +103,11 @@ def _kind_rows(event, kept=None) -> list[dict]:
         if row["label"] not in seen and all(row[key] == tier[key] for key in tier):
             seen.add(row["label"])
             rows.append(row)
-    if sum(1 for row in rows if not row["sold_out"]) < 2:
+    chosen = (kept or {}).get("kinds")
+    open_kinds = sum(1 for row in rows if not row["sold_out"])
+    if open_kinds < 2 and not (chosen and open_kinds):  # отказ при последнем виде — выбор цел
         return []
     house = event.seats_left
-    chosen = (kept or {}).get("kinds")
     for row in rows:
         limits = [n for n in (row["seats_left"], house, KIND_MAX) if n is not None]
         row["max"] = min(limits)
@@ -690,8 +691,11 @@ def _posted_kinds(event, post) -> list | None:
 
 def _kept_kinds(post, tiers) -> dict:
     """Введённые числа по видам — только известные виды и годные числа."""
-    pairs = zip(post.getlist("kind"), post.getlist("kind_qty"), strict=False)
-    return {k: int(n) for k, n in pairs if k in tiers and re.fullmatch(r"[0-9]{1,3}", n.strip())}
+    kept: dict = {}
+    for label, number in zip(post.getlist("kind"), post.getlist("kind_qty"), strict=False):
+        if label in tiers and re.fullmatch(r"[0-9]{1,3}", number.strip()):
+            kept[label] = kept.get(label, 0) + int(number)  # как в записи: вид дважды — сумма
+    return kept
 
 
 def _kept_choices(event, post) -> dict:
@@ -949,6 +953,10 @@ def veranstaltung_book(request, pk):
         return _refuse_over(request, event)
     except services.TierClosed:
         return _refuse(request, event, _("Dieser Frühbucherpreis ist abgelaufen."))
+    except services.TierUnknown:
+        return _refuse(
+            request, event, _("Die Karten haben sich geändert. Bitte wählen Sie neu."), ("tier",)
+        )
     except services.SoldOut as exc:
         if kinds is not None and exc.label:  # в заказе несколько видов — назвать, какого не хватает
             return _refuse(

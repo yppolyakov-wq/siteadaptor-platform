@@ -5,7 +5,7 @@
 {{ event.title }}
 {% trans "Wann" %}: {{ event.starts_at|date:"l, d.m.Y H:i" }}{% if event.ends_at %} – {{ event.ends_at|date:"d.m.Y H:i" }}{% endif %}
 {% if event.is_online %}{% trans "Wo" %}: Online{% elif event.location %}{% trans "Wo" %}: {{ event.location }}{% endif %}
-{% trans "Plätze" %}: {{ ticket.quantity }} · {% trans "Code" %}: {{ ticket.reference_code }}
+{% trans "Plätze" %}: {{ ticket.quantity }}{% if ticket.lines %} ({{ ticket.tier_label }}){% endif %} · {% trans "Code" %}: {{ ticket.reference_code }}
 {% if event.is_online and event.online_url %}
 {% trans "Zugangslink (online)" %}: {{ event.online_url }}
 {% endif %}

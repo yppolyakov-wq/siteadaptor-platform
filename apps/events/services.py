@@ -32,6 +32,10 @@ class TierClosed(Exception):
     """KA-12 T-3: выбранная ранняя цена (тир с датой `until`) уже не продаётся."""
 
 
+class TierUnknown(ValueError):
+    """Витрина прислала заказ без вида билета или с чужим видом, а у события виды есть."""
+
+
 class EventNotBookable(Exception):
     """Событие не опубликовано / отменено."""
 
@@ -226,6 +230,10 @@ def book_ticket(
     from .details import tier_open
 
     matched_tier = ticket_lines.kind(event, tier_label) if lines is None else None
+    if channel == "storefront" and lines is None and event.tier_list and matched_tier is None:
+        # Иначе цена события (часто 0) вместо цены вида — платный билет даром, мимо мест вида.
+        # Ручная запись в кабинете без вида остаётся: там решает сотрудник.
+        raise TierUnknown()
     asked = (
         [(matched_tier, quantity)]
         if lines is None
@@ -301,6 +309,10 @@ def book_ticket(
     enqueue_ticket_email(ticket, "created")
     # auto_confirm (ручная запись/оплата) → переводим FSM-ом, чтобы сработал
     # finance-хук (выручка пишется на pending→confirmed, идемпотентно).
+    if channel == "storefront":
+        # «Бесплатно» решает сам билет под блокировкой: оценку вьюха сделала раньше, и цену вида или
+        # остаток ваучера могли сменить — платный билет подтвердился бы без оплаты.
+        auto_confirm = auto_confirm and ticket.payable_cents == 0
     if auto_confirm:
         from .state_machine import TicketSM
 

@@ -27,7 +27,7 @@
         <p class="text-xs text-gray-400 mt-1 text-center">{% trans "Show this at the entrance" %}</p>
       </div>
     {% endif %}
-    <p class="text-sm text-gray-500 mb-4">{% trans "Seats" %}: {{ ticket.quantity }}</p>
+    <p class="text-sm text-gray-500 mb-4">{% trans "Seats" %}: {{ ticket.quantity }}{% if ticket.lines %} ({{ ticket.tier_label }}){% endif %}</p>
     {% if ticket.extras %}
       <ul class="text-sm text-gray-600 mb-4">
         {% for e in ticket.extras %}<li>+ {{ e.label }}</li>{% endfor %}

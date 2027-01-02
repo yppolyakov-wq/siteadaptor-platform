@@ -112,3 +112,52 @@ def test_one_paid_kind_is_never_confirmed_for_free(house):  # noqa: F811
     _post(house, _event("Fest", _at(3, 12), tiers=tiers), ["Kinder", "Erwachsene"], ["3", "1"])
     ticket = Ticket.objects.get()
     assert ticket.status == Ticket.STATUS_PENDING and ticket.total_cents == 900
+
+
+@pytest.mark.parametrize("price", [0, 2500])
+@pytest.mark.parametrize("extra", [{}, {"tier": "Quatsch"}])
+def test_order_without_a_known_kind_is_refused(house, price, extra):  # noqa: F811
+    """Раньше бралась цена события (часто 0): платный билет даром и мимо мест вида."""
+    event = _event("Duo", _at(3, 12), price_cents=price, tiers=TIERS)
+    post = {"name": "G", "quantity": "3", **extra}
+    request, response = _call(public_views.veranstaltung_book, house, post=post, pk=event.pk)
+    assert not Ticket.objects.exists() and response.status_code == 302
+    assert "Die Karten haben sich geändert" in str(dict(request.session.items())) + " ".join(
+        str(m) for m in request._messages
+    )
+
+
+def test_cabinet_may_still_book_without_a_kind(house):  # noqa: F811
+    event = _event("Duo", _at(3, 12), price_cents=2500, tiers=TIERS)
+    assert book_ticket(event, name="A", quantity=1).total_cents == 2500
+
+
+def test_price_raised_meanwhile_is_not_confirmed_for_free(house):  # noqa: F811
+    """Оценка вьюхи — до блокировки: «бесплатно» решает сумма самого билета."""
+    event = _event("Duo", _at(3, 12), price_cents=0)
+    type(event).objects.filter(pk=event.pk).update(price_cents=900)
+    with mock.patch("apps.core.readiness.require_sell"):
+        ticket = book_ticket(event, name="A", channel="storefront", auto_confirm=True)
+    assert ticket.total_cents == 900 and ticket.status == Ticket.STATUS_PENDING
+
+
+def test_last_open_kind_after_a_refusal_keeps_the_numbers(house):  # noqa: F811
+    tiers = [{"label": "A", "price_cents": 900, "capacity": 1}, {"label": "B", "price_cents": 500}]
+    event = _event("Duo", _at(3, 12), tiers=tiers)
+    book_ticket(event, name="A", quantity=1, tier_label="A")
+    rows = public_views._kind_rows(event, {"kinds": {"A": 1, "B": 3}})
+    assert [(row["label"], row["number"]) for row in rows] == [("A", 0), ("B", 3)]
+    assert public_views._kind_rows(event) == []
+
+
+def test_letters_and_confirmation_name_the_kinds(house):  # noqa: F811
+    from django.template.loader import render_to_string
+
+    event = _event("Duo", _at(3, 12), tiers=TIERS)
+    family = book_ticket(event, name="A", tiers=[(t["label"], 1) for t in TIERS[:2]])
+    plain = book_ticket(event, name="B", quantity=2, tier_label=TIERS[0]["label"])
+    for name in ("created", "confirmed", "owner", "reminder", "payment_reminder"):
+        for ticket, named in ((family, True), (plain, False)):
+            context = {"ticket": ticket, "event": event, "customer": ticket.customer}
+            text = render_to_string(f"emails/ticket_{name}.txt", context)
+            assert (f"2 (1× {TIERS[0]['label']}" in text) is named, name

@@ -3,7 +3,7 @@
 {% blocktrans with title=event.title %}vielen Dank für Ihre Anmeldung zu „{{ title }}“{% endblocktrans %}
 {% blocktrans with d=event.starts_at|date:"d.m.Y H:i" %}am {{ d }}{% endblocktrans %}{% if event.location %} · {{ event.location }}{% endif %}.
 
-{% trans "Plätze" %}: {{ ticket.quantity }}
+{% trans "Plätze" %}: {{ ticket.quantity }}{% if ticket.lines %} ({{ ticket.tier_label }}){% endif %}
 {% trans "Ticket-Code" %}: {{ ticket.reference_code }}
 {% if ticket.total_cents %}{% trans "Betrag" %}: {{ ticket.total_eur }} {% endif %}
 {% trans "Wir bestätigen Ihre Teilnahme in Kürze." %}
