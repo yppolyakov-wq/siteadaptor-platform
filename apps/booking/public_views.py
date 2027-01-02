@@ -1566,7 +1566,9 @@ def _corner_table(request, status=200):
 
     _require_booking_active(request)
     tables = list(table_rules.online_tables())
-    if not tables:
+    if not tables and not corner_page.has_form(
+        request
+    ):  # сняли, пока гость писал, — набранное держим
         raise Http404
     if ratelimit.hit(
         "tisch_teller", ratelimit.client_ip(request), limit=BREAKFAST_LIMIT, window=60
@@ -1949,8 +1951,12 @@ def _has_token(request) -> bool:
 
 
 def _keep_laid(request, code) -> None:
-    if _has_token(request):
+    if not _has_token(request):
+        return
+    try:
         cache.set(_laid_key(request), (code, _laid_print(request)), ONCE_TTL)
+    except Exception:  # бронь уже в базе: сбой кэша не должен оборвать Stripe, письма и ответ гостю
+        logger.exception("tisch: метка брони %s не записана", code)
 
 
 #: Сколько держать форму занятой, если воркер упал посреди отправки.
@@ -1963,13 +1969,18 @@ def _one_form_at_a_time(request, embed, back, attempt):
     if not _has_token(request):
         return attempt()
     key = f"{_laid_key(request)}:busy"
-    if not cache.add(key, "1", BUSY_TTL):
+    mine = uuid.uuid4().hex
+    if not cache.add(key, mine, BUSY_TTL):
         messages.info(request, _("Ihre Reservierung wird gerade gespeichert. Einen Moment."))
         return back()
     try:
         return _already_booked(request, embed) or attempt()
     finally:
-        cache.delete(key)
+        try:
+            if cache.get(key) == mine:  # шли дольше минуты — метка уже чужая
+                cache.delete(key)
+        except Exception:  # сама снимется через BUSY_TTL
+            logger.exception("tisch: метка «форма занята» не снята")
 
 
 def _laid_key(request) -> str:
@@ -1979,7 +1990,17 @@ def _laid_key(request) -> str:
 def _laid_print(request) -> str:
     """Отпечаток всего, что гость отправил, — тарелки, имена, пожелания, контакт."""
     # что ставит сервер, а не гость (предоплата, конец, показанный выбор), правкой не считаем
-    skip = ("csrfmiddlewaretoken", "box", "gesehen", "platz", "schritt", "kaution", "end", "zeit")
+    skip = (
+        "csrfmiddlewaretoken",
+        "box",
+        "gesehen",
+        "platz",
+        "schritt",
+        "kaution",
+        "end",
+        "zeit",
+        "vorher",
+    )
     rows = sorted((k, v) for k in request.POST if k not in skip for v in request.POST.getlist(k))
     return hashlib.sha256(repr(rows).encode()).hexdigest()
 
@@ -2025,7 +2046,7 @@ def _once_key(request) -> str:
     token = request.POST.get("form_token", "")
     if not re.fullmatch(r"[0-9a-f]{32}", token):
         return ""
-    fields = ("start", "party_size", "name", "phone", "email")
+    fields = ("start", "party_size", "name", "phone", "email", "ecke")
     data = "\n".join(request.POST.get(key, "") for key in fields)
     return f"tisch_once:{token}:{hashlib.sha256(data.encode()).hexdigest()}"
 

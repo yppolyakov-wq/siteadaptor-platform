@@ -7,7 +7,7 @@
 <details class="wz-more"{% if wz_marked or wz_form.note or wz_form.pass_code %} open{% endif %}><summary class="tk-link">{% trans "Dürfen wir etwas vorbereiten?" %}</summary>
 <div class="wz-chips" role="group" aria-label="{% trans "Dürfen wir etwas vorbereiten?" %}">{% for key, label in wz_wishes %}<div><input type="checkbox" class="sr-only" name="wunsch" value="{{ key }}" id="wz-w-{{ key }}"{% if key in wz_marked %} checked{% endif %}><label for="wz-w-{{ key }}">{{ label }}</label></div>{% endfor %}</div>
 <div class="mt-3"><label for="id_note">{% trans "Noch etwas?" %}</label><textarea id="id_note" name="note" rows="2" maxlength="1900" class="wz-input">{{ wz_form.note }}</textarea></div>
-{% if passes_enabled %}<div class="mt-3"><label for="id_pass">{% trans "Pass code (optional)" %}</label><input id="id_pass" name="pass_code" type="text" placeholder="K-XXXXXX" value="{{ wz_form.pass_code }}" class="wz-input"></div>{% endif %}</details>
+{% if passes_enabled %}<div class="mt-3"><label for="id_pass">{% trans "Pass code (optional)" %}</label><input id="id_pass" name="pass_code" type="text" maxlength="40" placeholder="K-XXXXXX" value="{{ wz_form.pass_code }}" class="wz-input"></div>{% endif %}</details>
 {% include "storefront/_extras.html" %}
 <label class="wz-consent"><input type="checkbox" name="marketing" value="on"{% if wz_form.marketing == "on" %} checked{% endif %}><span>{% trans "Email me news and offers (optional) — a confirmation email follows, unsubscribe anytime." %}</span></label>
 <p class="wz-sum" data-wz-sum hidden></p>

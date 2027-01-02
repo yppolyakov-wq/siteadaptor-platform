@@ -21,6 +21,21 @@ from django.utils.translation import ngettext
 SOON_DAYS = 14  # «скоро» — две недели (RV3; фильтр блока «In den nächsten 14 Tagen»)
 
 
+def next_event(tenant):
+    """Ближайшее событие для главной; сколько мест осталось, в кэш страницы не кладём."""
+    from apps.core import modules
+
+    from .models import Event
+    from .services import not_started_q
+
+    if not modules.is_module_active(tenant, "events"):
+        return None
+    found = Event.objects.filter(status=Event.STATUS_PUBLISHED).filter(
+        not_started_q(timezone.now())
+    )
+    return found.order_by("starts_at").first()
+
+
 def upcoming_events() -> list:
     """Опубликованные события с будущим стартом, ближайшие первыми (база листинга)."""
     from .models import Event

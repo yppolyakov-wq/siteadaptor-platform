@@ -304,6 +304,7 @@ def living_kit(kit_cls, product):
                 "Ja, frei und ohne Anmeldung. Telefonate bitte draußen.",
             ),
         ],
+        section_layouts={"categories": {"cols": 5}},
         sections_off=["reviews", "promotions", "events", "categories"],
         menus=_translated(_menus()),
         seed_records=True,
@@ -318,7 +319,7 @@ def _menus() -> dict:
     corners = node("Ecken", "archetype", "booking", "Sechs Plätze zum Bleiben")
     menu = node("Karte", "archetype", "catalog", "Kaffee, Kuchen, Herzhaftes")
     evenings = node("Abende", "archetype", "events", "Platten, Lesung, Spiele")
-    quiet = node("Die ruhige Stunde", "archetype", "combos", "Filterkaffee und Kuchen")
+    quiet = node("Die ruhige Stunde", "page", "combos", "Filterkaffee und Kuchen")
     about = node("Über uns", "page", "about", "Frauke, Emil und das Haus")
     contact = node("Anfahrt", "page", "contact", "Am Kastanienhof 5")
     return {

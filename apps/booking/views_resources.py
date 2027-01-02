@@ -159,12 +159,16 @@ def _closed(request):
 
 
 def _toggle(request):
+    from apps.booking import views
+
     with transaction.atomic():  # ревью D3.1: двойной клик не переключает «мимо»
         resource = get_object_or_404(
             Resource.objects.select_for_update(), pk=request.POST.get("resource")
         )
         resource.is_active = not resource.is_active
         resource.save(update_fields=["is_active", "updated_at"])
+    if resource.type == Resource.TYPE_TABLE:
+        views._bump_storefront(request)  # выключенный уголок уходит с главной сразу
     return None
 
 

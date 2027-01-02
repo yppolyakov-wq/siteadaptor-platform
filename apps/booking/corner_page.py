@@ -26,6 +26,8 @@ DEFAULT_PARTY = 2
 ENTRY = ("ecke", "gaeste", "tag", "slot")
 #: значение списка «уголок ушёл»: пока гость не выберет сам, ни один стол не подставляем
 GONE = "weg"
+#: значение скрытой первой кнопки: Enter в поле контакта без скрипта ещё не бронь
+ENTER = "enter"
 #: зон крупно на главной; остальные — строками уголков ниже
 HOME_AREAS = 2
 #: свои слова хозяина не переводим, а эти четыре — обычные
@@ -60,12 +62,22 @@ def area(table) -> dict:
     zone = (table.zone or "").strip()
     if zone in AREAS:
         return {"key": zone, "name": _(zone), "lang": ""}
-    return {"key": zone, "name": zone, "lang": text_lang(zone) if zone else ""}
+    return {"key": zone, "name": zone, "lang": text_lang({"de": zone})}
+
+
+def _joined() -> dict:
+    """{комбинация: её столы}."""
+    out: dict = {}
+    for whole, part in Resource.objects.filter(parts__isnull=False).values_list("pk", "parts"):
+        out.setdefault(whole, set()).add(part)
+    return out
 
 
 def _shown(online) -> list:
     """Уголки для карточек: онлайн-столы (комбинация — если её показал хозяин) и снятые с онлайна, но
     с фото или описанием: сад зимой виден, кнопки у него нет."""
+    from apps.catalog.week_plan import text_lang
+
     offline = Resource.objects.filter(
         is_active=True,
         type=Resource.TYPE_TABLE,
@@ -74,7 +86,7 @@ def _shown(online) -> list:
         bookable_online=False,
     )
     told = [t for t in offline if t.bio or t.photo_url]
-    joined = set(Resource.objects.filter(parts__isnull=False).values_list("pk", flat=True))
+    joined = _joined()
     rows = [t for t in online if t.pk not in joined or t.bio or t.photo_url]
     rows = _by_place([*rows, *told])
     numbered = not any(
@@ -83,7 +95,10 @@ def _shown(online) -> list:
     for n, table in enumerate(rows, 1):
         table.wz_n = n if numbered else 0
         table.wz_area = area(table)
+        table.wz_parts = joined.get(table.pk, set())
         table.wz_online = table.bookable_online
+        table.wz_lang = text_lang({"de": table.name, **(table.name_i18n or {})})
+        table.wz_bio_lang = text_lang({"de": table.bio, **(table.bio_i18n or {})})
         table.wz_free = True
     return rows
 
@@ -91,11 +106,13 @@ def _shown(online) -> list:
 def areas(rows) -> list:
     """Уголки по «Bereich» в порядке появления: [{name, lang, corners, seats, photo}]."""
     out: dict = {}
+    here = {t.pk for t in rows}
     for table in rows:
         where = table.wz_area
         row = out.setdefault(where["key"], {**where, "corners": [], "seats": 0, "photo": ""})
         row["corners"].append(table)
-        row["seats"] += table.seats or 0
+        if not table.wz_parts & here:  # места комбинации уже посчитаны у её столов
+            row["seats"] += table.seats or 0
         row["photo"] = row["photo"] or table.photo_url
     return list(out.values())
 
@@ -103,9 +120,10 @@ def areas(rows) -> list:
 # --- главная и панель меню ------------------------------------------------------------------
 
 
-def home(request, site) -> dict:
+def home(request, site, evening=None) -> dict:
     """Главная: «Wo möchten Sie sitzen?» — зоны, уголки, набор и ближайший вечер. Столов онлайн нет —
-    прежняя главная. Страница кэшируется: сегодняшнее досылает `today`."""
+    прежняя главная. Страница кэшируется: сегодняшнее досылает `today`. `evening` — чем спросить
+    ближайшее событие: приложение событий знает о бронях, обратной зависимости не заводим."""
     from apps.core import modules
 
     if not is_on(request, site) or not modules.is_module_active(request.tenant, "booking"):
@@ -123,7 +141,7 @@ def home(request, site) -> dict:
         "wz_areas": zones,
         "wz_big": [z for z in zones if z["photo"] and z["name"]][:HOME_AREAS],
         "wz_combo": _combo(request.tenant),
-        "wz_evening": None if "events" in on else _evening(request.tenant),
+        "wz_evening": evening(request.tenant) if evening and "events" not in on else None,
     }
 
 
@@ -137,49 +155,56 @@ def _combo(tenant):
     return active_combos().prefetch_related(None).filter(free_pool=False).first()
 
 
-def _evening(tenant):
-    """Ближайшее событие; сколько мест осталось, в кэш страницы не кладём."""
-    from apps.core import modules
-    from apps.events.models import Event
-
-    if not modules.is_module_active(tenant, "events"):
-        return None
-    found = Event.objects.filter(status=Event.STATUS_PUBLISHED, starts_at__gte=timezone.now())
-    return found.order_by("starts_at").first()
-
-
 def menu_corners(tenant) -> list:
     """Уголки для панели меню — она на каждой странице, поэтому без свободных времён."""
     tables = list(table_rules.online_tables())
     return _shown(tables) if tables else []
 
 
+def _opens_today(status, day) -> bool:
+    from apps.tenants import openinghours
+
+    return bool(status["next"]) and status["next"][0] == openinghours.weekday_abbr(day.weekday())
+
+
 def today(request, tables) -> dict:
-    """«Heute»: открыто ли и сколько уголков свободно в каждый час. Комбинации не считаем — их части
-    уже посчитаны. Касса закрыта — пусто, а не «всё занято»."""
+    """«Heute»: открыто ли и сколько уголков свободно в каждый час — для компании, с которой откроется
+    ссылка. Комбинацию не считаем, если её столы посчитаны сами; в часе — начало, когда свободно
+    больше всего: «10:30, 3 frei» правда и для 10:30, а не для часа вообще. Касса закрыта — пусто, а не «всё занято»."""
     from apps.core.readiness import sell_allowed
 
     if not sell_allowed(request.tenant, "tisch"):
         return {"wz_closed_shop": True}
     day = timezone.localdate()
-    joined = set(Resource.objects.filter(parts__isnull=False).values_list("pk", flat=True))
-    single = [t for t in tables if t.pk not in joined]
-    hours: dict = {}
-    for pk, slots in availability.free_slots_many(single, day)[day].items():
+    joined, online = _joined(), {t.pk for t in tables}
+    single = [t for t in tables if not joined.get(t.pk, set()) & online]
+    party = DEFAULT_PARTY
+    if not table_rules.fitting_tables(party, single):
+        party = min(t.min_seats or 1 for t in single)
+    single = table_rules.fitting_tables(party, single)
+    starts: dict = {}
+    for slots in availability.free_slots_many(single, day)[day].values():
         for start, _end in slots:
-            row = hours.setdefault(timezone.localtime(start).hour, {"start": start, "free": set()})
-            row["start"] = min(row["start"], start)
-            row["free"].add(pk)
+            starts[start] = starts.get(start, 0) + 1
+    hours: dict = {}
+    for start in sorted(starts):
+        row = hours.setdefault(timezone.localtime(start).hour, {"start": start, "n": 0})
+        if starts[start] > row["n"]:
+            row.update(start=start, n=starts[start])
     rows = [hours[h] for h in sorted(hours)]
+    status = request.tenant.open_status()
     return {
         "wz_today": day,
-        "wz_status": request.tenant.open_status(),
+        "wz_party": party,
+        "wz_status": status,
+        # сегодня рабочий день (уже открыто или ещё откроется), а часов нет — значит, всё занято
+        "wz_full": not rows and (not status or status["open"] or _opens_today(status, day)),
         "wz_hours": [
             {
                 "start": row["start"],
                 "slot": row["start"].isoformat(),
-                "n": len(row["free"]),
-                "part": round(100 * len(row["free"]) / len(single)),
+                "n": row["n"],
+                "part": round(100 * row["n"] / len(single)),
             }
             for row in rows
         ],
@@ -206,7 +231,8 @@ def _fields(request) -> QueryDict:
 
 def _asked_time(data):
     """Начало из радио («начало|конец|предоплата») или из адреса."""
-    return _time((data.get("zeit") or data.get("slot") or "").split("|")[0])
+    asked = data.get("zeit") or data.get("vorher") or data.get("slot") or ""
+    return _time(asked.split("|")[0])
 
 
 def _corner(tables, raw):
@@ -219,7 +245,7 @@ def _corner(tables, raw):
 
 
 def _top(tenant, tables) -> int:
-    biggest = max(t.seats for t in tables)
+    biggest = max((t.seats for t in tables), default=DEFAULT_PARTY)
     return max(1, min(biggest, table_rules.rules(tenant).get("online_max", biggest), 50))
 
 
@@ -298,6 +324,10 @@ def choice(request, tables, data) -> dict:
         says.append(
             _("In den nächsten Wochen ist hier online nichts mehr frei. Rufen Sie uns bitte an.")
         )
+    elif fitting and named and not times:
+        says.append(
+            _("An diesem Tag ist hier keine Reservierung möglich. Bitte wählen Sie einen anderen.")
+        )
     elif fitting and named and not any(t["free"] for t in times):
         says.append(_("An diesem Tag ist hier nichts mehr frei. Bitte wählen Sie einen anderen."))
     elif fitting and clock and chosen is None:
@@ -324,9 +354,11 @@ def choice(request, tables, data) -> dict:
         "wz_gone": gone,
         "wz_tables": _by_place(tables),
         "wz_day": day,
-        "wz_days": [{"day": d, "free": d in open_days} for d in days],
+        "wz_days": [{"day": d, "free": d in open_days or not times} for d in days],
         "wz_times": times,
         "wz_time": chosen,
+        # названное время сейчас не выбрать — помним: после другого уголка или числа оно вернётся
+        "wz_before": asked.isoformat() if asked and chosen is None else "",
         # § 312j BGB: без скрипта кнопка одна на все времена — платное хотя бы одно, так и названа
         "wz_pays": any(t["free"] and t["deposit"] for t in times),
         "wz_says": says,
@@ -362,9 +394,18 @@ def seen(party, day, ecke) -> str:
 def context(request, tables) -> dict:
     """Страница «Ecken» целиком."""
     from apps.core import extras as extras_engine
+    from apps.core.readiness import NEUTRAL_MESSAGE, sell_allowed
 
     data = _fields(request)
     pick = choice(request, tables, data)
+    if data.get("setze") == ENTER:
+        pick["wz_says"].append(
+            _(
+                "Noch nicht reserviert. Bitte prüfen Sie Ihre Angaben und tippen Sie auf „Ecke reservieren“."
+            )
+        )
+    if not sell_allowed(request.tenant, "tisch"):  # касса закрыта — говорим сразу, а не после формы
+        pick.update(wz_shut=True, wz_times=[], wz_others=[], wz_says=[NEUTRAL_MESSAGE])
     rows = _shown(tables)
     for table in rows:
         table.wz_free = table.pk in pick["wz_open"]
@@ -412,7 +453,7 @@ def refusal(request, candidates) -> tuple[list, str]:
         if why:
             return [], why
         candidates = [corner]
-    if not post.get("start") or not post.get("end"):
+    if not _time(post.get("start")) or not _time(post.get("end")):
         return [], _("Wählen Sie noch eine Uhrzeit.")
     if post.get("gesehen") != seen(party, _day(post.get("tag")), post.get("ecke")) or post["start"][
         :10

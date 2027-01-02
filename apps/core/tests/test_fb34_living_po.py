@@ -22,7 +22,6 @@ MSGIDS = (
     "%(a)s bis %(b)s Personen",
     "%(n)s Platz",
     "Eintritt frei",
-    "So viele Ecken sind noch frei:",
     "Für heute ist online nichts mehr frei.",
     "Heute, %(day)s",
     "Betriebsferien bis %(d)s.",
@@ -70,6 +69,10 @@ MSGIDS = (
     "Draußen",
     "Terrasse",
     "Garten",
+    "Zurzeit geschlossen.",
+    "So viele Ecken sind für %(n)s Person noch frei:",
+    "Noch nicht reserviert. Bitte prüfen Sie Ihre Angaben und tippen Sie auf „Ecke reservieren“.",
+    "An diesem Tag ist hier keine Reservierung möglich. Bitte wählen Sie einen anderen.",
 )
 
 

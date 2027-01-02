@@ -2074,6 +2074,14 @@ def corner_words(table) -> str:
 
 
 @register.simple_tag
+def text_lang_of(obj, field) -> str:
+    """Язык поля с оверлеем `<field>_i18n`, если перевода на язык гостя нет."""
+    from apps.catalog.week_plan import text_lang
+
+    return text_lang({"de": getattr(obj, field), **(getattr(obj, f"{field}_i18n") or {})})
+
+
+@register.simple_tag
 def desc_lang(obj) -> str:
     """Язык описания с оверлеем `description_i18n`, если перевода на язык гостя нет."""
     from apps.catalog.week_plan import text_lang

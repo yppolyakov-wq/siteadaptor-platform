@@ -451,6 +451,7 @@ def storefront_home(request):
     has_products = bool(products_preview) or _Product.objects.filter(is_active=True).exists()
     from apps.booking import breakfast_page, corner_page
     from apps.catalog import backplan_page, theke_page, vitrine_page
+    from apps.events.listing import next_event
 
     response = render(
         request,
@@ -463,7 +464,7 @@ def storefront_home(request):
             # FB-34.46.2: «Frühstückstisch» — «Wie viele?», тарелки и общее
             **breakfast_page.home(request, site),
             # FB-34.47.4: «Wohnzimmer» — зоны, уголки, набор, ближайший вечер
-            **corner_page.home(request, site),
+            **corner_page.home(request, site, evening=next_event),
             # FB-34.22: дизайн «Theke» — день и час, строки с пакетом; чужому дизайну — пусто
             **theke_page.home(request, site, [] if products_are_samples else products_preview),
             "products_are_samples": products_are_samples,

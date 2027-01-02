@@ -8,7 +8,7 @@ import pytest
 from django.contrib.messages import get_messages
 from django.core.cache import cache
 from django.template.loader import render_to_string
-from django.utils import timezone
+from django.utils import timezone, translation
 
 from apps.booking import corner_page, public_views, services
 from apps.booking.models import Booking, ClosedDate, Resource
@@ -153,6 +153,11 @@ def test_own_word_of_the_owner_keeps_its_language(settings):
     _table(4, "Die Bank", zone="Draußen")
     own, usual = (corner_page.area(Resource.objects.get(zone=z)) for z in ("Stübchen", "Draußen"))
     assert own["name"] == "Stübchen" and usual["lang"] == ""
+    with translation.override("en"):
+        own, usual = (
+            corner_page.area(Resource.objects.get(zone=z)) for z in ("Stübchen", "Draußen")
+        )
+    assert own["lang"] == "de" and usual["lang"] == ""
 
 
 def test_numbers_give_way_to_numbers_in_names():
@@ -397,14 +402,18 @@ def test_free_entry_is_not_claimed_for_ticket_kinds():
 
 
 def test_today_says_closed_full_and_holidays_differently(monkeypatch):
+    from apps.tenants import openinghours
     from apps.tenants.models import Tenant
 
     tenant = _cafe()
     table = _table(4, "Das Sofa")
-    say = {"open": False, "until": None, "next": ("Mo", "09:00")}
+    tomorrow = openinghours.weekday_abbr((timezone.localdate().weekday() + 1) % 7)
+    say = {"open": False, "until": None, "next": (tomorrow, "09:00")}
     monkeypatch.setattr(Tenant, "open_status", lambda self: say)
     monkeypatch.setattr("apps.booking.availability.free_slots_many", lambda t, d: {d: {}})
-    assert "wieder offen: Mo, 09:00" in _today(tenant) and "nichts mehr frei" not in _today(tenant)
+    assert f"wieder offen: {tomorrow}, 09:00" in _today(
+        tenant
+    ) and "nichts mehr frei" not in _today(tenant)
     say.update(open=True, until="20:00", next=None)
     assert "Offen bis 20:00 Uhr." in _today(tenant) and "nichts mehr frei" in _today(tenant)
     say.update(open=False, until=None, holiday=True, holiday_until=timezone.localdate())
@@ -464,3 +473,130 @@ def test_evenings_of_other_designs_stay_as_they_were():
     _event()
     request = _req("/veranstaltungen/", _cafe("speisekarte"))
     assert "wz-" not in events.veranstaltung_index(request).content.decode()
+
+
+# --- ревью диффа -------------------------------------------------------------------------
+
+
+def test_last_table_gone_while_typing_keeps_what_was_typed():
+    tenant = _cafe()
+    sofa = _table(4, "Das Sofa")
+    data = {**_form(tenant, ecke=str(sofa.pk)), "note": "Bitte ruhig"}
+    Resource.objects.update(bookable_online=False)
+    response, said = _post(tenant, data)
+    html = unescape(response.content.decode())
+    assert response.status_code == 200 and "nicht mehr online buchbar" in said + html
+    assert 'value="Ruth"' in html and "Bitte ruhig" in html and not _booked()
+
+
+def test_closed_till_offers_no_times(monkeypatch):
+    tenant = _cafe()
+    _table(4, "Das Sofa")
+    monkeypatch.setattr("apps.core.readiness.sell_allowed", lambda *a: False)
+    html = _html(tenant)
+    assert "noch nicht möglich" in html and not _times(html)
+    assert "Diese Ecke reservieren" not in html
+
+
+def test_time_comes_back_after_a_corner_that_was_too_small():
+    tenant = _cafe()
+    small, big = _table(2, "Die Nische"), _table(8, "Der große Tisch")
+    data = _form(tenant, ecke=str(small.pk))
+    html = unescape(_post(tenant, {**data, "gaeste": "6", "setze": ""})[0].content.decode())
+    before = re.search(r'name="vorher" value="([^"]*)"', html)[1]
+    assert before == _start(11).isoformat()
+    again = {**_shown(html), "vorher": before, "setze": f"ecke:{big.pk}", "name": "Ruth"}
+    html = unescape(_post(tenant, again)[0].content.decode())
+    assert [v for v, on, _off in _times(html) if on][0].startswith(before)
+
+
+def test_enter_without_script_says_it_is_not_booked_yet():
+    tenant = _cafe()
+    _table(4, "Das Sofa")
+    html = unescape(_post(tenant, {**_form(tenant), "setze": "enter"})[0].content.decode())
+    assert "Noch nicht reserviert" in html and not _booked()
+
+
+def test_another_corner_sent_while_the_first_still_runs_is_not_swallowed(monkeypatch):
+    tenant = _cafe()
+    one, two = _table(4, "Die Nische"), _table(4, "Das Sofa")
+    first, second = _form(tenant, ecke=str(one.pk)), _form(tenant, ecke=str(two.pk))
+    real, ran = public_views._once, []
+
+    def once(*args):
+        if not ran:
+            ran.append(1)
+            _post(tenant, first)
+        return real(*args)
+
+    monkeypatch.setattr(public_views, "_once", once)
+    _response, said = _post(tenant, second)
+    assert _booked() == [("Die Nische", 2)] and said
+
+
+def test_broken_cache_after_booking_does_not_break_the_answer(monkeypatch):
+    tenant = _cafe()
+    _table(4, "Das Sofa")
+    data, real = _form(tenant), cache.set
+
+    def broken(key, *args, **kw):
+        if key.startswith("tisch_laid:"):
+            raise ConnectionError
+        return real(key, *args, **kw)
+
+    monkeypatch.setattr(public_views.cache, "set", broken)
+    response, _said = _post(tenant, data)
+    assert response.status_code == 302 and len(_booked()) == 1
+
+
+def test_too_many_tries_keep_the_contact(monkeypatch):
+    tenant = _cafe()
+    _table(4, "Das Sofa")
+    data = _form(tenant)
+    monkeypatch.setattr(
+        "apps.core.ratelimit.hit", lambda scope, *a, **kw: scope == "tisch_abgeschickt"
+    )
+    response, said = _post(tenant, data)
+    assert response.status_code == 429 and "Zu viele Versuche" in said
+    assert 'value="Ruth"' in response.content.decode() and not _booked()
+
+
+def test_today_counts_only_what_the_link_can_book(monkeypatch):
+    tenant = _cafe()
+    group, pair = _table(8, "Der große Tisch", min_seats=6), _table(2, "Die Nische")
+    start = _start(11)
+    slots = {
+        group.pk: [(start, start + timedelta(hours=2))],
+        pair.pk: [(start + timedelta(minutes=30), start + timedelta(hours=2))],
+    }
+    monkeypatch.setattr(
+        "apps.booking.availability.free_slots_many",
+        lambda tables, day: {day: {t.pk: slots[t.pk] for t in tables}},
+    )
+    html = _today(tenant)
+    assert "11:30" in html and "11:00" not in html and "gaeste=2" in html
+    pair.delete()
+    assert "gaeste=6" in _today(tenant) and "für 6 Personen" in _today(tenant)
+
+
+def test_today_full_before_opening_is_said(monkeypatch):
+    from apps.tenants import openinghours
+    from apps.tenants.models import Tenant
+
+    tenant = _cafe()
+    _table(4, "Das Sofa")
+    say = {"open": False, "until": None, "next": None}
+    monkeypatch.setattr(Tenant, "open_status", lambda self: say)
+    monkeypatch.setattr("apps.booking.availability.free_slots_many", lambda t, d: {d: {}})
+    assert "Zurzeit geschlossen." in _today(tenant)
+    say["next"] = (openinghours.weekday_abbr(timezone.localdate().weekday()), "23:59")
+    assert "nichts mehr frei" in _today(tenant)
+
+
+def test_area_does_not_count_joined_tables_twice():
+    _cafe()
+    one, two = _table(4, "Eins", zone="Saal"), _table(4, "Zwei", zone="Saal")
+    both = _table(8, "AB", zone="Saal", bio="<p>x</p>")
+    both.parts.set([one, two])
+    rows = corner_page._shown(list(corner_page.table_rules.online_tables()))
+    assert corner_page.areas(rows)[0]["seats"] == 8

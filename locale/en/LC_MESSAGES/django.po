@@ -43017,10 +43017,6 @@ msgid "Eintritt frei"
 msgstr "Free entry"
 
 #: templates/storefront/wohnzimmer/_heute.html
-msgid "So viele Ecken sind noch frei:"
-msgstr "This many corners are still free:"
-
-#: templates/storefront/wohnzimmer/_heute.html
 msgid "Für heute ist online nichts mehr frei."
 msgstr "Nothing is left online for today."
 
@@ -43221,6 +43217,25 @@ msgstr "Terrace"
 #: apps/booking/corner_page.py
 msgid "Garten"
 msgstr "Garden"
+
+#: templates/storefront/wohnzimmer/_heute.html
+msgid "Zurzeit geschlossen."
+msgstr "Closed at the moment."
+
+#: templates/storefront/wohnzimmer/_heute.html
+#, python-format
+msgid "So viele Ecken sind für %(n)s Person noch frei:"
+msgid_plural "So viele Ecken sind für %(n)s Personen noch frei:"
+msgstr[0] "Corners still free for %(n)s person:"
+msgstr[1] "Corners still free for %(n)s people:"
+
+#: apps/booking/corner_page.py
+msgid "Noch nicht reserviert. Bitte prüfen Sie Ihre Angaben und tippen Sie auf „Ecke reservieren“."
+msgstr "Not reserved yet. Please check your details and tap “Reserve a corner”."
+
+#: apps/booking/corner_page.py
+msgid "An diesem Tag ist hier keine Reservierung möglich. Bitte wählen Sie einen anderen."
+msgstr "No reservations are possible here on this day. Please choose another one."
 
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"

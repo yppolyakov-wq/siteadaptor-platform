@@ -6,14 +6,14 @@
 {% block content %}
 {% page_flow "booking_slots" as pf %}{% for it in pf.page_flow %}{% if it.part %}{% page_blocks "booking_slots" it.part %}{% endif %}{% endfor %}
 <header class="wz-head"><h1 class="tk-h1">{% trans "Jede Ecke ist ein bisschen anders" %}</h1><p class="tk-lead">{% trans "Suchen Sie sich aus, wo Sie sitzen möchten. Das Reservieren geht ohne Konto." %}</p></header>
-<div class="wz-two">{% include "storefront/wohnzimmer/_uebersicht.html" %}
-<form method="post" action="{% url 'storefront-tisch' %}{% if request.GET.preview or request.GET.bundle %}?{{ request.GET.urlencode }}{% endif %}" id="reservieren" class="wz-book" data-wz-form data-moment="{% trans "Der Tisch wird noch aktualisiert. Bitte tippen Sie gleich noch einmal." %}" data-sent="{% trans "Ihre Reservierung wird gerade gespeichert. Einen Moment." %}">
-{% csrf_token %}{% portal_attribution_fields %}<button type="submit" formnovalidate name="setze" value="" class="sr-only" tabindex="-1" data-window-default>{% trans "Aktualisieren" %}</button><input type="hidden" name="form_token" value="{{ form_token }}">
+<div class="wz-two"><form method="post" action="{% url 'storefront-tisch' %}{% if request.GET.preview or request.GET.bundle %}?{{ request.GET.urlencode }}{% endif %}" id="reservieren" class="wz-book" data-wz-form data-moment="{% trans "Der Tisch wird noch aktualisiert. Bitte tippen Sie gleich noch einmal." %}" data-many="{% trans "Zu viele Versuche. Bitte später erneut." %}" data-stale="{% trans "Bitte laden Sie die Seite neu und versuchen Sie es erneut." %}" data-sent="{% trans "Ihre Reservierung wird gerade gespeichert. Einen Moment." %}">
+{% csrf_token %}{% portal_attribution_fields %}<button type="submit" formnovalidate name="setze" value="enter" class="sr-only" tabindex="-1" data-window-default>{% trans "Aktualisieren" %}</button><input type="hidden" name="form_token" value="{{ form_token }}">
 <h2 class="tk-h2" tabindex="-1" data-wz-h>{% trans "Eine Ecke nur für Sie" %}</h2>
 <p class="sr-only" role="status" data-wz-live></p><p class="wz-say" role="alert" data-wz-fail hidden>{% trans "Die Zeiten konnten nicht geladen werden. Bitte versuchen Sie es noch einmal." %}</p>
 <div data-wz-box>{% include "storefront/wohnzimmer/_wahl.html" %}</div>
 {% include "storefront/wohnzimmer/_kontakt.html" %}
-</form></div>
+</form>
+{% include "storefront/wohnzimmer/_uebersicht.html" %}</div>
 {% include "storefront/wohnzimmer/_ecken.html" %}
 {% include "storefront/wohnzimmer/_script.html" %}
 {% if pf.page_flow %}{% page_blocks "booking_slots" pf.tail_part %}{% else %}{% page_blocks "booking_slots" %}{% endif %}
