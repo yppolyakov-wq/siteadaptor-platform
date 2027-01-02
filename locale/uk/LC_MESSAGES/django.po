@@ -43088,11 +43088,6 @@ msgstr "Змінити тарілки"
 
 #: templates/storefront/fruehstueck/_summe.html
 #, python-format
-msgid "Name für Teller %(n)s"
-msgstr "Ім'я для тарілки %(n)s"
-
-#: templates/storefront/fruehstueck/_summe.html
-#, python-format
 msgid "Teller %(n)s"
 msgstr "Тарілка %(n)s"
 
@@ -43313,6 +43308,39 @@ msgstr[0] "%(n)s у середину"
 msgstr[1] "%(n)s у середину"
 msgstr[2] "%(n)s у середину"
 msgstr[3] "%(n)s у середину"
+
+#: templates/storefront/fruehstueck/_anders.html
+#, python-format
+msgid "bis zu %(n)s"
+msgstr "не більше %(n)s"
+
+#: templates/storefront/fruehstueck/tisch.html
+msgid "Ihr angefangener Tisch ist gerade nicht geladen worden."
+msgstr "Розпочатий вами стіл зараз не завантажився."
+
+#: templates/storefront/fruehstueck/tisch.html
+msgid "Noch einmal laden"
+msgstr "Завантажити ще раз"
+
+#: apps/booking/breakfast_page.py
+msgid "Sie haben einen anderen Tag eingetragen. Bitte prüfen Sie Tag und Uhrzeit."
+msgstr "Ви вписали інший день. Перевірте, будь ласка, день і час."
+
+#: apps/booking/breakfast_page.py
+msgid "Dieses Gericht gibt es nicht mehr. Bitte wählen Sie ein anderes."
+msgstr "Цієї страви більше немає. Виберіть, будь ласка, іншу."
+
+#: apps/booking/breakfast_page.py
+msgid "Wie viele kommen genau? Bitte wählen Sie die Zahl."
+msgstr "Скільки вас буде точно? Виберіть, будь ласка, число."
+
+#: apps/booking/breakfast_page.py
+msgid "Bitte tragen Sie erst einen Tag ein."
+msgstr "Спочатку впишіть, будь ласка, день."
+
+#: apps/booking/breakfast_page.py
+msgid "Alle Teller sind schon gedeckt. Wählen Sie den Teller, den Sie tauschen möchten."
+msgstr "Усі тарілки вже накриті. Виберіть ту, яку хочете замінити."
 
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"

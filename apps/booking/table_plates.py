@@ -23,8 +23,8 @@ MAX_SEATS = 12
 NAME_MAX = 40
 #: столько товаров предлагаем на странице стола (каждого вида)
 OFFER_MAX = 40
-#: до этого режем строки, если примечание не помещается: 12 тарелок и 500 знаков гостя — всегда да
-LINE_MAX = 90
+#: до этого режем имя и название, если примечание не помещается; замены («glutenfrei») — никогда
+SHORT_NAME, SHORT_DISH = 14, 34
 MIDDLE_LINE_MAX = 200
 #: первая строка списка: по ней подтверждение узнаёт, что тарелки ушли к владельцу
 HEAD = "Frühstück: "
@@ -82,24 +82,33 @@ def why_not(product, day) -> str:
 def offer(courses) -> list:
     """Товары для стола с ценой акции. С вариантами и «nur auf Anfrage» не берём: у них нет одной
     цены на тарелку."""
-    from django.db.models import F
-
-    from apps.catalog.models import Product
     from apps.catalog.prefetch import prefetch_cards
     from apps.promotions.price_layer import attach_promos
 
-    items = (
+    products = prefetch_cards(_items(courses)[:OFFER_MAX])
+    attach_promos(products)
+    for p in products:
+        p.fr_price = price_of(p)
+    return products
+
+
+def _items(courses):
+    from django.db.models import F
+
+    from apps.catalog.models import Product
+
+    return (
         Product.objects.filter(is_active=True, course__in=courses)
         .exclude(primary_action="request")
         .exclude(pk__in=_with_variants())
         .select_related("category")
         .order_by(F("category__sort_order").asc(nulls_last=True), "-is_featured", "name__de", "pk")
     )
-    products = prefetch_cards(items[:OFFER_MAX])
-    attach_promos(products)
-    for p in products:
-        p.fr_price = price_of(p)
-    return products
+
+
+def offered(product) -> bool:
+    """Стоит ли эта тарелка в списке страницы стола."""
+    return product.pk in list(_items(PLATE_COURSES).values_list("pk", flat=True)[:OFFER_MAX])
 
 
 def _with_variants():
@@ -117,8 +126,8 @@ def start_options(product) -> list:
 
 
 def clean_name(raw) -> str:
-    """Имя у тарелки: одна строка без управляющих знаков."""
-    return re.sub(r"[\s\x00-\x1f\x7f]+", " ", str(raw or "")).strip()[:NAME_MAX].strip()
+    """Имя у тарелки: одна строка без управляющих знаков, скобок и двоеточий — они наши."""
+    return re.sub(r"[\s\x00-\x1f\x7f():]+", " ", str(raw or "")).strip()[:NAME_MAX].strip()
 
 
 def sent(data) -> bool:
@@ -156,11 +165,13 @@ def read(data, party: int, day, plates, middles) -> Table:
                 seat.price = price_of(product) + options_delta(options)
         (table.seats if here else table.spare).append(seat)
     known = {str(p.pk): p for p in middles}
-    for raw in dict.fromkeys(data.getlist("mitte")):
-        product = known.get(raw)
-        reason = why_not(product, day) if product else _("gibt es nicht mehr")
+    asked = list(dict.fromkeys(data.getlist("mitte")))
+    if any(raw not in known for raw in asked):  # одной фразой, сколько бы их ни пришло
+        table.lost.append((0, "", _("gibt es nicht mehr")))
+    for product in (known[raw] for raw in asked if raw in known):
+        reason = why_not(product, day)
         if reason:
-            table.lost.append((0, str(product or ""), reason))
+            table.lost.append((0, str(product), reason))
         else:
             table.middle.append(product)
     return table
@@ -172,25 +183,32 @@ def _cut(text: str, limit: int) -> str:
 
 def note_text(table: Table, wish_line: str, own: str) -> str:
     """Примечание владельцу, по-немецки: пожелания, сколько тарелок, текст гостя, затем сами
-    тарелки — «Tagesplan» показывает только начало. Режем строки тарелок (с «…») только когда
-    всё вместе не помещается в поле."""
+    тарелки — «Tagesplan» показывает только начало. Не помещается — короче имена и названия, но не
+    замены: «glutenfrei» владелец обязан увидеть. Текст гостя — с подписью и отступом, чтобы его
+    строки не сошли за наши."""
     with translation.override("de"):
         head = f"{HEAD}{len(table.filled)} Teller, {len(table.middle)} in die Mitte"
-        rows = []
-        for seat in table.seats:
-            who = f"Teller {seat.n}" + (f" ({seat.name})" if seat.name else "")
-            what = "noch offen"
-            if seat.product:
-                extra = ", ".join(o.label for o in seat.options)
-                what = str(seat.product) + (f" ({extra})" if extra else "")
-            rows.append(re.sub(r"\s+", " ", f"{who}: {what}"))
-        shared = re.sub(r"\s+", " ", "Mitte: " + ", ".join(str(p) for p in table.middle))
-    top = [part for part in (wish_line, head, own.strip()) if part]
-    full = "\n".join([*top, *rows, *([shared] if table.middle else [])])
-    if len(full) <= NOTE_MAX:
-        return full
-    short = [_cut(row, LINE_MAX) for row in rows]
-    return "\n".join([*top, *short, *([_cut(shared, MIDDLE_LINE_MAX)] if table.middle else [])])
+        own = "\n  ".join(line.strip() for line in own.strip().splitlines())
+        top = [part for part in (wish_line, head, own and f"Nachricht: {own}") if part]
+        full = "\n".join([*top, *_rows(table, NOTE_MAX, NOTE_MAX, NOTE_MAX)])
+        if len(full) <= NOTE_MAX:
+            return full
+        return "\n".join([*top, *_rows(table, SHORT_NAME, SHORT_DISH, MIDDLE_LINE_MAX)])
+
+
+def _rows(table: Table, name_max: int, dish_max: int, middle_max: int) -> list:
+    """Строки тарелок и общего, по-немецки (язык ставит `note_text`)."""
+    rows = []
+    for seat in table.seats:
+        who = f"Teller {seat.n}" + (f" ({_cut(seat.name, name_max)})" if seat.name else "")
+        what = "noch offen"
+        if seat.product:
+            extra = ", ".join(o.label for o in seat.options)
+            what = _cut(str(seat.product), dish_max) + (f" ({extra})" if extra else "")
+        rows.append(f"{who}: {what}")
+    if table.middle:
+        rows.append(_cut("Mitte: " + ", ".join(str(p) for p in table.middle), middle_max))
+    return [re.sub(r"\s+", " ", row) for row in rows]
 
 
 def told(note: str) -> bool:

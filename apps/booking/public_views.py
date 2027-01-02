@@ -1538,7 +1538,10 @@ def tisch_slots(request):
     from . import breakfast_page
 
     # FB-34.52: «Frühstückstisch» — стол накрывают одной формой; во встроенном окне — общая страница
-    laid = not _is_embed(request) and breakfast_page.is_on(request)
+    # Дизайн сменили, пока гость накрывал, — его форма и его тарелки остаются на своей странице
+    laid = not _is_embed(request) and (
+        breakfast_page.is_on(request) or breakfast_page.has_form(request)
+    )
     page = _breakfast_table if laid else _tisch_page
     if request.method == "POST" and "setze" not in request.POST:
         # FB-34.20.4: форма «Speisekarte» шлёт сюда же — после отказа та же страница с набранным.
@@ -1548,6 +1551,8 @@ def tisch_slots(request):
     return page(request)  # кнопка `setze` меняет стол и ничего не бронирует
 
 
+#: Отправок формы стола в минуту: разбор тарелок дороже отказа
+LAID_LIMIT = 30
 #: Страница «накрытого стола» меняется каждой кнопкой: лимит выше общего, фраза вместо белого экрана.
 BREAKFAST_LIMIT = 240
 
@@ -1573,6 +1578,7 @@ def _breakfast_table(request, status=200):
         "no_show_terms": _no_show_terms(request),
         "passes_enabled": _passes_enabled(),
         "table_rule": table_rules.rules(tenant),
+        "attr": attribution.context(request),
     }
     ctx["deposit_required"] = ctx["fr_deposit"] > 0 and getattr(tenant, "payments_enabled", False)
     ctx["deposit_eur"] = f"{ctx['fr_deposit'] / 100:.2f}".replace(".", ",")
@@ -1821,8 +1827,15 @@ def tisch_book(request, here=None):
         )
         return back()
     cancel_url, note = request.build_absolute_uri(back_url), None
-    plates = breakfast_page.plates_of(request)
-    if plates is not None:
+    laid = breakfast_page.has_form(request) or table_plates.sent(request.POST)
+    plates = None
+    if laid:
+        if ratelimit.hit(
+            "tisch_abgeschickt", ratelimit.client_ip(request), limit=LAID_LIMIT, window=60
+        ):
+            messages.error(request, _("Zu viele Versuche. Bitte später erneut."))
+            return here(request, status=429) if here else back()
+        plates = breakfast_page.plates_of(request)
         known = _already_booked(request, embed)
         if known is not None:
             return known
@@ -1830,11 +1843,14 @@ def tisch_book(request, here=None):
         if why:  # до лимита и до брони: тарелка ушла или подорожала — говорим, а не режем молча
             messages.error(request, why)
             return back()
-        note = breakfast_page.note_of(request, plates)
+        if plates is not None and not plates.empty:
+            note = breakfast_page.note_of(request, plates)
     if "kaution" in request.POST:
         # предоплату гость видел: другой стол с другой суммой молча не берём
-        same = [t for t in candidates if str(t.deposit_cents) == request.POST["kaution"]]
-        if not same:
+        seen = request.POST["kaution"]
+        same = [t for t in candidates if str(t.deposit_cents) == seen]
+        free = breakfast_page.free_at(request.POST.get("start"), candidates)
+        if not same or free and str(free[0].deposit_cents) != seen:
             messages.error(
                 request,
                 _(
@@ -1861,7 +1877,7 @@ def tisch_book(request, here=None):
         messages.error(request, _("Zu viele Versuche. Bitte später erneut."))
         return here(request, status=429)
     code = getattr(request, "booked_code", "")
-    if plates is not None and code:
+    if laid and code:
         cache.set(_laid_key(request), (code, _laid_print(request)), ONCE_TTL)
     return response
 
@@ -2257,6 +2273,8 @@ def termin_pay(request, code):
 
 
 def termin_confirmation(request, code):
+    from . import breakfast_page
+
     _require_booking_active(request)
     # MEDIUM-6: троттлим перебор короткого reference_code (щедро — легитимный клиент
     # открывает свою страницу пару раз).
@@ -2289,6 +2307,9 @@ def termin_confirmation(request, code):
             "telegram_link": deep_link_for_page(request, booking.customer),
             # FB-34.54: список тарелок ушёл владельцу; сами тарелки и имена здесь не показываем
             "fr_told": table_plates.told(booking.note),
+            # черновик стола во вкладке больше не нужен — с тарелками или без
+            "fr_done": booking.resource.type == Resource.TYPE_TABLE
+            and breakfast_page.is_on(request),
         },
         _is_embed(request),
     )

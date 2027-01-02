@@ -42816,11 +42816,6 @@ msgstr "Tabakları değiştir"
 
 #: templates/storefront/fruehstueck/_summe.html
 #, python-format
-msgid "Name für Teller %(n)s"
-msgstr "%(n)s. tabak için ad"
-
-#: templates/storefront/fruehstueck/_summe.html
-#, python-format
 msgid "Teller %(n)s"
 msgstr "Tabak %(n)s"
 
@@ -43037,6 +43032,39 @@ msgid "%(n)s für die Mitte"
 msgid_plural "%(n)s für die Mitte"
 msgstr[0] "ortaya %(n)s"
 msgstr[1] "ortaya %(n)s"
+
+#: templates/storefront/fruehstueck/_anders.html
+#, python-format
+msgid "bis zu %(n)s"
+msgstr "en fazla %(n)s"
+
+#: templates/storefront/fruehstueck/tisch.html
+msgid "Ihr angefangener Tisch ist gerade nicht geladen worden."
+msgstr "Başladığınız masa şu anda yüklenemedi."
+
+#: templates/storefront/fruehstueck/tisch.html
+msgid "Noch einmal laden"
+msgstr "Yeniden yükle"
+
+#: apps/booking/breakfast_page.py
+msgid "Sie haben einen anderen Tag eingetragen. Bitte prüfen Sie Tag und Uhrzeit."
+msgstr "Başka bir gün girdiniz. Lütfen gün ve saati kontrol edin."
+
+#: apps/booking/breakfast_page.py
+msgid "Dieses Gericht gibt es nicht mehr. Bitte wählen Sie ein anderes."
+msgstr "Bu yemek artık yok. Lütfen başka bir yemek seçin."
+
+#: apps/booking/breakfast_page.py
+msgid "Wie viele kommen genau? Bitte wählen Sie die Zahl."
+msgstr "Tam olarak kaç kişi geliyorsunuz? Lütfen sayıyı seçin."
+
+#: apps/booking/breakfast_page.py
+msgid "Bitte tragen Sie erst einen Tag ein."
+msgstr "Lütfen önce bir gün girin."
+
+#: apps/booking/breakfast_page.py
+msgid "Alle Teller sind schon gedeckt. Wählen Sie den Teller, den Sie tauschen möchten."
+msgstr "Bütün tabaklar dolu. Değiştirmek istediğiniz tabağı seçin."
 
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"

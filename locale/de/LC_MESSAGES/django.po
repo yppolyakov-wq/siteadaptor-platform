@@ -42756,11 +42756,6 @@ msgstr "Teller ändern"
 
 #: templates/storefront/fruehstueck/_summe.html
 #, python-format
-msgid "Name für Teller %(n)s"
-msgstr "Name für Teller %(n)s"
-
-#: templates/storefront/fruehstueck/_summe.html
-#, python-format
 msgid "Teller %(n)s"
 msgstr "Teller %(n)s"
 
@@ -42977,6 +42972,39 @@ msgid "%(n)s für die Mitte"
 msgid_plural "%(n)s für die Mitte"
 msgstr[0] "%(n)s für die Mitte"
 msgstr[1] "%(n)s für die Mitte"
+
+#: templates/storefront/fruehstueck/_anders.html
+#, python-format
+msgid "bis zu %(n)s"
+msgstr "bis zu %(n)s"
+
+#: templates/storefront/fruehstueck/tisch.html
+msgid "Ihr angefangener Tisch ist gerade nicht geladen worden."
+msgstr "Ihr angefangener Tisch ist gerade nicht geladen worden."
+
+#: templates/storefront/fruehstueck/tisch.html
+msgid "Noch einmal laden"
+msgstr "Noch einmal laden"
+
+#: apps/booking/breakfast_page.py
+msgid "Sie haben einen anderen Tag eingetragen. Bitte prüfen Sie Tag und Uhrzeit."
+msgstr "Sie haben einen anderen Tag eingetragen. Bitte prüfen Sie Tag und Uhrzeit."
+
+#: apps/booking/breakfast_page.py
+msgid "Dieses Gericht gibt es nicht mehr. Bitte wählen Sie ein anderes."
+msgstr "Dieses Gericht gibt es nicht mehr. Bitte wählen Sie ein anderes."
+
+#: apps/booking/breakfast_page.py
+msgid "Wie viele kommen genau? Bitte wählen Sie die Zahl."
+msgstr "Wie viele kommen genau? Bitte wählen Sie die Zahl."
+
+#: apps/booking/breakfast_page.py
+msgid "Bitte tragen Sie erst einen Tag ein."
+msgstr "Bitte tragen Sie erst einen Tag ein."
+
+#: apps/booking/breakfast_page.py
+msgid "Alle Teller sind schon gedeckt. Wählen Sie den Teller, den Sie tauschen möchten."
+msgstr "Alle Teller sind schon gedeckt. Wählen Sie den Teller, den Sie tauschen möchten."
 
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"

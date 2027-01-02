@@ -11,8 +11,8 @@ import re
 import uuid
 from datetime import date, datetime, timedelta
 
+from django.http import QueryDict
 from django.utils import timezone
-from django.utils.translation import get_language
 from django.utils.translation import gettext as _
 
 from . import availability, table_plates, table_rules, table_wishes
@@ -38,7 +38,8 @@ PLACES = {
     5: ((50, 17), (81, 39), (70, 76), (30, 76), (19, 39)),
     6: ((34, 19), (66, 19), (83, 48), (66, 76), (34, 76), (17, 48)),
 }
-WORDS = " einen zwei drei vier fünf sechs sieben acht neun zehn elf zwölf".split(" ")
+#: из адреса берём только вход; контакт, согласие и токен формы — никогда (ссылку мог прислать чужой)
+ENTRY = ("gaeste", "tag", "slot", "teller")
 
 
 def is_on(request, cfg=None) -> bool:
@@ -48,13 +49,6 @@ def is_on(request, cfg=None) -> bool:
     if cfg is None:
         cfg = siteconfig.normalize(getattr(request.tenant, "site_config", None))
     return sitetemplates.layout_of(sitetemplates.layout_config(request, cfg)) == LAYOUT
-
-
-def words(n: int) -> str:
-    """«vier» или «4» — словами только по-немецки."""
-    if (get_language() or "de").startswith("de") and 0 < n < len(WORDS):
-        return WORDS[n]
-    return str(n)
 
 
 # --- что выбрал гость ------------------------------------------------------------------
@@ -73,12 +67,12 @@ def _day(raw) -> date | None:
 
 
 def _time(raw):
-    """Время из формы или адреса; без смещения или мусор — None."""
+    """Время из формы или адреса, местное; без смещения, мусор или край календаря — None."""
     try:
         start = datetime.fromisoformat((raw or "").strip())
-    except ValueError:
+        return timezone.localtime(start) if timezone.is_aware(start) else None
+    except (ValueError, OverflowError):
         return None
-    return start if timezone.is_aware(start) else None
 
 
 def _apply(data, plates):
@@ -94,17 +88,34 @@ def _apply(data, plates):
     if product is not None:
         options, error = validate_selection(product, posted_ids(data))
         if error:
-            data["fr_error"] = error
+            data.says.append(error)
         else:
             data[f"o{open_seat}"] = ",".join(str(o.pk) for o in options)
     what, _sep, value = (data.get("setze") or "").partition(":")
     seat = _int(data.get("platz"), 1)
+    typed = _day(data.get("tag_frei"))  # «Anderer Tag» вписан, а нажата другая кнопка — день тот
+    if typed and what != "tag":
+        data["tag"] = typed.isoformat()
+    elif what == "tagfrei":
+        data.says.append(_("Bitte tragen Sie erst einen Tag ein."))
+    if what == "dazu":  # тарелка со страницы завтрака — на пустое место; полного стола не трогаем
+        what = "teller"
+        if data.get(f"t{seat}") or seat > _party(data):
+            seat = _next_empty(data, seat)
+        data["platz"] = str(seat)
+        if data.get(f"t{seat}"):
+            what = ""
+            data.says.append(
+                _(
+                    "Alle Teller sind schon gedeckt. Wählen Sie den Teller, den Sie tauschen möchten."
+                )
+            )
+    if what == "teller" and value not in by_pk:
+        data.says.append(_("Dieses Gericht gibt es nicht mehr. Bitte wählen Sie ein anderes."))
     if what == "gaeste":
         data["gaeste"] = value
     elif what == "tag":
         data["tag"] = value
-    elif what == "tagfrei":
-        data["tag"] = data.get("tag_frei", "")
     elif what == "slot":
         data["slot"] = value
     elif what == "platz":
@@ -112,8 +123,10 @@ def _apply(data, plates):
     elif what == "leer":
         data[f"t{_int(value, 0)}"], data[f"o{_int(value, 0)}"] = "", ""
         data["platz"], data["schritt"] = value, ""
-    elif what == "teller" and value in by_pk:
+    elif what == "teller" and value in by_pk and data.get(f"t{seat}") != value:
+        # та же тарелка ещё раз — замены гостя («glutenfrei») не трогаем
         data[f"t{seat}"] = value
+        data.laid = seat  # озвучить «Teller 1: …»: открытой могла стать уже другая тарелка
         start = table_plates.start_options(by_pk[value])
         data[f"o{seat}"] = ",".join(str(o.pk) for o in start)
         if not by_pk[value].has_modifiers:  # замен нет — сразу следующая пустая тарелка
@@ -129,8 +142,12 @@ def _apply(data, plates):
     return data
 
 
+def _party(data) -> int:
+    return _int((data.get("gaeste") or "").rstrip("+"), DEFAULT_PARTY)
+
+
 def _next_empty(data, seat: int) -> int:
-    party = _int(data.get("gaeste"), DEFAULT_PARTY)
+    party = _party(data)
     around = [*range(seat + 1, party + 1), *range(1, seat)]
     return next((n for n in around if not data.get(f"t{n}")), seat)
 
@@ -139,19 +156,20 @@ def _asked(request, plates):
     """Поля стола: форма — как пришла; адрес — число, день, время и, может быть, одна тарелка."""
     if request.method == "POST":
         data = request.POST.copy()
+        data.says, data.laid = [], 0
         data["gaeste"] = data.get("gaeste") or data.get("party_size") or ""
         data["slot"] = data.get("slot") or data.get("start") or ""
         data["tag"] = data.get("tag") or data["slot"][:10]
         if "setze" not in data:  # отказ при отправке: остаёмся на последнем шаге
             data["schritt"] = "ende"
         return _apply(data, plates)
-    data = request.GET.copy()
-    wanted = data.get("teller", "")
-    for key in [k for k in data if re.fullmatch(r"[tno][0-9]+|mitte|setze|anders", k)]:
-        del data[key]  # тарелки и имена — только формой: в адресе им не место
-    data["schritt"] = ""
-    if wanted:
-        data["platz"], data["setze"] = "1", f"teller:{wanted}"
+    data = QueryDict(mutable=True)
+    data.says, data.laid = [], 0
+    for key in ENTRY:
+        if key in request.GET:
+            data[key] = request.GET[key]
+    if data.get("teller"):
+        data["platz"], data["setze"] = "1", f"dazu:{data['teller']}"
         data = _apply(data, plates)
     return data
 
@@ -174,7 +192,7 @@ def choice(tenant, tables, data) -> dict:
     biggest = max(t.seats for t in tables)
     rule = table_rules.rules(tenant)
     top = max(1, min(biggest, rule.get("online_max", biggest), table_plates.MAX_SEATS))
-    wanted = _int(data.get("gaeste"), min(DEFAULT_PARTY, top))
+    wanted = _int((data.get("gaeste") or "").rstrip("+"), min(DEFAULT_PARTY, top))
     party = min(max(wanted, 1), top)
     if wanted > top:
         says.append(
@@ -182,6 +200,13 @@ def choice(tenant, tables, data) -> dict:
             % {"n": top}
         )
     fitting = table_rules.fitting_tables(party, tables)
+    if not fitting:
+        says.append(
+            _(
+                "Für %(n)s Personen haben wir online keinen passenden Tisch — bitte rufen Sie uns an."
+            )
+            % {"n": party}
+        )
     raw = (data.get("tag") or "").strip()
     day = _day(raw)
     if raw and (day is None or day < today):
@@ -197,23 +222,24 @@ def choice(tenant, tables, data) -> dict:
         mornings[0]["on"] = True
     times = table_rules.day_times(day, fitting) if day else []
     asked = _time(data.get("slot"))
-    clock = timezone.localtime(asked).time() if asked else None
+    clock = asked.time() if asked else None
     chosen = next(
         (t for t in times if t["free"] and timezone.localtime(t["start"]).time() == clock), None
     )
-    if chosen is None and asked is None:
+    if chosen is None and asked is None and "slot" not in data:  # вход; пустое поле — «ждём выбора»
         chosen = next((t for t in times if t["free"]), None)
-    elif chosen is None and (named or not raw):
+    elif chosen is None and asked and fitting and (named or not raw):
         says.append(
             _("Um %(t)s Uhr ist kein Tisch mehr frei. Bitte wählen Sie eine andere Zeit.")
             % {"t": f"{clock:%H:%M}"}
         )
+    elif chosen is None and any(t["free"] for t in times):
+        says.append(_("Wählen Sie noch eine Uhrzeit."))
     for t in times:
         t["on"] = t is chosen
     table = chosen["tables"][0] if chosen else None
     return {
         "fr_party": party,
-        "fr_word": words(party),
         "fr_numbers": [{"n": n, "on": n == party} for n in range(1, top + 1)],
         "fr_top": top,
         "fr_rule": rule,
@@ -265,8 +291,12 @@ def context(request, tables) -> dict:
         seat.left, seat.top = place
     waiting = [s for s in table.spare if s.product]
     says = [*pick["fr_says"], *_lost_says(table.lost)]
-    if data.get("fr_error"):
-        says.append(data["fr_error"])
+    says += data.says
+    more = (data.get("gaeste") or "").endswith("+")  # «6+» с главной: число ещё не названо
+    if more:
+        says.append(_("Wie viele kommen genau? Bitte wählen Sie die Zahl."))
+    if getattr(request, "fr_refused", False):  # причина уже стоит сообщением над столом
+        says = [s for s in says if s not in _lost_says(table.lost)]
     shared = {p.pk for p in table.middle}
     for p in middles:
         p.fr_on = p.pk in shared
@@ -284,10 +314,12 @@ def context(request, tables) -> dict:
         "fr_table": table,
         "fr_waiting": waiting,
         "fr_seat": here,
+        "fr_laid": next((s for s in table.seats if s.n == data.laid), None),
         "fr_drawn": party <= DRAWN,
         "fr_plates": plates,
         "fr_middles": middles,
         "fr_late": late,
+        "fr_open": more or not pick["fr_time"] or not plates,
         "fr_keep": [] if late else _kept(data),
         "fr_total": table.total,
         "fr_seen": int(table.total * 100),
@@ -311,16 +343,29 @@ def plates_of(request):
     if not table_plates.sent(request.POST):
         return None
     start = _time(request.POST.get("start"))
-    day = timezone.localtime(start).date() if start else timezone.localdate()
+    day = start.date() if start else timezone.localdate()
     plates = table_plates.offer(table_plates.PLATE_COURSES)
     middles = table_plates.offer(table_plates.MIDDLE_COURSES)
     party = _int(request.POST.get("party_size"), 1)
     return table_plates.read(request.POST, party, day, plates, middles)
 
 
+def free_at(raw, candidates) -> list:
+    """Столы, свободные в это время, в порядке подбора."""
+    start = _time(raw)
+    times = table_rules.day_times(start.date(), candidates) if start else []
+    return next((t["tables"] for t in times if t["start"] == start), [])
+
+
 def refusal(request, table) -> str:
-    """Почему форму с тарелками нельзя отправить как есть; "" — можно."""
+    """Почему форму стола нельзя отправить как есть; "" — можно. `table` None — без тарелок."""
+    typed = _day(request.POST.get("tag_frei"))
+    if typed and typed.isoformat() != request.POST.get("start", "")[:10]:
+        return _("Sie haben einen anderen Tag eingetragen. Bitte prüfen Sie Tag und Uhrzeit.")
+    if table is None:
+        return ""
     if table.lost:
+        request.fr_refused = True
         return " ".join(_lost_says(table.lost))
     seen = request.POST.get("gesehen", "")
     if seen and seen != str(int(table.total * 100)):
@@ -376,8 +421,9 @@ def times(request, tables) -> dict:
 def next_mornings(request, tables) -> dict:
     """«Nächste freie Morgen»: три ближайших дня и первое время каждого."""
     today = timezone.localdate()
-    party = min(DEFAULT_PARTY, max(t.seats for t in tables))
-    fitting = table_rules.fitting_tables(party, tables)
+    sizes = range(min(DEFAULT_PARTY, max(t.seats for t in tables)), table_plates.MAX_SEATS + 1)
+    options = ((n, table_rules.fitting_tables(n, tables)) for n in sizes)
+    party, fitting = next(((n, f) for n, f in options if f), (sizes[0], []))
     rows = []
     for row in _mornings(fitting, None, today)[:3]:
         first = next((t for t in table_rules.day_times(row["day"], fitting) if t["free"]), None)
@@ -392,8 +438,12 @@ def product(request, cfg, item) -> dict:
         return {}
     plate = (
         item.course in table_plates.PLATE_COURSES
-        and item.primary_action != "request"
-        and not item.has_variants
+        and table_plates.offered(item)
         and _has_tables(request)
     )
     return {"fruehstueck": True, "fr_plate": plate}
+
+
+def has_form(request) -> bool:
+    """Пришла форма накрытого стола (поле `schritt` есть только в ней), с тарелками или без."""
+    return request.method == "POST" and "schritt" in request.POST

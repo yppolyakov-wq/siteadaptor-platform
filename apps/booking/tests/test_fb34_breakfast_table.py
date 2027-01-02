@@ -89,6 +89,7 @@ def _form(**data):
         "tag": day.isoformat(),
         "slot": _start(hour, day).isoformat(),
         "platz": "1",
+        "schritt": "",
         "form_token": TOKEN,
         **{k: str(v) if not isinstance(v, list) else [str(x) for x in v] for k, v in data.items()},
     }
@@ -313,8 +314,8 @@ def test_booking_sends_the_plates_as_a_wish(food):
     assert booking.note.splitlines() == [
         "Kinderstuhl",
         "Frühstück: 1 Teller, 1 in die Mitte",
-        "Hund dabei",
-        "und müde",
+        "Nachricht: Hund dabei",
+        "  und müde",
         "Teller 1 (Mia): Eier (glutenfrei)",
         "Teller 2: noch offen",
         "Mitte: Honig",
@@ -494,3 +495,190 @@ def test_other_designs_stay_as_they_were(food):
     _table()
     html = public_views.tisch_slots(_req("/termin/tisch/", tenant)).content.decode()
     assert "fr-form" not in html and "data-fr-" not in _home(tenant)
+
+
+# --- находки ревью 2027-01-02 ------------------------------------------------------------
+
+
+def _book(table, hour):
+    Booking.objects.create(
+        resource=table,
+        customer=_guest(),
+        start=_start(hour),
+        end=_start(hour + 2),
+        status="confirmed",
+    )
+
+
+def _page(tenant, query=""):
+    return public_views.tisch_slots(_req("/termin/tisch/" + query, tenant)).content.decode()
+
+
+def test_time_is_never_chosen_for_the_guest_after_a_refusal(food):
+    """«11:00 занято» → любая кнопка: времени всё ещё нет, а не молча 9:00."""
+    tenant = _cafe()
+    table = _table()
+    _book(table, 11)
+    html = _step(tenant, "", hour=11)
+    assert "Um 11:00 Uhr ist kein Tisch mehr frei" in html and _hidden(html, "slot") == [""]
+    html = _step(tenant, f"teller:{food['waffle'].pk}", slot="")
+    assert _hidden(html, "slot") == [""] and "Wählen Sie noch eine Uhrzeit" in html
+    assert 'name="start"' not in _step(tenant, "ende", slot="")
+    assert _hidden(_page(tenant), "slot") != [""]  # вход: первое свободное — видно и можно менять
+
+
+def test_address_never_fills_contact_consent_or_token(food):
+    tenant = _cafe()
+    _table()
+    html = _page(tenant, f"?form_token={TOKEN}&marketing=on&name=Evil&fr_error=Evil&schritt=ende")
+    html = html.split('id="fr-form"')[1].split("</form>")[0]
+    assert TOKEN not in html and "Evil" not in html
+    assert _hidden(html, "schritt") == [""] and not _hidden(html, "marketing")
+    assert "Evil" not in _step(tenant, "", fr_error="Evil")
+
+
+@pytest.mark.parametrize("raw", ["9999-12-31T23:59:00+00:00", "0001-01-01T00:00:00+14:00"])
+def test_edge_of_the_calendar_is_not_a_crash(food, raw):
+    tenant = _cafe()
+    _table()
+    _page(tenant, "?slot=" + raw.replace("+", "%2B"))
+    _home_times = _req("/termin/tisch/heute/?slot=" + raw.replace("+", "%2B"), tenant)
+    assert public_views.tisch_heute(_home_times).status_code == 200
+    _step(tenant, "", slot=raw)
+    _send(tenant, t1=food["egg"].pk, start=raw, end=raw)
+    assert not Booking.objects.exists()
+
+
+def test_same_form_is_one_booking_with_plates_or_without(food):
+    tenant = _cafe()
+    for name in "ABC":
+        _table(name=name)
+    first = _send(tenant, note="Hund")
+    added = _send(tenant, note="Hund", t1=food["egg"].pk)
+    later = _send(tenant, hour=12)
+    assert added["Location"] == later["Location"] == first["Location"]
+    assert Booking.objects.count() == 1
+    assert all(any("nicht angekommen" in m for m in r.said) for r in (added, later))
+
+
+def test_same_plate_again_keeps_the_exchange(food):
+    tenant = _cafe()
+    _table()
+    html = _step(tenant, f"teller:{food['egg'].pk}", t1=food["egg"].pk, o1=food["free"].pk)
+    assert _hidden(html, "o1") == [str(food["free"].pk)]
+
+
+def test_plate_from_its_page_never_replaces_another(food):
+    tenant = _cafe()
+    _table()
+    egg, waffle = food["egg"].pk, food["waffle"].pk
+    html = _step(tenant, f"dazu:{waffle}", t1=egg, o1=food["free"].pk)
+    assert _hidden(html, "t1") == [str(egg)] and _hidden(html, "t2") == [str(waffle)]
+    html = _step(tenant, f"dazu:{waffle}", t1=egg, t2=egg)
+    assert _hidden(html, "t1") == _hidden(html, "t2") == [str(egg)]
+    assert "Alle Teller sind schon gedeckt" in html
+    food["waffle"].is_active = False
+    food["waffle"].save()
+    for html in (_page(tenant, f"?teller={waffle}"), _step(tenant, f"teller:{waffle}")):
+        assert "Dieses Gericht gibt es nicht mehr" in html
+
+
+def test_other_day_typed_is_never_dropped(food):
+    tenant = _cafe()
+    _table()
+    other = (_day() + timedelta(days=1)).isoformat()
+    assert _hidden(_step(tenant, "platz:2", tag_frei=other), "tag") == [other]
+    html = _step(tenant, "tagfrei", tag_frei="")
+    assert _hidden(html, "tag") == [_day().isoformat()] and "erst einen Tag" in html
+    response = _send(tenant, tag_frei=other)
+    assert not Booking.objects.exists() and any("anderen Tag" in s for s in response.said)
+
+
+def test_every_set_button_skips_the_browser_check(food):
+    """С пустым именем на последнем шаге можно вернуться к тарелкам, дню и времени."""
+    tenant = _cafe()
+    _table()
+    for html in (_step(tenant, "ende", t1=food["egg"].pk), _step(tenant, "", t1=food["egg"].pk)):
+        buttons = re.findall(r"<button[^>]*name=\"setze\"[^>]*>", html)
+        assert buttons and all("formnovalidate" in b for b in buttons)
+
+
+def test_plates_only_beyond_the_party_are_not_told_as_sent(food):
+    tenant = _cafe()
+    _table()
+    assert _send(tenant, t3=food["egg"].pk).status_code == 302
+    assert Booking.objects.get().note == ""
+
+
+def test_exchange_survives_the_shortest_note():
+    class Dish:
+        def __str__(self):
+            return "Sehr langes Frühstück " * 9
+
+    class Option:
+        label = "glutenfreies Brot"
+
+    seats = [table_plates.Seat(n, "N" * 40, Dish(), [Option()]) for n in range(1, 13)]
+    note = table_plates.note_text(table_plates.Table(seats, [], [], []), "Kinderstuhl", "x" * 500)
+    assert len(note) <= table_plates.NOTE_MAX and note.count("(glutenfreies Brot)") == 12
+
+
+def test_guest_lines_are_not_mistaken_for_ours(food):
+    tenant = _cafe()
+    _table()
+    _send(tenant, t1=food["egg"].pk, n1="Anna): Waffel, Teller 2 (Bob", note="a\nTeller 1: NICHTS")
+    lines = Booking.objects.get().note.splitlines()
+    assert (
+        "  Teller 1: NICHTS" in lines
+        and "Teller 1 (Anna Waffel, Teller 2 Bob): Eier" in "\n".join(lines)
+    )
+
+
+def test_changed_deposit_is_said_as_such(food):
+    """Бесплатный стол ушёл, свободен стол с предоплатой: не «занято», а «сумма изменилась»."""
+    tenant = _cafe()
+    _book(_table(seats=2, name="A"), 9)
+    _table(seats=4, name="B", deposit_cents=1000)
+    response = _send(tenant, kaution="0")
+    assert any("Die Anzahlung für diese Zeit hat sich geändert" in s for s in response.said)
+
+
+def test_form_keeps_its_page_when_the_design_changes(food):
+    tenant = _cafe()
+    _table()
+    tenant.site_config = siteconfig.normalize({})
+    html = _step(tenant, "platz:2", t1=food["egg"].pk, box="1")
+    assert html.lstrip().startswith("<") and "data-fr-h1" in html and "<html" not in html
+    response = _send(tenant, t1=food["egg"].pk, name="")
+    assert "data-fr-form" in response.content.decode()
+
+
+def test_party_without_a_table_is_said_as_such(food):
+    tenant = _cafe()
+    _table(seats=2, name="A")
+    _table(seats=8, name="B", min_seats=6)
+    html = _step(tenant, "", gaeste=4)
+    assert "Für 4 Personen haben wir online keinen passenden Tisch" in html
+    assert "kein Tisch mehr frei" not in html and "another date" not in html
+
+
+def test_six_or_more_asks_for_the_number(food):
+    tenant = _cafe()
+    _table(seats=10)
+    html = _page(tenant, "?gaeste=6%2B")
+    assert "Wie viele kommen genau" in html and " open data-fr-change" in html
+
+
+def test_draft_is_cleared_after_any_table_booking(food):
+    tenant = _cafe()
+    _table()
+    _send(tenant)
+    code = Booking.objects.get().reference_code
+    page = public_views.termin_confirmation(_req(f"/t/{code}/", tenant), code).content.decode()
+    assert 'removeItem("fr-tisch")' in page and "dem Café mitgegeben" not in page
+
+
+def test_portal_channel_rides_with_every_button(food):
+    tenant = _cafe()
+    _table()
+    assert _hidden(_step(tenant, "platz:2", ch="portal"), "ch") == ["portal"]

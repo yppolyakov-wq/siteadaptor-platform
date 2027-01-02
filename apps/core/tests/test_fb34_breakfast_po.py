@@ -34,7 +34,6 @@ MSGIDS = (
     "für die Mitte",
     "zusammen etwa",
     "Teller ändern",
-    "Name für Teller %(n)s",
     "Teller %(n)s",
     "Auf meinen Tisch",
     "Der Tisch ist gedeckt",
@@ -84,6 +83,14 @@ MSGIDS = (
     "Tisch und Morgen → Teller → für die Mitte → Café",
     "%(n)s Teller",
     "%(n)s für die Mitte",
+    "bis zu %(n)s",
+    "Ihr angefangener Tisch ist gerade nicht geladen worden.",
+    "Noch einmal laden",
+    "Sie haben einen anderen Tag eingetragen. Bitte prüfen Sie Tag und Uhrzeit.",
+    "Dieses Gericht gibt es nicht mehr. Bitte wählen Sie ein anderes.",
+    "Wie viele kommen genau? Bitte wählen Sie die Zahl.",
+    "Bitte tragen Sie erst einen Tag ein.",
+    "Alle Teller sind schon gedeckt. Wählen Sie den Teller, den Sie tauschen möchten.",
 )
 
 

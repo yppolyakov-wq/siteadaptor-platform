@@ -1,102 +1,151 @@
-{% load i18n %}{% comment %}FB-34.52: кнопка `setze` меняет область на месте. Форма бережётся во вкладке (язык, «Назад», меню) и стирается
-после брони (`_gebucht.html`). Сбой сети или лимит — фраза, стол на экране цел.{% endcomment %}<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
+{% load i18n %}{% comment %}FB-34.52: кнопка `setze` меняет область на месте. Нажатия идут по очереди: следующий запрос собирается из
+ответа прежнего. Форма бережётся во вкладке вместе со своим токеном (язык, «Назад», меню) и стирается после брони (`_gebucht.html`);
+пока прежний стол не вернулся, черновик не пишем. Сбой сети или лимит — фраза, стол на экране цел.{% endcomment %}<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
 (function () {
-  var form = document.getElementById("fr-form"), live = document.querySelector("[data-fr-live]"), fail = document.querySelector("[data-fr-fail]");
-  var KEY = "fr-tisch", last = 0, sending = false;
+  var form = document.getElementById("fr-form"), live = document.querySelector("[data-fr-live]"), fail = document.querySelector("[data-fr-fail]"), lost = document.querySelector("[data-fr-lost]");
+  var KEY = "fr-tisch", ENTRY = ["gaeste", "tag", "slot", "teller"], sending = 0, ready = true, running = null, queue = [], old = null;
   if (!form || !window.fetch || !window.FormData || !window.URLSearchParams) return;
   function pairs() {
     return Array.from(new FormData(form)).filter(function (p) { return typeof p[1] === "string" && ["csrfmiddlewaretoken", "website", "box", "setze"].indexOf(p[0]) < 0; });
   }
-  function keep() { try { sessionStorage.setItem(KEY, JSON.stringify(pairs())); } catch (e) { /* нет места или запрещено */ } }
-  function saved() { try { return JSON.parse(sessionStorage.getItem(KEY) || "null"); } catch (e) { return null; } }
-  function bar() { // высоту полосы мерит `_base.html` у прежнего узла — после замены меряем новый
-    var b = form.querySelector("[data-buybar]"), set = function () { document.documentElement.style.setProperty("--sf-buybar-h", (b && b.isConnected ? b.offsetHeight : 0) + "px"); };
-    setTimeout(set, 60);
+  function keep() {
+    if (!ready) return false; // на экране ещё не тот стол
+    try { sessionStorage.setItem(KEY, JSON.stringify(pairs())); return true; } catch (e) { return false; /* нет места или запрещено */ }
   }
-  function post(list, done) {
-    var turn = ++last, body = new URLSearchParams();
+  function saved() { try { return JSON.parse(sessionStorage.getItem(KEY) || "null"); } catch (e) { return null; } }
+  var eye = window.ResizeObserver && new ResizeObserver(bar);
+  function bar() { // высоту полосы мерит `_base.html` у прежнего узла — после замены меряем новый
+    var b = form.querySelector("[data-buybar]");
+    document.documentElement.style.setProperty("--sf-buybar-h", (b ? b.offsetHeight : 0) + "px");
+  }
+  function typed() { // видимые поля: что в них сейчас
+    var out = {};
+    [].forEach.call(form.elements, function (f) { if (f.id && f.name && f.type !== "hidden") out[f.id] = [f.name, /^(radio|checkbox)$/.test(f.type) ? f.checked : f.value]; });
+    return out;
+  }
+  function carry(before, now) { // вписанное, пока шёл ответ, — в новую область
+    Object.keys(now).forEach(function (id) {
+      if (!before[id] || before[id][1] === now[id][1]) return;
+      var f = document.getElementById(id) || form.querySelector('input[type=hidden][name="' + now[id][0] + '"]'), v = now[id][1];
+      if (typeof v === "boolean") { if (f && f.type !== "hidden") f.checked = v; return; }
+      if (!f) { f = document.createElement("input"); f.type = "hidden"; f.name = now[id][0]; form.appendChild(f); }
+      f.value = v;
+    });
+  }
+  function post(list, done, trouble) {
+    var body = new URLSearchParams(), before = typed(), note = trouble || fail;
     list.forEach(function (p) { body.append(p[0], p[1]); });
     body.append("box", "1");
     body.append("csrfmiddlewaretoken", form.querySelector("[name=csrfmiddlewaretoken]").value);
     var stop = window.AbortController && new AbortController();
     var timer = stop && setTimeout(function () { stop.abort(); }, 10000);
-    fail.hidden = true;
+    fail.hidden = lost.hidden = true;
     form.setAttribute("aria-busy", "true");
     fetch(form.action, { method: "POST", body: body, credentials: "same-origin", signal: stop ? stop.signal : undefined }).then(function (r) {
       if (!r.ok || r.redirected) throw new Error(r.status);
       return r.text();
     }).then(function (html) {
-      clearTimeout(timer);
-      if (turn !== last) return;
-      var open = form.querySelector("[data-fr-change]"), was = open && open.open;
+      if (html.indexOf("data-fr-h1") < 0) throw new Error("box"); // не наша область
+      var open = form.querySelector("[data-fr-change]"), was = open && open.open, now = typed();
       form.innerHTML = html;
+      carry(before, now);
       open = form.querySelector("[data-fr-change]");
       if (open && was) open.open = true;
-      form.removeAttribute("aria-busy");
-      bar();
+      if (eye) { eye.disconnect(); var b = form.querySelector("[data-buybar]"); if (b) eye.observe(b); }
+      setTimeout(bar, 60);
+      ready = true;
       keep();
       done();
+      next();
     }).catch(function () {
-      clearTimeout(timer);
-      if (turn !== last) return;
-      form.removeAttribute("aria-busy");
-      fail.hidden = false;
-      fail.scrollIntoView({ block: "center" });
+      queue = []; // то, что стояло следом, опиралось на несостоявшийся ответ
+      running = null;
+      note.hidden = false;
+      note.scrollIntoView({ block: "center" });
+    }).then(function () { clearTimeout(timer); if (!running) form.removeAttribute("aria-busy"); });
+  }
+  function next() { running = queue.shift() || null; if (running) running.go(); }
+  function run(name, go) { // одно за другим; двойное нажатие на ту же кнопку — одно
+    var now = Date.now(), tail = queue[queue.length - 1] || running;
+    if (tail && tail.name === name && now - tail.at < 600) return;
+    queue.push({ name: name, at: now, go: go });
+    if (!running) next();
+  }
+  function tell(h1Read) { // что легло, поправки, открытая тарелка, сумма; заголовок под фокусом прочтут и так
+    var h1 = form.querySelector("[data-fr-h1]"), sum = form.querySelector(".fr-sum"), laid = h1.getAttribute("data-fr-laid");
+    var said = [].map.call(form.querySelectorAll(".fr-top .fr-say"), function (p) { return p.textContent; });
+    var mods = laid && form.querySelector(".fr-mine .fr-q");
+    var all = (laid ? [laid] : []).concat(said, mods ? [mods.textContent] : [], h1Read ? [] : [h1.textContent], sum ? [sum.textContent] : []);
+    live.textContent = "";
+    setTimeout(function () { live.textContent = all.join(". ").replace(/\s+/g, " "); }, 60);
+  }
+  function land(el, focusable) { // фокус виден: не за экраном, не под шапкой и не под полосой
+    if (!focusable) el.setAttribute("tabindex", "-1");
+    el.focus({ preventScroll: true });
+    el.scrollIntoView({ block: "nearest" });
+  }
+  function free() { var a = document.activeElement; return !a || a === document.body; } // фокус ушёл вместе с прежней областью
+  function restore(done) {
+    post(old, function () { clean(); if (done) done(); else tell(); }, lost);
+  }
+  function clean() { // вход из адреса сработал один раз: F5, «Назад» и язык берут стол из вкладки
+    var q = new URLSearchParams(location.search), was = location.pathname + location.search;
+    if (!ENTRY.some(function (k) { return q.has(k); }) || !keep()) return;
+    ENTRY.forEach(function (k) { q.delete(k); });
+    var now = location.pathname + (q.toString() ? "?" + q : "");
+    try { history.replaceState(history.state, "", now); } catch (e) { return; }
+    [].forEach.call(document.querySelectorAll('a[href*="next="]'), function (a) { // ссылки языка несут прежний адрес
+      var u = new URL(a.href);
+      if (u.searchParams.get("next") === was) { u.searchParams.set("next", now); a.href = u.pathname + u.search; }
     });
   }
-  function tell() {
-    var said = [].map.call(form.querySelectorAll(".fr-top .fr-say"), function (p) { return p.textContent; });
-    var h1 = form.querySelector("[data-fr-h1]"), sum = form.querySelector(".fr-sum");
-    live.textContent = "";
-    setTimeout(function () { live.textContent = [h1.textContent].concat(said, sum ? [sum.textContent] : []).join(". ").replace(/\s+/g, " "); }, 60);
+  function press(by, value, at, was) {
+    var seat = form.querySelector("[name=platz]").value, name = value || (at ? "@" + at : "mods");
+    run(name, function () {
+      var list = pairs();
+      if (/^(teller|leer):/.test(value)) list = list.filter(function (p) { return p[0] !== "platz"; }).concat([["platz", seat]]); // тарелка — та, что стояла на кнопке
+      post(list.concat([["setze", value]]), function () {
+        var h1 = form.querySelector("[data-fr-h1]"), what = form.querySelector("#fr-what");
+        if (value === "ende" || value === "wahl") { window.scrollTo(0, 0); tell(true); land(h1); return; }
+        var twin = at ? document.getElementById(at) : by ? form.querySelector("[data-fr-keep]") : [].filter.call(form.querySelectorAll('[name="setze"]'), function (b) { return b.value === value && !b.disabled; })[0];
+        if (!free()) { tell(); return; }
+        if (/^(platz|leer):/.test(value) && what) { tell(); land(what); } else { tell(!twin); land(twin || h1, !!twin); }
+      });
+    });
   }
   form.addEventListener("submit", function (e) {
     var by = e.submitter;
     if (!by || by.name !== "setze") { // бронь — обычная отправка; двойное нажатие — одна
-      if (sending) { e.preventDefault(); return; }
-      sending = true;
+      if (running || !ready || sending && Date.now() - sending < 15000) { e.preventDefault(); if (!ready && !running) run("restore", restore); return; }
+      sending = Date.now();
       keep();
       return;
     }
     e.preventDefault();
-    var list = pairs(), value = by.value;
-    list.push(["setze", value]);
-    post(list, function () {
-      tell();
-      var top = value === "ende" || value === "wahl" || value.indexOf("platz:") === 0 || value.indexOf("leer:") === 0;
-      var twin = [].filter.call(form.querySelectorAll('[name="setze"]'), function (b) { return b.value === value && !b.disabled; })[0];
-      if (top || !twin || !value) { twin = form.querySelector(value.indexOf("platz:") === 0 ? "#fr-what" : "[data-fr-h1]") || form.querySelector("[data-fr-h1]"); twin.setAttribute("tabindex", "-1"); }
-      twin.focus({ preventScroll: !top });
-      if (value === "ende" || value === "wahl") window.scrollTo(0, 0);
-    });
+    var value = by.value, at = "";
+    if (by.hasAttribute("data-window-default")) { // Enter в поле: обновить и остаться в нём
+      at = (document.activeElement || {}).id || "";
+      if (at === "fr-tagfrei") value = "tagfrei";
+    }
+    if (!ready && !running) run("restore", restore); // сначала прежний стол, потом нажатое
+    press(by.hasAttribute("data-fr-keep"), value, at);
   });
   form.addEventListener("change", function (e) {
-    if (e.target.name && e.target.name.indexOf("mod-") === 0) { // цена тарелки — сразу
-      var id = e.target.id, list = pairs();
-      list.push(["setze", ""]);
-      post(list, function () { tell(); var t = document.getElementById(id); if (t) t.focus({ preventScroll: true }); });
-      return;
-    }
-    keep();
+    if (e.target.name && e.target.name.indexOf("mod-") === 0) press(false, "", e.target.id); // цена тарелки — сразу
+    else keep();
   });
   form.addEventListener("input", keep);
-  window.addEventListener("pageshow", function () { sending = false; });
-  var old = form.hasAttribute("data-fresh") && saved();
-  if (old && old.some(function (p) { return /^t[0-9]+$|^mitte$|^name$/.test(p[0]) && p[1]; })) {
-    // вернулись (язык, меню, «Назад»): стол прежний, названное в адресе — сильнее
-    var asked = new URLSearchParams(location.search);
-    old = old.filter(function (p) { return !(asked.has(p[0]) && ["gaeste", "tag", "slot"].indexOf(p[0]) >= 0) && p[0] !== "form_token"; });
-    ["gaeste", "tag", "slot"].forEach(function (k) { if (asked.has(k)) old.push([k, asked.get(k)]); });
-    if (asked.has("tag") && !asked.has("slot")) old = old.filter(function (p) { return p[0] !== "slot"; });
-    old.push(["form_token", form.querySelector("[name=form_token]").value], ["setze", asked.get("teller") ? "teller:" + asked.get("teller") : ""]);
-    if (asked.get("teller")) { // новая тарелка — на первое пустое место
-      var n = +((old.filter(function (p) { return p[0] === "gaeste"; })[0] || [0, 1])[1]), free = 1;
-      for (var i = 1; i <= n; i++) if (!old.some(function (p) { return p[0] === "t" + i && p[1]; })) { free = i; break; }
-      old = old.filter(function (p) { return p[0] !== "platz" && p[0] !== "schritt"; });
-      old.push(["platz", String(free)]);
-    }
-    post(old, tell);
-  }
+  lost.querySelector("button").addEventListener("click", function () { run("restore", restore); });
+  window.addEventListener("pageshow", function () { sending = 0; });
+  old = form.hasAttribute("data-fresh") && saved();
+  if (old) { // вернулись (язык, меню, «Назад»): стол прежний, названное в адресе — сильнее
+    var asked = new URLSearchParams(location.search), named = ENTRY.slice(0, 3).filter(function (k) { return asked.has(k); });
+    old = old.filter(function (p) { return named.indexOf(p[0]) < 0 && !(asked.has("tag") && p[0] === "slot") && !(asked.has("teller") && p[0] === "schritt"); });
+    named.forEach(function (k) { old.push([k, asked.get(k)]); });
+    old.push(["setze", asked.get("teller") ? "dazu:" + asked.get("teller") : ""]);
+    ready = false;
+    run("restore", restore);
+  } else clean();
   var wrong = form.querySelector("[aria-invalid]");
   if (wrong) wrong.focus();
 })();
