@@ -21,6 +21,7 @@ from django.views.decorators.http import require_POST
 from apps.core import deal_links
 from apps.core.fsm import IllegalTransition, PaymentRequired
 from apps.core.money import parse_amount, to_cents
+from apps.promotions.services import OutOfStock as PromoSoldOut
 
 from .models import Order
 from .services import OutOfStock
@@ -699,6 +700,14 @@ def order_edit(request, pk):
             request,
             _("Nicht genug Bestand: %(title)s (verfügbar: %(n)s).")
             % {"title": exc.title, "n": exc.available},
+        )
+    except PromoSoldOut:  # у акции осталось меньше штук, чем поставил владелец
+        messages.error(
+            request,
+            _(
+                "The promotion limit has been reached. Please adjust the quantity or remove "
+                "the item."
+            ),
         )
     except (InvalidOperation, ValueError):
         messages.error(request, _("Bitte Zahlen im Format 12,50 eingeben."))

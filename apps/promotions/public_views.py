@@ -3512,7 +3512,7 @@ def product_anprobe_reserve(request, pk):
 
     from apps.catalog.models import Product, ProductVariant
     from apps.orders.anprobe import create_anprobe
-    from apps.orders.services import OutOfStock
+    from apps.orders.services import OutOfStock as OrderOutOfStock
     from apps.tenants import siteconfig
 
     product = get_object_or_404(Product, pk=pk, is_active=True)
@@ -3536,8 +3536,14 @@ def product_anprobe_reserve(request, pk):
         variant = ProductVariant.objects.filter(pk=variant_pk, product=product).first()
     try:
         order = create_anprobe(product=product, variant=variant, name=name, email=email)
-    except OutOfStock:
+    except OrderOutOfStock:
         messages.error(request, _("Leider gerade nicht verfügbar."))
+        return redirect(product.get_absolute_url())
+    except PromoNotEligible:  # «только новым клиентам»: акция есть, но не для этого адреса
+        messages.error(request, _(NOT_ELIGIBLE_MSG))
+        return redirect(product.get_absolute_url())
+    except OutOfStock:  # лимит АКЦИИ забрали в этот момент — другой класс с тем же именем
+        messages.error(request, _("Diese Aktion ist leider ausverkauft."))
         return redirect(product.get_absolute_url())
     from django.utils import formats
 
